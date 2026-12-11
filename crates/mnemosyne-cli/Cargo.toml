@@ -11,6 +11,10 @@ description = "Command-line interface and diagnostics for Project Mnemosyne."
 name = "mnemosyne"
 path = "src/main.rs"
 
+[[bin]]
+name = "mnemosyne-bench"
+path = "src/bin/mnemosyne_bench.rs"
+
 [dependencies]
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }

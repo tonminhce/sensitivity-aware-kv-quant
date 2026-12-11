@@ -216,11 +216,7 @@ fn stats(samples: &[f64]) -> (f64, f64, f64, f64, f64, f64) {
     sorted.sort_by(f64::total_cmp);
     let n = sorted.len() as f64;
     let mean = sorted.iter().sum::<f64>() / n;
-    let var = sorted
-        .iter()
-        .map(|v| (v - mean) * (v - mean))
-        .sum::<f64>()
-        / n.max(1.0);
+    let var = sorted.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / n.max(1.0);
     let stddev = var.sqrt();
     let median = sorted[sorted.len() / 2];
     let p95 = sorted[(sorted.len() * 95 / 100).min(sorted.len() - 1)];
@@ -270,7 +266,7 @@ fn run_bench() -> Result<()> {
         .unwrap_or_else(|| (opts.depth + opts.n_prompt + opts.n_gen + 16).max(512));
     let mut kv = KvCache::new(&model.config, max_ctx, &ledger)?;
 
-    let vocab_limit = model.config.vocab_size.min(30_000).max(16);
+    let vocab_limit = model.config.vocab_size.clamp(16, 30_000);
     let depth_ids: Vec<i32> = (0..opts.depth)
         .map(|i| i32::try_from(100 + (i % (vocab_limit - 100))).unwrap_or(10))
         .collect();
