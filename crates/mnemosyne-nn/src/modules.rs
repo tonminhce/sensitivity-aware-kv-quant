@@ -406,19 +406,17 @@ impl TransformerModel {
             Vec::new()
         };
 
-        let mut scratch = ScratchWorkspace::new(ledger)?;
         for (layer_idx, layer) in self.layers.iter().enumerate() {
-            let layer_cache =
-                kv_cache
-                    .layer_mut(layer_idx)
-                    .ok_or(MnemosyneError::InvalidParameter {
-                        name: "layer_idx",
-                        reason: "missing KvCache layer".to_string(),
-                    })?;
+            let (layer_cache, scratch) = kv_cache.layer_and_scratch_mut(layer_idx).ok_or(
+                MnemosyneError::InvalidParameter {
+                    name: "layer_idx",
+                    reason: "missing KvCache layer".to_string(),
+                },
+            )?;
             hidden = layer.forward(
                 &hidden,
                 layer_cache,
-                &mut scratch,
+                scratch,
                 MemoryCategory::Activations,
                 ledger,
             )?;
@@ -426,7 +424,6 @@ impl TransformerModel {
                 layer_outputs.push(hidden.clone());
             }
         }
-        drop(scratch);
 
         let final_norm = self
             .norm

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mnemosyne_core::{MemoryBudget, MemoryCategory, MemoryLedger, MnemosyneError};
+use mnemosyne_models::chat_template::{ChatMessage, ChatTemplate};
 use mnemosyne_models::generate::{GenerationConfig, generate_tokens, select_next_token};
 use mnemosyne_models::hf_loader::{load_hf_llama_or_qwen2, parse_hf_config};
 use mnemosyne_models::safetensors::{SafetensorsArchive, SafetensorsDType};
@@ -467,4 +468,190 @@ fn bpe_tokenizer_merges_roundtrip() {
     let ids = tok.encode("the", false).unwrap();
     assert_eq!(ids, vec![5]);
     assert_eq!(tok.decode(&ids, true).unwrap(), "the");
+}
+
+#[test]
+fn chat_template_rendering_and_errors() {
+    let tmp = TempDir::new("chat_tmpl");
+    fs::write(
+        tmp.path().join("tokenizer_config.json"),
+        serde_json::to_vec_pretty(&json!({
+            "bos_token": {"content": "<|im_start|>"},
+            "eos_token": "<|im_end|>",
+            "chat_template": "{% for message in messages %}{% if loop.first and messages[0]['role'] != 'system' %}{{ '<|im_start|>system\nDefaultSys<|im_end|>\n' }}{% endif %}{{'<|im_start|>' + message['role'] + '\n' + message['content'] + '<|im_end|>\n'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\n' }}{% endif %}"
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let tmpl = ChatTemplate::from_model_dir(tmp.path()).expect("load chat_template");
+    let rendered_default = tmpl
+        .render(&[ChatMessage::new("user", "Hello!")], true)
+        .unwrap();
+    assert_eq!(
+        rendered_default,
+        "<|im_start|>system\nDefaultSys<|im_end|>\n<|im_start|>user\nHello!<|im_end|>\n<|im_start|>assistant\n"
+    );
+
+    let rendered_custom = tmpl
+        .render(
+            &[
+                ChatMessage::new("system", "CustomSys"),
+                ChatMessage::new("user", "Xin chào 世界"),
+            ],
+            false,
+        )
+        .unwrap();
+    assert_eq!(
+        rendered_custom,
+        "<|im_start|>system\nCustomSys<|im_end|>\n<|im_start|>user\nXin chào 世界<|im_end|>\n"
+    );
+
+    let missing_dir = TempDir::new("no_chat_tmpl");
+    fs::write(missing_dir.path().join("tokenizer_config.json"), "{}").unwrap();
+    let err = ChatTemplate::from_model_dir(missing_dir.path()).unwrap_err();
+    assert!(matches!(err, MnemosyneError::InvalidParameter { .. }));
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn malformed_safetensors_and_config_errors_and_eos_edge_cases() {
+    // 1. Truncated file (< 8 bytes)
+    let tmp = TempDir::new("malformed");
+    let bad_short = tmp.path().join("short.safetensors");
+    fs::write(&bad_short, [1_u8, 2, 3]).unwrap();
+    assert!(SafetensorsArchive::open_file(&bad_short).is_err());
+
+    // 2. Oversized header length (> 100 MiB bomb check)
+    let bad_bomb = tmp.path().join("bomb.safetensors");
+    fs::write(&bad_bomb, (200_u64 * 1024 * 1024).to_le_bytes()).unwrap();
+    assert!(SafetensorsArchive::open_file(&bad_bomb).is_err());
+
+    // 3. Data offsets past EOF
+    let bad_off = tmp.path().join("bad_offset.safetensors");
+    let hdr = br#"{"w":{"dtype":"F32","shape":[4],"data_offsets":[0,9999]}}"#;
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(hdr.len() as u64).to_le_bytes());
+    bytes.extend_from_slice(hdr);
+    bytes.extend_from_slice(&[0_u8; 16]);
+    fs::write(&bad_off, bytes).unwrap();
+    assert!(SafetensorsArchive::open_file(&bad_off).is_err());
+
+    // 4. Missing required tensor on synthetic llama load
+    let model_dir = TempDir::new("missing_tensor");
+    let _ = write_synthetic_llama_dir(model_dir.path());
+    write_safetensors_file(&model_dir.path().join("model.safetensors"), &[]);
+    let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+    assert!(load_hf_llama_or_qwen2(model_dir.path(), &ledger).is_err());
+    assert_eq!(ledger.snapshot().unwrap().total_bytes, 0);
+
+    // 5. EOS / max_new_tokens == 0 edge case + repeated inference sessions + long context (>200 pos)
+    let ok_dir = TempDir::new("long_ctx");
+    let _ = write_synthetic_llama_dir(ok_dir.path());
+    // Extend max_position_embeddings to 320 for >256 token positions check
+    let mut cfg_val: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(ok_dir.path().join("config.json")).unwrap())
+            .unwrap();
+    cfg_val["max_position_embeddings"] = json!(320);
+    fs::write(
+        ok_dir.path().join("config.json"),
+        serde_json::to_vec_pretty(&cfg_val).unwrap(),
+    )
+    .unwrap();
+
+    let loaded = load_hf_llama_or_qwen2(ok_dir.path(), &ledger).unwrap();
+    let tok = TextTokenizer::from_model_dir(ok_dir.path()).unwrap();
+    let mut kv = KvCache::new(&loaded.model.config, 300, &ledger).unwrap();
+    let prompt_ids: Vec<i32> = (0..140).map(|i| 3 + (i % 7)).collect();
+
+    let zero_cfg = GenerationConfig {
+        max_new_tokens: 0,
+        temperature: 0.0,
+        ..GenerationConfig::default()
+    };
+    let (empty_gen, _) = generate_tokens(
+        &loaded.model,
+        &tok,
+        &mut kv,
+        &[3, 4],
+        &zero_cfg,
+        &ledger,
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(empty_gen, [] as [i32; 0]);
+
+    // Long context prefill + decode across repeated sessions with KvCache::reset()
+    let run_cfg = GenerationConfig {
+        max_new_tokens: 120,
+        temperature: 0.0,
+        top_k: 0,
+        top_p: 1.0,
+        seed: 0,
+        stop_tokens: vec![2],
+    };
+    kv.reset();
+    let (sess1, m1) = generate_tokens(
+        &loaded.model,
+        &tok,
+        &mut kv,
+        &prompt_ids,
+        &run_cfg,
+        &ledger,
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(m1.prompt_tokens, 140);
+    assert!(kv.current_len() >= 140);
+
+    kv.reset();
+    let (sess2, _) = generate_tokens(
+        &loaded.model,
+        &tok,
+        &mut kv,
+        &prompt_ids,
+        &run_cfg,
+        &ledger,
+        |_| {},
+    )
+    .unwrap();
+    assert_eq!(sess1, sess2);
+
+    // Compare step after 256-token prefill vs full recompute
+    kv.reset();
+    let long_prefix: Vec<i32> = (0..256).map(|i| 3 + (i % 7)).collect();
+    let next_from_kv = {
+        let p = loaded
+            .model
+            .forward_next_token_logits(&long_prefix[..255], &mut kv, &ledger)
+            .unwrap();
+        drop(p);
+        loaded
+            .model
+            .forward_next_token_logits(&[long_prefix[255]], &mut kv, &ledger)
+            .unwrap()
+            .to_vec_f32()
+            .unwrap()
+    };
+    let mut fresh_kv = KvCache::new(&loaded.model.config, 300, &ledger).unwrap();
+    let next_from_full = loaded
+        .model
+        .forward_next_token_logits(&long_prefix, &mut fresh_kv, &ledger)
+        .unwrap()
+        .to_vec_f32()
+        .unwrap();
+    let max_diff = next_from_kv
+        .iter()
+        .zip(&next_from_full)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0_f32, f32::max);
+    assert!(
+        max_diff < 1e-4,
+        "256-position KV decode diverged: {max_diff}"
+    );
+
+    drop(fresh_kv);
+    drop(kv);
+    drop(loaded);
+    assert_eq!(ledger.snapshot().unwrap().total_bytes, 0);
 }

@@ -9,6 +9,7 @@ description = "Safetensors streaming loader, Hugging Face config mapping, BPE to
 
 [dependencies]
 half = "2"
+minijinja = { version = "2", default-features = false, features = ["builtins", "loop_controls", "serde"] }
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
 mnemosyne-nn = { path = "../mnemosyne-nn" }

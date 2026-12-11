@@ -333,6 +333,7 @@ impl LayerKvCache {
 #[derive(Debug)]
 pub struct KvCache {
     layers: Vec<LayerKvCache>,
+    scratch: ScratchWorkspace,
 }
 
 impl KvCache {
@@ -358,7 +359,8 @@ impl KvCache {
                 ledger,
             )?);
         }
-        Ok(Self { layers })
+        let scratch = ScratchWorkspace::new(ledger)?;
+        Ok(Self { layers, scratch })
     }
 
     /// Number of Transformer layers.
@@ -376,9 +378,13 @@ impl KvCache {
         self.layers.first().map_or(0, LayerKvCache::max_seq_len)
     }
 
-    /// Sum of reserved KV cache bytes across all layers.
+    /// Sum of reserved KV cache bytes across all layers plus persistent scratch capacity.
     pub fn total_bytes(&self) -> usize {
-        self.layers.iter().map(LayerKvCache::reserved_bytes).sum()
+        self.layers
+            .iter()
+            .map(LayerKvCache::reserved_bytes)
+            .sum::<usize>()
+            + self.scratch.capacity_elems() * std::mem::size_of::<f32>()
     }
 
     /// Resets sequence lengths to `0` across all layers while keeping capacity.
@@ -391,5 +397,18 @@ impl KvCache {
     /// Mutable borrow of a single layer's cache.
     pub fn layer_mut(&mut self, layer_idx: usize) -> Option<&mut LayerKvCache> {
         self.layers.get_mut(layer_idx)
+    }
+
+    /// Mutable borrow of a single layer's cache alongside the persistent scratch workspace.
+    pub fn layer_and_scratch_mut(
+        &mut self,
+        layer_idx: usize,
+    ) -> Option<(&mut LayerKvCache, &mut ScratchWorkspace)> {
+        Some((self.layers.get_mut(layer_idx)?, &mut self.scratch))
+    }
+
+    /// Mutable borrow of the persistent scratch workspace reused across decoding steps.
+    pub const fn scratch_mut(&mut self) -> &mut ScratchWorkspace {
+        &mut self.scratch
     }
 }

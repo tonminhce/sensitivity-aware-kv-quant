@@ -244,9 +244,12 @@ where
     }
 
     let mut generated = vec![first_tok];
-    let mut emitted_text = tokenizer.decode(&generated, true)?;
-    if !emitted_text.is_empty() {
-        on_text(&emitted_text);
+    let mut emitted_text = String::new();
+    let initial_decoded = tokenizer.decode(&generated, true)?;
+    let initial_safe = initial_decoded.trim_end_matches('\u{FFFD}');
+    if !initial_safe.is_empty() {
+        on_text(initial_safe);
+        emitted_text.push_str(initial_safe);
     }
 
     let decode_start = Instant::now();
@@ -263,15 +266,23 @@ where
         current_tok = next_tok;
 
         let full_decoded = tokenizer.decode(&generated, true)?;
-        if full_decoded.len() > emitted_text.len()
-            && full_decoded.is_char_boundary(emitted_text.len())
+        let safe_decoded = full_decoded.trim_end_matches('\u{FFFD}');
+        if safe_decoded.len() > emitted_text.len()
+            && safe_decoded.starts_with(&emitted_text)
+            && safe_decoded.is_char_boundary(emitted_text.len())
         {
-            let piece = &full_decoded[emitted_text.len()..];
+            let piece = &safe_decoded[emitted_text.len()..];
             on_text(piece);
-            emitted_text = full_decoded;
-        } else if !full_decoded.starts_with(&emitted_text) {
-            emitted_text = full_decoded;
+            emitted_text = safe_decoded.to_string();
         }
+    }
+    let final_decoded = tokenizer.decode(&generated, true)?;
+    if final_decoded.len() > emitted_text.len()
+        && final_decoded.starts_with(&emitted_text)
+        && final_decoded.is_char_boundary(emitted_text.len())
+    {
+        let tail = &final_decoded[emitted_text.len()..];
+        on_text(tail);
     }
     let decode_secs = decode_start.elapsed().as_secs_f64();
     let decode_steps = generated.len().saturating_sub(1);

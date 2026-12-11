@@ -25,6 +25,9 @@ models/
 # Benchmark raw run outputs (schema & docs remain tracked)
 benchmarks/results/*.json
 
+# Downloaded external reference engines (e.g., llama.cpp binaries)
+tools/
+
 # OS & editor junk
 .DS_Store
 Thumbs.db

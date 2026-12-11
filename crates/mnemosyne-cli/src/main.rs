@@ -14,6 +14,7 @@ use mnemosyne_cpu::{
     add, dispatch::detect_best_tier, matmul, matvec, rmsnorm, set_execution_config, softmax,
 };
 use mnemosyne_models::{
+    chat_template::{ChatMessage, ChatTemplate},
     generate::{GenerationConfig, generate_tokens},
     hf_loader::{load_hf_llama_or_qwen2, parse_hf_config},
     safetensors::SafetensorsArchive,
@@ -419,6 +420,8 @@ struct RunCliOptions {
     threads: Option<usize>,
     tier: Option<KernelTier>,
     add_special_tokens: bool,
+    chat_mode: bool,
+    system_prompt: Option<String>,
     verify_json: Option<PathBuf>,
     json_output: bool,
 }
@@ -450,6 +453,8 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut threads: Option<usize> = None;
     let mut tier: Option<KernelTier> = None;
     let mut add_special_tokens = true;
+    let mut chat_mode = false;
+    let mut system_prompt: Option<String> = None;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
 
@@ -520,14 +525,16 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 tier = parse_tier(&raw)?;
             }
             "--no-special-tokens" => add_special_tokens = false,
+            "--chat" => chat_mode = true,
+            "--system" => system_prompt = Some(next_arg_value(&mut args, "--system")?),
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
             }
             "--json" => json_output = true,
             "-h" | "--help" => {
                 println!(
-                    "USAGE:\n\tmnemosyne run --model-dir <DIR> [--prompt <TEXT>] [--max-tokens N] \
-                     [--temperature F] [--top-k K] [--top-p P] [--seed S] [--max-context N] \
+                    "USAGE:\n\tmnemosyne run --model-dir <DIR> [--prompt <TEXT>] [--chat] [--system <TEXT>] \
+                     [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] [--seed S] [--max-context N] \
                      [--budget-mb MB] [--threads N] [--tier auto|scalar|blocked|simd] \
                      [--no-special-tokens] [--verify-json PATH] [--json]"
                 );
@@ -559,6 +566,8 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         threads,
         tier,
         add_special_tokens,
+        chat_mode,
+        system_prompt,
         verify_json,
         json_output,
     })
@@ -582,6 +591,14 @@ struct HfReferenceFixture {
     prefill_last_logits: Vec<f32>,
     greedy_generated_ids: Vec<i32>,
     greedy_generated_text: String,
+    #[serde(default)]
+    chat_messages: Vec<ChatMessage>,
+    #[serde(default)]
+    chat_rendered_prompt: Option<String>,
+    #[serde(default)]
+    chat_prompt_ids: Option<Vec<i32>>,
+    #[serde(default)]
+    chat_greedy_ids: Option<Vec<i32>>,
 }
 
 fn compare_slice(
@@ -639,6 +656,7 @@ fn compare_slice(
 
 #[allow(clippy::too_many_lines)]
 fn run_verify_against_hf(
+    model_dir: &std::path::Path,
     model: &TransformerModel,
     tokenizer: &TextTokenizer,
     ref_path: &std::path::Path,
@@ -751,6 +769,63 @@ fn run_verify_against_hf(
         "  [Perf]     TTFT={:.2} ms | Prefill={:.2} tok/s | Decode={:.2} tok/s ({:.2} ms/tok)",
         metrics.ttft_ms, metrics.prefill_tok_per_sec, metrics.decode_tok_per_sec, metrics.tpot_ms
     );
+
+    if let (Some(want_rendered), Some(want_chat_ids), Some(want_chat_gen)) = (
+        &fixture.chat_rendered_prompt,
+        &fixture.chat_prompt_ids,
+        &fixture.chat_greedy_ids,
+    ) {
+        let tmpl = ChatTemplate::from_model_dir(model_dir)?;
+        let rendered = tmpl.render(&fixture.chat_messages, true)?;
+        if &rendered != want_rendered {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "chat_template_parity",
+                reason: format!(
+                    "chat template render mismatch:\nRust: {rendered:?}\nHF:   {want_rendered:?}"
+                ),
+            });
+        }
+        let chat_ids = tokenizer.encode(&rendered, false)?;
+        if &chat_ids != want_chat_ids {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "chat_token_ids",
+                reason: format!(
+                    "chat token IDs mismatch: Rust={chat_ids:?} vs HF={want_chat_ids:?}"
+                ),
+            });
+        }
+        kv.reset();
+        let chat_cfg = GenerationConfig {
+            max_new_tokens: want_chat_gen.len(),
+            temperature: 0.0,
+            top_k: 0,
+            top_p: 1.0,
+            seed: 0,
+            stop_tokens: Vec::new(),
+        };
+        let (chat_gen, _) = generate_tokens(
+            model,
+            tokenizer,
+            &mut kv,
+            &chat_ids,
+            &chat_cfg,
+            ledger,
+            |_| {},
+        )?;
+        if &chat_gen != want_chat_gen {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "chat_greedy_parity",
+                reason: format!(
+                    "chat greedy IDs diverged: Rust={chat_gen:?} vs HF={want_chat_gen:?}"
+                ),
+            });
+        }
+        println!(
+            "  [HF check] chat_template+tokens     100% EXACT MATCH ({} prompt -> {} gen)",
+            chat_ids.len(),
+            chat_gen.len()
+        );
+    }
     Ok(())
 }
 
@@ -772,10 +847,32 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     let tokenizer = TextTokenizer::from_model_dir(&opts.model_dir)?;
 
     if let Some(ref_path) = &opts.verify_json {
-        return run_verify_against_hf(&loaded.model, &tokenizer, ref_path, &ledger);
+        return run_verify_against_hf(
+            &opts.model_dir,
+            &loaded.model,
+            &tokenizer,
+            ref_path,
+            &ledger,
+        );
     }
 
-    let prompt_ids = tokenizer.encode(&opts.prompt, opts.add_special_tokens)?;
+    let effective_prompt = if opts.chat_mode {
+        let tmpl = ChatTemplate::from_model_dir(&opts.model_dir)?;
+        let mut msgs = Vec::new();
+        if let Some(sys) = &opts.system_prompt {
+            msgs.push(ChatMessage::new("system", sys.clone()));
+        }
+        msgs.push(ChatMessage::new("user", opts.prompt.clone()));
+        tmpl.render(&msgs, true)?
+    } else {
+        opts.prompt.clone()
+    };
+    let encode_special = if opts.chat_mode {
+        false
+    } else {
+        opts.add_special_tokens
+    };
+    let prompt_ids = tokenizer.encode(&effective_prompt, encode_special)?;
     let mut kv_cache = KvCache::new(&loaded.model.config, opts.max_context, &ledger)?;
 
     let gen_cfg = GenerationConfig {
