@@ -22,7 +22,9 @@ use mnemosyne_models::{
     safetensors::WeightLoadPrecision,
     tokenizer::TextTokenizer,
 };
-use mnemosyne_nn::{ForwardProfile, KvCache};
+use mnemosyne_nn::{
+    AttentionMode, ForwardProfile, KvCacheConfig, KvMode, KvPrecision, ManagedKvCache, SnapKvConfig,
+};
 use serde_json::json;
 
 struct BenchOpts {
@@ -38,6 +40,11 @@ struct BenchOpts {
     warmup: usize,
     max_context: Option<usize>,
     budget_mb: Option<usize>,
+    attention_mode: AttentionMode,
+    kv_mode: KvMode,
+    kv_precision: KvPrecision,
+    prefill_chunk: Option<usize>,
+    snapkv_budget: Option<usize>,
     enable_profile: bool,
     enable_breakdown: bool,
     output_json: bool,
@@ -64,6 +71,11 @@ fn parse_args() -> Result<BenchOpts> {
     let mut warmup = 1_usize;
     let mut max_context: Option<usize> = None;
     let mut budget_mb: Option<usize> = None;
+    let mut attention_mode = AttentionMode::StandardSdpa;
+    let mut kv_mode = KvMode::Contiguous;
+    let mut kv_precision = KvPrecision::F32;
+    let mut prefill_chunk: Option<usize> = None;
+    let mut snapkv_budget: Option<usize> = None;
     let mut enable_profile = false;
     let mut enable_breakdown = false;
     let mut output_json = false;
@@ -164,6 +176,31 @@ fn parse_args() -> Result<BenchOpts> {
                     reason: format!("invalid usize '{raw}': {e}"),
                 })?);
             }
+            "--attention" => {
+                attention_mode = AttentionMode::parse(&next_val(&mut args, &arg)?)?;
+            }
+            "--kv-mode" => {
+                kv_mode = KvMode::parse(&next_val(&mut args, &arg)?)?;
+            }
+            "--kv-dtype" => {
+                kv_precision = KvPrecision::parse(&next_val(&mut args, &arg)?)?;
+            }
+            "--prefill-chunk" => {
+                let raw = next_val(&mut args, &arg)?;
+                prefill_chunk =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "prefill_chunk",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--snapkv-budget" => {
+                let raw = next_val(&mut args, &arg)?;
+                snapkv_budget =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "snapkv_budget",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
             "--profile" => enable_profile = true,
             "--breakdown" => enable_breakdown = true,
             "-o" => {
@@ -205,6 +242,11 @@ fn parse_args() -> Result<BenchOpts> {
         warmup,
         max_context,
         budget_mb,
+        attention_mode,
+        kv_mode,
+        kv_precision,
+        prefill_chunk,
+        snapkv_budget,
         enable_profile,
         enable_breakdown,
         output_json,
@@ -264,7 +306,38 @@ fn run_bench() -> Result<()> {
     let max_ctx = opts
         .max_context
         .unwrap_or_else(|| (opts.depth + opts.n_prompt + opts.n_gen + 16).max(512));
-    let mut kv = KvCache::new(&model.config, max_ctx, &ledger)?;
+    let mut effective_mode = opts.kv_mode;
+    if opts.kv_precision != KvPrecision::F32 && effective_mode == KvMode::Contiguous {
+        effective_mode = KvMode::Quantized;
+    }
+    let snapkv = if effective_mode == KvMode::SnapKv || opts.snapkv_budget.is_some() {
+        effective_mode = KvMode::SnapKv;
+        let budget = opts.snapkv_budget.unwrap_or(512);
+        let sinks = 4.min(budget / 8);
+        let window = (budget / 4).clamp(4, 32);
+        Some(SnapKvConfig {
+            max_cache_tokens: budget,
+            window_size: window,
+            sink_tokens: sinks,
+            pool_kernel_size: 5,
+            enabled: true,
+        })
+    } else {
+        None
+    };
+    let mut kv = ManagedKvCache::new(
+        &model.config,
+        KvCacheConfig {
+            mode: effective_mode,
+            precision: opts.kv_precision,
+            attention_mode: opts.attention_mode,
+            max_seq_len: max_ctx,
+            page_block_size: 16,
+            kivi_residual_len: 32,
+            snapkv,
+        },
+        &ledger,
+    )?;
 
     let vocab_limit = model.config.vocab_size.clamp(16, 30_000);
     let depth_ids: Vec<i32> = (0..opts.depth)
@@ -283,17 +356,28 @@ fn run_bench() -> Result<()> {
 
         // Warmup
         for _ in 0..opts.warmup {
-            kv.reset();
+            kv.reset()?;
             if !depth_ids.is_empty() {
-                let _ = model.forward_next_token_logits(&depth_ids, &mut kv, &ledger)?;
+                if let Some(chunk) = opts.prefill_chunk.filter(|&c| c > 0) {
+                    let _ = model.prefill_chunked(&depth_ids, chunk, &mut kv, &ledger, None)?;
+                } else {
+                    let _ = model
+                        .forward_next_token_logits_with_cache(&depth_ids, &mut kv, &ledger, None)?;
+                }
             }
-            let logits = model
-                .forward_next_token_logits(&prompt_ids, &mut kv, &ledger)?
-                .to_vec_f32()?;
+            let logits = if let Some(chunk) = opts
+                .prefill_chunk
+                .filter(|&c| c > 0 && prompt_ids.len() > c)
+            {
+                model.prefill_chunked(&prompt_ids, chunk, &mut kv, &ledger, None)?
+            } else {
+                model.forward_next_token_logits_with_cache(&prompt_ids, &mut kv, &ledger, None)?
+            }
+            .to_vec_f32()?;
             let mut tok = greedy_argmax(&logits);
             for _ in 0..opts.n_gen {
                 let l = model
-                    .forward_next_token_logits(&[tok], &mut kv, &ledger)?
+                    .forward_next_token_logits_with_cache(&[tok], &mut kv, &ledger, None)?
                     .to_vec_f32()?;
                 tok = greedy_argmax(&l);
             }
@@ -307,20 +391,32 @@ fn run_bench() -> Result<()> {
         let mut prof_tg = opts.enable_profile.then(ForwardProfile::default);
 
         for rep in 0..opts.reps {
-            kv.reset();
+            kv.reset()?;
             if !depth_ids.is_empty() {
-                let _ = model.forward_next_token_logits(&depth_ids, &mut kv, &ledger)?;
+                if let Some(chunk) = opts.prefill_chunk.filter(|&c| c > 0) {
+                    let _ = model.prefill_chunked(&depth_ids, chunk, &mut kv, &ledger, None)?;
+                } else {
+                    let _ = model
+                        .forward_next_token_logits_with_cache(&depth_ids, &mut kv, &ledger, None)?;
+                }
             }
             let record_prof = rep == opts.reps - 1;
             let t_pp = Instant::now();
-            let logits = model
-                .forward_next_token_logits_profiled(
+            let pp_prof = if record_prof { prof_pp.as_mut() } else { None };
+            let logits = if let Some(chunk) = opts
+                .prefill_chunk
+                .filter(|&c| c > 0 && prompt_ids.len() > c)
+            {
+                model.prefill_chunked(&prompt_ids, chunk, &mut kv, &ledger, pp_prof)?
+            } else {
+                model.forward_next_token_logits_with_cache(
                     &prompt_ids,
                     &mut kv,
                     &ledger,
-                    if record_prof { prof_pp.as_mut() } else { None },
+                    pp_prof,
                 )?
-                .to_vec_f32()?;
+            }
+            .to_vec_f32()?;
             let mut tok = greedy_argmax(&logits);
             let pp_secs = t_pp.elapsed().as_secs_f64();
             pp_ms_samples.push(pp_secs * 1000.0);
@@ -330,7 +426,7 @@ fn run_bench() -> Result<()> {
                 let t_tg = Instant::now();
                 for _ in 0..opts.n_gen {
                     let l = model
-                        .forward_next_token_logits_profiled(
+                        .forward_next_token_logits_with_cache(
                             &[tok],
                             &mut kv,
                             &ledger,
@@ -377,9 +473,17 @@ fn run_bench() -> Result<()> {
         };
 
         let snap = ledger.snapshot()?;
+        let kv_stats = kv.stats();
         bench_rows.push(json!({
             "threads": t,
             "tier": active_kernel_tier().to_string(),
+            "kv_mode": kv_stats.mode.as_str(),
+            "kv_dtype": kv_stats.precision.as_str(),
+            "attention_mode": kv_stats.attention_mode.as_str(),
+            "logical_tokens": kv_stats.logical_tokens,
+            "physical_tokens": kv_stats.physical_tokens,
+            "evicted_tokens": kv_stats.evicted_tokens,
+            "kv_bytes_per_logical_token": kv_stats.kv_bytes_per_logical_token,
             "depth": opts.depth,
             "n_prompt": opts.n_prompt,
             "n_gen": opts.n_gen,
@@ -415,10 +519,10 @@ fn run_bench() -> Result<()> {
             let ids = tok.encode(sample_text, false)?;
             let tokenize_us = t_tok.elapsed().as_secs_f64() * 1e6;
 
-            kv.reset();
+            kv.reset()?;
             let t_pp = Instant::now();
             let logits = model
-                .forward_next_token_logits(&ids, &mut kv, &ledger)?
+                .forward_next_token_logits_with_cache(&ids, &mut kv, &ledger, None)?
                 .to_vec_f32()?;
             let prefill_us = t_pp.elapsed().as_secs_f64() * 1e6;
 
@@ -432,7 +536,12 @@ fn run_bench() -> Result<()> {
             let t_dec = Instant::now();
             for _ in 1..16 {
                 let l = model
-                    .forward_next_token_logits(&[out_ids[out_ids.len() - 1]], &mut kv, &ledger)?
+                    .forward_next_token_logits_with_cache(
+                        &[out_ids[out_ids.len() - 1]],
+                        &mut kv,
+                        &ledger,
+                        None,
+                    )?
                     .to_vec_f32()?;
                 out_ids.push(select_next_token(&l, &gen_cfg, &mut seed_state)?);
             }

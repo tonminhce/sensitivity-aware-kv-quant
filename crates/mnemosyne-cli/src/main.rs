@@ -16,15 +16,16 @@ use mnemosyne_cpu::{
 use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
     chat_template::{ChatMessage, ChatTemplate},
-    generate::{GenerationConfig, generate_tokens},
+    generate::{GenerationConfig, generate_tokens, generate_tokens_with_cache},
     gguf::{GgufArchive, load_gguf_llama_or_qwen2},
     hf_loader::{load_hf_llama_or_qwen2_with_precision, parse_hf_config},
     safetensors::{SafetensorsArchive, WeightLoadPrecision},
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
-    DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention, KvCache, Linear,
-    ModelArchitecture, RmsNorm, SwiGluMlp, TransformerConfig, TransformerModel,
+    AttentionMode, DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention, KvCache,
+    KvCacheConfig, KvMode, KvPrecision, Linear, ManagedKvCache, ModelArchitecture, RmsNorm,
+    SnapKvConfig, SwiGluMlp, TransformerConfig, TransformerModel,
 };
 use serde::Deserialize;
 
@@ -493,7 +494,16 @@ struct RunCliOptions {
     chat_mode: bool,
     system_prompt: Option<String>,
     dtype: Option<WeightLoadPrecision>,
+    attention_mode: AttentionMode,
+    kv_mode: KvMode,
+    kv_precision: KvPrecision,
+    prefill_chunk: Option<usize>,
+    snapkv_budget: Option<usize>,
+    snapkv_window: Option<usize>,
+    snapkv_sinks: Option<usize>,
     eval_ppl: bool,
+    eval_prefix_len: usize,
+    dump_logits: Option<PathBuf>,
     enable_profile: bool,
     verify_json: Option<PathBuf>,
     json_output: bool,
@@ -532,7 +542,16 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut chat_mode = false;
     let mut system_prompt: Option<String> = None;
     let mut dtype: Option<WeightLoadPrecision> = None;
+    let mut attention_mode = AttentionMode::StandardSdpa;
+    let mut kv_mode = KvMode::Contiguous;
+    let mut kv_precision = KvPrecision::F32;
+    let mut prefill_chunk: Option<usize> = None;
+    let mut snapkv_budget: Option<usize> = None;
+    let mut snapkv_window: Option<usize> = None;
+    let mut snapkv_sinks: Option<usize> = None;
     let mut eval_ppl = false;
+    let mut eval_prefix_len = 0_usize;
+    let mut dump_logits: Option<PathBuf> = None;
     let mut enable_profile = false;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
@@ -630,7 +649,60 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 let raw = next_arg_value(&mut args, "--dtype")?;
                 dtype = Some(WeightLoadPrecision::parse(&raw)?);
             }
+            "--attention" => {
+                let raw = next_arg_value(&mut args, "--attention")?;
+                attention_mode = AttentionMode::parse(&raw)?;
+            }
+            "--kv-mode" => {
+                let raw = next_arg_value(&mut args, "--kv-mode")?;
+                kv_mode = KvMode::parse(&raw)?;
+            }
+            "--kv-dtype" => {
+                let raw = next_arg_value(&mut args, "--kv-dtype")?;
+                kv_precision = KvPrecision::parse(&raw)?;
+            }
+            "--prefill-chunk" => {
+                let raw = next_arg_value(&mut args, "--prefill-chunk")?;
+                prefill_chunk =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "prefill_chunk",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--snapkv-budget" => {
+                let raw = next_arg_value(&mut args, "--snapkv-budget")?;
+                snapkv_budget =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "snapkv_budget",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--snapkv-window" => {
+                let raw = next_arg_value(&mut args, "--snapkv-window")?;
+                snapkv_window =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "snapkv_window",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--snapkv-sinks" => {
+                let raw = next_arg_value(&mut args, "--snapkv-sinks")?;
+                snapkv_sinks = Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                    name: "snapkv_sinks",
+                    reason: format!("invalid usize '{raw}': {e}"),
+                })?);
+            }
             "--eval-ppl" => eval_ppl = true,
+            "--eval-prefix-len" => {
+                let raw = next_arg_value(&mut args, "--eval-prefix-len")?;
+                eval_prefix_len = raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                    name: "eval_prefix_len",
+                    reason: format!("invalid usize '{raw}': {e}"),
+                })?;
+            }
+            "--dump-logits" => {
+                dump_logits = Some(PathBuf::from(next_arg_value(&mut args, "--dump-logits")?));
+            }
             "--profile" => enable_profile = true,
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
@@ -677,7 +749,16 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         chat_mode,
         system_prompt,
         dtype,
+        attention_mode,
+        kv_mode,
+        kv_precision,
+        prefill_chunk,
+        snapkv_budget,
+        snapkv_window,
+        snapkv_sinks,
         eval_ppl,
+        eval_prefix_len,
+        dump_logits,
         enable_profile,
         verify_json,
         json_output,
@@ -1064,7 +1145,48 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         opts.add_special_tokens
     };
     let prompt_ids = tokenizer.encode(&effective_prompt, encode_special)?;
-    let mut kv_cache = KvCache::new(&loaded.model.config, opts.max_context, &ledger)?;
+    let use_managed_kv = opts.kv_mode != KvMode::Contiguous
+        || opts.kv_precision != KvPrecision::F32
+        || opts.prefill_chunk.is_some()
+        || opts.snapkv_budget.is_some()
+        || opts.eval_prefix_len > 0;
+
+    let build_managed_kv = || -> Result<ManagedKvCache> {
+        let mut effective_mode = opts.kv_mode;
+        if opts.kv_precision != KvPrecision::F32 && effective_mode == KvMode::Contiguous {
+            effective_mode = KvMode::Quantized;
+        }
+        let snapkv = if effective_mode == KvMode::SnapKv || opts.snapkv_budget.is_some() {
+            effective_mode = KvMode::SnapKv;
+            let budget = opts.snapkv_budget.unwrap_or(512);
+            let sinks = opts.snapkv_sinks.unwrap_or_else(|| 4.min(budget / 8));
+            let window = opts
+                .snapkv_window
+                .unwrap_or_else(|| (budget / 4).clamp(4, 32));
+            Some(SnapKvConfig {
+                max_cache_tokens: budget,
+                window_size: window,
+                sink_tokens: sinks,
+                pool_kernel_size: 5,
+                enabled: true,
+            })
+        } else {
+            None
+        };
+        ManagedKvCache::new(
+            &loaded.model.config,
+            KvCacheConfig {
+                mode: effective_mode,
+                precision: opts.kv_precision,
+                attention_mode: opts.attention_mode,
+                max_seq_len: opts.max_context,
+                page_block_size: 16,
+                kivi_residual_len: 32,
+                snapkv,
+            },
+            &ledger,
+        )
+    };
 
     if opts.eval_ppl {
         if prompt_ids.len() < 2 {
@@ -1073,28 +1195,95 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 reason: "perplexity evaluation requires at least 2 prompt tokens".to_string(),
             });
         }
-        let logits_t = loaded.model.forward_prefill_all_logits(
-            &prompt_ids[..prompt_ids.len() - 1],
-            &mut kv_cache,
-            &ledger,
-        )?;
         let vocab_size = loaded.model.config.vocab_size;
-        let logits = logits_t.to_vec_f32()?;
-        let steps = prompt_ids.len() - 1;
         let mut nll_sum = 0.0_f64;
-        for step in 0..steps {
-            let row = &logits[step * vocab_size..(step + 1) * vocab_size];
-            let target = usize::try_from(prompt_ids[step + 1]).unwrap_or(0);
-            let max_l = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-            let lse = f64::from(max_l)
-                + row
-                    .iter()
-                    .map(|&z| f64::from(z - max_l).exp())
-                    .sum::<f64>()
-                    .ln();
-            let log_p = f64::from(row[target]) - lse;
-            nll_sum -= log_p;
+        let mut last_step_logits: Option<Vec<f32>> = None;
+        let mut eval_kv_stats = None;
+        let steps;
+
+        if opts.eval_prefix_len > 0 || use_managed_kv {
+            let prefix_len = opts.eval_prefix_len.min(prompt_ids.len().saturating_sub(2));
+            let mut managed_kv = build_managed_kv()?;
+            let mut eval_start = 0_usize;
+            if prefix_len > 0 {
+                let chunk = opts.prefill_chunk.unwrap_or(256);
+                let _ = loaded.model.prefill_chunked(
+                    &prompt_ids[..prefix_len],
+                    chunk,
+                    &mut managed_kv,
+                    &ledger,
+                    None,
+                )?;
+                eval_start = prefix_len;
+            }
+            steps = prompt_ids.len() - 1 - eval_start;
+            for step in eval_start..prompt_ids.len() - 1 {
+                let row = loaded
+                    .model
+                    .forward_next_token_logits_with_cache(
+                        &[prompt_ids[step]],
+                        &mut managed_kv,
+                        &ledger,
+                        None,
+                    )?
+                    .to_vec_f32()?;
+                let target = usize::try_from(prompt_ids[step + 1]).unwrap_or(0);
+                let max_l = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                let lse = f64::from(max_l)
+                    + row
+                        .iter()
+                        .map(|&z| f64::from(z - max_l).exp())
+                        .sum::<f64>()
+                        .ln();
+                let log_p = f64::from(row[target]) - lse;
+                nll_sum -= log_p;
+                if step + 2 == prompt_ids.len() && opts.dump_logits.is_some() {
+                    last_step_logits = Some(row);
+                }
+            }
+            eval_kv_stats = Some(managed_kv.stats());
+        } else {
+            let mut kv_cache = KvCache::new(&loaded.model.config, opts.max_context, &ledger)?;
+            kv_cache.set_attention_mode(opts.attention_mode);
+            let logits_t = loaded.model.forward_prefill_all_logits(
+                &prompt_ids[..prompt_ids.len() - 1],
+                &mut kv_cache,
+                &ledger,
+            )?;
+            let logits = logits_t.to_vec_f32()?;
+            steps = prompt_ids.len() - 1;
+            for step in 0..steps {
+                let row = &logits[step * vocab_size..(step + 1) * vocab_size];
+                let target = usize::try_from(prompt_ids[step + 1]).unwrap_or(0);
+                let max_l = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                let lse = f64::from(max_l)
+                    + row
+                        .iter()
+                        .map(|&z| f64::from(z - max_l).exp())
+                        .sum::<f64>()
+                        .ln();
+                let log_p = f64::from(row[target]) - lse;
+                nll_sum -= log_p;
+                if step + 1 == steps && opts.dump_logits.is_some() {
+                    last_step_logits = Some(row.to_vec());
+                }
+            }
         }
+
+        if let (Some(dump_path), Some(vec_f32)) = (&opts.dump_logits, &last_step_logits) {
+            if let Some(parent) = dump_path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let mut bytes = Vec::with_capacity(vec_f32.len() * 4);
+            for &v in vec_f32 {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+            std::fs::write(dump_path, &bytes).map_err(|e| MnemosyneError::InvalidParameter {
+                name: "dump_logits",
+                reason: format!("failed to write logits to '{}': {e}", dump_path.display()),
+            })?;
+        }
+
         let mean_nll = nll_sum / (steps as f64);
         let ppl = mean_nll.exp();
         let snap = ledger.snapshot()?;
@@ -1105,18 +1294,33 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                     "model": opts.model_dir.display().to_string(),
                     "weights_dtype": loaded.model.embed_tokens.weight.dtype_label(),
                     "tokens": prompt_ids.len(),
+                    "eval_steps": steps,
+                    "eval_prefix_len": opts.eval_prefix_len,
                     "mean_nll": mean_nll,
                     "perplexity": ppl,
                     "weights_bytes": snap.weights_bytes,
+                    "kv_cache_bytes": snap.kv_cache_bytes,
                     "peak_tracked_bytes": snap.peak_bytes,
+                    "kv_stats": eval_kv_stats.map(|s| serde_json::json!({
+                        "mode": s.mode.as_str(),
+                        "precision": s.precision.as_str(),
+                        "logical_tokens": s.logical_tokens,
+                        "physical_tokens": s.physical_tokens,
+                        "evicted_tokens": s.evicted_tokens,
+                        "payload_bytes": s.payload_bytes,
+                        "metadata_bytes": s.metadata_bytes,
+                        "residual_bytes": s.residual_bytes,
+                        "kv_bytes_per_logical_token": s.kv_bytes_per_logical_token,
+                    })),
                 })
             );
         } else {
             println!(
-                "EVAL-PPL {} (weights={}, tokens={}, mean_nll={:.6}, ppl={:.4}, weights_mib={:.2})",
+                "EVAL-PPL {} (weights={}, tokens={}, steps={}, mean_nll={:.6}, ppl={:.4}, weights_mib={:.2})",
                 opts.model_dir.display(),
                 loaded.model.embed_tokens.weight.dtype_label(),
                 prompt_ids.len(),
+                steps,
                 mean_nll,
                 ppl,
                 (snap.weights_bytes as f64) / (1024.0 * 1024.0),
@@ -1154,20 +1358,44 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         let _ = std::io::stdout().flush();
     }
 
-    let (generated_ids, metrics) = generate_tokens(
-        &loaded.model,
-        &tokenizer,
-        &mut kv_cache,
-        &prompt_ids,
-        &gen_cfg,
-        &ledger,
-        |piece| {
-            if !opts.json_output {
-                print!("{piece}");
-                let _ = std::io::stdout().flush();
-            }
-        },
-    )?;
+    let mut run_kv_stats = None;
+    let (generated_ids, metrics) = if use_managed_kv {
+        let mut managed_kv = build_managed_kv()?;
+        let res = generate_tokens_with_cache(
+            &loaded.model,
+            &tokenizer,
+            &mut managed_kv,
+            &prompt_ids,
+            opts.prefill_chunk,
+            &gen_cfg,
+            &ledger,
+            |piece| {
+                if !opts.json_output {
+                    print!("{piece}");
+                    let _ = std::io::stdout().flush();
+                }
+            },
+        )?;
+        run_kv_stats = Some(managed_kv.stats());
+        res
+    } else {
+        let mut kv_cache = KvCache::new(&loaded.model.config, opts.max_context, &ledger)?;
+        kv_cache.set_attention_mode(opts.attention_mode);
+        generate_tokens(
+            &loaded.model,
+            &tokenizer,
+            &mut kv_cache,
+            &prompt_ids,
+            &gen_cfg,
+            &ledger,
+            |piece| {
+                if !opts.json_output {
+                    print!("{piece}");
+                    let _ = std::io::stdout().flush();
+                }
+            },
+        )?
+    };
 
     if opts.json_output {
         let generated_text = tokenizer.decode(&generated_ids, true)?;
@@ -1208,6 +1436,18 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 "weights_bytes": metrics.weights_bytes,
                 "kv_cache_bytes": metrics.kv_cache_bytes,
                 "peak_tracked_bytes": metrics.peak_tracked_bytes,
+                "kv_stats": run_kv_stats.map(|s| serde_json::json!({
+                    "mode": s.mode.as_str(),
+                    "precision": s.precision.as_str(),
+                    "attention_mode": s.attention_mode.as_str(),
+                    "logical_tokens": s.logical_tokens,
+                    "physical_tokens": s.physical_tokens,
+                    "evicted_tokens": s.evicted_tokens,
+                    "payload_bytes": s.payload_bytes,
+                    "metadata_bytes": s.metadata_bytes,
+                    "residual_bytes": s.residual_bytes,
+                    "kv_bytes_per_logical_token": s.kv_bytes_per_logical_token,
+                })),
                 "prefill_profile": metrics.prefill_profile.as_ref().map(prof_json),
                 "decode_profile": metrics.decode_profile.as_ref().map(prof_json),
                 "generated_text": generated_text,

@@ -365,6 +365,18 @@ impl MemoryReservation {
         self.reserved_bytes = new_reserved;
         Ok(())
     }
+
+    /// Shrinks this reservation down to `target_bytes`, releasing the difference
+    /// back to the underlying [`MemoryLedger`].
+    pub fn try_shrink_to(&mut self, target_bytes: usize) -> Result<()> {
+        if target_bytes >= self.reserved_bytes {
+            return Ok(());
+        }
+        let delta = self.reserved_bytes - target_bytes;
+        self.ledger.deallocate(self.category, delta)?;
+        self.reserved_bytes = target_bytes;
+        Ok(())
+    }
 }
 
 impl Drop for MemoryReservation {

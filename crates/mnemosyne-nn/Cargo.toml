@@ -8,6 +8,7 @@ authors.workspace = true
 description = "Explicit decoder-only Transformer architecture and KV cache for Project Mnemosyne."
 
 [dependencies]
+half = "2"
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
 mnemosyne-quant = { path = "../mnemosyne-quant" }

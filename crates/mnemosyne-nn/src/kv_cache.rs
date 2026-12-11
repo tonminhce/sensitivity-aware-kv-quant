@@ -668,6 +668,11 @@ impl KvCache {
         self.layers.first().map_or(0, LayerKvCache::seq_len)
     }
 
+    /// Current populated sequence length for `layer_idx`.
+    pub fn layer_seq_len(&self, layer_idx: usize) -> usize {
+        self.layers.get(layer_idx).map_or(0, LayerKvCache::seq_len)
+    }
+
     /// Configured maximum sequence capacity in tokens.
     pub fn max_seq_len(&self) -> usize {
         self.layers.first().map_or(0, LayerKvCache::max_seq_len)

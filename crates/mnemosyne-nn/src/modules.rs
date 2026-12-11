@@ -14,6 +14,7 @@ use mnemosyne_quant::{
 };
 
 use crate::config::TransformerConfig;
+use crate::kv::ManagedKvCache;
 use crate::kv_cache::{KvCache, LayerKvCache};
 
 fn record_elapsed_us(slot: Option<(&mut u64, Instant)>) {
@@ -422,6 +423,103 @@ impl GroupedQueryAttention {
         record_elapsed_us(profile.zip(t_o).map(|(p, t)| (&mut p.o_proj_us, t)));
         Ok(out)
     }
+
+    /// Forward pass updating a unified [`ManagedKvCache`] layer using monotonic `rope_position()`.
+    #[allow(clippy::too_many_lines)]
+    pub fn forward_with_managed_kv_profiled(
+        &self,
+        layer_idx: usize,
+        x: &Tensor,
+        kv_cache: &mut ManagedKvCache,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let dims = x.shape().dims();
+        if dims.len() != 3 || dims[0] != 1 {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: dims.to_vec(),
+                to: vec![
+                    1,
+                    dims.get(1).copied().unwrap_or(0),
+                    dims.get(2).copied().unwrap_or(0),
+                ],
+                reason: "GroupedQueryAttention expects [1, seq_len, hidden_size]".to_string(),
+            });
+        }
+        let seq_len = dims[1];
+
+        let t_qkv = profile.as_ref().map(|_| Instant::now());
+        let q_raw = self.q_proj.forward(x, category, ledger)?;
+        let k_raw = self.k_proj.forward(x, category, ledger)?;
+        let v_raw = self.v_proj.forward(x, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_qkv)
+                .map(|(p, t)| (&mut p.qkv_proj_us, t)),
+        );
+
+        let q_4d = q_raw
+            .reshape([1, seq_len, self.n_heads, self.head_dim])?
+            .transpose(1, 2)?;
+        let k_4d = k_raw
+            .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
+            .transpose(1, 2)?;
+        let v_4d = v_raw
+            .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
+            .transpose(1, 2)?;
+        drop(q_raw);
+        drop(k_raw);
+        drop(v_raw);
+
+        let past_rope_pos = kv_cache.layer_rope_position(layer_idx);
+        let t_rope = profile.as_ref().map(|_| Instant::now());
+        let q_rot = rope(
+            &q_4d,
+            RopePositions::Offset(past_rope_pos),
+            self.rope_config,
+            category,
+            ledger,
+        )?;
+        let k_rot = rope(
+            &k_4d,
+            RopePositions::Offset(past_rope_pos),
+            self.rope_config,
+            category,
+            ledger,
+        )?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_rope)
+                .map(|(p, t)| (&mut p.rope_us, t)),
+        );
+        drop(q_4d);
+        drop(k_4d);
+
+        let t_sdpa = profile.as_ref().map(|_| Instant::now());
+        let attn =
+            kv_cache.append_and_attend_layer(layer_idx, &q_rot, &k_rot, &v_4d, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_sdpa)
+                .map(|(p, t)| (&mut p.sdpa_us, t)),
+        );
+        drop(q_rot);
+        drop(k_rot);
+        drop(v_4d);
+
+        let merged = attn
+            .transpose(1, 2)?
+            .reshape([1, seq_len, self.n_heads * self.head_dim])?;
+        drop(attn);
+        let t_o = profile.as_ref().map(|_| Instant::now());
+        let out = self.o_proj.forward(&merged, category, ledger)?;
+        record_elapsed_us(profile.zip(t_o).map(|(p, t)| (&mut p.o_proj_us, t)));
+        Ok(out)
+    }
 }
 
 /// Pre-norm decoder block (`RMSNorm -> GQA + Residual -> RMSNorm -> SwiGLU + Residual`).
@@ -472,6 +570,67 @@ impl DecoderLayer {
             &normed,
             kv_cache,
             scratch,
+            category,
+            ledger,
+            profile.as_deref_mut(),
+        )?;
+        drop(normed);
+        let t_res1 = profile.as_ref().map(|_| Instant::now());
+        let h = add(x, &attn_out, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_res1)
+                .map(|(p, t)| (&mut p.residual_add_us, t)),
+        );
+        drop(attn_out);
+
+        let t_norm2 = profile.as_ref().map(|_| Instant::now());
+        let post_norm = self
+            .post_attention_layernorm
+            .forward(&h, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_norm2)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
+        let mlp_out =
+            self.mlp
+                .forward_profiled(&post_norm, category, ledger, profile.as_deref_mut())?;
+        drop(post_norm);
+        let t_res2 = profile.as_ref().map(|_| Instant::now());
+        let out = add(&h, &mlp_out, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .zip(t_res2)
+                .map(|(p, t)| (&mut p.residual_add_us, t)),
+        );
+        Ok(out)
+    }
+
+    /// Forward pass through one decoder layer backed by a [`ManagedKvCache`].
+    pub fn forward_with_managed_kv_profiled(
+        &self,
+        layer_idx: usize,
+        x: &Tensor,
+        kv_cache: &mut ManagedKvCache,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let t_norm1 = profile.as_ref().map(|_| Instant::now());
+        let normed = self.input_layernorm.forward(x, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_norm1)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
+        let attn_out = self.self_attn.forward_with_managed_kv_profiled(
+            layer_idx,
+            &normed,
+            kv_cache,
             category,
             ledger,
             profile.as_deref_mut(),
@@ -786,5 +945,188 @@ impl TransformerModel {
         let (logits_3d, _) =
             self.forward_tokens_profiled(token_ids, kv_cache, false, true, ledger, profile)?;
         logits_3d.reshape([self.config.vocab_size])
+    }
+
+    /// Executes forward pass for `token_ids` against any [`ManagedKvCache`] mode
+    /// (contiguous, paged, quantized/KIVI, or `SnapKV`).
+    #[allow(clippy::too_many_lines)]
+    pub fn forward_tokens_with_cache(
+        &self,
+        token_ids: &[i32],
+        kv_cache: &mut ManagedKvCache,
+        last_token_only: bool,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        if token_ids.is_empty() {
+            return Err(MnemosyneError::InvalidShape {
+                reason: "TransformerModel::forward_tokens_with_cache requires >= 1 token"
+                    .to_string(),
+            });
+        }
+        if kv_cache.num_layers() != self.layers.len() {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "kv_cache",
+                reason: format!(
+                    "ManagedKvCache layer count {} does not match model {}",
+                    kv_cache.num_layers(),
+                    self.layers.len()
+                ),
+            });
+        }
+
+        let seq_len = token_ids.len();
+        let t_emb = profile.as_ref().map(|_| Instant::now());
+        let ids_tensor = Tensor::from_vec_i32(
+            token_ids.to_vec(),
+            [1, seq_len],
+            MemoryCategory::Activations,
+            ledger,
+        )?;
+        let mut hidden =
+            self.embed_tokens
+                .forward(&ids_tensor, MemoryCategory::Activations, ledger)?;
+        drop(ids_tensor);
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_emb)
+                .map(|(p, t)| (&mut p.embed_us, t)),
+        );
+
+        for (layer_idx, layer) in self.layers.iter().enumerate() {
+            hidden = layer.forward_with_managed_kv_profiled(
+                layer_idx,
+                &hidden,
+                kv_cache,
+                MemoryCategory::Activations,
+                ledger,
+                profile.as_deref_mut(),
+            )?;
+        }
+
+        let t_fn = profile.as_ref().map(|_| Instant::now());
+        let final_norm = self
+            .norm
+            .forward(&hidden, MemoryCategory::Activations, ledger)?;
+        drop(hidden);
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_fn)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
+
+        let head_in = if last_token_only && seq_len > 1 {
+            final_norm.narrow(1, seq_len - 1, 1)?
+        } else {
+            final_norm
+        };
+        let t_head = profile.as_ref().map(|_| Instant::now());
+        let logits = self
+            .lm_head
+            .forward(&head_in, MemoryCategory::Activations, ledger)?;
+        if let Some(prof) = profile {
+            record_elapsed_us(t_head.map(|t| (&mut prof.lm_head_us, t)));
+            prof.steps += 1;
+        }
+        Ok(logits)
+    }
+
+    /// Runs `forward_tokens_with_cache` returning `[vocab_size]` logits for the final token.
+    pub fn forward_next_token_logits_with_cache(
+        &self,
+        token_ids: &[i32],
+        kv_cache: &mut ManagedKvCache,
+        ledger: &Arc<MemoryLedger>,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let logits_3d =
+            self.forward_tokens_with_cache(token_ids, kv_cache, true, ledger, profile)?;
+        logits_3d.reshape([self.config.vocab_size])
+    }
+
+    /// Runs chunked prefill (`chunks(chunk_size)`) bounding activation scratch to
+    /// `O(chunk_size * hidden_size)` and returning final `[vocab_size]` logits.
+    pub fn prefill_chunked(
+        &self,
+        token_ids: &[i32],
+        chunk_size: usize,
+        kv_cache: &mut ManagedKvCache,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        if token_ids.is_empty() {
+            return Err(MnemosyneError::InvalidShape {
+                reason: "TransformerModel::prefill_chunked requires >= 1 token".to_string(),
+            });
+        }
+        if chunk_size == 0 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "chunk_size",
+                reason: "chunk_size must be > 0".to_string(),
+            });
+        }
+        if token_ids.len() <= chunk_size {
+            return self.forward_next_token_logits_with_cache(token_ids, kv_cache, ledger, profile);
+        }
+
+        let chunks: Vec<&[i32]> = token_ids.chunks(chunk_size).collect();
+        for &chunk in &chunks[..chunks.len() - 1] {
+            let hidden = self.forward_tokens_hidden_with_cache(
+                chunk,
+                kv_cache,
+                ledger,
+                profile.as_deref_mut(),
+            )?;
+            drop(hidden);
+        }
+        self.forward_next_token_logits_with_cache(
+            chunks[chunks.len() - 1],
+            kv_cache,
+            ledger,
+            profile,
+        )
+    }
+
+    fn forward_tokens_hidden_with_cache(
+        &self,
+        token_ids: &[i32],
+        kv_cache: &mut ManagedKvCache,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let seq_len = token_ids.len();
+        let t_emb = profile.as_ref().map(|_| Instant::now());
+        let ids_tensor = Tensor::from_vec_i32(
+            token_ids.to_vec(),
+            [1, seq_len],
+            MemoryCategory::Activations,
+            ledger,
+        )?;
+        let mut hidden =
+            self.embed_tokens
+                .forward(&ids_tensor, MemoryCategory::Activations, ledger)?;
+        drop(ids_tensor);
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_emb)
+                .map(|(p, t)| (&mut p.embed_us, t)),
+        );
+        for (layer_idx, layer) in self.layers.iter().enumerate() {
+            hidden = layer.forward_with_managed_kv_profiled(
+                layer_idx,
+                &hidden,
+                kv_cache,
+                MemoryCategory::Activations,
+                ledger,
+                profile.as_deref_mut(),
+            )?;
+        }
+        if let Some(prof) = profile {
+            prof.steps += 1;
+        }
+        Ok(hidden)
     }
 }

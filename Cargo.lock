@@ -458,6 +458,7 @@ dependencies = [
 name = "mnemosyne-nn"
 version = "0.0.1"
 dependencies = [
+ "half",
  "mnemosyne-core",
  "mnemosyne-cpu",
  "mnemosyne-quant",

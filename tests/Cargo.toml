@@ -83,5 +83,9 @@ path = "phase7_gguf_loader.rs"
 name = "phase8_tiled_attention"
 path = "phase8_tiled_attention.rs"
 
+[[test]]
+name = "phase9_advanced_kv"
+path = "phase9_advanced_kv.rs"
+
 [lints]
 workspace = true
