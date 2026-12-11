@@ -19,9 +19,10 @@ pub mod simd_arm;
 pub mod simd_x86;
 
 use scalar::{
-    Q4_0_BLOCK_BYTES, Q8_0_BLOCK_BYTES, QK4_0, QK8_0, dequantize_row_q4_0, dequantize_row_q8_0,
-    dot_bf16_f32, dot_f16_f32, dot_q4_0_f32, dot_q4_0_q8_0, dot_q8_0_f32, dot_q8_0_q8_0,
-    quantize_row_q4_0, quantize_row_q8_0,
+    Q4_0_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, QK_K, QK4_0, QK8_0, dequantize_row_q4_0,
+    dequantize_row_q6_k, dequantize_row_q8_0, dot_bf16_f32, dot_f16_f32, dot_q4_0_f32,
+    dot_q4_0_q8_0, dot_q6_k_f32, dot_q8_0_f32, dot_q8_0_q8_0, quantize_row_q4_0, quantize_row_q6_k,
+    quantize_row_q8_0,
 };
 
 /// Supported block-quantized weight storage formats.
@@ -31,6 +32,8 @@ pub enum QuantFormat {
     Q8_0,
     /// GGML 4-bit symmetric zero-point-8 block quantization (`32` elements, `18` bytes/block).
     Q4_0,
+    /// GGML 6-bit K-quant super-block quantization (`256` elements, `210` bytes/block).
+    Q6K,
 }
 
 impl QuantFormat {
@@ -39,6 +42,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => QK8_0,
             Self::Q4_0 => QK4_0,
+            Self::Q6K => QK_K,
         }
     }
 
@@ -47,6 +51,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => Q8_0_BLOCK_BYTES,
             Self::Q4_0 => Q4_0_BLOCK_BYTES,
+            Self::Q6K => Q6_K_BLOCK_BYTES,
         }
     }
 
@@ -55,6 +60,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => "q8_0",
             Self::Q4_0 => "q4_0",
+            Self::Q6K => "q6_k",
         }
     }
 
@@ -292,6 +298,7 @@ impl QuantizedTensor {
         match self.format() {
             QuantFormat::Q8_0 => dequantize_row_q8_0(src_row, dst),
             QuantFormat::Q4_0 => dequantize_row_q4_0(src_row, dst),
+            QuantFormat::Q6K => dequantize_row_q6_k(src_row, dst),
         }
         Ok(())
     }
@@ -302,6 +309,7 @@ pub fn quantize_row_dispatch(format: QuantFormat, src: &[f32], dst: &mut [u8]) {
     match format {
         QuantFormat::Q8_0 => quantize_row_q8_0(src, dst),
         QuantFormat::Q4_0 => quantize_row_q4_0(src, dst),
+        QuantFormat::Q6K => quantize_row_q6_k(src, dst),
     }
 }
 
@@ -349,6 +357,7 @@ pub fn dispatched_dot_f16_f32(w_bits: &[u16], x: &[f32], tier: KernelTier) -> f3
 
 fn dispatched_dot_quant_f32(format: QuantFormat, w_blk: &[u8], x: &[f32], tier: KernelTier) -> f32 {
     match (format, tier) {
+        (QuantFormat::Q6K, _) => dot_q6_k_f32(w_blk, x),
         (QuantFormat::Q8_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
             dot_q8_0_f32(w_blk, x)
         }
@@ -393,6 +402,7 @@ fn dispatched_dot_quant_q8(
     tier: KernelTier,
 ) -> f32 {
     match (format, tier) {
+        (QuantFormat::Q6K, _) => unreachable!("Q6K dispatches directly via dot_q6_k_f32"),
         (QuantFormat::Q8_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
             dot_q8_0_q8_0(w_blk, x_blk)
         }
@@ -643,8 +653,9 @@ pub fn linear_quantized(
     let rb = weight.row_bytes();
 
     // Pre-quantize input rows to Q8_0 once per token when running on SIMD tiers
-    // (or blocked tier) with integer dot paths; ScalarReference tests direct quant*f32 or q8*q8.
-    let use_q8_act = !matches!(tier, KernelTier::ScalarReference) && in_features > 0;
+    // (or blocked tier) with integer dot paths; Q6_K and ScalarReference use FP32 activations directly.
+    let use_q8_act =
+        !matches!(tier, KernelTier::ScalarReference) && in_features > 0 && fmt != QuantFormat::Q6K;
     let x_q8_row_bytes = if use_q8_act {
         QuantFormat::Q8_0.row_bytes(in_features)?
     } else {

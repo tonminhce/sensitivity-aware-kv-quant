@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-11T08:14:16.291153+00:00",
+  "host": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "passage_chars": 501,
+  "measurements": [
+    {
+      "mean_nll": 4.1860865281150295,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-135M-Instruct",
+      "peak_tracked_bytes": 572532936,
+      "perplexity": 65.764917543519,
+      "tokens": 115,
+      "weights_bytes": 538060032,
+      "weights_dtype": "f32",
+      "label": "SmolLM2-135M-Instruct",
+      "requested_dtype": "f32"
+    },
+    {
+      "mean_nll": 4.186086423229493,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-135M-Instruct",
+      "peak_tracked_bytes": 303573192,
+      "perplexity": 65.7649106457307,
+      "tokens": 115,
+      "weights_bytes": 269100288,
+      "weights_dtype": "bf16",
+      "label": "SmolLM2-135M-Instruct",
+      "requested_dtype": "bf16"
+    },
+    {
+      "mean_nll": 4.200036176190696,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-135M-Instruct",
+      "peak_tracked_bytes": 177498312,
+      "perplexity": 66.68874354199096,
+      "tokens": 115,
+      "weights_bytes": 143025408,
+      "weights_dtype": "q8_0",
+      "label": "SmolLM2-135M-Instruct",
+      "requested_dtype": "q8_0"
+    },
+    {
+      "mean_nll": 4.472489185760507,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-135M-Instruct",
+      "peak_tracked_bytes": 110258376,
+      "perplexity": 87.57444098226865,
+      "tokens": 115,
+      "weights_bytes": 75785472,
+      "weights_dtype": "q4_0",
+      "label": "SmolLM2-135M-Instruct",
+      "requested_dtype": "q4_0"
+    },
+    {
+      "mean_nll": 3.896552212714958,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-360M-Instruct",
+      "peak_tracked_bytes": 767590088,
+      "perplexity": 49.23241326180219,
+      "tokens": 115,
+      "weights_bytes": 723767040,
+      "weights_dtype": "bf16",
+      "label": "SmolLM2-360M-Instruct",
+      "requested_dtype": "bf16"
+    },
+    {
+      "mean_nll": 3.9343800009704304,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-360M-Instruct",
+      "peak_tracked_bytes": 428441288,
+      "perplexity": 51.13043930463608,
+      "tokens": 115,
+      "weights_bytes": 384618240,
+      "weights_dtype": "q8_0",
+      "label": "SmolLM2-360M-Instruct",
+      "requested_dtype": "q8_0"
+    },
+    {
+      "mean_nll": 4.208305037570395,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-360M-Instruct",
+      "peak_tracked_bytes": 247561928,
+      "perplexity": 67.24246970533052,
+      "tokens": 115,
+      "weights_bytes": 203738880,
+      "weights_dtype": "q4_0",
+      "label": "SmolLM2-360M-Instruct",
+      "requested_dtype": "q4_0"
+    },
+    {
+      "mean_nll": 3.8942074038400527,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct",
+      "peak_tracked_bytes": 2050891712,
+      "perplexity": 49.11710789960153,
+      "tokens": 113,
+      "weights_bytes": 1976131072,
+      "weights_dtype": "f32",
+      "label": "Qwen2.5-0.5B-Instruct",
+      "requested_dtype": "f32"
+    },
+    {
+      "mean_nll": 3.8942074520929815,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct",
+      "peak_tracked_bytes": 1062969280,
+      "perplexity": 49.11711026964589,
+      "tokens": 113,
+      "weights_bytes": 988208640,
+      "weights_dtype": "bf16",
+      "label": "Qwen2.5-0.5B-Instruct",
+      "requested_dtype": "bf16"
+    },
+    {
+      "mean_nll": 3.8910625187377472,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct",
+      "peak_tracked_bytes": 599880640,
+      "perplexity": 48.9628828758006,
+      "tokens": 113,
+      "weights_bytes": 525120000,
+      "weights_dtype": "q8_0",
+      "label": "Qwen2.5-0.5B-Instruct",
+      "requested_dtype": "q8_0"
+    },
+    {
+      "mean_nll": 4.039544330797819,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct",
+      "peak_tracked_bytes": 352900032,
+      "perplexity": 56.800454689836414,
+      "tokens": 113,
+      "weights_bytes": 278139392,
+      "weights_dtype": "q4_0",
+      "label": "Qwen2.5-0.5B-Instruct",
+      "requested_dtype": "q4_0"
+    },
+    {
+      "mean_nll": 3.8856476151168535,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q8_0.gguf",
+      "peak_tracked_bytes": 744523712,
+      "perplexity": 48.69847011490944,
+      "tokens": 113,
+      "weights_bytes": 669763072,
+      "weights_dtype": "q8_0",
+      "label": "Qwen2.5-0.5B-Instruct-GGUF-q8_0",
+      "requested_dtype": "native_gguf"
+    },
+    {
+      "mean_nll": 3.9768690925706283,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+      "peak_tracked_bytes": 497543104,
+      "perplexity": 53.34973937643649,
+      "tokens": 113,
+      "weights_bytes": 422782464,
+      "weights_dtype": "q4_0",
+      "label": "Qwen2.5-0.5B-Instruct-GGUF-q4_0",
+      "requested_dtype": "native_gguf"
+    },
+    {
+      "mean_nll": 3.495034658565352,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-1.5B-Instruct-GGUF\\qwen2.5-1.5b-instruct-q8_0.gguf",
+      "peak_tracked_bytes": 1972017600,
+      "perplexity": 32.951429982503434,
+      "tokens": 113,
+      "weights_bytes": 1888581632,
+      "weights_dtype": "q8_0",
+      "label": "Qwen2.5-1.5B-Instruct-GGUF-q8_0",
+      "requested_dtype": "native_gguf"
+    },
+    {
+      "mean_nll": 3.4473318010855896,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-1.5B-Instruct-GGUF\\qwen2.5-1.5b-instruct-q4_0.gguf",
+      "peak_tracked_bytes": 1143712704,
+      "perplexity": 31.416455026666476,
+      "tokens": 113,
+      "weights_bytes": 1060276736,
+      "weights_dtype": "q4_0",
+      "label": "Qwen2.5-1.5B-Instruct-GGUF-q4_0",
+      "requested_dtype": "native_gguf"
+    },
+    {
+      "mean_nll": 3.2947287211645473,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-3B-Instruct-GGUF\\qwen2.5-3b-instruct-q4_0.gguf",
+      "peak_tracked_bytes": 2079783360,
+      "perplexity": 26.970096661001364,
+      "tokens": 113,
+      "weights_bytes": 1991923712,
+      "weights_dtype": "q4_0",
+      "label": "Qwen2.5-3B-Instruct-GGUF-q4_0",
+      "requested_dtype": "native_gguf"
+    },
+    {
+      "mean_nll": 3.108457810743523,
+      "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-7B-Instruct-GGUF\\qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf",
+      "peak_tracked_bytes": 4524528064,
+      "perplexity": 22.386493555771306,
+      "tokens": 113,
+      "weights_bytes": 4425437184,
+      "weights_dtype": "q4_0",
+      "label": "Qwen2.5-7B-Instruct-GGUF-q4_0",
+      "requested_dtype": "native_gguf"
+    }
+  ]
+}

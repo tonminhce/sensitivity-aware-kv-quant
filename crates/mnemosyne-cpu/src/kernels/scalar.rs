@@ -14,8 +14,11 @@ use mnemosyne_core::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RopePairing {
     /// Split-half rotation (`rotate_half`), pairing indices `(j, j + rotary_dim / 2)`
-    /// as used by Llama and Qwen architectures.
+    /// as used by Hugging Face Llama / Qwen2 and GGUF Qwen2 (`neox`).
     SplitHalf,
+    /// Adjacent interleaved rotation pairing indices `(2 * j, 2 * j + 1)` as used
+    /// by classic GPT-J / GGUF Llama checkpoints (`norm`).
+    Interleaved,
 }
 
 /// Position specification for `RoPE` over a sequence axis.
@@ -45,6 +48,15 @@ impl RopeConfig {
             rotary_dim,
             base_theta,
             pairing: RopePairing::SplitHalf,
+        }
+    }
+
+    /// Creates an adjacent-pair interleaved `RoPE` configuration (`(2j, 2j+1)`).
+    pub const fn interleaved(rotary_dim: usize, base_theta: f32) -> Self {
+        Self {
+            rotary_dim,
+            base_theta,
+            pairing: RopePairing::Interleaved,
         }
     }
 }
@@ -744,6 +756,22 @@ pub fn rope_into(
                             let x2 = src[in_base + (j + half) * in_dim_stride];
                             out[out_base + j] = x1 * cos - x2 * sin;
                             out[out_base + j + half] = x2 * cos + x1 * sin;
+                        }
+                    }
+                    RopePairing::Interleaved => {
+                        for h in 0..n_heads {
+                            let in_base = in_off
+                                + b * in_batch_stride
+                                + h * in_head_stride
+                                + s * in_seq_stride;
+                            let out_base =
+                                b * out_batch_stride + h * out_head_stride + s * out_seq_stride;
+                            let idx0 = 2 * j;
+                            let idx1 = idx0 + 1;
+                            let x0 = src[in_base + idx0 * in_dim_stride];
+                            let x1 = src[in_base + idx1 * in_dim_stride];
+                            out[out_base + idx0] = x0 * cos - x1 * sin;
+                            out[out_base + idx1] = x1 * cos + x0 * sin;
                         }
                     }
                 }

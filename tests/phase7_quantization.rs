@@ -128,6 +128,47 @@ fn ggml_q8_0_and_q4_0_quant_dequant_and_simd_dot_parity() {
 }
 
 #[test]
+#[allow(clippy::cast_precision_loss)]
+fn ggml_q6_k_roundtrip_and_fused_dot_parity() {
+    for &k in &[256_usize, 512, 1024] {
+        let w: Vec<f32> = (0..k)
+            .map(|i| (((i * 37 + 11) % 127) as f32 - 63.0) * 0.025)
+            .collect();
+        let x: Vec<f32> = (0..k)
+            .map(|i| (((i * 19 + 5) % 97) as f32 - 48.0) * 0.035)
+            .collect();
+
+        let ref_dot: f32 = w.iter().zip(&x).map(|(a, b)| a * b).sum();
+        let bytes_len = (k / scalar::QK_K) * scalar::Q6_K_BLOCK_BYTES;
+        let mut w_q6 = vec![0_u8; bytes_len];
+        scalar::quantize_row_q6_k(&w, &mut w_q6);
+
+        let mut w_rec = vec![0.0_f32; k];
+        scalar::dequantize_row_q6_k(&w_q6, &mut w_rec);
+        let q6_max_err = w
+            .iter()
+            .zip(&w_rec)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(q6_max_err < 0.06, "q6_k reconstruction error {q6_max_err}");
+
+        let dequant_dot: f32 = w_rec.iter().zip(&x).map(|(a, b)| a * b).sum();
+        let fused_dot = scalar::dot_q6_k_f32(&w_q6, &x);
+        assert!(
+            (fused_dot - dequant_dot).abs() < 1e-4,
+            "q6_k fused dot vs dequantized dot mismatch k={k}: {fused_dot} vs {dequant_dot}"
+        );
+        let w_norm = w.iter().map(|v| v * v).sum::<f32>().sqrt();
+        let x_norm = x.iter().map(|v| v * v).sum::<f32>().sqrt();
+        assert!(
+            (fused_dot - ref_dot).abs() <= w_norm * x_norm * 0.025,
+            "q6_k dot diverged beyond 2.5% of ||w||*||x||: {fused_dot} vs {ref_dot} (norm prod={})",
+            w_norm * x_norm
+        );
+    }
+}
+
+#[test]
 #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
 fn native_low_precision_and_quant_linear_embedding_memory_reduction() {
     let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));

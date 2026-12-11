@@ -27,6 +27,58 @@
         }
       }
     },
+    "Qwen2.5-0.5B-Instruct-GGUF": {
+      "repo_id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+      "files": {
+        "qwen2.5-0.5b-instruct-q4_0.gguf": {
+          "bytes": 428730208,
+          "sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
+        },
+        "qwen2.5-0.5b-instruct-q8_0.gguf": {
+          "bytes": 675710816,
+          "sha256": "ca59ca7f13d0e15a8cfa77bd17e65d24f6844b554a7b6c12e07a5f89ff76844e"
+        }
+      }
+    },
+    "Qwen2.5-1.5B-Instruct-GGUF": {
+      "repo_id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+      "files": {
+        "qwen2.5-1.5b-instruct-q4_0.gguf": {
+          "bytes": 1066227232,
+          "sha256": "dcd819ff094852c38faba6873d8ff0c9d51eadb2844539e52042ae5d647bbfdb"
+        },
+        "qwen2.5-1.5b-instruct-q8_0.gguf": {
+          "bytes": 1894532128,
+          "sha256": "d7efb072e7724d25048a4fda0a3e10b04bdef5d06b1403a1c93bd9f1240a63c8"
+        }
+      }
+    },
+    "Qwen2.5-3B-Instruct-GGUF": {
+      "repo_id": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+      "revision": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+      "files": {
+        "qwen2.5-3b-instruct-q4_0.gguf": {
+          "bytes": 1997879712,
+          "sha256": "670d82d0fbee6289b661eb323612c65bd2e97ec8c65cdbd9131aa44d30e9816a"
+        }
+      }
+    },
+    "Qwen2.5-7B-Instruct-GGUF": {
+      "repo_id": "Qwen/Qwen2.5-7B-Instruct-GGUF",
+      "revision": "bb5d59e06d9551d752d08b292a50eb208b07ab1f",
+      "files": {
+        "qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf": {
+          "bytes": 3983228352,
+          "sha256": "09cda9ec3aff8b5d3a760ddd16d26351e2dbf01f5c4ad4d05e18ac666708a6a2"
+        },
+        "qwen2.5-7b-instruct-q4_0-00002-of-00002.gguf": {
+          "bytes": 448162496,
+          "sha256": "db92b5c30da42fbfa33af1c501f4be6fcba1c85348d879d794b475154c0fe564"
+        }
+      }
+    },
     "SmolLM2-135M-Instruct": {
       "repo_id": "HuggingFaceTB/SmolLM2-135M-Instruct",
       "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
@@ -42,6 +94,32 @@
         "model.safetensors": {
           "bytes": 269060552,
           "sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c"
+        },
+        "tokenizer.json": {
+          "bytes": 2104556,
+          "sha256": "9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c"
+        },
+        "tokenizer_config.json": {
+          "bytes": 3764,
+          "sha256": "4ec77d44f62efeb38d7e044a1db318f6a939438425312dfa333b8382dbad98df"
+        }
+      }
+    },
+    "SmolLM2-360M-Instruct": {
+      "repo_id": "HuggingFaceTB/SmolLM2-360M-Instruct",
+      "revision": "a10cc1512eabd3dde888204e902eca88bddb4951",
+      "files": {
+        "config.json": {
+          "bytes": 846,
+          "sha256": "224f72354f10d617a359cc82ad15a3c96e866b9b2ffadb81997eeea9e88e22ee"
+        },
+        "generation_config.json": {
+          "bytes": 132,
+          "sha256": "87b916edaaab66b3899b9d0dd0752727dff6666686da0504d89ae0a6e055a013"
+        },
+        "model.safetensors": {
+          "bytes": 723674912,
+          "sha256": "e6bffe7435d7ddc10fd3b9a9efd429dafbacb1cb17015fb5562664e7532bf86e"
         },
         "tokenizer.json": {
           "bytes": 2104556,

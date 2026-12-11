@@ -12,6 +12,11 @@ pub const QK4_0: usize = 32;
 /// `Q4_0` block byte width: `2` (`f16` scale) + `16` (packed 4-bit nibbles) = `18` bytes.
 pub const Q4_0_BLOCK_BYTES: usize = 18;
 
+/// GGML K-quant super-block length in elements (`256` elements per super-block).
+pub const QK_K: usize = 256;
+/// `Q6_K` super-block byte width: `ql[128] + qh[64] + scales[16] + d(f16)` = `210` bytes.
+pub const Q6_K_BLOCK_BYTES: usize = 210;
+
 /// Quantizes `src` (`src.len() % 32 == 0`) into GGML `Q8_0` blocks in `dst`.
 #[allow(clippy::cast_possible_truncation)]
 pub fn quantize_row_q8_0(src: &[f32], dst: &mut [u8]) {
@@ -144,6 +149,167 @@ pub fn dot_q8_0_f32(w_blocks: &[u8], x: &[f32]) -> f32 {
         for (i, &xv) in x_blk.iter().enumerate() {
             let q = i8::from_le_bytes([blk[2 + i]]);
             block_sum += f32::from(q) * xv;
+        }
+        total += block_sum * d;
+    }
+    total
+}
+
+/// Dequantizes GGML `Q6_K` super-blocks `src` into `dst` (`f32`).
+///
+/// Layout per 210-byte super-block (`QK_K = 256` weights):
+/// `ql[0..128]` (low 4 bits), `qh[128..192]` (high 2 bits), `scales[192..208]` (`i8`), `d[208..210]` (`f16`).
+#[allow(clippy::cast_precision_loss)]
+pub fn dequantize_row_q6_k(src: &[u8], dst: &mut [f32]) {
+    debug_assert_eq!(dst.len() % QK_K, 0);
+    let n_blocks = dst.len() / QK_K;
+    debug_assert_eq!(src.len(), n_blocks * Q6_K_BLOCK_BYTES);
+
+    for (blk_idx, out_blk) in dst.chunks_exact_mut(QK_K).enumerate() {
+        let blk = &src[blk_idx * Q6_K_BLOCK_BYTES..(blk_idx + 1) * Q6_K_BLOCK_BYTES];
+        let d = f16::from_le_bytes([blk[208], blk[209]]).to_f32();
+        for half_idx in 0..2 {
+            let ql = &blk[half_idx * 64..(half_idx + 1) * 64];
+            let qh = &blk[128 + half_idx * 32..128 + (half_idx + 1) * 32];
+            let sc = &blk[192 + half_idx * 8..192 + (half_idx + 1) * 8];
+            let out_h = &mut out_blk[half_idx * 128..(half_idx + 1) * 128];
+            for l in 0..32 {
+                let is = l / 16;
+                let s0 = f32::from(i8::from_le_bytes([sc[is]]));
+                let s1 = f32::from(i8::from_le_bytes([sc[is + 2]]));
+                let s2 = f32::from(i8::from_le_bytes([sc[is + 4]]));
+                let s3 = f32::from(i8::from_le_bytes([sc[is + 6]]));
+
+                let q1 = i32::from((ql[l] & 0x0F) | ((qh[l] & 3) << 4)) - 32;
+                let q2 = i32::from((ql[l + 32] & 0x0F) | (((qh[l] >> 2) & 3) << 4)) - 32;
+                let q3 = i32::from((ql[l] >> 4) | (((qh[l] >> 4) & 3) << 4)) - 32;
+                let q4 = i32::from((ql[l + 32] >> 4) | (((qh[l] >> 6) & 3) << 4)) - 32;
+
+                out_h[l] = d * s0 * (q1 as f32);
+                out_h[l + 32] = d * s1 * (q2 as f32);
+                out_h[l + 64] = d * s2 * (q3 as f32);
+                out_h[l + 96] = d * s3 * (q4 as f32);
+            }
+        }
+    }
+}
+
+/// Quantizes `src` (`src.len() % 256 == 0`) into GGML `Q6_K` super-blocks in `dst`.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+pub fn quantize_row_q6_k(src: &[f32], dst: &mut [u8]) {
+    debug_assert_eq!(src.len() % QK_K, 0);
+    let n_blocks = src.len() / QK_K;
+    debug_assert_eq!(dst.len(), n_blocks * Q6_K_BLOCK_BYTES);
+
+    let quant6 = |val: f32, inv_scale: f32| -> u8 {
+        let q = (val * inv_scale).round() as i32;
+        (q.clamp(-32, 31) + 32) as u8
+    };
+
+    for (blk_idx, src_blk) in src.chunks_exact(QK_K).enumerate() {
+        let mut sub_scales = [0.0_f32; 16];
+        let mut max_sub = 0.0_f32;
+        for (sb, sc_slot) in sub_scales.iter_mut().enumerate() {
+            let slice = &src_blk[sb * 16..(sb + 1) * 16];
+            let amax = slice.iter().copied().fold(0.0_f32, |a, v| a.max(v.abs()));
+            let s = amax / 31.0_f32;
+            *sc_slot = s;
+            max_sub = max_sub.max(s);
+        }
+        let d = max_sub / 127.0_f32;
+        let d_f16 = f16::from_f32(d);
+        let d_eff = d_f16.to_f32();
+        let inv_d = if d_eff == 0.0 { 0.0 } else { 1.0_f32 / d_eff };
+
+        let out_blk = &mut dst[blk_idx * Q6_K_BLOCK_BYTES..(blk_idx + 1) * Q6_K_BLOCK_BYTES];
+        let mut sc_i8 = [0_i8; 16];
+        for sb in 0..16 {
+            let qs = (sub_scales[sb] * inv_d).round().clamp(-127.0, 127.0) as i8;
+            sc_i8[sb] = qs;
+            out_blk[192 + sb] = qs.to_le_bytes()[0];
+        }
+        out_blk[208..210].copy_from_slice(&d_f16.to_le_bytes());
+
+        for half_idx in 0..2 {
+            let src_h = &src_blk[half_idx * 128..(half_idx + 1) * 128];
+            let scales_h = &sc_i8[half_idx * 8..(half_idx + 1) * 8];
+            for l in 0..32 {
+                let is = l / 16;
+                let inv0 = if d_eff * f32::from(scales_h[is]) == 0.0 {
+                    0.0
+                } else {
+                    1.0 / (d_eff * f32::from(scales_h[is]))
+                };
+                let inv1 = if d_eff * f32::from(scales_h[is + 2]) == 0.0 {
+                    0.0
+                } else {
+                    1.0 / (d_eff * f32::from(scales_h[is + 2]))
+                };
+                let inv2 = if d_eff * f32::from(scales_h[is + 4]) == 0.0 {
+                    0.0
+                } else {
+                    1.0 / (d_eff * f32::from(scales_h[is + 4]))
+                };
+                let inv3 = if d_eff * f32::from(scales_h[is + 6]) == 0.0 {
+                    0.0
+                } else {
+                    1.0 / (d_eff * f32::from(scales_h[is + 6]))
+                };
+
+                let q1 = quant6(src_h[l], inv0);
+                let q2 = quant6(src_h[l + 32], inv1);
+                let q3 = quant6(src_h[l + 64], inv2);
+                let q4 = quant6(src_h[l + 96], inv3);
+
+                out_blk[half_idx * 64 + l] = (q1 & 0x0F) | ((q3 & 0x0F) << 4);
+                out_blk[half_idx * 64 + l + 32] = (q2 & 0x0F) | ((q4 & 0x0F) << 4);
+                out_blk[128 + half_idx * 32 + l] = ((q1 >> 4) & 3)
+                    | (((q2 >> 4) & 3) << 2)
+                    | (((q3 >> 4) & 3) << 4)
+                    | (((q4 >> 4) & 3) << 6);
+            }
+        }
+    }
+}
+
+/// Computes the fused scalar dot product between `Q6_K` super-blocks (`w_blocks`) and `f32` `x`.
+#[allow(clippy::cast_precision_loss)]
+pub fn dot_q6_k_f32(w_blocks: &[u8], x: &[f32]) -> f32 {
+    debug_assert_eq!(x.len() % QK_K, 0);
+    let n_blocks = x.len() / QK_K;
+    debug_assert_eq!(w_blocks.len(), n_blocks * Q6_K_BLOCK_BYTES);
+
+    let mut total = 0.0_f32;
+    for (blk_idx, x_blk) in x.chunks_exact(QK_K).enumerate() {
+        let blk = &w_blocks[blk_idx * Q6_K_BLOCK_BYTES..(blk_idx + 1) * Q6_K_BLOCK_BYTES];
+        let d = f16::from_le_bytes([blk[208], blk[209]]).to_f32();
+        let mut block_sum = 0.0_f32;
+        for half_idx in 0..2 {
+            let ql = &blk[half_idx * 64..(half_idx + 1) * 64];
+            let qh = &blk[128 + half_idx * 32..128 + (half_idx + 1) * 32];
+            let sc = &blk[192 + half_idx * 8..192 + (half_idx + 1) * 8];
+            let x_h = &x_blk[half_idx * 128..(half_idx + 1) * 128];
+            for l in 0..32 {
+                let is = l / 16;
+                let s0 = f32::from(i8::from_le_bytes([sc[is]]));
+                let s1 = f32::from(i8::from_le_bytes([sc[is + 2]]));
+                let s2 = f32::from(i8::from_le_bytes([sc[is + 4]]));
+                let s3 = f32::from(i8::from_le_bytes([sc[is + 6]]));
+
+                let q1 = i32::from((ql[l] & 0x0F) | ((qh[l] & 3) << 4)) - 32;
+                let q2 = i32::from((ql[l + 32] & 0x0F) | (((qh[l] >> 2) & 3) << 4)) - 32;
+                let q3 = i32::from((ql[l] >> 4) | (((qh[l] >> 4) & 3) << 4)) - 32;
+                let q4 = i32::from((ql[l + 32] >> 4) | (((qh[l] >> 6) & 3) << 4)) - 32;
+
+                block_sum += s0 * (q1 as f32) * x_h[l]
+                    + s1 * (q2 as f32) * x_h[l + 32]
+                    + s2 * (q3 as f32) * x_h[l + 64]
+                    + s3 * (q4 as f32) * x_h[l + 96];
+            }
         }
         total += block_sum * d;
     }

@@ -21,6 +21,16 @@ impl TextTokenizer {
         Ok(Self { inner })
     }
 
+    /// Loads `tokenizer.json` from raw in-memory bytes (e.g., reconstructed from GGUF metadata).
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        let inner =
+            HfTokenizer::from_bytes(bytes).map_err(|e| MnemosyneError::InvalidParameter {
+                name: "tokenizer_json",
+                reason: format!("failed to parse tokenizer bytes: {e}"),
+            })?;
+        Ok(Self { inner })
+    }
+
     /// Loads `model_dir/tokenizer.json`.
     pub fn from_model_dir(model_dir: &Path) -> Result<Self> {
         Self::from_file(&model_dir.join("tokenizer.json"))
