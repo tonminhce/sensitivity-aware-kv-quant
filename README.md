@@ -42,13 +42,13 @@ Mnemosyne differentiates itself by combining:
 ├── rustfmt.toml               # Formatting rules (edition 2024)
 ├── crates/
 │   ├── mnemosyne-core/        # DType, Layout, broadcast_shapes, MemoryLedger, CpuStorage, Tensor
-│   ├── mnemosyne-cpu/         # Host ISA dispatch + scalar ref, cache-blocked, & AVX2+FMA/NEON kernels
-│   ├── mnemosyne-quant/       # F16/BF16, Q8_0, Q4_0, Q6_K quantized storage & fused dot kernels
-│   ├── mnemosyne-metal/       # Modular Apple Metal backend, MemoryLedger guards, & MSL 3.1 kernels
-│   ├── mnemosyne-nn/          # Explicit Transformer architecture (Llama/Qwen2), WeightMatrix, KvCache
-│   ├── mnemosyne-models/      # Zero-unsafe Safetensors + GGUF v2/v3 loaders, BPE/chat templates, generator
-│   └── mnemosyne-cli/         # `mnemosyne` CLI (`info`, `self-check`, `verify-tiny`, `inspect-model`, `run`)
-├── tests/                     # Integration, Phase 1–7 PyTorch/HF/GGUF/Metal parity, & proptest suites
+│   ├── mnemosyne-cpu/         # Dispatch + scalar/blocked/AVX2+FMA/NEON + Phase 8 tiled online-softmax attention
+│   ├── mnemosyne-quant/       # F16/BF16, Q8_0, Q4_0, Q6_K, 64B Q8ActBlock GEMV & MR=4 L2-slab GEMM
+│   ├── mnemosyne-metal/       # Modular Apple Metal backend, MemoryLedger guards, & 16 MSL 3.1 kernels
+│   ├── mnemosyne-nn/          # Explicit Llama/Qwen2 decoder, KvCache, Phase 9A-9D kv::* caches, & policy interfaces
+│   ├── mnemosyne-models/      # Zero-unsafe Safetensors + GGUF v2/v3 loaders, BPE/chat templates, generation loops
+│   └── mnemosyne-cli/         # `mnemosyne` CLI & `mnemosyne-bench` benchmark harness
+├── tests/                     # Integration, Phase 1-9 PyTorch/HF/GGUF/Metal/KV parity, & proptest suites
 ├── reference-python/          # Deterministic PyTorch/HF correctness oracle (`requirements.lock.txt`)
 ├── benchmarks/                # Benchmark protocol, JSON schema, & Windows x86-64 baselines
 │   ├── baselines/             # phase1, phase2a, phase2b, phase3a, phase3b, & phase5_smollm2_135m
@@ -111,12 +111,12 @@ python3 reference-python/mnemosyne_ref/phase2b_oracle.py --check
 python3 reference-python/mnemosyne_ref/phase4_transformer_oracle.py --check
 ```
 
-## Current Status: Milestone 2 Complete on Windows x86-64 (`Phases 0–7`; Apple Silicon Verification Pending)
+## Current Status: Milestone 3 Complete on Windows x86-64 (`Phases 0–9`; Apple Silicon Verification Pending)
 
-- **Phases 1–5:** Complete Tensor runtime (`MemoryLedger`, RAII guards, views), portable scalar + cache-blocked + AVX2+FMA CPU kernels, explicit `Llama`/`Qwen2` Transformer architecture, streaming Safetensors loader, HF chat templates (`--chat`), and exact greedy parity on both `SmolLM2-135M-Instruct` and `Qwen2.5-0.5B-Instruct`.
-- **Phase 6 (`mnemosyne-metal`):** Modular Apple Metal backend (`MetalCapabilities`, `MetalStorageMode::{Shared,Private}`, `MetalAllocationGuard`, `MetalTransferStats`, 15 MSL 3.1 compute shaders, batched `MetalCommandBatch`) with strict `UnsupportedDevice` errors (zero silent CPU fallback) on non-macOS hosts. macOS `--features metal` compilation & GPU benchmarks remain `Pending (macOS ARM64 / Mac mini M4)`.
-- **Phase 7 (`mnemosyne-quant` + GGUF v2/v3):** Native `F16`/`BF16` storage, `Q8_0`/`Q4_0`/`Q6_K` quantized linear/embedding execution (scalar + AVX2+FMA/F16C/`maddubs_epi16`; ARM64 NEON pending Mac mini M4), zero-`unsafe` single & split-shard GGUF loader, `--eval-ppl`, `--prefill-threads`/`--decode-threads`, validated across `SmolLM2-135M/360M` and `Qwen2.5-0.5B/1.5B/3B/7B-Q4_0` (`4.22 GiB` within 6 GiB ledger budget on 16 GB RAM), plus reproducible `llama.cpp` `b13171` & HF CPU comparison baselines.
-- **Next milestone:** Verify ARM64 NEON + compile/run `mnemosyne-metal --features metal` on Home Mac mini M4 (`benchmarks` vs `llama.cpp Metal` & `mlx-lm`), then begin **Phase 8 (FlashAttention-Style Tiled Attention)**.
+- **Phases 1–7:** Complete Tensor runtime (`MemoryLedger`, RAII guards, views), portable scalar + cache-blocked + AVX2+FMA CPU kernels, explicit `Llama`/`Qwen2` Transformer architecture, streaming Safetensors & GGUF v2/v3 loaders, HF chat templates, exact HF greedy parity (`SmolLM2-135M`, `Qwen2.5-0.5B`), `mnemosyne-quant` (`F16`/`BF16`, `Q8_0`/`Q4_0`/`Q6_K`, 64-byte `Q8ActBlock` AVX2/F16C GEMV & `MR=4` L2-slab GEMM), and fair `mnemosyne-bench` vs `llama-bench` comparisons.
+- **Phase 8 (`tiled_attention.rs` + `gqa_tiled_attention_f32`):** IO-aware `(B_r=32, B_c=64)` online-softmax attention bounding score scratch to constant `8,192 B` (`<= 5.44e-7` error vs standard SDPA; `99.30 GFLOP/s` at `seq=2048`).
+- **Phase 9A–9D (`mnemosyne-nn/src/kv/` + `policy.rs`):** Paged KV (`BlockPool`, COW, reuse), collision-safe `PrefixCache`, quantized & `Kivi2Bit` KV (`F16`, `Bf16`, `Int8`, `Int4`, per-channel K + per-token V + residual tail), `SnapKvLayerKvCache` with exact monotonic `RoPE` position tracking, `prefill_chunked`, and `MemoryPolicyAdvisor` policy contracts ahead of Milestone 4.
+- **Pending Platform Verification (`Pending (macOS ARM64 / Mac mini M4)`):** Physical ARM64 NEON verification (`simd_arm.rs`) and `mnemosyne-metal --features metal` GPU compilation, kernel parity, and real-model benchmarks vs `llama.cpp Metal` and `mlx-lm`.
 
 ## License
 

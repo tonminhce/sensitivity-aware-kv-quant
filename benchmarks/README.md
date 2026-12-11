@@ -92,3 +92,20 @@ Recorded baselines:
 python reference-python/mnemosyne_ref/m2_quant_ppl_sweep.py
 python -u benchmarks/run_m2_adaptive_and_engine_bench.py
 ```
+
+## Running Milestone 3 Benchmarks (`mnemosyne-bench`, Phase 7 GEMM, Phase 8 Tiled Attention, Phase 9 Long-Context)
+
+Recorded baselines:
+- `benchmarks/baselines/m3_quant_kernels_windows_x86_64.json`: Scalar vs AVX2+F16C `Q8ActBlock` kernel-only benchmarks (`Q4_0`, `Q8_0`, `Q6_K`, `M=1..64`).
+- `benchmarks/baselines/m3_engine_bench_windows_x86_64.json`: Fair engine comparisons using `mnemosyne-bench` (`load once -> pp -> tg`) vs `tools/llama-cpp/llama-bench.exe` (`b13171`) across `Qwen2.5-0.5B..7B-Q4_0/Q8_0`, with OS `PeakWorkingSetSize` and `ForwardProfile` breakdown.
+- `benchmarks/baselines/phase8_tiled_attention_windows_x86_64.json`: Mnemosyne's $O(K)$-scratch scalar SDPA vs IO-aware `(block_q=32, block_kv=64)` tiled online-softmax attention (`8,192 B` constant scratch, `seq_len = 128..4096`).
+- `benchmarks/baselines/m3_long_context_eval_windows_x86_64.json`: Long-context throughput/KV-byte scaling (`512..16384+`), 3-passage PPL & logit divergence (`--eval-prefix-len` / `--dump-logits`), and needle-in-a-haystack retrieval across `F32`, `F16`, `Bf16`, `Int8`, `Int4`, `Kivi2Bit`, and `SnapKV`.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo bench -p mnemosyne-quant --bench phase7_quant_kernels
+cargo bench -p mnemosyne-cpu --bench phase8_tiled_attention
+cargo build --release --bin mnemosyne --bin mnemosyne-bench
+python -u benchmarks/run_m3_engine_bench.py
+python -u benchmarks/run_m3_long_context_eval.py
+```

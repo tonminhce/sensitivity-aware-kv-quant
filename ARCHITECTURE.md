@@ -100,14 +100,14 @@ In Phase 12, the **Adaptive Memory Policy Planner** will read live `MemorySnapsh
 
 | Crate | Status | Responsibility |
 | :--- | :--- | :--- |
-| `mnemosyne-core` | **Active (Phase 7)** | `DType` (`F32`, `F16`, `BF16`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation`, `CpuStorage`, `Tensor` (`from_f32_writer`, `from_u16_bits_writer`) |
-| `mnemosyne-cpu` | **Active (Phase 7)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar reference + cache-blocked kernels + isolated AVX2+FMA / ARM64 NEON + `rayon` + `ScratchWorkspace`, SplitHalf & Interleaved RoPE |
-| `mnemosyne-cli` | **Active (Phase 7)** | CLI binary (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run` w/ `--chat`, `--dtype`, `--eval-ppl`, `--prefill-threads`, `--decode-threads`) |
-| `mnemosyne-nn` | **Active (Phase 7)** | Decoder-only Transformer layers (`Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`) backed by `WeightMatrix` (`F32`/`F16`/`BF16`/`Quantized`), persistent `ScratchWorkspace` in `KvCache` |
-| `mnemosyne-models` | **Active (Phase 7)** | Zero-`unsafe` streaming Safetensors & GGUF v2/v3 loaders, HF `Llama`/`Qwen2` config + `minijinja` chat-template renderers, `tokenizers` BPE/embedded GGUF tokenizer, autoregressive generation loop |
-| `mnemosyne-metal` | **Active (Phase 6 Portable; M4 Pending)** | Portable Metal capability probing, `MemoryLedger` guards, CPU↔GPU transfer telemetry, 15 MSL 3.1 compute shaders, and `#[cfg(all(target_os = "macos", feature = "metal"))]` `objc2-metal` `MetalCommandBatch` |
-| `mnemosyne-quant` | **Active (Phase 7; KIVI Phase 10)** | Packed `Q8_0`/`Q4_0`/`Q6_K` block storage (`QuantizedTensor`), `F16`/`BF16` native dot kernels, scalar + AVX2+FMA/F16C/`maddubs_epi16` + `cfg`-gated NEON fused linear/embedding kernels |
-| `mnemosyne-engine` | Planned (Phases 9–15) | Paged KV allocator, SnapKV, adaptive budget planner, scheduler, speculative decoding |
+| `mnemosyne-core` | **Active (Phase 9)** | `DType` (`F32`, `F16`, `BF16`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation` (`try_grow`/`try_shrink_to`), `CpuStorage`, `Tensor` |
+| `mnemosyne-cpu` | **Active (Phase 8)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar/blocked/AVX2+FMA/NEON kernels, `ScratchWorkspace`, SplitHalf & Interleaved RoPE, Phase 8 IO-aware `TiledAttentionConfig` & `tiled_scaled_dot_product_attention` |
+| `mnemosyne-cli` | **Active (Phase 9)** | CLI (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run` w/ `--kv-mode`, `--kv-dtype`, `--attention`, `--prefill-chunk`, `--snapkv-budget`, `--eval-ppl`, `--eval-prefix-len`, `--dump-logits`) & `mnemosyne-bench` |
+| `mnemosyne-nn` | **Active (Phase 9)** | Explicit decoder layers (`WeightMatrix`), `KvCache` (`StandardSdpa` / `TiledOnlineSoftmax`), `kv::*` (`BlockPool`, `SequenceBlockTable`, `PrefixCache`, `QuantizedLayerKvCache`/`Kivi2Bit`, `SnapKvLayerKvCache`, `ManagedKvCache`), `prefill_chunked`, & `policy.rs` (`MemoryPolicyAdvisor`) |
+| `mnemosyne-models` | **Active (Phase 9)** | Zero-`unsafe` streaming Safetensors & GGUF v2/v3 loaders, HF `Llama`/`Qwen2` config + `minijinja` chat templates, `tokenizers` BPE/GGUF tokenizer, `generate_tokens` & `generate_tokens_with_cache` |
+| `mnemosyne-metal` | **Active (Phase 8 Portable; M4 Pending)** | Portable Metal capability probing, `MemoryLedger` guards, CPU↔GPU transfer telemetry, 16 MSL 3.1 shaders (incl. `gqa_tiled_attention_f32`), and macOS `objc2-metal` runtime |
+| `mnemosyne-quant` | **Active (Milestone 3 P0; NEON Pending M4)** | Packed `Q8_0`/`Q4_0`/`Q6_K` storage, `F16`/`BF16` native dot kernels, 64B `Q8ActBlock` cache-line blocks, AVX2+F16C/`maddubs_epi16` 2/4-row GEMV & `MR=4` L2-slab GEMM, `cfg`-gated NEON |
+| `mnemosyne-engine` | Planned (Phases 12–15) | Closed-loop adaptive budget controller, continuous batching scheduler, speculative decoding |
 | `mnemosyne-server` | Planned (Phases 16–17) | OpenAI-compatible SSE server & profiling/observability endpoints |
 
 ## 6. External Dependency Policy

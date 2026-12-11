@@ -29,7 +29,8 @@ document in this directory must explain:
 - [05 — Model Loading, BPE Tokenization, and Autoregressive Generation](05-model-loading-tokenization-and-generation.md) *(Phase 5 — Active)*
 - [06 — Apple Metal Compute Shaders & Unified Memory](06-apple-metal-unified-memory-and-gpu-kernels.md) *(Phase 6 — Portable Active; M4 Hardware Pending)*
 - [07 — Weight Quantization (`Q8_0`, `Q4_0`, `Q6_K`), Native Low-Precision, and GGUF](07-quantization-q8-q4-and-gguf-formats.md) *(Phase 7 — Active)*
-- `08 — FlashAttention Online-Softmax Tiling` *(Phase 8 — Planned)*
-- `09 — Paged KV Cache, KIVI Quantization, & SnapKV Eviction` *(Phases 9–11 — Planned)*
+- [07b — Quantized GEMM, 64-Byte `Q8ActBlock` Activations, and AVX2/NEON `Q6_K` Kernels](07b-quantized-gemm-and-q6k-kernels.md) *(Milestone 3 P0 — Active)*
+- [08 — IO-Aware Tiled Online-Softmax Attention (`FlashAttention-2` Style)](08-io-aware-tiled-online-softmax-attention.md) *(Phase 8 — Active)*
+- [09 — Paged, Prefix-Cached, Quantized/KIVI, & SnapKV Caches + Policy Interfaces](09-paged-prefix-quantized-and-snapkv-caches.md) *(Phase 9A–9D — Active)*
 - `10 — Closed-Loop Adaptive Memory Budgeting` *(Phase 12 — Planned)*
 - `11 — Graph Fusion, Speculative Decoding, & Continuous Batching` *(Phases 13–15 — Planned)*
