@@ -27,8 +27,8 @@ document in this directory must explain:
 - [03b — AVX2+FMA, ARM64 NEON, Runtime Dispatch, and Hybrid-Core Parallelism](03b-simd-avx2-neon-and-dispatch.md) *(Phase 3B — Active)*
 - [04 — Explicit Transformer Architecture, Residual Stream, SwiGLU, and KV Cache](04-transformer-architecture-and-kv-cache.md) *(Phase 4 — Active)*
 - [05 — Model Loading, BPE Tokenization, and Autoregressive Generation](05-model-loading-tokenization-and-generation.md) *(Phase 5 — Active)*
-- `06 — Apple Metal Compute Shaders & Unified Memory` *(Phase 6 — Planned)*
-- `07 — Group Weight Quantization (Q8_0, Q4_0, Q4_K)` *(Phase 7 — Planned)*
+- [06 — Apple Metal Compute Shaders & Unified Memory](06-apple-metal-unified-memory-and-gpu-kernels.md) *(Phase 6 — Portable Active; M4 Hardware Pending)*
+- [07 — Weight Quantization (`Q8_0`, `Q4_0`, `Q6_K`), Native Low-Precision, and GGUF](07-quantization-q8-q4-and-gguf-formats.md) *(Phase 7 — Active)*
 - `08 — FlashAttention Online-Softmax Tiling` *(Phase 8 — Planned)*
 - `09 — Paged KV Cache, KIVI Quantization, & SnapKV Eviction` *(Phases 9–11 — Planned)*
 - `10 — Closed-Loop Adaptive Memory Budgeting` *(Phase 12 — Planned)*

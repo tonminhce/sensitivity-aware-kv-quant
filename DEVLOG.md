@@ -414,3 +414,66 @@ Begin **Phase 2B** (completed in Session 3 below).
   1. On Home Mac mini M4 (`aarch64`), run `cargo test --workspace --release`, `cargo bench -p mnemosyne-cpu --bench phase3b_simd`, and `mnemosyne run` on `SmolLM2-135M-Instruct` to verify ARM64 NEON (`T-312`) and end-to-end macOS parity.
   2. Begin **Phase 6 (`mnemosyne-metal`)**: Apple Metal GPU backend and MSL compute kernels (`#[cfg(all(target_os = "macos", feature = "metal"))]`).
 
+---
+
+## Session 8 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Autonomous Milestone 2 Complete on Windows
+
+### 1. Current Phase & Status
+- **Phases Completed (Windows x86-64):**
+  - **Milestone 1 Audit & Hardening:** Chat templates (`minijinja`), UTF-8 boundary buffering, persistent `ScratchWorkspace`, pinned SHA-256 `models.manifest.json`, expanded multi-model HF parity (`SmolLM2-135M-Instruct` & `Qwen2.5-0.5B-Instruct`).
+  - **Phase 6 (`mnemosyne-metal` — Portable & MSL Complete; Physical GPU Pending Mac mini M4):** Cross-platform Metal abstractions (`MetalCapabilities`, `MetalStorageMode::{Shared,Private}`, `MetalAllocationGuard`, `MetalTransferStats`, strict `UnsupportedDevice` error with zero silent CPU fallback), 15 MSL 3.1 compute shaders (`shaders/mnemosyne_kernels.metal` with 64-bit `ulong` offsets), and `#[cfg(all(target_os = "macos", feature = "metal"))]` `objc2-metal` `MetalContext`, `MetalBuffer`, and batched `MetalCommandBatch`.
+  - **Phase 7 (`mnemosyne-quant` + GGUF v2/v3 — Complete on Windows x86-64; ARM64 NEON Pending Mac mini M4):** Native `F16`/`BF16` packed storage, GGML `Q8_0`/`Q4_0`/`Q6_K` quantized storage and dot kernels (scalar + AVX2+FMA/F16C/`maddubs_epi16` + `cfg`-gated NEON), zero-`unsafe` single/split-shard GGUF loader (`gguf.rs`) with embedded tokenizer/chat-template reconstruction, interleaved Llama RoPE (`scalar.rs`), CLI `--dtype`/`--chat`/`--eval-ppl`/`--prefill-threads`/`--decode-threads`, validated across 7 real checkpoints up to `Qwen2.5-7B-Q4_0` inside `--budget-mb 6144` on 16 GB RAM.
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`Intel(R) Core(TM) i5-14600K`, 20 logical cores, `15.77 GB RAM`, `rustc 1.100.1`, `Python 3.14.8`, `torch 2.14.1+cpu`, `transformers 5.27.0`, active `x86_64-avx2-fma` tier). Physical Apple Silicon ARM64 NEON (`simd_arm.rs`) and `objc2-metal` compilation/GPU execution were **not** executed on Windows and are explicitly marked **`Pending (macOS ARM64 / Mac mini M4)`**.
+
+### 2. Completed Work & Commits
+- Commit `c75c735`: `feat(phase5): complete Milestone 1 hardening, minijinja chat templates, Qwen2.5-0.5B parity, and models.manifest.json`
+- Commit `4dbd840`: `feat(phase7): add native F16/BF16 storage and mnemosyne-quant Q8_0/Q4_0 kernels`
+- Commit `bb1ffac`: `feat(phase7): add zero-unsafe GGUF v2/v3 loader, Q6_K support, interleaved RoPE, and perplexity baselines`
+- Commit `26ebdac`: `feat(phase6): add modular mnemosyne-metal crate, MSL shaders, batched macOS backend, and CLI GGUF/Metal integration`
+- Commit `918b539`: `perf(m2): add prefill/decode thread tuning and reproducible llama.cpp/HF comparison baselines`
+- **Documentation & ADRs:** Created `docs/adr/0012-phase6-modular-metal-backend-and-msl-kernels.md`, `docs/adr/0013-phase7-native-low-precision-quantization-and-gguf.md`, `docs/learning/06-apple-metal-unified-memory-and-gpu-kernels.md`, `docs/learning/07-quantization-q8-q4-and-gguf-formats.md`, updated `TASKS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, `docs/learning/README.md`, `benchmarks/README.md`, and `.github/workflows/ci.yml`.
+
+### 3. Tests & Real-Model Parity Executed (All Exit Code 0)
+- `cargo fmt --all -- --check`: **PASS**
+- `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (0 warnings)
+- `cargo test --workspace` (debug): **PASS — 78 passed, 0 failed, 0 ignored** (`21` core, `2` cpu, `4` phase0, `13` phase1_mem, `2` phase1_py, `7` phase2a_mem, `2` phase2a_py, `5` phase2b_mem, `2` phase2b_py, `3` phase3a, `2` phase3b, `2` phase4, `5` phase5, `2` phase6_metal_portable, `3` phase7_gguf_loader, `3` phase7_quantization).
+- `cargo test --workspace --release`: **PASS — 78 passed, 0 failed, 0 ignored**.
+- CLI Diagnostics (`cargo run --release -p mnemosyne-cli -- info`, `self-check`, `verify-tiny`): **PASS** (`x86_64-avx2-fma`, Metal `available=false, kernels=15`, `self-check after_drop=0 B`, `verify-tiny max_diff=0e0`).
+- `verify_env.py` & `verify_models_manifest.py --check`: **PASS — 7/7 local models SHA-256 verified** (`SmolLM2-135M`, `SmolLM2-360M`, `Qwen2.5-0.5B`, `Qwen2.5-0.5B-GGUF`, `Qwen2.5-1.5B-GGUF`, `Qwen2.5-3B-GGUF`, split-shard `Qwen2.5-7B-GGUF`).
+- `phase5_extended_hf_verify.py`:
+  - `SmolLM2-135M-Instruct` (`F32`): `embed_out rel_l2=0`, `layer_29_out rel_l2=2.70e-6`, `prefill_last_logits rel_l2=1.33e-6`, `KL=9.86e-12`, **16/16 exact greedy tokens**, chat template `34->7` exact, `64 MiB` budget rejection verified.
+  - `Qwen2.5-0.5B-Instruct` (`F32`, pure greedy `repetition_penalty=1.0`): `embed_out rel_l2=0`, `layer_23_out rel_l2=3.55e-6`, `prefill_last_logits rel_l2=3.49e-6` (151,936 logits), `KL=9.91e-13`, **16/16 exact greedy tokens**, chat template `29->2` exact, `64 MiB` budget rejection verified.
+- `phase7_quant_oracle.py`: **PASS** (`ref=-8.5946, q8=-8.5382, q4=-6.9690`).
+
+### 4. Verified Benchmark & Perplexity Results (Release Builds, Windows i5-14600K)
+- **Quantization Footprint & Passage Perplexity (`m2_quant_quality_windows_x86_64.json`, ~113–115 held-out tokens):**
+  - `SmolLM2-135M-Instruct`: `f32` (`513.13 MiB`, PPL `65.7649`), `bf16` (`256.63 MiB`, `65.7649`), `q8_0` (`136.40 MiB`, `66.6887`), `q4_0` (`72.27 MiB`, `87.5744`).
+  - `SmolLM2-360M-Instruct`: `bf16` (`690.24 MiB`, `49.2324`), `q8_0` (`366.80 MiB`, `51.1304`), `q4_0` (`194.30 MiB`, `67.2425`).
+  - `Qwen2.5-0.5B-Instruct`: `f32` (`1884.59 MiB`, `49.1171`), `bf16` (`942.43 MiB`, `49.1171`), `q8_0` (`500.79 MiB`, `48.9629`), `q4_0` (`265.25 MiB`, `56.8005`).
+  - `Qwen2.5-GGUF` official: `0.5B-q8_0` (`638.74 MiB`, `48.6985`), `0.5B-q4_0` (`403.20 MiB`, `53.3497`), `1.5B-q8_0` (`1801.09 MiB`, `32.9514`), `1.5B-q4_0` (`1011.16 MiB`, `31.4165`), `3B-q4_0` (`1899.65 MiB`, `26.9701`), `7B-q4_0` (`4220.43 MiB` across 2 shards, **`22.3865`**).
+- **Hybrid-Core Thread Sweep (`m2_adaptive_threads_windows_x86_64.json`, 1 warmup + 3 repeats, median):**
+  - `SmolLM2-135M-bf16`: prefill scales `87.3 (t=1)` -> **`458.9 tok/s (t=20)`**; decode peaks **`69.38 tok/s (t=2)`** vs `42.98 tok/s (t=14)`. Split `--prefill-threads 20 --decode-threads 2` preserves prefill `453.0 tok/s` with `59.79 tok/s` decode.
+  - `SmolLM2-135M-q4_0`: prefill scales to **`289.2 tok/s (t=20)`**; decode peaks **`100.33 tok/s (t=4, TPOT=9.97 ms)`** vs `53.02 tok/s (t=14)`.
+  - `Qwen2.5-0.5B-GGUF-q4_0`: prefill peaks **`110.9 tok/s (t=14)`**; decode peaks **`45.17 tok/s (t=4)`** vs `36.80 tok/s (t=20)`.
+- **Engine Comparisons (`m2_engine_comparison_windows_x86_64.json`, matched `-p 64`, `t=6` & `t=14`):**
+  - *Vs HF Transformers CPU (`torch.bfloat16`, `t=6`):*
+    - `SmolLM2-135M`: Mnemosyne `52.15 tok/s` (`286.12 MiB` OS RSS) vs HF CPU `31.49 tok/s` (`691.68 MiB` OS RSS) — **1.66x faster, 2.42x lower RSS**.
+    - `Qwen2.5-0.5B`: Mnemosyne `26.44 tok/s` (`1011.37 MiB` OS RSS) vs HF CPU `16.00 tok/s` (`1437.20 MiB` OS RSS) — **1.65x faster, 1.42x lower RSS**.
+  - *Vs `llama.cpp b13171` (`llama-bench.exe` isolated kernel loop vs Mnemosyne full cold+tok+sample run):*
+    - `Qwen2.5-0.5B-Q4_0` (`t=6`): Mnemosyne `73.49 / 37.32 tok/s` (`rss=538.1 MiB`) vs `llama-bench` `754.64 / 79.96 tok/s`.
+    - `Qwen2.5-0.5B-Q8_0` (`t=14`): Mnemosyne `126.53 / 33.14 tok/s` (`rss=773.5 MiB`) vs `llama-bench` `516.99 / 64.99 tok/s`.
+    - `Qwen2.5-1.5B-Q4_0` (`t=14`): Mnemosyne `32.67 / 11.45 tok/s` (`rss=1146.3 MiB`) vs `llama-bench` `278.30 / 37.93 tok/s`.
+    - `Qwen2.5-3B-Q4_0` (`t=14`): Mnemosyne `16.70 / 8.13 tok/s` (`rss=2035.1 MiB`) vs `llama-bench` `132.72 / 21.35 tok/s`.
+    - `Qwen2.5-7B-Q4_0` (`t=14`): Mnemosyne `7.45 / 4.24 tok/s` (`ledger_peak=4264.7 MiB`, `rss=4354.8 MiB`) vs `llama-bench` `60.83 / 8.96 tok/s`.
+
+### 5. Known Caveats, Technical Debt, & Next Executable Task
+- **Technical Debt (Measured Cause of `llama.cpp` Gap on `1.5B`–`7B`):**
+  1. `Q6_K` (`output.weight` on `1.5B`–`7B`) executes through portable scalar `dot_q6_k_f32` rather than AVX2/NEON SIMD (`simd_x86.rs` / `simd_arm.rs`).
+  2. Quantized `M > 1` prefill calls row-wise `matvec` instead of tiled integer GEMM (`M=4..8` register blocking over `Q8_0` activations), accounting for the ~8–10x prefill gap vs `llama-bench`.
+  3. Embedded MSL kernels & `objc2-metal` runtime are implemented (`mnemosyne-metal`) but not yet wired into `TransformerModel` runtime dispatch pending physical Apple Silicon verification.
+- **Pending Platform Verification (`Pending (macOS ARM64 / Mac mini M4)`):**
+  1. Pull this repository on **Home Mac mini M4** (`macOS ARM64`).
+  2. Verify ARM64 NEON (`cargo test --workspace --release` + `cargo bench -p mnemosyne-cpu --bench phase3b_simd`).
+  3. Compile & test Metal backend (`cargo check -p mnemosyne-metal --features metal`, write on-device Metal parity tests comparing all 15 MSL kernels against `mnemosyne-cpu` scalar reference, wire GPU-resident decode path, and benchmark vs `llama.cpp Metal` and `mlx-lm`).
+  4. Begin **Phase 8 (FlashAttention-Style Tiled Attention)** + AVX2/NEON `Q6_K` and prefill GEMM blocking!
+

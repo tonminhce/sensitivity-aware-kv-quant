@@ -100,13 +100,13 @@ In Phase 12, the **Adaptive Memory Policy Planner** will read live `MemorySnapsh
 
 | Crate | Status | Responsibility |
 | :--- | :--- | :--- |
-| `mnemosyne-core` | **Active (Phase 5)** | `DType` (`F32`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation`, `CpuStorage`, `Tensor` (`from_f32_writer`) |
-| `mnemosyne-cpu` | **Active (Phase 5)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar reference + cache-blocked kernels + isolated AVX2+FMA / ARM64 NEON + `rayon` + `ScratchWorkspace` |
-| `mnemosyne-cli` | **Active (Phase 5)** | CLI binary (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run`) |
-| `mnemosyne-nn` | **Active (Phase 5)** | Decoder-only Transformer layers (`Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`), tied embeddings, `KvCache`, & `ForwardTrace` |
-| `mnemosyne-models` | **Active (Phase 5)** | Zero-`unsafe` streaming Safetensors loader (`F32`/`BF16`/`F16`), HF `Llama`/`Qwen2` config mapper, pure-Rust `tokenizers` BPE, autoregressive sampling & telemetry (GGUF deferred to Phase 7) |
-| `mnemosyne-metal` | Planned (Phase 6) | Apple Metal GPU backend & MSL shaders (macOS-only feature) |
-| `mnemosyne-quant` | Planned (Phases 7, 10) | Weight quantization & KIVI asymmetric KV quantization blocks |
+| `mnemosyne-core` | **Active (Phase 7)** | `DType` (`F32`, `F16`, `BF16`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation`, `CpuStorage`, `Tensor` (`from_f32_writer`, `from_u16_bits_writer`) |
+| `mnemosyne-cpu` | **Active (Phase 7)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar reference + cache-blocked kernels + isolated AVX2+FMA / ARM64 NEON + `rayon` + `ScratchWorkspace`, SplitHalf & Interleaved RoPE |
+| `mnemosyne-cli` | **Active (Phase 7)** | CLI binary (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run` w/ `--chat`, `--dtype`, `--eval-ppl`, `--prefill-threads`, `--decode-threads`) |
+| `mnemosyne-nn` | **Active (Phase 7)** | Decoder-only Transformer layers (`Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`) backed by `WeightMatrix` (`F32`/`F16`/`BF16`/`Quantized`), persistent `ScratchWorkspace` in `KvCache` |
+| `mnemosyne-models` | **Active (Phase 7)** | Zero-`unsafe` streaming Safetensors & GGUF v2/v3 loaders, HF `Llama`/`Qwen2` config + `minijinja` chat-template renderers, `tokenizers` BPE/embedded GGUF tokenizer, autoregressive generation loop |
+| `mnemosyne-metal` | **Active (Phase 6 Portable; M4 Pending)** | Portable Metal capability probing, `MemoryLedger` guards, CPU↔GPU transfer telemetry, 15 MSL 3.1 compute shaders, and `#[cfg(all(target_os = "macos", feature = "metal"))]` `objc2-metal` `MetalCommandBatch` |
+| `mnemosyne-quant` | **Active (Phase 7; KIVI Phase 10)** | Packed `Q8_0`/`Q4_0`/`Q6_K` block storage (`QuantizedTensor`), `F16`/`BF16` native dot kernels, scalar + AVX2+FMA/F16C/`maddubs_epi16` + `cfg`-gated NEON fused linear/embedding kernels |
 | `mnemosyne-engine` | Planned (Phases 9–15) | Paged KV allocator, SnapKV, adaptive budget planner, scheduler, speculative decoding |
 | `mnemosyne-server` | Planned (Phases 16–17) | OpenAI-compatible SSE server & profiling/observability endpoints |
 
@@ -114,6 +114,6 @@ In Phase 12, the **Adaptive Memory Policy Planner** will read live `MemorySnapsh
 
 Phase 0 uses **zero external Rust crates** to keep the core metadata cleanly auditable and fast to build offline. External crates are introduced only when their phase begins, behind justified ADRs:
 - **Phase 1–2:** `half` (`f16`/`bf16` conversions), `rayon` (optional CPU thread pool), `criterion` (benchmarks).
-- **Phase 4–5:** `tokenizers` (`fancy-regex`, pure Rust), `serde`/`serde_json` (`config.json` & `.safetensors` header parsing); safe chunked `File` streaming per ADR 0011 instead of `unsafe memmap2`.
+- **Phase 4–5:** `tokenizers` (`fancy-regex`, pure Rust), `minijinja` (`builtins`, HF chat templates), `serde`/`serde_json`; safe chunked `File` streaming per ADR 0011 instead of `unsafe memmap2`.
 - **Phase 6:** `objc2-metal` / `objc2-foundation` (Apple Metal bindings, macOS-only).
 - **Phase 16:** `axum` / `tokio` (async HTTP + SSE streaming server).

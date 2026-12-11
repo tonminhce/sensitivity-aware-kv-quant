@@ -36,6 +36,10 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Check macOS Metal backend compilation
+        if: runner.os == 'macOS'
+        run: cargo check -p mnemosyne-metal --features metal
+
       - name: Run workspace tests (debug)
         run: cargo test --workspace
 

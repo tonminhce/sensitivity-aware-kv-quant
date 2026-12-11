@@ -80,3 +80,15 @@ $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo build --release -p mnemosyne-cli
 python benchmarks\run_phase5_smollm2_bench.py --out "$PWD\benchmarks\baselines\phase5_smollm2_135m_windows_x86_64.json"
 ```
+
+## Running Milestone 2 (Phases 6–7) Quantization, Hybrid-Thread, & Engine Comparisons
+
+Recorded baselines:
+- `benchmarks/baselines/m2_quant_quality_windows_x86_64.json`: Held-out technical passage perplexity & weight sizes across `SmolLM2-135M/360M` and `Qwen2.5-0.5B/1.5B/3B/7B-Q4_0` (`f32`, `bf16`, `q8_0`, `q4_0`).
+- `benchmarks/baselines/m2_adaptive_threads_windows_x86_64.json`: Intel Core i5-14600K hybrid P/E-core thread sweep (`1..20` threads) + split `--prefill-threads` / `--decode-threads` runs (`warmup=1`, `repeats=3`, median & p95).
+- `benchmarks/baselines/m2_engine_comparison_windows_x86_64.json`: Matched-thread (`t=6`, `t=14`) comparisons of `Mnemosyne` vs official `llama.cpp b13171` (`llama-bench.exe`) and `Hugging Face Transformers` CPU, including `MemoryLedger` managed peak bytes and OS `PeakWorkingSetSize`.
+
+```powershell
+python reference-python/mnemosyne_ref/m2_quant_ppl_sweep.py
+python -u benchmarks/run_m2_adaptive_and_engine_bench.py
+```

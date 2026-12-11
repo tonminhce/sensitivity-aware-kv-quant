@@ -43,10 +43,12 @@ Mnemosyne differentiates itself by combining:
 ├── crates/
 │   ├── mnemosyne-core/        # DType, Layout, broadcast_shapes, MemoryLedger, CpuStorage, Tensor
 │   ├── mnemosyne-cpu/         # Host ISA dispatch + scalar ref, cache-blocked, & AVX2+FMA/NEON kernels
-│   ├── mnemosyne-nn/          # Explicit Transformer architecture (Llama/Qwen2) & managed KvCache
-│   ├── mnemosyne-models/      # Streaming Safetensors loader, BPE TextTokenizer, & generation loop
+│   ├── mnemosyne-quant/       # F16/BF16, Q8_0, Q4_0, Q6_K quantized storage & fused dot kernels
+│   ├── mnemosyne-metal/       # Modular Apple Metal backend, MemoryLedger guards, & MSL 3.1 kernels
+│   ├── mnemosyne-nn/          # Explicit Transformer architecture (Llama/Qwen2), WeightMatrix, KvCache
+│   ├── mnemosyne-models/      # Zero-unsafe Safetensors + GGUF v2/v3 loaders, BPE/chat templates, generator
 │   └── mnemosyne-cli/         # `mnemosyne` CLI (`info`, `self-check`, `verify-tiny`, `inspect-model`, `run`)
-├── tests/                     # Integration, Phase 1–5 PyTorch/HF parity, & proptest suites
+├── tests/                     # Integration, Phase 1–7 PyTorch/HF/GGUF/Metal parity, & proptest suites
 ├── reference-python/          # Deterministic PyTorch/HF correctness oracle (`requirements.lock.txt`)
 ├── benchmarks/                # Benchmark protocol, JSON schema, & Windows x86-64 baselines
 │   ├── baselines/             # phase1, phase2a, phase2b, phase3a, phase3b, & phase5_smollm2_135m
@@ -109,11 +111,12 @@ python3 reference-python/mnemosyne_ref/phase2b_oracle.py --check
 python3 reference-python/mnemosyne_ref/phase4_transformer_oracle.py --check
 ```
 
-## Current Status: Phase 2A Complete (towards `v0.1.0`)
+## Current Status: Milestone 2 Complete on Windows x86-64 (`Phases 0–7`; Apple Silicon Verification Pending)
 
-- **Phase 1:** Safe `CpuStorage`, `Storage`, `MemoryReservation` RAII accounting, immutable-storage `Tensor` + zero-copy views (`transpose`, `permute`, `narrow`, `slice`, `view`, `reshape`, `contiguous()`), PyTorch parity & property tests, and Windows x86-64 release baselines.
-- **Phase 2A:** Portable 100% safe FP32 scalar reference operators in `mnemosyne-cpu` (`add`, `mul`, `silu`, `rmsnorm`, `softmax`, `embedding_lookup`, `rope` SplitHalf, rank-2 `matmul`, `matvec`), right-aligned `(0, 1) -> 0` broadcasting & `LayoutOdometer` strided iteration, `I32` tensor support, ledger-first `Tensor::from_f32_writer`, PyTorch parity & property tests, release baselines (`benchmarks/baselines/phase2a_scalar_windows_x86_64.json`), and `docs/learning/02-scalar-tensor-operators.md`. Tooling pinned via `rust-toolchain.toml` (`1.100.1`) and `reference-python/requirements.lock.txt`.
-- **Next milestone:** **Phase 2B** ([Release 0.1 Plan](docs/release-0.1-plan.md)) — batched `matmul`, runtime-dispatched AVX2+FMA (x86-64) and NEON (ARM64) kernels + optional `rayon` parallelism verified against Phase 2A scalar reference.
+- **Phases 1–5:** Complete Tensor runtime (`MemoryLedger`, RAII guards, views), portable scalar + cache-blocked + AVX2+FMA CPU kernels, explicit `Llama`/`Qwen2` Transformer architecture, streaming Safetensors loader, HF chat templates (`--chat`), and exact greedy parity on both `SmolLM2-135M-Instruct` and `Qwen2.5-0.5B-Instruct`.
+- **Phase 6 (`mnemosyne-metal`):** Modular Apple Metal backend (`MetalCapabilities`, `MetalStorageMode::{Shared,Private}`, `MetalAllocationGuard`, `MetalTransferStats`, 15 MSL 3.1 compute shaders, batched `MetalCommandBatch`) with strict `UnsupportedDevice` errors (zero silent CPU fallback) on non-macOS hosts. macOS `--features metal` compilation & GPU benchmarks remain `Pending (macOS ARM64 / Mac mini M4)`.
+- **Phase 7 (`mnemosyne-quant` + GGUF v2/v3):** Native `F16`/`BF16` storage, `Q8_0`/`Q4_0`/`Q6_K` quantized linear/embedding execution (scalar + AVX2+FMA/F16C/`maddubs_epi16`; ARM64 NEON pending Mac mini M4), zero-`unsafe` single & split-shard GGUF loader, `--eval-ppl`, `--prefill-threads`/`--decode-threads`, validated across `SmolLM2-135M/360M` and `Qwen2.5-0.5B/1.5B/3B/7B-Q4_0` (`4.22 GiB` within 6 GiB ledger budget on 16 GB RAM), plus reproducible `llama.cpp` `b13171` & HF CPU comparison baselines.
+- **Next milestone:** Verify ARM64 NEON + compile/run `mnemosyne-metal --features metal` on Home Mac mini M4 (`benchmarks` vs `llama.cpp Metal` & `mlx-lm`), then begin **Phase 8 (FlashAttention-Style Tiled Attention)**.
 
 ## License
 
