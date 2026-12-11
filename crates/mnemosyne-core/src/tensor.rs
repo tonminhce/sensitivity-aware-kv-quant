@@ -140,6 +140,25 @@ impl Tensor {
         Self::from_parts_checked(storage, layout)
     }
 
+    /// Allocates a contiguous `F16` or `BF16` tensor (`u16` raw bit payload)
+    /// directly inside `ledger` and populates it via `fill`.
+    pub fn from_u16_bits_writer<F>(
+        dtype: DType,
+        shape: impl Into<Shape>,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        fill: F,
+    ) -> Result<Self>
+    where
+        F: FnOnce(&mut [u16]) -> Result<()>,
+    {
+        let layout = Layout::contiguous(dtype, shape)?;
+        let numel = layout.num_elements()?;
+        let cpu_storage = CpuStorage::allocate_u16_bits_with(dtype, numel, category, ledger, fill)?;
+        let storage = Arc::new(Storage::Cpu(cpu_storage));
+        Self::from_parts_checked(storage, layout)
+    }
+
     /// Creates a zero-initialized contiguous tensor of the given `shape` and `dtype`.
     pub fn zeros(
         shape: impl Into<Shape>,
@@ -307,6 +326,46 @@ impl Tensor {
             .checked_add(numel)
             .ok_or(MnemosyneError::SizeOverflow {
                 context: "contiguous slice end",
+            })?;
+        data.get(offset..end)
+            .ok_or(MnemosyneError::StorageOutOfBounds {
+                required_elements: end,
+                storage_elements: data.len(),
+            })
+    }
+
+    /// Returns a zero-copy raw `u16` bit slice if `self` is a contiguous `F16` or `BF16` tensor.
+    pub fn as_contiguous_u16_bits_slice(&self) -> Result<&[u16]> {
+        let dtype = self.dtype();
+        if !matches!(dtype, DType::F16 | DType::BF16) {
+            return Err(MnemosyneError::UnsupportedDType {
+                dtype,
+                operation: "Tensor::as_contiguous_u16_bits_slice",
+            });
+        }
+        if !self.is_contiguous() {
+            let dims = self.shape().dims().to_vec();
+            return Err(MnemosyneError::IncompatibleShape {
+                from: dims.clone(),
+                to: dims,
+                reason: "tensor view is non-contiguous; call contiguous() first".to_string(),
+            });
+        }
+        let numel = self.numel();
+        if numel == 0 {
+            return Ok(&[]);
+        }
+        let offset = self.storage_offset();
+        let cpu = self.storage.as_cpu()?;
+        let data = match dtype {
+            DType::F16 => cpu.as_f16_bits_slice()?,
+            DType::BF16 => cpu.as_bf16_bits_slice()?,
+            _ => unreachable!(),
+        };
+        let end = offset
+            .checked_add(numel)
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "contiguous u16 bits slice end",
             })?;
         data.get(offset..end)
             .ok_or(MnemosyneError::StorageOutOfBounds {

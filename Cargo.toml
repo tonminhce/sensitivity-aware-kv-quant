@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/mnemosyne-core",
     "crates/mnemosyne-cpu",
+    "crates/mnemosyne-quant",
     "crates/mnemosyne-nn",
     "crates/mnemosyne-models",
     "crates/mnemosyne-cli",

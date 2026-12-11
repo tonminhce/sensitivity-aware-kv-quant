@@ -16,8 +16,8 @@ use mnemosyne_cpu::{
 use mnemosyne_models::{
     chat_template::{ChatMessage, ChatTemplate},
     generate::{GenerationConfig, generate_tokens},
-    hf_loader::{load_hf_llama_or_qwen2, parse_hf_config},
-    safetensors::SafetensorsArchive,
+    hf_loader::{load_hf_llama_or_qwen2_with_precision, parse_hf_config},
+    safetensors::{SafetensorsArchive, WeightLoadPrecision},
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
@@ -422,6 +422,7 @@ struct RunCliOptions {
     add_special_tokens: bool,
     chat_mode: bool,
     system_prompt: Option<String>,
+    dtype: Option<WeightLoadPrecision>,
     verify_json: Option<PathBuf>,
     json_output: bool,
 }
@@ -455,6 +456,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut add_special_tokens = true;
     let mut chat_mode = false;
     let mut system_prompt: Option<String> = None;
+    let mut dtype: Option<WeightLoadPrecision> = None;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
 
@@ -527,6 +529,10 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
             "--no-special-tokens" => add_special_tokens = false,
             "--chat" => chat_mode = true,
             "--system" => system_prompt = Some(next_arg_value(&mut args, "--system")?),
+            "--dtype" => {
+                let raw = next_arg_value(&mut args, "--dtype")?;
+                dtype = Some(WeightLoadPrecision::parse(&raw)?);
+            }
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
             }
@@ -534,9 +540,9 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
             "-h" | "--help" => {
                 println!(
                     "USAGE:\n\tmnemosyne run --model-dir <DIR> [--prompt <TEXT>] [--chat] [--system <TEXT>] \
-                     [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] [--seed S] [--max-context N] \
-                     [--budget-mb MB] [--threads N] [--tier auto|scalar|blocked|simd] \
-                     [--no-special-tokens] [--verify-json PATH] [--json]"
+                     [--dtype auto|f32|bf16|f16|q8_0|q4_0] [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] \
+                     [--seed S] [--max-context N] [--budget-mb MB] [--threads N] \
+                     [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--verify-json PATH] [--json]"
                 );
                 std::process::exit(0);
             }
@@ -568,6 +574,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         add_special_tokens,
         chat_mode,
         system_prompt,
+        dtype,
         verify_json,
         json_output,
     })
@@ -660,6 +667,7 @@ fn run_verify_against_hf(
     model: &TransformerModel,
     tokenizer: &TextTokenizer,
     ref_path: &std::path::Path,
+    quantized_mode: bool,
     ledger: &Arc<MemoryLedger>,
 ) -> Result<()> {
     let raw = std::fs::read_to_string(ref_path).map_err(|e| MnemosyneError::InvalidParameter {
@@ -694,7 +702,22 @@ fn run_verify_against_hf(
     })?;
 
     let embed_vec = trace.embed_out.to_vec_f32()?;
-    let _ = compare_slice("embed_out", &embed_vec, &fixture.embed_out, 1e-5, 0.999_999)?;
+    let w_label = model.embed_tokens.weight.dtype_label();
+    let (layer_rel_tol, layer_cos_min, logit_cos_min) = match w_label {
+        "f32" => (1e-4, 0.999_99, 0.999_99),
+        "f16" | "bf16" => (5e-3, 0.999, 0.999),
+        "q8_0" => (0.10, 0.985, 0.985),
+        "q4_0" => (0.50, 0.88, 0.90),
+        _ => (0.50, 0.90, 0.90),
+    };
+
+    let _ = compare_slice(
+        "embed_out",
+        &embed_vec,
+        &fixture.embed_out,
+        if quantized_mode { 0.2 } else { 1e-5 },
+        if quantized_mode { 0.98 } else { 0.999_999 },
+    )?;
     for sample in &fixture.layer_samples {
         let got = trace
             .layer_outputs
@@ -707,8 +730,8 @@ fn run_verify_against_hf(
             &format!("layer_{}_out", sample.layer_idx),
             &got,
             &sample.output,
-            1e-4,
-            0.999_99,
+            layer_rel_tol,
+            layer_cos_min,
         )?;
     }
     let norm_vec = trace.final_norm_out.to_vec_f32()?;
@@ -716,8 +739,8 @@ fn run_verify_against_hf(
         "final_norm_out",
         &norm_vec,
         &fixture.final_norm_out,
-        1e-4,
-        0.999_99,
+        layer_rel_tol,
+        layer_cos_min,
     )?;
 
     let logits_vec = logits.to_vec_f32()?;
@@ -725,9 +748,13 @@ fn run_verify_against_hf(
         "prefill_last_logits",
         &logits_vec,
         &fixture.prefill_last_logits,
-        1e-4,
-        0.999_99,
+        layer_rel_tol,
+        logit_cos_min,
     )?;
+
+    // Compute exact forward KL divergence D_KL(P_ref || P_got) on softmax logits.
+    let kl_div = compute_kl_div(&fixture.prefill_last_logits, &logits_vec);
+    println!("  [HF check] prefill_logits KL(ref||got) = {kl_div:.6e}");
 
     drop(trace);
     drop(logits);
@@ -749,8 +776,8 @@ fn run_verify_against_hf(
         ledger,
         |_| {},
     )?;
-    if rust_gen_ids != fixture.greedy_generated_ids {
-        let rust_text = tokenizer.decode(&rust_gen_ids, true)?;
+    let rust_text = tokenizer.decode(&rust_gen_ids, true)?;
+    if !quantized_mode && rust_gen_ids != fixture.greedy_generated_ids {
         return Err(MnemosyneError::InvalidParameter {
             name: "greedy_parity",
             reason: format!(
@@ -759,11 +786,22 @@ fn run_verify_against_hf(
             ),
         });
     }
-    let rust_text = tokenizer.decode(&rust_gen_ids, true)?;
-    println!(
-        "  [HF check] greedy_tokens ({} steps)  100% EXACT MATCH",
-        rust_gen_ids.len()
-    );
+    if rust_gen_ids == fixture.greedy_generated_ids {
+        println!(
+            "  [HF check] greedy_tokens ({} steps)  100% EXACT MATCH",
+            rust_gen_ids.len()
+        );
+    } else {
+        let prefix_match = rust_gen_ids
+            .iter()
+            .zip(&fixture.greedy_generated_ids)
+            .take_while(|(a, b)| a == b)
+            .count();
+        println!(
+            "  [HF check] greedy_tokens (quant):   matched prefix {prefix_match}/{} (lossy quant tolerance)",
+            fixture.greedy_generated_ids.len()
+        );
+    }
     println!("  [HF check] generated_text:          {rust_text:?}");
     println!(
         "  [Perf]     TTFT={:.2} ms | Prefill={:.2} tok/s | Decode={:.2} tok/s ({:.2} ms/tok)",
@@ -812,7 +850,7 @@ fn run_verify_against_hf(
             ledger,
             |_| {},
         )?;
-        if &chat_gen != want_chat_gen {
+        if !quantized_mode && &chat_gen != want_chat_gen {
             return Err(MnemosyneError::InvalidParameter {
                 name: "chat_greedy_parity",
                 reason: format!(
@@ -821,12 +859,32 @@ fn run_verify_against_hf(
             });
         }
         println!(
-            "  [HF check] chat_template+tokens     100% EXACT MATCH ({} prompt -> {} gen)",
+            "  [HF check] chat_template+tokens     PASS ({} prompt -> {} gen, weights_dtype={})",
             chat_ids.len(),
-            chat_gen.len()
+            chat_gen.len(),
+            model.embed_tokens.weight.dtype_label(),
         );
     }
     Ok(())
+}
+
+fn compute_kl_div(ref_logits: &[f32], got_logits: &[f32]) -> f64 {
+    let max_r = ref_logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let max_g = got_logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let sum_r: f64 = ref_logits.iter().map(|&z| f64::from(z - max_r).exp()).sum();
+    let sum_g: f64 = got_logits.iter().map(|&z| f64::from(z - max_g).exp()).sum();
+    let lse_r = f64::from(max_r) + sum_r.ln();
+    let lse_g = f64::from(max_g) + sum_g.ln();
+    let mut kl = 0.0_f64;
+    for (&zr, &zg) in ref_logits.iter().zip(got_logits) {
+        let lp_ref = f64::from(zr) - lse_r;
+        let lp_got = f64::from(zg) - lse_g;
+        let pr = lp_ref.exp();
+        if pr > 1e-12 {
+            kl += pr * (lp_ref - lp_got);
+        }
+    }
+    kl.max(0.0)
 }
 
 #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
@@ -843,15 +901,22 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     };
     let ledger = Arc::new(MemoryLedger::new(budget));
 
-    let loaded = load_hf_llama_or_qwen2(&opts.model_dir, &ledger)?;
+    let precision = match (opts.dtype, opts.verify_json.is_some()) {
+        (Some(p), _) => p,
+        (None, true) => WeightLoadPrecision::F32,
+        (None, false) => WeightLoadPrecision::Auto,
+    };
+    let loaded = load_hf_llama_or_qwen2_with_precision(&opts.model_dir, precision, &ledger)?;
     let tokenizer = TextTokenizer::from_model_dir(&opts.model_dir)?;
 
     if let Some(ref_path) = &opts.verify_json {
+        let quant_mode = loaded.model.embed_tokens.weight.dtype_label() != "f32";
         return run_verify_against_hf(
             &opts.model_dir,
             &loaded.model,
             &tokenizer,
             ref_path,
+            quant_mode,
             &ledger,
         );
     }
@@ -886,11 +951,12 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
 
     if !opts.json_output {
         println!(
-            "Loaded {} ({} layers, hidden={}, vocab={}, tier={}, threads={:?}) in {:.2} ms ({:.2} MiB weights)",
+            "Loaded {} ({} layers, hidden={}, vocab={}, weights_dtype={}, tier={}, threads={:?}) in {:.2} ms ({:.2} MiB weights)",
             opts.model_dir.display(),
             loaded.model.config.num_hidden_layers,
             loaded.model.config.hidden_size,
             loaded.model.config.vocab_size,
+            loaded.model.embed_tokens.weight.dtype_label(),
             active_kernel_tier(),
             opts.threads,
             loaded.stats.elapsed.as_secs_f64() * 1000.0,
@@ -921,6 +987,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             "{}",
             serde_json::json!({
                 "model_dir": opts.model_dir.display().to_string(),
+                "weights_dtype": loaded.model.embed_tokens.weight.dtype_label(),
                 "tier": active_kernel_tier().to_string(),
                 "threads": opts.threads,
                 "load_ms": loaded.stats.elapsed.as_secs_f64() * 1000.0,

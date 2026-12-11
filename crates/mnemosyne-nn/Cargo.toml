@@ -10,6 +10,7 @@ description = "Explicit decoder-only Transformer architecture and KV cache for P
 [dependencies]
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+mnemosyne-quant = { path = "../mnemosyne-quant" }
 
 [lints]
 workspace = true

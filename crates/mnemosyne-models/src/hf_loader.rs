@@ -8,11 +8,11 @@ use mnemosyne_core::{MemoryCategory, MemoryLedger, MnemosyneError, Result, Tenso
 use mnemosyne_cpu::RopeConfig;
 use mnemosyne_nn::{
     DecoderLayer, Embedding, GroupedQueryAttention, Linear, ModelArchitecture, RmsNorm, SwiGluMlp,
-    TransformerConfig, TransformerModel,
+    TransformerConfig, TransformerModel, WeightMatrix,
 };
 use serde::Deserialize;
 
-use crate::safetensors::SafetensorsArchive;
+use crate::safetensors::{SafetensorsArchive, WeightLoadPrecision};
 
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
@@ -79,6 +79,7 @@ pub struct LoadedModel {
 
 /// Parses `config.json` (and optional `generation_config.json`) in `model_dir`
 /// into a validated [`TransformerConfig`].
+#[allow(clippy::too_many_lines)]
 pub fn parse_hf_config(model_dir: &Path) -> Result<TransformerConfig> {
     let cfg_path = model_dir.join("config.json");
     let raw = std::fs::read_to_string(&cfg_path).map_err(|e| MnemosyneError::InvalidParameter {
@@ -180,6 +181,21 @@ fn load_checked(
     Ok(t)
 }
 
+fn load_weight_matrix_checked(
+    archive: &SafetensorsArchive,
+    name: &str,
+    rows: usize,
+    cols: usize,
+    precision: WeightLoadPrecision,
+    ledger: &Arc<MemoryLedger>,
+    count: &mut usize,
+) -> Result<WeightMatrix> {
+    let wm =
+        archive.load_weight_matrix(name, rows, cols, precision, MemoryCategory::Weights, ledger)?;
+    *count += 1;
+    Ok(wm)
+}
+
 fn load_optional_bias(
     archive: &SafetensorsArchive,
     name: &str,
@@ -194,22 +210,34 @@ fn load_optional_bias(
 }
 
 /// Loads `config.json` and `.safetensors` weights from `model_dir` into
-/// [`TransformerModel`], tracking all weights in `ledger`.
-#[allow(clippy::too_many_lines)]
+/// [`TransformerModel`], upcasting weights to `F32` (used by Phase 5 parity checks).
 pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> Result<LoadedModel> {
+    load_hf_llama_or_qwen2_with_precision(model_dir, WeightLoadPrecision::F32, ledger)
+}
+
+/// Loads `config.json` and `.safetensors` weights from `model_dir` using `precision`
+/// (`Auto` preserves native `F16`/`BF16`, `Q8_0`/`Q4_0` quantizes row-by-row on load).
+#[allow(clippy::too_many_lines)]
+pub fn load_hf_llama_or_qwen2_with_precision(
+    model_dir: &Path,
+    precision: WeightLoadPrecision,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<LoadedModel> {
     let t0 = Instant::now();
     let cfg = parse_hf_config(model_dir)?;
     let archive = SafetensorsArchive::open_dir(model_dir)?;
     let mut tensors_loaded = 0_usize;
 
-    let embed_w = load_checked(
+    let embed_w = load_weight_matrix_checked(
         &archive,
         "model.embed_tokens.weight",
-        &[cfg.vocab_size, cfg.hidden_size],
+        cfg.vocab_size,
+        cfg.hidden_size,
+        precision,
         ledger,
         &mut tensors_loaded,
     )?;
-    let embed_tokens = Embedding::new(embed_w.clone())?;
+    let embed_tokens = Embedding::from_weight_matrix(embed_w.clone())?;
     let norm = RmsNorm::new(
         load_checked(
             &archive,
@@ -224,17 +252,19 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
     let lm_head_w = if cfg.tie_word_embeddings && !archive.contains("lm_head.weight") {
         embed_w
     } else if archive.contains("lm_head.weight") {
-        load_checked(
+        load_weight_matrix_checked(
             &archive,
             "lm_head.weight",
-            &[cfg.vocab_size, cfg.hidden_size],
+            cfg.vocab_size,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?
     } else {
         embed_w
     };
-    let lm_head = Linear::new(lm_head_w, None)?;
+    let lm_head = Linear::from_weight_matrix(lm_head_w, None)?;
 
     let q_dim = cfg.num_attention_heads * cfg.head_dim;
     let kv_dim = cfg.num_key_value_heads * cfg.head_dim;
@@ -254,10 +284,12 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             cfg.rms_norm_eps,
         )?;
 
-        let q_w = load_checked(
+        let q_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.self_attn.q_proj.weight"),
-            &[q_dim, cfg.hidden_size],
+            q_dim,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
@@ -268,10 +300,12 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             ledger,
             &mut tensors_loaded,
         )?;
-        let k_w = load_checked(
+        let k_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.self_attn.k_proj.weight"),
-            &[kv_dim, cfg.hidden_size],
+            kv_dim,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
@@ -282,10 +316,12 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             ledger,
             &mut tensors_loaded,
         )?;
-        let v_w = load_checked(
+        let v_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.self_attn.v_proj.weight"),
-            &[kv_dim, cfg.hidden_size],
+            kv_dim,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
@@ -296,10 +332,12 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             ledger,
             &mut tensors_loaded,
         )?;
-        let o_w = load_checked(
+        let o_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.self_attn.o_proj.weight"),
-            &[cfg.hidden_size, q_dim],
+            cfg.hidden_size,
+            q_dim,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
@@ -322,24 +360,30 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             cfg.rms_norm_eps,
         )?;
 
-        let gate_w = load_checked(
+        let gate_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.mlp.gate_proj.weight"),
-            &[cfg.intermediate_size, cfg.hidden_size],
+            cfg.intermediate_size,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
-        let up_w = load_checked(
+        let up_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.mlp.up_proj.weight"),
-            &[cfg.intermediate_size, cfg.hidden_size],
+            cfg.intermediate_size,
+            cfg.hidden_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
-        let down_w = load_checked(
+        let down_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.mlp.down_proj.weight"),
-            &[cfg.hidden_size, cfg.intermediate_size],
+            cfg.hidden_size,
+            cfg.intermediate_size,
+            precision,
             ledger,
             &mut tensors_loaded,
         )?;
@@ -347,10 +391,10 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
         layers.push(DecoderLayer {
             input_layernorm: in_norm,
             self_attn: GroupedQueryAttention {
-                q_proj: Linear::new(q_w, q_b)?,
-                k_proj: Linear::new(k_w, k_b)?,
-                v_proj: Linear::new(v_w, v_b)?,
-                o_proj: Linear::new(o_w, o_b)?,
+                q_proj: Linear::from_weight_matrix(q_w, q_b)?,
+                k_proj: Linear::from_weight_matrix(k_w, k_b)?,
+                v_proj: Linear::from_weight_matrix(v_w, v_b)?,
+                o_proj: Linear::from_weight_matrix(o_w, o_b)?,
                 n_heads: cfg.num_attention_heads,
                 n_kv_heads: cfg.num_key_value_heads,
                 head_dim: cfg.head_dim,
@@ -358,9 +402,9 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
             },
             post_attention_layernorm: post_norm,
             mlp: SwiGluMlp {
-                gate_proj: Linear::new(gate_w, None)?,
-                up_proj: Linear::new(up_w, None)?,
-                down_proj: Linear::new(down_w, None)?,
+                gate_proj: Linear::from_weight_matrix(gate_w, None)?,
+                up_proj: Linear::from_weight_matrix(up_w, None)?,
+                down_proj: Linear::from_weight_matrix(down_w, None)?,
             },
         });
     }

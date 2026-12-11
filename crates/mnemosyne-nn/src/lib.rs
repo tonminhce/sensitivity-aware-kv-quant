@@ -8,5 +8,5 @@ pub use config::{ModelArchitecture, TransformerConfig};
 pub use kv_cache::{KvCache, LayerKvCache};
 pub use modules::{
     DecoderLayer, Embedding, ForwardTrace, GroupedQueryAttention, Linear, RmsNorm, SwiGluMlp,
-    TransformerModel,
+    TransformerModel, WeightMatrix,
 };

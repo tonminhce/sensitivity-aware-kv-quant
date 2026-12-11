@@ -142,6 +142,44 @@ impl CpuStorage {
         })
     }
 
+    /// Reserves memory in `ledger`, fallibly allocates a dense `F16` or `BF16`
+    /// bit buffer (`Vec<u16>`), reconciles capacity, and populates it via `fill`.
+    pub fn allocate_u16_bits_with<F>(
+        dtype: DType,
+        len: usize,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        fill: F,
+    ) -> Result<Self>
+    where
+        F: FnOnce(&mut [u16]) -> Result<()>,
+    {
+        if !matches!(dtype, DType::F16 | DType::BF16) {
+            return Err(MnemosyneError::UnsupportedDType {
+                dtype,
+                operation: "CpuStorage::allocate_u16_bits_with",
+            });
+        }
+        let (mut v, reservation) = allocate_filled(
+            len,
+            0_u16,
+            dtype,
+            category,
+            ledger,
+            "CpuStorage::allocate_u16_bits_with",
+        )?;
+        fill(&mut v)?;
+        let buffer = match dtype {
+            DType::F16 => CpuBuffer::F16Bits(v),
+            DType::BF16 => CpuBuffer::BF16Bits(v),
+            _ => unreachable!(),
+        };
+        Ok(Self {
+            buffer,
+            reservation,
+        })
+    }
+
     /// Allocates zero-initialized CPU storage of `len` elements of `dtype`.
     ///
     /// Checks budget before allocating, uses fallible `try_reserve_exact`,

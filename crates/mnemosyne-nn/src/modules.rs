@@ -2,30 +2,100 @@
 
 use std::sync::Arc;
 
-use mnemosyne_core::{MemoryCategory, MemoryLedger, MnemosyneError, Result, Tensor};
+use mnemosyne_core::{DType, MemoryCategory, MemoryLedger, MnemosyneError, Result, Tensor};
 use mnemosyne_cpu::{
     RopeConfig, RopePositions, ScratchWorkspace, add, embedding_lookup, linear, mul, rmsnorm, rope,
     silu,
+};
+use mnemosyne_quant::{
+    QuantizedTensor, embedding_lookup_low_precision, embedding_lookup_quantized,
+    linear_low_precision, linear_quantized,
 };
 
 use crate::config::TransformerConfig;
 use crate::kv_cache::{KvCache, LayerKvCache};
 
+/// Unified weight matrix storage supporting dense (`F32`, `F16`, `BF16`)
+/// and GGML block-quantized (`Q8_0`, `Q4_0`) matrices without permanent FP32 expansion.
+#[derive(Debug, Clone)]
+pub enum WeightMatrix {
+    /// Standard dense 2D tensor (`DType::F32`, `DType::F16`, or `DType::BF16`).
+    Tensor(Tensor),
+    /// Block-quantized 2D matrix (`Q8_0` or `Q4_0`).
+    Quantized(QuantizedTensor),
+}
+
+impl WeightMatrix {
+    /// Returns number of matrix rows (`out_features` or `vocab_size`).
+    pub fn rows(&self) -> usize {
+        match self {
+            Self::Tensor(t) => t.shape().dims()[0],
+            Self::Quantized(q) => q.rows(),
+        }
+    }
+
+    /// Returns number of matrix columns (`in_features` or `hidden_size`).
+    pub fn cols(&self) -> usize {
+        match self {
+            Self::Tensor(t) => t.shape().dims()[1],
+            Self::Quantized(q) => q.cols(),
+        }
+    }
+
+    /// Canonical dtype label (`"f32"`, `"f16"`, `"bf16"`, `"q8_0"`, `"q4_0"`).
+    pub fn dtype_label(&self) -> &'static str {
+        match self {
+            Self::Tensor(t) => t.dtype().name(),
+            Self::Quantized(q) => q.format().as_str(),
+        }
+    }
+
+    /// Returns `true` when `other` points to the same shared backing buffer.
+    pub fn shares_storage_with(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Tensor(a), Self::Tensor(b)) => a.shares_storage_with(b),
+            (Self::Quantized(a), Self::Quantized(b)) => a.shares_storage_with(b),
+            _ => false,
+        }
+    }
+
+    /// Returns the number of live handles sharing this weight matrix's backing buffer.
+    pub fn storage_ref_count(&self) -> usize {
+        match self {
+            Self::Tensor(t) => t.storage_ref_count(),
+            Self::Quantized(q) => q.storage_ref_count(),
+        }
+    }
+}
+
 /// Token embedding table `[vocab_size, hidden_size]`.
 #[derive(Debug, Clone)]
 pub struct Embedding {
     /// Embedding weight matrix of shape `[vocab_size, hidden_size]`.
-    pub weight: Tensor,
+    pub weight: WeightMatrix,
 }
 
 impl Embedding {
-    /// Creates a new `Embedding` layer wrapping `weight` (`[vocab_size, hidden_size]`).
+    /// Creates a new `Embedding` layer wrapping dense `weight` (`[vocab_size, hidden_size]`).
     pub fn new(weight: Tensor) -> Result<Self> {
-        if weight.rank() != 2 {
-            return Err(MnemosyneError::ShapeRankMismatch {
-                expected: 2,
-                actual: weight.rank(),
-            });
+        Self::from_weight_matrix(WeightMatrix::Tensor(weight))
+    }
+
+    /// Creates a new `Embedding` layer from a dense or quantized [`WeightMatrix`].
+    pub fn from_weight_matrix(weight: WeightMatrix) -> Result<Self> {
+        if let WeightMatrix::Tensor(ref t) = weight {
+            if t.rank() != 2 {
+                return Err(MnemosyneError::ShapeRankMismatch {
+                    expected: 2,
+                    actual: t.rank(),
+                });
+            }
+            if !matches!(t.dtype(), DType::F32 | DType::F16 | DType::BF16) {
+                return Err(MnemosyneError::UnsupportedDType {
+                    dtype: t.dtype(),
+                    operation: "Embedding::from_weight_matrix",
+                });
+            }
         }
         Ok(Self { weight })
     }
@@ -37,7 +107,13 @@ impl Embedding {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
-        embedding_lookup(&self.weight, indices, category, ledger)
+        match &self.weight {
+            WeightMatrix::Tensor(t) if t.dtype() == DType::F32 => {
+                embedding_lookup(t, indices, category, ledger)
+            }
+            WeightMatrix::Tensor(t) => embedding_lookup_low_precision(t, indices, category, ledger),
+            WeightMatrix::Quantized(q) => embedding_lookup_quantized(q, indices, category, ledger),
+        }
     }
 }
 
@@ -82,22 +158,35 @@ impl RmsNorm {
 /// Linear projection `x @ weight^T (+ bias)` with `[out_features, in_features]` weights.
 #[derive(Debug, Clone)]
 pub struct Linear {
-    /// Weight tensor `[out_features, in_features]`.
-    pub weight: Tensor,
+    /// Weight matrix `[out_features, in_features]` (`F32`, `F16`, `BF16`, `Q8_0`, or `Q4_0`).
+    pub weight: WeightMatrix,
     /// Optional bias vector `[out_features]`.
     pub bias: Option<Tensor>,
 }
 
 impl Linear {
-    /// Creates a `Linear` layer validating 2D weight and optional 1D bias.
+    /// Creates a `Linear` layer validating dense 2D weight and optional 1D bias.
     pub fn new(weight: Tensor, bias: Option<Tensor>) -> Result<Self> {
-        if weight.rank() != 2 {
-            return Err(MnemosyneError::ShapeRankMismatch {
-                expected: 2,
-                actual: weight.rank(),
-            });
+        Self::from_weight_matrix(WeightMatrix::Tensor(weight), bias)
+    }
+
+    /// Creates a `Linear` layer from a dense or quantized [`WeightMatrix`] and optional bias.
+    pub fn from_weight_matrix(weight: WeightMatrix, bias: Option<Tensor>) -> Result<Self> {
+        if let WeightMatrix::Tensor(ref t) = weight {
+            if t.rank() != 2 {
+                return Err(MnemosyneError::ShapeRankMismatch {
+                    expected: 2,
+                    actual: t.rank(),
+                });
+            }
+            if !matches!(t.dtype(), DType::F32 | DType::F16 | DType::BF16) {
+                return Err(MnemosyneError::UnsupportedDType {
+                    dtype: t.dtype(),
+                    operation: "Linear::from_weight_matrix",
+                });
+            }
         }
-        let out_features = weight.shape().dims()[0];
+        let out_features = weight.rows();
         if let Some(ref b) = bias {
             if b.rank() != 1 {
                 return Err(MnemosyneError::ShapeRankMismatch {
@@ -116,14 +205,24 @@ impl Linear {
         Ok(Self { weight, bias })
     }
 
-    /// Applies `linear(x, weight, bias)`.
+    /// Applies `linear(x, weight, bias)` using the weight's native representation.
     pub fn forward(
         &self,
         x: &Tensor,
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
-        linear(x, &self.weight, self.bias.as_ref(), category, ledger)
+        match &self.weight {
+            WeightMatrix::Tensor(w) if w.dtype() == DType::F32 => {
+                linear(x, w, self.bias.as_ref(), category, ledger)
+            }
+            WeightMatrix::Tensor(w) => {
+                linear_low_precision(x, w, self.bias.as_ref(), category, ledger)
+            }
+            WeightMatrix::Quantized(q) => {
+                linear_quantized(x, q, self.bias.as_ref(), category, ledger)
+            }
+        }
     }
 }
 

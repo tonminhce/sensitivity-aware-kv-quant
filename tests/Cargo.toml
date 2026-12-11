@@ -14,8 +14,10 @@ mnemosyne-core = { path = "../crates/mnemosyne-core" }
 mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
 mnemosyne-models = { path = "../crates/mnemosyne-models" }
 mnemosyne-nn = { path = "../crates/mnemosyne-nn" }
+mnemosyne-quant = { path = "../crates/mnemosyne-quant" }
 
 [dev-dependencies]
+half = "2"
 proptest = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -63,6 +65,10 @@ path = "phase4_transformer_parity.rs"
 [[test]]
 name = "phase5_model_loading"
 path = "phase5_model_loading.rs"
+
+[[test]]
+name = "phase7_quantization"
+path = "phase7_quantization.rs"
 
 [lints]
 workspace = true

@@ -16,7 +16,7 @@ use mnemosyne_core::Device;
 
 pub use dispatch::{
     ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, dot_f32, get_execution_config,
-    set_execution_config,
+    set_execution_config, with_execution_pool,
 };
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};

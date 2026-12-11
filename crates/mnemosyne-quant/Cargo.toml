@@ -1,0 +1,17 @@
+[package]
+name = "mnemosyne-quant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Native low-precision (F16/BF16) and GGML block-quantized (Q8_0/Q4_0) storage and kernels for Project Mnemosyne."
+
+[dependencies]
+half = "2"
+mnemosyne-core = { path = "../mnemosyne-core" }
+mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+rayon = "1"
+
+[lints]
+workspace = true
