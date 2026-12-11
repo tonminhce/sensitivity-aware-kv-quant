@@ -477,3 +477,74 @@ Begin **Phase 2B** (completed in Session 3 below).
   3. Compile & test Metal backend (`cargo check -p mnemosyne-metal --features metal`, write on-device Metal parity tests comparing all 15 MSL kernels against `mnemosyne-cpu` scalar reference, wire GPU-resident decode path, and benchmark vs `llama.cpp Metal` and `mlx-lm`).
   4. Begin **Phase 8 (FlashAttention-Style Tiled Attention)** + AVX2/NEON `Q6_K` and prefill GEMM blocking!
 
+
+---
+
+## Session 9 — Milestone 3: Quantized Performance (`Q8ActBlock` GEMM & `Q6_K` SIMD), Fair Benchmarks (`mnemosyne-bench`), Phase 8 Tiled Attention, Phase 9 Advanced KV Caches, & Long-Context Evaluation (Windows x86-64)
+
+- **Date:** 2026-12-11
+- **Host Inspected:** Windows 11 x86-64, `Intel(R) Core(TM) i5-14600K` (14C/20T, `avx`, `avx2`, `fma`, `f16c`, `avx-vnni`), `15.77 GB` RAM, CPU-only (`x86_64-avx2-fma` active).
+
+### 1. Current Phase & Status
+- **Milestone 3 Completed on Windows x86-64 (`Phases 0–9` + `P0` Quantized Perf & Benchmarks):**
+  - **P0 Quantized Perf (`mnemosyne-quant`, `mnemosyne-nn`, `mnemosyne-models`, `mnemosyne-cli`):** Added operator stage profiling (`ForwardProfile` / `--profile`), 64-byte cache-line `Q8ActBlock` activations with precomputed `(sum_lo, sum_hi)`, AVX2+FMA+F16C `Q8_0`/`Q4_0`/`Q6_K` 1/2/4-row GEMV and `MR = 4` L2-slab tiled GEMM (`SLAB = 32` for hybrid P/E-core balance), plus `aarch64` NEON `Q8ActBlock` implementations (`Pending (macOS ARM64)`).
+  - **P0 Fair Benchmarking (`mnemosyne-bench`):** Dedicated executable matching `llama-bench` boundaries (`load once -> synthetic prompt prefill pp -> single-token decode tg`) with distribution statistics, stage breakdowns, and matched `llama-bench.exe` (`b13171`) + OS `PeakWorkingSetSize` (`psapi`) comparisons across `Qwen2.5-0.5B..7B-Q4_0/Q8_0`.
+  - **Phase 8 (`mnemosyne-cpu/src/kernels/tiled_attention.rs`, `mnemosyne-nn/src/kv_cache.rs`, `mnemosyne-metal`):** IO-aware `(block_q=32, block_kv=64)` online-softmax GQA attention keeping scratch strictly at `8,192 B` (`O(block_q * block_kv)`) independent of `seq_len`, verified against PyTorch (`phase8_tiled_attn_oracle.py`), wired as `AttentionMode::{StandardSdpa, TiledOnlineSoftmax}`, plus `gqa_tiled_attention_f32` Metal shader (`16` cataloged kernels; Metal runtime `Pending (macOS ARM64 / Mac mini M4)`).
+  - **Phase 9A–9D (`mnemosyne-nn/src/kv/`, `mnemosyne-nn/src/policy.rs`, `mnemosyne-core/src/memory.rs`):**
+    - `kv/paged.rs`: `BlockPool`, `SequenceBlockTable`, `PagedKvSession` (per-block `MemoryCategory::KvCache` reservation, free-list reuse, `reclaim_free_blocks()`, ref-counting, COW forks, direct paged online-softmax attention).
+    - `kv/prefix.rs`: Collision-safe `PrefixCache` (128-bit cumulative hash + mandatory exact `Vec<i32>` token slice equality check, `collision_rejections` telemetry, invalidation).
+    - `kv/quantized.rs`: `KvPrecision::{F32, F16, Bf16, Int8, Int4, Kivi2Bit}` (`per-channel K` over `residual_len=32` flushed groups + `per-token V` + FP32 residual tail, dynamic `MemoryReservation::try_grow` / `try_shrink_to`, Rayon-parallelized fused dequant online-softmax attention with zero full `[seq_len, head_dim]` FP32 expansion).
+    - `kv/snapkv.rs`: Opt-in & reversible `SnapKvLayerKvCache` tracking `original_positions` + strictly monotonic `next_rope_position` + `layer_rope_position(layer_idx)` across `prefill_chunked`, sink/window pinning, and 1D max-pooled observation attention scoring.
+    - `policy.rs`: Milestone 4 policy interfaces (`MemoryBudgetSnapshot`, `WorkloadCharacteristics`, `KernelCapabilityMetadata`, `QualityConstraints`, `PolicyTelemetry`, `ExecutionPlanRecommendation`, `trait MemoryPolicyAdvisor`, `StaticPolicyAdvisor` never enabling lossy KV when `allow_lossy_kv == false`).
+- **Verification Scope:** Windows x86-64 CPU-only verified. Physical Apple Silicon ARM64 NEON (`simd_arm.rs` CPU + `Q8ActBlock` paths) and Apple Metal (`mnemosyne-metal --features metal`, GPU parity, `llama.cpp Metal` / `mlx-lm` comparisons) remain **`Pending (macOS ARM64 / Mac mini M4)`**.
+
+### 2. Milestone 3 Commits (`main`, local only — not pushed)
+- `75dfe65`: `perf(phase7): add profiling, AVX2/NEON Q6_K, Q8ActBlock GEMV, and tiled quantized GEMM`
+- `1969c06`: `perf(bench): wire mnemosyne-bench executable and record fair llama-bench comparisons`
+- `d776fcb`: `feat(phase8): implement IO-aware tiled online-softmax attention and benchmarks`
+- `a924029`: `feat(phase9): implement paged, prefix-cached, quantized/KIVI, SnapKV caches and policy interfaces`
+- `ab01fe1`: `perf(phase9): parallelize quantized KV attention and optimize KIVI 2-bit unpacking`
+- `28939ac`: `docs(m3): add ADRs 0014-0016, learning guides 07b-09, and Milestone 3 architecture docs`
+- `d5724db`: `bench(phase9): record long-context scaling, perplexity, logit divergence, and retrieval evaluation`
+- Final docs commit: `docs(m3): record Session 9 verification results and Milestone 3 handoff`
+
+### 3. Verified Kernel, Engine, & Long-Context Benchmarks (Release Builds, Windows i5-14600K)
+- **M3.1 Kernel Speedups (`m3_quant_kernels_windows_x86_64.json`, `[1536, 1536]`, `t=14`):**
+  - `Q4_0`: `M=1` `256.8 us` (`18.49 GB/s`); `M=64` `56,184.6 us -> 1,326.6 us` (**`227.64 GFLOP/s`**, **`42.4x`**).
+  - `Q8_0`: `M=1` `52.3 us` (**`48.21 GB/s`**); `M=64` `60,724.5 us -> 1,367.0 us` (**`220.93 GFLOP/s`**, **`45.8x`**).
+  - `Q6_K`: `M=1` `3,074.7 us -> 176.9 us` (**`17.4x`**); `M=64` `169,595.2 us -> 1,705.3 us` (**`177.09 GFLOP/s`**, **`99.5x`**).
+- **M3.2 Fair Engine Comparison (`m3_engine_bench_windows_x86_64.json`, `-p 64`, `r=3`, warmup `1`):**
+  - `Qwen2.5-0.5B-Q4_0` (`n=32`): `t=6` Mnemosyne `pp=167.71 tg=58.33 tok/s` (`t=14`: `167.80 / 44.84`) vs `llama-bench` `pp=941.39 tg=117.75 tok/s` (`t=14`: `1076.83 / 109.81`).
+  - `Qwen2.5-0.5B-Q8_0` (`n=32`): `t=6` `203.71 / 45.09` (`t=14`: `180.27 / 34.95`) vs `llama-bench` `533.20 / 68.19`.
+  - `Qwen2.5-1.5B-Q4_0` (`n=32`): `t=6` `67.52 / 25.30` (`t=14`: `64.90 / 21.71`) vs `llama-bench` `t=14` `278.30 / 37.68`.
+  - `Qwen2.5-3B-Q4_0` (`n=32`): `t=14` `33.94 / 12.51` vs `llama-bench` `119.14 / 19.12`.
+  - `Qwen2.5-7B-Q4_0` (`n=16`, `--budget-mb 6144`): `t=14` **`pp=18.54 tg=6.94 tok/s`** (`weights=4,220.4 MiB`, up from `~7.45 / 4.24 tok/s`, LM-head share cut `1,036 ms -> 193 ms`) vs `llama-bench` `57.95 / 9.41 tok/s`.
+- **Phase 8 Tiled Online-Softmax Attention (`phase8_tiled_attention_windows_x86_64.json`, `H_q=8, H_kv=2, D=64`, `32x64` tiles):**
+  - Scratch held strictly at **`8,192 B`** across `seq = 128..4096` (`MaxAbsErr <= 5.44e-7`).
+  - `prefill s=2048`: `1,238,776 us` (`3.47 GFLOP/s` standard $O(K)$ scalar) -> **`43,250.4 us` (`99.30 GFLOP/s`, `28.6x` speedup)**.
+  - `prefill s=4096`: `197.3 ms` (`87.07 GFLOP/s`); `decode s=4096`: `2,184.1 us -> 209.4 us` (`40.07 GFLOP/s`, **`10.4x`**).
+  - Crucially: eliminating per-dot `RwLock` tier lookups (`dot_f32_with_tier` / `axpy_f32_with_tier`) delivered a ~40x gain over initial `tiled_fast`.
+- **Phase 9 Long-Context Evaluation (`m3_long_context_eval_windows_x86_64.json`):**
+  - *Experiment A (`Qwen2.5-0.5B-Q4_0`, `t=14`, `--prefill-chunk 512`):*
+    - `ctx=512`: `f32` `pp=191.25 tg=41.16` (`26,081 B/tok`), `int8` `181.97 / 40.28` (`6,528 B/tok`), `kivi2` `171.75 / 39.23` (`3,351 B/tok`, `rss=537.9 MiB`).
+    - `ctx=8192`: `f32` `125.33 / 25.42` (`24,673 B/tok`, `rss=669.8 MiB`), `int8` `76.45 / 22.09` (`6,528 B/tok`, `rss=538.0 MiB`), `kivi2` `52.11 / 15.67` (`2,709 B/tok`).
+    - `ctx=16384`: `f32` `90.18 / 22.02` (`24,625 B/tok`, `rss=861.4 MiB`), `int8` `50.35 / 14.07` (`6,528 B/tok`, `rss=571.5 MiB`), `kivi2` `30.73 / 9.81` (`2,699 B/tok`, **`9.1x` KV reduction**, `rss=538.0 MiB`). `32768` skipped cleanly by `150 s` prefill time guard (`16384 kivi2` TTFT ~`533 s`).
+  - *Experiment B (`Qwen2.5-1.5B-Q4_0`, `t=14`, `--prefill-chunk 256`, `ctx=4096`):*
+    - `f32` `pp=67.97 tg=17.41` (`57,681 B/tok`, `rss=1,308 MiB`); `f16` `26.07 / 8.08` (`28,672 B/tok`); `int8` `49.32 / 16.22` (`14,784 B/tok`); `int4` `43.41 / 13.69` (`7,616 B/tok`); `kivi2` `40.06 / 14.22` (`5,924 B/tok`, **`9.7x` KV reduction**, `rss=1,146 MiB`); `snapkv` (`50%` budget, `2056` evicted) `36.35 / 8.82` (`28,728 B/tok`).
+  - *Experiment C (3 Passages PPL & Logit Divergence on `Qwen2.5-0.5B-Q4_0`, `prefix=128`):*
+    - Across `ml_systems` (`177.73`), `astrophysics` (`44.80`), and `rust_lockfree` (`245.21`):
+      - `f16` & `bf16` & `paged_f32`: `cos >= 0.99961`, `KL <= 2.53e-3`, minimal PPL shift. Note diagnostic discovery: on quantized `Q4_0` weights (`Q8ActBlock` discrete step boundaries), changing attention tile size (`64` vs `16`) shifts downstream discrete `q_x` steps yielding `~2e-2 rel_l2`, whereas on dense `BF16` weights (`Qwen2.5-0.5B-Instruct`) `contiguous` (`0.06679170` NLL) vs `paged` (`0.06679145` NLL) matches to `2.6e-7`!
+      - `int8`: `cos = 0.9866..0.9969`, `KL = 9.61e-3..2.03e-2`, modest PPL shift (`-3.1` to `+17.8` on high-PPL technical prose).
+      - `snapkv_50pct`: `cos = 0.9881..0.9969`, `KL = 8.49e-3..4.08e-2`, `+3.7` to `+20.5` PPL on technical prose (`+38` max at `35%`).
+      - `kivi2` (`rel_l2 = 0.37..0.60`, `KL = 0.22..0.67`, `+72..+406` PPL) and `int4` (`+335..+740` PPL) show substantial degradation on a tiny `0.5B` `GQA=2` KV-head model where every KV channel carries high entropy without tuning per-channel clipping/thresholds.
+  - *Experiment D (Needle-in-a-Haystack Retrieval on `Qwen2.5-1.5B-Q4_0`, `ALPHA-7492-MNEMO`):*
+    - `ctx~512` (depths `0.15, 0.50, 0.85`): `f32`, `f16`, `int8` passed **`3/3` (100%)**; `snapkv_50pct` passed at `0.85` (near observation window) and truncated passkey tail at `0.15`/`0.50`; `int4` and `kivi2` **`0/3`** exact passkey under aggressive uncalibrated 2/4-bit compression.
+    - `ctx~1024` (`depth=0.50`): `f32` & `int8` **PASS**, `kivi2` & `snapkv_50pct` truncated/corrupted digits.
+
+### 4. Technical Debt & Next Recommended Task
+- **Technical Debt:**
+  1. `F16`/`Int4`/`Kivi2Bit` KV dequantization inside `QuantizedLayerKvCache::sdpa` unpacks scalars cleanly in Rust; AVX2/NEON shuffle LUT unpacking and fused KIVI prefill GEMV/SIMD will eliminate the ~2–3x speed penalty seen at `ctx=4096+`.
+  2. Prefill on `Qwen2.5-7B-Q4_0` (`18.54 tok/s` vs `llama-bench` `57.95 tok/s`) remains bounded by on-the-fly nibble unpacking from un-repacked GGML `Q4_0` blocks (vs `llama.cpp`'s repacked `Q4_0x8` SIMD layout).
+  3. Lossy `Int4` / `Kivi2Bit` accuracy on small models (`0.5B–1.5B` with `H_kv=2`) motivates asymmetric clipping/outlier channel preservation or mixed `Int8` K + `Int4` V policies in Milestone 4!
+- **Next Recommended Task:**
+  - Pull repository on **Home Mac mini M4** (`macOS ARM64`) to close Milestone 2 & 3 Apple Silicon hardware gates (`cargo test --workspace --release`, NEON `Q8ActBlock` & `phase3b_simd` parity/benches, `cargo check -p mnemosyne-metal --features metal`, physical GPU kernel parity including `gqa_tiled_attention_f32` + GPU-resident forward vs `llama.cpp Metal` and `mlx-lm`), then begin **Milestone 4 (Phase 12 Closed-Loop Adaptive Memory Controller)**.
