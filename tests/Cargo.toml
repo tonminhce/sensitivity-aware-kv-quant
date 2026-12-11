@@ -12,6 +12,7 @@ autoexamples = false
 [dependencies]
 mnemosyne-core = { path = "../crates/mnemosyne-core" }
 mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
+mnemosyne-metal = { path = "../crates/mnemosyne-metal" }
 mnemosyne-models = { path = "../crates/mnemosyne-models" }
 mnemosyne-nn = { path = "../crates/mnemosyne-nn" }
 mnemosyne-quant = { path = "../crates/mnemosyne-quant" }
@@ -67,8 +68,16 @@ name = "phase5_model_loading"
 path = "phase5_model_loading.rs"
 
 [[test]]
+name = "phase6_metal_portable"
+path = "phase6_metal_portable.rs"
+
+[[test]]
 name = "phase7_quantization"
 path = "phase7_quantization.rs"
+
+[[test]]
+name = "phase7_gguf_loader"
+path = "phase7_gguf_loader.rs"
 
 [lints]
 workspace = true

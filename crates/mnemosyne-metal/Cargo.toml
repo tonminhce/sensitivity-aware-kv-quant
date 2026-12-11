@@ -1,0 +1,33 @@
+[package]
+name = "mnemosyne-metal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Modular Apple Metal GPU compute backend, MemoryLedger resource accounting, and MSL kernel catalog for Project Mnemosyne."
+
+[features]
+default = []
+metal = ["dep:objc2-metal", "dep:objc2-foundation"]
+
+[dependencies]
+mnemosyne-core = { path = "../mnemosyne-core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.2", optional = true }
+objc2-metal = { version = "0.2", optional = true, features = [
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLCommandQueue",
+    "MTLComputeCommandEncoder",
+    "MTLComputePipeline",
+    "MTLDevice",
+    "MTLLibrary",
+    "MTLResource",
+    "MTLTypes",
+] }
+
+[lints]
+workspace = true

@@ -13,9 +13,11 @@ use mnemosyne_cpu::{
     CpuBackendInfo, ExecutionConfig, KernelTier, RopeConfig, RopePositions, active_kernel_tier,
     add, dispatch::detect_best_tier, matmul, matvec, rmsnorm, set_execution_config, softmax,
 };
+use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
     chat_template::{ChatMessage, ChatTemplate},
     generate::{GenerationConfig, generate_tokens},
+    gguf::{GgufArchive, load_gguf_llama_or_qwen2},
     hf_loader::{load_hf_llama_or_qwen2_with_precision, parse_hf_config},
     safetensors::{SafetensorsArchive, WeightLoadPrecision},
     tokenizer::TextTokenizer,
@@ -47,10 +49,11 @@ fn print_help() {
 fn run_info() {
     let cpu = CpuBackendInfo::probe();
     let metal = Device::Metal { index: 0 };
+    let metal_caps = MetalCapabilities::probe();
     let simd = cpu.features.enabled_feature_names();
 
     println!("Project Mnemosyne v{}", env!("CARGO_PKG_VERSION"));
-    println!("Phase:              Phase 5 (End-to-End Pretrained Inference)");
+    println!("Phase:              Phase 6-7 (Low-Precision Quantization, GGUF & Portable Metal)");
     println!(
         "Host OS / Arch:     {} / {}",
         cpu.features.os, cpu.features.arch
@@ -62,9 +65,12 @@ fn run_info() {
         cpu.device.is_available_on_host()
     );
     println!(
-        "Metal Device:       {} (available: {}, scheduled: Phase 6)",
+        "Metal Device:       {} (available: {}, device: {}, kernels: {}, status: {})",
         metal,
-        metal.is_available_on_host()
+        metal_caps.available,
+        metal_caps.device_name,
+        metal_caps.kernel_count,
+        metal_caps.verification_status
     );
     println!("Active Kernel Tier: {}", cpu.active_kernel_tier());
     println!("Target SIMD Tier:   {}", cpu.recommended_kernel_tier());
@@ -319,11 +325,12 @@ fn parse_inspect_args(mut args: impl Iterator<Item = String>) -> Result<PathBuf>
     let mut model_dir: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--model-dir" => {
-                model_dir = Some(PathBuf::from(next_arg_value(&mut args, "--model-dir")?));
+            "--model-dir" | "--model" => {
+                let raw = next_arg_value(&mut args, &arg)?;
+                model_dir = Some(PathBuf::from(raw));
             }
             "-h" | "--help" => {
-                println!("USAGE:\n\tmnemosyne inspect-model --model-dir <DIR>");
+                println!("USAGE:\n\tmnemosyne inspect-model --model <FILE_OR_DIR>");
                 std::process::exit(0);
             }
             other => {
@@ -336,15 +343,74 @@ fn parse_inspect_args(mut args: impl Iterator<Item = String>) -> Result<PathBuf>
     }
     model_dir.ok_or_else(|| MnemosyneError::InvalidParameter {
         name: "model_dir",
-        reason: "--model-dir <DIR> is required".to_string(),
+        reason: "--model <FILE_OR_DIR> (or --model-dir) is required".to_string(),
     })
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
 fn run_inspect_model(args: impl Iterator<Item = String>) -> Result<()> {
-    let model_dir = parse_inspect_args(args)?;
-    let cfg = parse_hf_config(&model_dir)?;
-    let archive = SafetensorsArchive::open_dir(&model_dir)?;
+    let target = parse_inspect_args(args)?;
+    if target.is_file() {
+        let archive = GgufArchive::open(&target)?;
+        let cfg = archive.transformer_config()?;
+        let payload_bytes: usize = archive.tensors().map(|(_, t)| t.nbytes).sum();
+        let kv_512 = cfg.kv_cache_bytes(512)?;
+        let kv_2048 = cfg.kv_cache_bytes(2048)?;
+        println!("GGUF File:            {}", target.display());
+        println!("GGUF Version:         v{}", archive.version());
+        println!("GGUF Shards:          {}", archive.shard_count());
+        println!("GGUF Alignment:       {} B", archive.alignment());
+        println!("Architecture:         {:?}", cfg.architecture);
+        println!("Vocab Size:           {}", cfg.vocab_size);
+        println!("Hidden Size:          {}", cfg.hidden_size);
+        println!("Intermediate Size:    {}", cfg.intermediate_size);
+        println!("Layers:               {}", cfg.num_hidden_layers);
+        println!(
+            "Attention Heads:      {} Q / {} KV (head_dim={}, GQA {}x)",
+            cfg.num_attention_heads,
+            cfg.num_key_value_heads,
+            cfg.head_dim,
+            cfg.num_attention_heads / cfg.num_key_value_heads
+        );
+        println!("RMSNorm Eps:          {:e}", cfg.rms_norm_eps);
+        println!("RoPE Theta:           {}", cfg.rope_theta);
+        println!("Max Position Emb:     {}", cfg.max_position_embeddings);
+        println!("Tied Embeddings:      {}", cfg.tie_word_embeddings);
+        println!("Attention Bias:       {}", cfg.attention_bias);
+        println!("GGUF Tensors:         {}", archive.len());
+        println!(
+            "GGUF Payload Bytes:   {} B ({:.2} MiB)",
+            payload_bytes,
+            (payload_bytes as f64) / (1024.0 * 1024.0)
+        );
+        for (dt, (cnt, bytes)) in archive.dtype_breakdown() {
+            println!(
+                "  dtype {:<16} {:>4} tensors ({:.2} MiB)",
+                dt,
+                cnt,
+                (bytes as f64) / (1024.0 * 1024.0)
+            );
+        }
+        println!(
+            "Embedded Tokenizer:   {} | Embedded Chat Template: {}",
+            archive.build_tokenizer().is_ok(),
+            archive.build_chat_template().is_ok()
+        );
+        println!(
+            "KV Cache (512 ctx):   {} B ({:.2} MiB)",
+            kv_512,
+            (kv_512 as f64) / (1024.0 * 1024.0)
+        );
+        println!(
+            "KV Cache (2048 ctx):  {} B ({:.2} MiB)",
+            kv_2048,
+            (kv_2048 as f64) / (1024.0 * 1024.0)
+        );
+        return Ok(());
+    }
+
+    let cfg = parse_hf_config(&target)?;
+    let archive = SafetensorsArchive::open_dir(&target)?;
     let est_params: usize = archive
         .entries()
         .map(|(_, e)| e.shape.iter().product::<usize>())
@@ -359,7 +425,7 @@ fn run_inspect_model(args: impl Iterator<Item = String>) -> Result<()> {
     let kv_512 = cfg.kv_cache_bytes(512)?;
     let kv_2048 = cfg.kv_cache_bytes(2048)?;
 
-    println!("Model Directory:      {}", model_dir.display());
+    println!("Model Directory:      {}", target.display());
     println!("Architecture:         {:?}", cfg.architecture);
     println!("Vocab Size:           {}", cfg.vocab_size);
     println!("Hidden Size:          {}", cfg.hidden_size);
@@ -407,8 +473,10 @@ fn run_inspect_model(args: impl Iterator<Item = String>) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::struct_excessive_bools)]
 struct RunCliOptions {
     model_dir: PathBuf,
+    tokenizer_dir: Option<PathBuf>,
     prompt: String,
     max_tokens: usize,
     temperature: f32,
@@ -423,6 +491,7 @@ struct RunCliOptions {
     chat_mode: bool,
     system_prompt: Option<String>,
     dtype: Option<WeightLoadPrecision>,
+    eval_ppl: bool,
     verify_json: Option<PathBuf>,
     json_output: bool,
 }
@@ -443,6 +512,7 @@ fn parse_tier(raw: &str) -> Result<Option<KernelTier>> {
 #[allow(clippy::too_many_lines)]
 fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOptions> {
     let mut model_dir: Option<PathBuf> = None;
+    let mut tokenizer_dir: Option<PathBuf> = None;
     let mut prompt = String::from("The capital of France is");
     let mut max_tokens = 32_usize;
     let mut temperature = 0.0_f32;
@@ -457,13 +527,18 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut chat_mode = false;
     let mut system_prompt: Option<String> = None;
     let mut dtype: Option<WeightLoadPrecision> = None;
+    let mut eval_ppl = false;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--model-dir" => {
-                model_dir = Some(PathBuf::from(next_arg_value(&mut args, "--model-dir")?));
+            "--model-dir" | "--model" => {
+                let raw = next_arg_value(&mut args, &arg)?;
+                model_dir = Some(PathBuf::from(raw));
+            }
+            "--tokenizer-dir" => {
+                tokenizer_dir = Some(PathBuf::from(next_arg_value(&mut args, "--tokenizer-dir")?));
             }
             "--prompt" => prompt = next_arg_value(&mut args, "--prompt")?,
             "--max-tokens" => {
@@ -533,13 +608,14 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 let raw = next_arg_value(&mut args, "--dtype")?;
                 dtype = Some(WeightLoadPrecision::parse(&raw)?);
             }
+            "--eval-ppl" => eval_ppl = true,
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
             }
             "--json" => json_output = true,
             "-h" | "--help" => {
                 println!(
-                    "USAGE:\n\tmnemosyne run --model-dir <DIR> [--prompt <TEXT>] [--chat] [--system <TEXT>] \
+                    "USAGE:\n\tmnemosyne run --model <FILE_OR_DIR> [--tokenizer-dir <DIR>] [--prompt <TEXT>] [--chat] [--system <TEXT>] \
                      [--dtype auto|f32|bf16|f16|q8_0|q4_0] [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] \
                      [--seed S] [--max-context N] [--budget-mb MB] [--threads N] \
                      [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--verify-json PATH] [--json]"
@@ -557,10 +633,11 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
 
     let model_dir = model_dir.ok_or_else(|| MnemosyneError::InvalidParameter {
         name: "model_dir",
-        reason: "--model-dir <DIR> is required".to_string(),
+        reason: "--model <FILE_OR_DIR> (or --model-dir) is required".to_string(),
     })?;
     Ok(RunCliOptions {
         model_dir,
+        tokenizer_dir,
         prompt,
         max_tokens,
         temperature,
@@ -575,6 +652,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         chat_mode,
         system_prompt,
         dtype,
+        eval_ppl,
         verify_json,
         json_output,
     })
@@ -901,18 +979,36 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     };
     let ledger = Arc::new(MemoryLedger::new(budget));
 
-    let precision = match (opts.dtype, opts.verify_json.is_some()) {
-        (Some(p), _) => p,
-        (None, true) => WeightLoadPrecision::F32,
-        (None, false) => WeightLoadPrecision::Auto,
+    let (loaded, tokenizer, embedded_chat_tmpl) = if opts.model_dir.is_file() {
+        let bundle = load_gguf_llama_or_qwen2(&opts.model_dir, &ledger)?;
+        let tok = match (bundle.tokenizer, &opts.tokenizer_dir) {
+            (Some(t), None) => t,
+            (_, Some(dir)) => TextTokenizer::from_model_dir(dir)?,
+            (None, None) => {
+                return Err(MnemosyneError::InvalidParameter {
+                    name: "tokenizer",
+                    reason: "GGUF missing embedded tokenizer; pass --tokenizer-dir <DIR>"
+                        .to_string(),
+                });
+            }
+        };
+        (bundle.loaded, tok, bundle.chat_template)
+    } else {
+        let precision = match (opts.dtype, opts.verify_json.is_some()) {
+            (Some(p), _) => p,
+            (None, true) => WeightLoadPrecision::F32,
+            (None, false) => WeightLoadPrecision::Auto,
+        };
+        let loaded = load_hf_llama_or_qwen2_with_precision(&opts.model_dir, precision, &ledger)?;
+        let tok_dir = opts.tokenizer_dir.as_deref().unwrap_or(&opts.model_dir);
+        let tok = TextTokenizer::from_model_dir(tok_dir)?;
+        (loaded, tok, None)
     };
-    let loaded = load_hf_llama_or_qwen2_with_precision(&opts.model_dir, precision, &ledger)?;
-    let tokenizer = TextTokenizer::from_model_dir(&opts.model_dir)?;
 
     if let Some(ref_path) = &opts.verify_json {
         let quant_mode = loaded.model.embed_tokens.weight.dtype_label() != "f32";
         return run_verify_against_hf(
-            &opts.model_dir,
+            opts.tokenizer_dir.as_deref().unwrap_or(&opts.model_dir),
             &loaded.model,
             &tokenizer,
             ref_path,
@@ -922,7 +1018,11 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     }
 
     let effective_prompt = if opts.chat_mode {
-        let tmpl = ChatTemplate::from_model_dir(&opts.model_dir)?;
+        let tmpl = match (embedded_chat_tmpl, &opts.tokenizer_dir) {
+            (Some(t), None) => t,
+            (_, Some(dir)) => ChatTemplate::from_model_dir(dir)?,
+            (None, None) => ChatTemplate::from_model_dir(&opts.model_dir)?,
+        };
         let mut msgs = Vec::new();
         if let Some(sys) = &opts.system_prompt {
             msgs.push(ChatMessage::new("system", sys.clone()));
@@ -939,6 +1039,65 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     };
     let prompt_ids = tokenizer.encode(&effective_prompt, encode_special)?;
     let mut kv_cache = KvCache::new(&loaded.model.config, opts.max_context, &ledger)?;
+
+    if opts.eval_ppl {
+        if prompt_ids.len() < 2 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "eval_ppl",
+                reason: "perplexity evaluation requires at least 2 prompt tokens".to_string(),
+            });
+        }
+        let logits_t = loaded.model.forward_prefill_all_logits(
+            &prompt_ids[..prompt_ids.len() - 1],
+            &mut kv_cache,
+            &ledger,
+        )?;
+        let vocab_size = loaded.model.config.vocab_size;
+        let logits = logits_t.to_vec_f32()?;
+        let steps = prompt_ids.len() - 1;
+        let mut nll_sum = 0.0_f64;
+        for step in 0..steps {
+            let row = &logits[step * vocab_size..(step + 1) * vocab_size];
+            let target = usize::try_from(prompt_ids[step + 1]).unwrap_or(0);
+            let max_l = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+            let lse = f64::from(max_l)
+                + row
+                    .iter()
+                    .map(|&z| f64::from(z - max_l).exp())
+                    .sum::<f64>()
+                    .ln();
+            let log_p = f64::from(row[target]) - lse;
+            nll_sum -= log_p;
+        }
+        let mean_nll = nll_sum / (steps as f64);
+        let ppl = mean_nll.exp();
+        let snap = ledger.snapshot()?;
+        if opts.json_output {
+            println!(
+                "{}",
+                serde_json::json!({
+                    "model": opts.model_dir.display().to_string(),
+                    "weights_dtype": loaded.model.embed_tokens.weight.dtype_label(),
+                    "tokens": prompt_ids.len(),
+                    "mean_nll": mean_nll,
+                    "perplexity": ppl,
+                    "weights_bytes": snap.weights_bytes,
+                    "peak_tracked_bytes": snap.peak_bytes,
+                })
+            );
+        } else {
+            println!(
+                "EVAL-PPL {} (weights={}, tokens={}, mean_nll={:.6}, ppl={:.4}, weights_mib={:.2})",
+                opts.model_dir.display(),
+                loaded.model.embed_tokens.weight.dtype_label(),
+                prompt_ids.len(),
+                mean_nll,
+                ppl,
+                (snap.weights_bytes as f64) / (1024.0 * 1024.0),
+            );
+        }
+        return Ok(());
+    }
 
     let gen_cfg = GenerationConfig {
         max_new_tokens: opts.max_tokens,
