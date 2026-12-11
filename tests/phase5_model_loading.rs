@@ -351,6 +351,7 @@ fn synthetic_hf_llama_load_tokenize_generate_and_budget() {
         top_p: 1.0,
         seed: 0,
         stop_tokens: vec![2],
+        ..GenerationConfig::default()
     };
     let (out1, metrics1) = generate_tokens(
         &loaded.model,
@@ -387,6 +388,7 @@ fn synthetic_hf_llama_load_tokenize_generate_and_budget() {
         top_p: 0.9,
         seed: 777,
         stop_tokens: vec![2],
+        ..GenerationConfig::default()
     };
     let (s1, _) = generate_tokens(
         &loaded.model,
@@ -589,6 +591,7 @@ fn malformed_safetensors_and_config_errors_and_eos_edge_cases() {
         top_p: 1.0,
         seed: 0,
         stop_tokens: vec![2],
+        ..GenerationConfig::default()
     };
     kv.reset();
     let (sess1, m1) = generate_tokens(

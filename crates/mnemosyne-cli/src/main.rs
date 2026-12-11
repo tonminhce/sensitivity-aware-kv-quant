@@ -486,6 +486,8 @@ struct RunCliOptions {
     max_context: usize,
     budget_mb: Option<usize>,
     threads: Option<usize>,
+    prefill_threads: Option<usize>,
+    decode_threads: Option<usize>,
     tier: Option<KernelTier>,
     add_special_tokens: bool,
     chat_mode: bool,
@@ -522,6 +524,8 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut max_context = 512_usize;
     let mut budget_mb: Option<usize> = None;
     let mut threads: Option<usize> = None;
+    let mut prefill_threads: Option<usize> = None;
+    let mut decode_threads: Option<usize> = None;
     let mut tier: Option<KernelTier> = None;
     let mut add_special_tokens = true;
     let mut chat_mode = false;
@@ -597,6 +601,22 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                     reason: format!("invalid usize '{raw}': {e}"),
                 })?);
             }
+            "--prefill-threads" => {
+                let raw = next_arg_value(&mut args, "--prefill-threads")?;
+                prefill_threads =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "prefill_threads",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--decode-threads" => {
+                let raw = next_arg_value(&mut args, "--decode-threads")?;
+                decode_threads =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "decode_threads",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
             "--tier" => {
                 let raw = next_arg_value(&mut args, "--tier")?;
                 tier = parse_tier(&raw)?;
@@ -617,8 +637,8 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 println!(
                     "USAGE:\n\tmnemosyne run --model <FILE_OR_DIR> [--tokenizer-dir <DIR>] [--prompt <TEXT>] [--chat] [--system <TEXT>] \
                      [--dtype auto|f32|bf16|f16|q8_0|q4_0] [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] \
-                     [--seed S] [--max-context N] [--budget-mb MB] [--threads N] \
-                     [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--verify-json PATH] [--json]"
+                     [--seed S] [--max-context N] [--budget-mb MB] [--threads N] [--prefill-threads N] [--decode-threads N] \
+                     [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--eval-ppl] [--verify-json PATH] [--json]"
                 );
                 std::process::exit(0);
             }
@@ -647,6 +667,8 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         max_context,
         budget_mb,
         threads,
+        prefill_threads,
+        decode_threads,
         tier,
         add_special_tokens,
         chat_mode,
@@ -843,7 +865,7 @@ fn run_verify_against_hf(
         top_k: 0,
         top_p: 1.0,
         seed: 0,
-        stop_tokens: Vec::new(),
+        ..GenerationConfig::default()
     };
     let (rust_gen_ids, metrics) = generate_tokens(
         model,
@@ -917,7 +939,7 @@ fn run_verify_against_hf(
             top_k: 0,
             top_p: 1.0,
             seed: 0,
-            stop_tokens: Vec::new(),
+            ..GenerationConfig::default()
         };
         let (chat_gen, _) = generate_tokens(
             model,
@@ -1106,6 +1128,8 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         top_p: opts.top_p,
         seed: opts.seed,
         stop_tokens: Vec::new(),
+        prefill_threads: opts.prefill_threads,
+        decode_threads: opts.decode_threads,
     };
 
     if !opts.json_output {
@@ -1149,6 +1173,8 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 "weights_dtype": loaded.model.embed_tokens.weight.dtype_label(),
                 "tier": active_kernel_tier().to_string(),
                 "threads": opts.threads,
+                "prefill_threads": opts.prefill_threads,
+                "decode_threads": opts.decode_threads,
                 "load_ms": loaded.stats.elapsed.as_secs_f64() * 1000.0,
                 "prompt_tokens": metrics.prompt_tokens,
                 "generated_tokens": metrics.generated_tokens,

@@ -4,9 +4,18 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mnemosyne_core::{MemoryLedger, MnemosyneError, Result};
+use mnemosyne_cpu::{ExecutionConfig, get_execution_config, set_execution_config};
 use mnemosyne_nn::{KvCache, TransformerModel};
 
 use crate::tokenizer::TextTokenizer;
+
+struct ExecConfigGuard(ExecutionConfig);
+
+impl Drop for ExecConfigGuard {
+    fn drop(&mut self) {
+        set_execution_config(self.0);
+    }
+}
 
 /// Autoregressive sampling and stopping configuration.
 #[derive(Debug, Clone)]
@@ -23,6 +32,10 @@ pub struct GenerationConfig {
     pub seed: u64,
     /// Stop token IDs (in addition to `model.config.eos_token_ids` if caller wishes).
     pub stop_tokens: Vec<i32>,
+    /// Optional thread-count override used only during prompt prefill.
+    pub prefill_threads: Option<usize>,
+    /// Optional thread-count override used only during autoregressive decode.
+    pub decode_threads: Option<usize>,
 }
 
 impl Default for GenerationConfig {
@@ -34,6 +47,8 @@ impl Default for GenerationConfig {
             top_p: 0.95,
             seed: 42,
             stop_tokens: Vec::new(),
+            prefill_threads: None,
+            decode_threads: None,
         }
     }
 }
@@ -216,6 +231,15 @@ where
         }
     }
 
+    let base_exec = get_execution_config();
+    let _exec_guard = ExecConfigGuard(base_exec);
+    if let Some(pt) = gen_cfg.prefill_threads {
+        set_execution_config(ExecutionConfig {
+            tier: base_exec.tier,
+            num_threads: Some(pt.max(1)),
+        });
+    }
+
     let mut rng_state = gen_cfg.seed;
     let prefill_start = Instant::now();
     let first_logits = model
@@ -250,6 +274,15 @@ where
     if !initial_safe.is_empty() {
         on_text(initial_safe);
         emitted_text.push_str(initial_safe);
+    }
+
+    if let Some(dt) = gen_cfg.decode_threads {
+        set_execution_config(ExecutionConfig {
+            tier: base_exec.tier,
+            num_threads: Some(dt.max(1)),
+        });
+    } else if gen_cfg.prefill_threads.is_some() {
+        set_execution_config(base_exec);
     }
 
     let decode_start = Instant::now();
