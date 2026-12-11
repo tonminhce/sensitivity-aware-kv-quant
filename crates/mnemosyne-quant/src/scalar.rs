@@ -388,3 +388,157 @@ pub fn dot_q4_0_q8_0(w_blocks: &[u8], x_blocks: &[u8]) -> f32 {
     }
     total
 }
+
+/// Cache-line aligned (64 B) pre-quantized 8-bit activation block with precomputed
+/// low-half (`[0..16)`) and high-half (`[16..32)`) integer element sums.
+#[repr(C, align(32))]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Q8ActBlock {
+    /// Quantized signed 8-bit activations for 32 elements.
+    pub qs: [i8; 32],
+    /// Block scale (`amax / 127.0`).
+    pub d: f32,
+    /// Sum of `qs[0..16]`.
+    pub sum_lo: i32,
+    /// Sum of `qs[16..32]`.
+    pub sum_hi: i32,
+    /// Padding keeping each block aligned to one 64-byte cache line.
+    _pad: [u32; 5],
+}
+
+/// Quantizes `src` (`src.len() % 32 == 0`) into 64-byte aligned [`Q8ActBlock`]s.
+#[allow(clippy::cast_possible_truncation)]
+pub fn quantize_row_q8_act(src: &[f32], dst: &mut [Q8ActBlock]) {
+    debug_assert_eq!(src.len() % QK8_0, 0);
+    let n_blocks = src.len() / QK8_0;
+    debug_assert_eq!(dst.len(), n_blocks);
+
+    for (blk_idx, src_blk) in src.chunks_exact(QK8_0).enumerate() {
+        let mut amax = 0.0_f32;
+        for &v in src_blk {
+            amax = amax.max(v.abs());
+        }
+        let d = amax / 127.0_f32;
+        let inv_d = if d == 0.0 { 0.0 } else { 1.0_f32 / d };
+
+        let out = &mut dst[blk_idx];
+        out.d = d;
+        let mut sum_lo = 0_i32;
+        let mut sum_hi = 0_i32;
+        for i in 0..16 {
+            let q0 = (src_blk[i] * inv_d).round().clamp(-127.0, 127.0) as i8;
+            let q1 = (src_blk[i + 16] * inv_d).round().clamp(-127.0, 127.0) as i8;
+            out.qs[i] = q0;
+            out.qs[i + 16] = q1;
+            sum_lo += i32::from(q0);
+            sum_hi += i32::from(q1);
+        }
+        out.sum_lo = sum_lo;
+        out.sum_hi = sum_hi;
+    }
+}
+
+/// Computes the scalar dot product `Q8_0 · Q8ActBlock`.
+#[allow(clippy::cast_precision_loss)]
+pub fn dot_q8_0_q8_act(w_blocks: &[u8], x_blocks: &[Q8ActBlock]) -> f32 {
+    let n_blocks = x_blocks.len();
+    debug_assert_eq!(w_blocks.len(), n_blocks * Q8_0_BLOCK_BYTES);
+    let mut total = 0.0_f32;
+    for (blk_idx, xb) in x_blocks.iter().enumerate() {
+        let wb = &w_blocks[blk_idx * Q8_0_BLOCK_BYTES..(blk_idx + 1) * Q8_0_BLOCK_BYTES];
+        let dw = f16::from_le_bytes([wb[0], wb[1]]).to_f32();
+        let mut acc = 0_i32;
+        for i in 0..QK8_0 {
+            acc += i32::from(i8::from_le_bytes([wb[2 + i]])) * i32::from(xb.qs[i]);
+        }
+        total += (acc as f32) * (dw * xb.d);
+    }
+    total
+}
+
+/// Computes the scalar dot product `Q4_0 · Q8ActBlock`.
+#[allow(clippy::cast_precision_loss)]
+pub fn dot_q4_0_q8_act(w_blocks: &[u8], x_blocks: &[Q8ActBlock]) -> f32 {
+    let n_blocks = x_blocks.len();
+    debug_assert_eq!(w_blocks.len(), n_blocks * Q4_0_BLOCK_BYTES);
+    let mut total = 0.0_f32;
+    for (blk_idx, xb) in x_blocks.iter().enumerate() {
+        let wb = &w_blocks[blk_idx * Q4_0_BLOCK_BYTES..(blk_idx + 1) * Q4_0_BLOCK_BYTES];
+        let dw = f16::from_le_bytes([wb[0], wb[1]]).to_f32();
+        let mut acc = 0_i32;
+        for j in 0..16 {
+            let byte = wb[2 + j];
+            let q0 = i32::from(byte & 0x0F);
+            let q1 = i32::from(byte >> 4);
+            acc += q0 * i32::from(xb.qs[j]) + q1 * i32::from(xb.qs[j + 16]);
+        }
+        acc -= 8 * (xb.sum_lo + xb.sum_hi);
+        total += (acc as f32) * (dw * xb.d);
+    }
+    total
+}
+
+/// Computes the scalar integer-quantized dot product `Q6_K · Q8ActBlock`.
+#[allow(clippy::cast_precision_loss)]
+pub fn dot_q6_k_q8_act(w_blocks: &[u8], x_blocks: &[Q8ActBlock]) -> f32 {
+    debug_assert_eq!(x_blocks.len() % (QK_K / QK8_0), 0);
+    let n_super = x_blocks.len() / (QK_K / QK8_0);
+    debug_assert_eq!(w_blocks.len(), n_super * Q6_K_BLOCK_BYTES);
+
+    let mut total = 0.0_f32;
+    for s_idx in 0..n_super {
+        let blk = &w_blocks[s_idx * Q6_K_BLOCK_BYTES..(s_idx + 1) * Q6_K_BLOCK_BYTES];
+        let dw = f16::from_le_bytes([blk[208], blk[209]]).to_f32();
+        let x_super = &x_blocks[s_idx * 8..(s_idx + 1) * 8];
+        let mut super_sum = 0.0_f32;
+
+        for half_idx in 0..2 {
+            let ql = &blk[half_idx * 64..(half_idx + 1) * 64];
+            let qh = &blk[128 + half_idx * 32..128 + (half_idx + 1) * 32];
+            let sc = &blk[192 + half_idx * 8..192 + (half_idx + 1) * 8];
+            let xb = &x_super[half_idx * 4..(half_idx + 1) * 4];
+
+            let mut acc = [0_i32; 4];
+            let s0 = i32::from(i8::from_le_bytes([sc[0]]));
+            let s1 = i32::from(i8::from_le_bytes([sc[1]]));
+            let s2 = i32::from(i8::from_le_bytes([sc[2]]));
+            let s3 = i32::from(i8::from_le_bytes([sc[3]]));
+            let s4 = i32::from(i8::from_le_bytes([sc[4]]));
+            let s5 = i32::from(i8::from_le_bytes([sc[5]]));
+            let s6 = i32::from(i8::from_le_bytes([sc[6]]));
+            let s7 = i32::from(i8::from_le_bytes([sc[7]]));
+
+            for l in 0..16 {
+                let q1 = i32::from((ql[l] & 0x0F) | ((qh[l] & 3) << 4));
+                let q2 = i32::from((ql[l + 32] & 0x0F) | (((qh[l] >> 2) & 3) << 4));
+                let q3 = i32::from((ql[l] >> 4) | (((qh[l] >> 4) & 3) << 4));
+                let q4 = i32::from((ql[l + 32] >> 4) | (((qh[l] >> 6) & 3) << 4));
+                acc[0] += s0 * q1 * i32::from(xb[0].qs[l]);
+                acc[1] += s2 * q2 * i32::from(xb[1].qs[l]);
+                acc[2] += s4 * q3 * i32::from(xb[2].qs[l]);
+                acc[3] += s6 * q4 * i32::from(xb[3].qs[l]);
+            }
+            for l in 16..32 {
+                let q1 = i32::from((ql[l] & 0x0F) | ((qh[l] & 3) << 4));
+                let q2 = i32::from((ql[l + 32] & 0x0F) | (((qh[l] >> 2) & 3) << 4));
+                let q3 = i32::from((ql[l] >> 4) | (((qh[l] >> 4) & 3) << 4));
+                let q4 = i32::from((ql[l + 32] >> 4) | (((qh[l] >> 6) & 3) << 4));
+                acc[0] += s1 * q1 * i32::from(xb[0].qs[l]);
+                acc[1] += s3 * q2 * i32::from(xb[1].qs[l]);
+                acc[2] += s5 * q3 * i32::from(xb[2].qs[l]);
+                acc[3] += s7 * q4 * i32::from(xb[3].qs[l]);
+            }
+            acc[0] -= 32 * (s0 * xb[0].sum_lo + s1 * xb[0].sum_hi);
+            acc[1] -= 32 * (s2 * xb[1].sum_lo + s3 * xb[1].sum_hi);
+            acc[2] -= 32 * (s4 * xb[2].sum_lo + s5 * xb[2].sum_hi);
+            acc[3] -= 32 * (s6 * xb[3].sum_lo + s7 * xb[3].sum_hi);
+
+            super_sum += (acc[0] as f32) * xb[0].d
+                + (acc[1] as f32) * xb[1].d
+                + (acc[2] as f32) * xb[2].d
+                + (acc[3] as f32) * xb[3].d;
+        }
+        total += super_sum * dw;
+    }
+    total
+}

@@ -23,8 +23,8 @@ use mnemosyne_models::{
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
-    DecoderLayer, Embedding, GroupedQueryAttention, KvCache, Linear, ModelArchitecture, RmsNorm,
-    SwiGluMlp, TransformerConfig, TransformerModel,
+    DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention, KvCache, Linear,
+    ModelArchitecture, RmsNorm, SwiGluMlp, TransformerConfig, TransformerModel,
 };
 use serde::Deserialize;
 
@@ -494,6 +494,7 @@ struct RunCliOptions {
     system_prompt: Option<String>,
     dtype: Option<WeightLoadPrecision>,
     eval_ppl: bool,
+    enable_profile: bool,
     verify_json: Option<PathBuf>,
     json_output: bool,
 }
@@ -532,6 +533,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut system_prompt: Option<String> = None;
     let mut dtype: Option<WeightLoadPrecision> = None;
     let mut eval_ppl = false;
+    let mut enable_profile = false;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
 
@@ -629,6 +631,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 dtype = Some(WeightLoadPrecision::parse(&raw)?);
             }
             "--eval-ppl" => eval_ppl = true,
+            "--profile" => enable_profile = true,
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
             }
@@ -638,7 +641,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                     "USAGE:\n\tmnemosyne run --model <FILE_OR_DIR> [--tokenizer-dir <DIR>] [--prompt <TEXT>] [--chat] [--system <TEXT>] \
                      [--dtype auto|f32|bf16|f16|q8_0|q4_0] [--max-tokens N] [--temperature F] [--top-k K] [--top-p P] \
                      [--seed S] [--max-context N] [--budget-mb MB] [--threads N] [--prefill-threads N] [--decode-threads N] \
-                     [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--eval-ppl] [--verify-json PATH] [--json]"
+                     [--tier auto|scalar|blocked|simd] [--no-special-tokens] [--eval-ppl] [--profile] [--verify-json PATH] [--json]"
                 );
                 std::process::exit(0);
             }
@@ -675,6 +678,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         system_prompt,
         dtype,
         eval_ppl,
+        enable_profile,
         verify_json,
         json_output,
     })
@@ -1130,6 +1134,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         stop_tokens: Vec::new(),
         prefill_threads: opts.prefill_threads,
         decode_threads: opts.decode_threads,
+        enable_profile: opts.enable_profile,
     };
 
     if !opts.json_output {
@@ -1166,6 +1171,23 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
 
     if opts.json_output {
         let generated_text = tokenizer.decode(&generated_ids, true)?;
+        let prof_json = |p: &ForwardProfile| {
+            serde_json::json!({
+                "steps": p.steps,
+                "total_us": p.total_us(),
+                "embed_us": p.embed_us,
+                "rmsnorm_us": p.rmsnorm_us,
+                "qkv_proj_us": p.qkv_proj_us,
+                "rope_us": p.rope_us,
+                "kv_append_us": p.kv_append_us,
+                "sdpa_us": p.sdpa_us,
+                "o_proj_us": p.o_proj_us,
+                "residual_add_us": p.residual_add_us,
+                "mlp_gate_up_us": p.mlp_gate_up_us,
+                "mlp_down_us": p.mlp_down_us,
+                "lm_head_us": p.lm_head_us,
+            })
+        };
         println!(
             "{}",
             serde_json::json!({
@@ -1186,6 +1208,8 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 "weights_bytes": metrics.weights_bytes,
                 "kv_cache_bytes": metrics.kv_cache_bytes,
                 "peak_tracked_bytes": metrics.peak_tracked_bytes,
+                "prefill_profile": metrics.prefill_profile.as_ref().map(prof_json),
+                "decode_profile": metrics.decode_profile.as_ref().map(prof_json),
                 "generated_text": generated_text,
             })
         );

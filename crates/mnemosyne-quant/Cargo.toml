@@ -13,5 +13,12 @@ mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
 rayon = "1"
 
+[dev-dependencies]
+serde_json = "1"
+
+[[bench]]
+name = "phase7_quant_kernels"
+harness = false
+
 [lints]
 workspace = true

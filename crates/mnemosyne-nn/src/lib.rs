@@ -7,6 +7,6 @@ pub mod modules;
 pub use config::{ModelArchitecture, TransformerConfig};
 pub use kv_cache::{KvCache, LayerKvCache};
 pub use modules::{
-    DecoderLayer, Embedding, ForwardTrace, GroupedQueryAttention, Linear, RmsNorm, SwiGluMlp,
-    TransformerModel, WeightMatrix,
+    DecoderLayer, Embedding, ForwardProfile, ForwardTrace, GroupedQueryAttention, Linear, RmsNorm,
+    SwiGluMlp, TransformerModel, WeightMatrix,
 };

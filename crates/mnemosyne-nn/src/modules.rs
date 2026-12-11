@@ -1,6 +1,7 @@
 //! Explicit decoder-only Transformer neural network modules.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use mnemosyne_core::{DType, MemoryCategory, MemoryLedger, MnemosyneError, Result, Tensor};
 use mnemosyne_cpu::{
@@ -14,6 +15,12 @@ use mnemosyne_quant::{
 
 use crate::config::TransformerConfig;
 use crate::kv_cache::{KvCache, LayerKvCache};
+
+fn record_elapsed_us(slot: Option<(&mut u64, Instant)>) {
+    if let Some((acc, t0)) = slot {
+        *acc += u64::try_from(t0.elapsed().as_micros()).unwrap_or(u64::MAX);
+    }
+}
 
 /// Unified weight matrix storage supporting dense (`F32`, `F16`, `BF16`)
 /// and GGML block-quantized (`Q8_0`, `Q4_0`) matrices without permanent FP32 expansion.
@@ -245,6 +252,18 @@ impl SwiGluMlp {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
+        self.forward_profiled(x, category, ledger, None)
+    }
+
+    /// Forward pass through `SwiGLU`, optionally recording stage timings.
+    pub fn forward_profiled(
+        &self,
+        x: &Tensor,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let t_gu = profile.as_ref().map(|_| Instant::now());
         let gate = self.gate_proj.forward(x, category, ledger)?;
         let gate_act = silu(&gate, category, ledger)?;
         drop(gate);
@@ -252,7 +271,16 @@ impl SwiGluMlp {
         let hidden = mul(&gate_act, &up, category, ledger)?;
         drop(gate_act);
         drop(up);
-        self.down_proj.forward(&hidden, category, ledger)
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_gu)
+                .map(|(p, t)| (&mut p.mlp_gate_up_us, t)),
+        );
+        let t_dn = profile.as_ref().map(|_| Instant::now());
+        let out = self.down_proj.forward(&hidden, category, ledger)?;
+        record_elapsed_us(profile.zip(t_dn).map(|(p, t)| (&mut p.mlp_down_us, t)));
+        Ok(out)
     }
 }
 
@@ -287,6 +315,20 @@ impl GroupedQueryAttention {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
+        self.forward_profiled(x, kv_cache, scratch, category, ledger, None)
+    }
+
+    /// Forward pass updating `kv_cache`, optionally recording per-operator timings.
+    #[allow(clippy::too_many_lines)]
+    pub fn forward_profiled(
+        &self,
+        x: &Tensor,
+        kv_cache: &mut LayerKvCache,
+        scratch: &mut ScratchWorkspace,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
         let dims = x.shape().dims();
         if dims.len() != 3 || dims[0] != 1 {
             return Err(MnemosyneError::IncompatibleShape {
@@ -301,9 +343,16 @@ impl GroupedQueryAttention {
         }
         let seq_len = dims[1];
 
+        let t_qkv = profile.as_ref().map(|_| Instant::now());
         let q_raw = self.q_proj.forward(x, category, ledger)?;
         let k_raw = self.k_proj.forward(x, category, ledger)?;
         let v_raw = self.v_proj.forward(x, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_qkv)
+                .map(|(p, t)| (&mut p.qkv_proj_us, t)),
+        );
 
         let q_4d = q_raw
             .reshape([1, seq_len, self.n_heads, self.head_dim])?
@@ -319,6 +368,7 @@ impl GroupedQueryAttention {
         drop(v_raw);
 
         let past_len = kv_cache.seq_len();
+        let t_rope = profile.as_ref().map(|_| Instant::now());
         let q_rot = rope(
             &q_4d,
             RopePositions::Offset(past_len),
@@ -333,21 +383,44 @@ impl GroupedQueryAttention {
             category,
             ledger,
         )?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_rope)
+                .map(|(p, t)| (&mut p.rope_us, t)),
+        );
         drop(q_4d);
         drop(k_4d);
 
+        let t_app = profile.as_ref().map(|_| Instant::now());
         let _ = kv_cache.append(&k_rot, &v_4d)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_app)
+                .map(|(p, t)| (&mut p.kv_append_us, t)),
+        );
         drop(k_rot);
         drop(v_4d);
 
+        let t_sdpa = profile.as_ref().map(|_| Instant::now());
         let attn = kv_cache.sdpa_with_scratch(&q_rot, past_len, None, scratch, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_sdpa)
+                .map(|(p, t)| (&mut p.sdpa_us, t)),
+        );
         drop(q_rot);
 
         let merged = attn
             .transpose(1, 2)?
             .reshape([1, seq_len, self.n_heads * self.head_dim])?;
         drop(attn);
-        self.o_proj.forward(&merged, category, ledger)
+        let t_o = profile.as_ref().map(|_| Instant::now());
+        let out = self.o_proj.forward(&merged, category, ledger)?;
+        record_elapsed_us(profile.zip(t_o).map(|(p, t)| (&mut p.o_proj_us, t)));
+        Ok(out)
     }
 }
 
@@ -374,20 +447,114 @@ impl DecoderLayer {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
+        self.forward_profiled(x, kv_cache, scratch, category, ledger, None)
+    }
+
+    /// Forward pass through one decoder layer, optionally recording operator timings.
+    pub fn forward_profiled(
+        &self,
+        x: &Tensor,
+        kv_cache: &mut LayerKvCache,
+        scratch: &mut ScratchWorkspace,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let t_norm1 = profile.as_ref().map(|_| Instant::now());
         let normed = self.input_layernorm.forward(x, category, ledger)?;
-        let attn_out = self
-            .self_attn
-            .forward(&normed, kv_cache, scratch, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_norm1)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
+        let attn_out = self.self_attn.forward_profiled(
+            &normed,
+            kv_cache,
+            scratch,
+            category,
+            ledger,
+            profile.as_deref_mut(),
+        )?;
         drop(normed);
+        let t_res1 = profile.as_ref().map(|_| Instant::now());
         let h = add(x, &attn_out, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_res1)
+                .map(|(p, t)| (&mut p.residual_add_us, t)),
+        );
         drop(attn_out);
 
+        let t_norm2 = profile.as_ref().map(|_| Instant::now());
         let post_norm = self
             .post_attention_layernorm
             .forward(&h, category, ledger)?;
-        let mlp_out = self.mlp.forward(&post_norm, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_norm2)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
+        let mlp_out =
+            self.mlp
+                .forward_profiled(&post_norm, category, ledger, profile.as_deref_mut())?;
         drop(post_norm);
-        add(&h, &mlp_out, category, ledger)
+        let t_res2 = profile.as_ref().map(|_| Instant::now());
+        let out = add(&h, &mlp_out, category, ledger)?;
+        record_elapsed_us(
+            profile
+                .zip(t_res2)
+                .map(|(p, t)| (&mut p.residual_add_us, t)),
+        );
+        Ok(out)
+    }
+}
+
+/// Cumulative per-component forward-pass timing breakdown in microseconds.
+#[derive(Debug, Clone, Default)]
+pub struct ForwardProfile {
+    /// Cumulative token embedding lookup time (`us`).
+    pub embed_us: u64,
+    /// Cumulative `RMSNorm` time across input, post-attention, and final norms (`us`).
+    pub rmsnorm_us: u64,
+    /// Cumulative Q/K/V linear projection time (`us`).
+    pub qkv_proj_us: u64,
+    /// Cumulative `RoPE` rotation time (`us`).
+    pub rope_us: u64,
+    /// Cumulative KV-cache append time (`us`).
+    pub kv_append_us: u64,
+    /// Cumulative scaled dot-product attention time (`us`).
+    pub sdpa_us: u64,
+    /// Cumulative attention output projection (`o_proj`) time (`us`).
+    pub o_proj_us: u64,
+    /// Cumulative residual addition time (`us`).
+    pub residual_add_us: u64,
+    /// Cumulative `SwiGLU` gate + `SiLU` + up + mul time (`us`).
+    pub mlp_gate_up_us: u64,
+    /// Cumulative `SwiGLU` down projection time (`us`).
+    pub mlp_down_us: u64,
+    /// Cumulative final LM-head projection time (`us`).
+    pub lm_head_us: u64,
+    /// Number of forward passes accumulated into this profile.
+    pub steps: usize,
+}
+
+impl ForwardProfile {
+    /// Sum of accounted operator timings across all forward components (`us`).
+    pub const fn total_us(&self) -> u64 {
+        self.embed_us
+            + self.rmsnorm_us
+            + self.qkv_proj_us
+            + self.rope_us
+            + self.kv_append_us
+            + self.sdpa_us
+            + self.o_proj_us
+            + self.residual_add_us
+            + self.mlp_gate_up_us
+            + self.mlp_down_us
+            + self.lm_head_us
     }
 }
 
@@ -466,6 +633,27 @@ impl TransformerModel {
         last_token_only: bool,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<(Tensor, Option<ForwardTrace>)> {
+        self.forward_tokens_profiled(
+            token_ids,
+            kv_cache,
+            record_trace,
+            last_token_only,
+            ledger,
+            None,
+        )
+    }
+
+    /// Executes forward pass while optionally accumulating operator timings into `profile`.
+    #[allow(clippy::too_many_lines)]
+    pub fn forward_tokens_profiled(
+        &self,
+        token_ids: &[i32],
+        kv_cache: &mut KvCache,
+        record_trace: bool,
+        last_token_only: bool,
+        ledger: &Arc<MemoryLedger>,
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<(Tensor, Option<ForwardTrace>)> {
         if token_ids.is_empty() {
             return Err(MnemosyneError::InvalidShape {
                 reason: "TransformerModel::forward_tokens requires at least 1 token".to_string(),
@@ -483,6 +671,7 @@ impl TransformerModel {
         }
 
         let seq_len = token_ids.len();
+        let t_emb = profile.as_ref().map(|_| Instant::now());
         let ids_tensor = Tensor::from_vec_i32(
             token_ids.to_vec(),
             [1, seq_len],
@@ -493,6 +682,12 @@ impl TransformerModel {
             self.embed_tokens
                 .forward(&ids_tensor, MemoryCategory::Activations, ledger)?;
         drop(ids_tensor);
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_emb)
+                .map(|(p, t)| (&mut p.embed_us, t)),
+        );
 
         let embed_out = if record_trace {
             Some(hidden.clone())
@@ -512,22 +707,30 @@ impl TransformerModel {
                     reason: "missing KvCache layer".to_string(),
                 },
             )?;
-            hidden = layer.forward(
+            hidden = layer.forward_profiled(
                 &hidden,
                 layer_cache,
                 scratch,
                 MemoryCategory::Activations,
                 ledger,
+                profile.as_deref_mut(),
             )?;
             if record_trace {
                 layer_outputs.push(hidden.clone());
             }
         }
 
+        let t_fn = profile.as_ref().map(|_| Instant::now());
         let final_norm = self
             .norm
             .forward(&hidden, MemoryCategory::Activations, ledger)?;
         drop(hidden);
+        record_elapsed_us(
+            profile
+                .as_deref_mut()
+                .zip(t_fn)
+                .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+        );
 
         let trace = embed_out.map(|e| ForwardTrace {
             embed_out: e,
@@ -540,9 +743,14 @@ impl TransformerModel {
         } else {
             final_norm
         };
+        let t_head = profile.as_ref().map(|_| Instant::now());
         let logits = self
             .lm_head
             .forward(&head_in, MemoryCategory::Activations, ledger)?;
+        if let Some(prof) = profile {
+            record_elapsed_us(t_head.map(|t| (&mut prof.lm_head_us, t)));
+            prof.steps += 1;
+        }
         Ok((logits, trace))
     }
 
@@ -564,7 +772,19 @@ impl TransformerModel {
         kv_cache: &mut KvCache,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
-        let (logits_3d, _) = self.forward_tokens(token_ids, kv_cache, false, true, ledger)?;
+        self.forward_next_token_logits_profiled(token_ids, kv_cache, ledger, None)
+    }
+
+    /// Prefill / decode step returning `[vocab_size]` logits and accumulating operator profile timings.
+    pub fn forward_next_token_logits_profiled(
+        &self,
+        token_ids: &[i32],
+        kv_cache: &mut KvCache,
+        ledger: &Arc<MemoryLedger>,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Tensor> {
+        let (logits_3d, _) =
+            self.forward_tokens_profiled(token_ids, kv_cache, false, true, ledger, profile)?;
         logits_3d.reshape([self.config.vocab_size])
     }
 }

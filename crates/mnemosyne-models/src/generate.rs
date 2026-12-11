@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use mnemosyne_core::{MemoryLedger, MnemosyneError, Result};
 use mnemosyne_cpu::{ExecutionConfig, get_execution_config, set_execution_config};
-use mnemosyne_nn::{KvCache, TransformerModel};
+use mnemosyne_nn::{ForwardProfile, KvCache, TransformerModel};
 
 use crate::tokenizer::TextTokenizer;
 
@@ -36,6 +36,8 @@ pub struct GenerationConfig {
     pub prefill_threads: Option<usize>,
     /// Optional thread-count override used only during autoregressive decode.
     pub decode_threads: Option<usize>,
+    /// Collect cumulative per-operator forward timings separated into prefill & decode profiles.
+    pub enable_profile: bool,
 }
 
 impl Default for GenerationConfig {
@@ -49,6 +51,7 @@ impl Default for GenerationConfig {
             stop_tokens: Vec::new(),
             prefill_threads: None,
             decode_threads: None,
+            enable_profile: false,
         }
     }
 }
@@ -76,6 +79,10 @@ pub struct GenerationMetrics {
     pub weights_bytes: usize,
     /// KV cache bytes reserved in `MemoryLedger`.
     pub kv_cache_bytes: usize,
+    /// Optional operator timing breakdown for prompt prefill.
+    pub prefill_profile: Option<ForwardProfile>,
+    /// Optional cumulative operator timing breakdown across decode steps.
+    pub decode_profile: Option<ForwardProfile>,
 }
 
 #[derive(Debug, Clone)]
@@ -240,10 +247,18 @@ where
         });
     }
 
+    let mut prefill_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
+    let mut decode_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
+
     let mut rng_state = gen_cfg.seed;
     let prefill_start = Instant::now();
     let first_logits = model
-        .forward_next_token_logits(prompt_tokens, kv_cache, ledger)?
+        .forward_next_token_logits_profiled(
+            prompt_tokens,
+            kv_cache,
+            ledger,
+            prefill_profile.as_mut(),
+        )?
         .to_vec_f32()?;
     let first_tok = select_next_token(&first_logits, gen_cfg, &mut rng_state)?;
     let ttft_secs = prefill_start.elapsed().as_secs_f64();
@@ -263,6 +278,8 @@ where
                 peak_tracked_bytes: snap.peak_bytes,
                 weights_bytes: snap.weights_bytes,
                 kv_cache_bytes: snap.kv_cache_bytes,
+                prefill_profile,
+                decode_profile,
             },
         ));
     }
@@ -289,7 +306,12 @@ where
     let mut current_tok = first_tok;
     for _ in 1..gen_cfg.max_new_tokens {
         let logits = model
-            .forward_next_token_logits(&[current_tok], kv_cache, ledger)?
+            .forward_next_token_logits_profiled(
+                &[current_tok],
+                kv_cache,
+                ledger,
+                decode_profile.as_mut(),
+            )?
             .to_vec_f32()?;
         let next_tok = select_next_token(&logits, gen_cfg, &mut rng_state)?;
         if stop_set.contains(&next_tok) {
@@ -345,6 +367,8 @@ where
             peak_tracked_bytes: snap.peak_bytes,
             weights_bytes: snap.weights_bytes,
             kv_cache_bytes: snap.kv_cache_bytes,
+            prefill_profile,
+            decode_profile,
         },
     ))
 }

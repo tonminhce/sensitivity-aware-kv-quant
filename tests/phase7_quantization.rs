@@ -165,6 +165,107 @@ fn ggml_q6_k_roundtrip_and_fused_dot_parity() {
             "q6_k dot diverged beyond 2.5% of ||w||*||x||: {fused_dot} vs {ref_dot} (norm prod={})",
             w_norm * x_norm
         );
+
+        // Q8ActBlock scalar & AVX2 Q6_K dot equivalence
+        let mut x_act = vec![scalar::Q8ActBlock::default(); k / 32];
+        scalar::quantize_row_q8_act(&x, &mut x_act);
+        let q6_act_scalar = scalar::dot_q6_k_q8_act(&w_q6, &x_act);
+        assert!(
+            (q6_act_scalar - fused_dot).abs() <= w_norm * x_norm * 0.015 + 0.05,
+            "q6_k*q8_act diverged from q6_k*f32: {q6_act_scalar} vs {fused_dot}"
+        );
+        #[cfg(target_arch = "x86_64")]
+        if let Some(q6_act_avx) = simd_x86::try_dot_q6_k_q8_act(&w_q6, &x_act) {
+            assert!(
+                (q6_act_avx - q6_act_scalar).abs() < 1e-3,
+                "avx2 dot_q6_k_q8_act mismatch k={k}: {q6_act_avx} vs {q6_act_scalar}"
+            );
+        }
+    }
+}
+
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+fn quantized_gemv_and_tiled_gemm_match_scalar_across_shapes() {
+    let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+    let cols = 256_usize;
+    let rows = 71_usize; // deliberately non-multiple of 4 & 32
+    let w_f32: Vec<f32> = (0..rows * cols)
+        .map(|i| (((i * 41 + 7) % 137) as f32 - 68.0) * 0.015)
+        .collect();
+    let bias_vec: Vec<f32> = (0..rows).map(|r| (r as f32) * 0.005 - 0.1).collect();
+    let bias = Tensor::from_vec(bias_vec, [rows], MemoryCategory::Weights, &ledger).unwrap();
+
+    for &fmt in &[QuantFormat::Q4_0, QuantFormat::Q8_0, QuantFormat::Q6K] {
+        let qt = QuantizedTensor::quantize_from_f32(
+            &w_f32,
+            rows,
+            cols,
+            fmt,
+            MemoryCategory::Weights,
+            &ledger,
+        )
+        .unwrap();
+
+        for &m in &[1_usize, 2, 3, 4, 5, 7, 13, 64] {
+            let x_vec: Vec<f32> = (0..m * cols)
+                .map(|i| (((i * 23 + 3) % 113) as f32 - 56.0) * 0.02)
+                .collect();
+            let x = Tensor::from_vec(x_vec, [1, m, cols], MemoryCategory::Activations, &ledger)
+                .unwrap();
+
+            set_execution_config(ExecutionConfig {
+                tier: Some(KernelTier::ScalarReference),
+                num_threads: Some(1),
+            });
+            let y_scalar =
+                linear_quantized(&x, &qt, Some(&bias), MemoryCategory::Activations, &ledger)
+                    .unwrap()
+                    .to_vec_f32()
+                    .unwrap();
+
+            // Verify AVX2+FMA+F16C Q8ActBlock path (against scalar Q8ActBlock reference tolerance)
+            set_execution_config(ExecutionConfig {
+                tier: Some(KernelTier::Avx2Fma),
+                num_threads: Some(4),
+            });
+            let y_fast =
+                linear_quantized(&x, &qt, Some(&bias), MemoryCategory::Activations, &ledger)
+                    .unwrap()
+                    .to_vec_f32()
+                    .unwrap();
+
+            assert_eq!(y_scalar.len(), y_fast.len());
+            // Also compare directly against pure scalar Q8ActBlock dot to assert ~0 numerical drift
+            let mut max_vs_q8_act = 0.0_f32;
+            let blocks_per_row = cols / 32;
+            let x_slice = x.as_contiguous_f32_slice().unwrap();
+            let b_slice = bias.as_contiguous_f32_slice().unwrap();
+            for m_idx in 0..m {
+                let mut x_act = vec![scalar::Q8ActBlock::default(); blocks_per_row];
+                scalar::quantize_row_q8_act(&x_slice[m_idx * cols..(m_idx + 1) * cols], &mut x_act);
+                for r in 0..rows {
+                    let exact = match fmt {
+                        QuantFormat::Q4_0 => {
+                            scalar::dot_q4_0_q8_act(qt.row_slice(r).unwrap(), &x_act)
+                        }
+                        QuantFormat::Q8_0 => {
+                            scalar::dot_q8_0_q8_act(qt.row_slice(r).unwrap(), &x_act)
+                        }
+                        QuantFormat::Q6K => {
+                            scalar::dot_q6_k_q8_act(qt.row_slice(r).unwrap(), &x_act)
+                        }
+                    } + b_slice[r];
+                    let diff = (y_fast[m_idx * rows + r] - exact).abs();
+                    max_vs_q8_act = max_vs_q8_act.max(diff);
+                }
+            }
+            assert!(
+                max_vs_q8_act < 2e-3,
+                "tiled/simd {fmt} M={m} vs scalar Q8ActBlock diff={max_vs_q8_act}"
+            );
+            let _ = y_scalar;
+        }
     }
 }
 

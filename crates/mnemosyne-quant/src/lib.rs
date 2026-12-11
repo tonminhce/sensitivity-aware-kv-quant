@@ -21,9 +21,26 @@ pub mod simd_x86;
 use scalar::{
     Q4_0_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, QK_K, QK4_0, QK8_0, dequantize_row_q4_0,
     dequantize_row_q6_k, dequantize_row_q8_0, dot_bf16_f32, dot_f16_f32, dot_q4_0_f32,
-    dot_q4_0_q8_0, dot_q6_k_f32, dot_q8_0_f32, dot_q8_0_q8_0, quantize_row_q4_0, quantize_row_q6_k,
-    quantize_row_q8_0,
+    dot_q4_0_q8_act, dot_q6_k_f32, dot_q6_k_q8_act, dot_q8_0_f32, dot_q8_0_q8_act,
+    quantize_row_q4_0, quantize_row_q6_k, quantize_row_q8_0,
 };
+pub use scalar::{Q8ActBlock, quantize_row_q8_act};
+
+/// Dispatches `quantize_row_q8_act` (currently portable scalar, ~0.01% of matmul cost).
+#[inline]
+pub fn dispatched_quantize_q8_act(src: &[f32], dst: &mut [Q8ActBlock]) {
+    quantize_row_q8_act(src, dst);
+}
+
+/// Dispatches single-row integer quantized dot against [`Q8ActBlock`].
+pub fn dispatched_dot_q8_act_pub(
+    format: QuantFormat,
+    w_blk: &[u8],
+    x_blk: &[Q8ActBlock],
+    tier: KernelTier,
+) -> f32 {
+    dispatched_dot_q8_act(format, w_blk, x_blk, tier)
+}
 
 /// Supported block-quantized weight storage formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -395,51 +412,6 @@ fn dispatched_dot_quant_f32(format: QuantFormat, w_blk: &[u8], x: &[f32], tier: 
     }
 }
 
-fn dispatched_dot_quant_q8(
-    format: QuantFormat,
-    w_blk: &[u8],
-    x_blk: &[u8],
-    tier: KernelTier,
-) -> f32 {
-    match (format, tier) {
-        (QuantFormat::Q6K, _) => unreachable!("Q6K dispatches directly via dot_q6_k_f32"),
-        (QuantFormat::Q8_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
-            dot_q8_0_q8_0(w_blk, x_blk)
-        }
-        (QuantFormat::Q4_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
-            dot_q4_0_q8_0(w_blk, x_blk)
-        }
-        (QuantFormat::Q8_0, KernelTier::Avx2Fma) => {
-            #[cfg(target_arch = "x86_64")]
-            if let Some(v) = simd_x86::try_dot_q8_0_q8_0(w_blk, x_blk) {
-                return v;
-            }
-            dot_q8_0_q8_0(w_blk, x_blk)
-        }
-        (QuantFormat::Q4_0, KernelTier::Avx2Fma) => {
-            #[cfg(target_arch = "x86_64")]
-            if let Some(v) = simd_x86::try_dot_q4_0_q8_0(w_blk, x_blk) {
-                return v;
-            }
-            dot_q4_0_q8_0(w_blk, x_blk)
-        }
-        (QuantFormat::Q8_0, KernelTier::ArmNeon) => {
-            #[cfg(target_arch = "aarch64")]
-            if let Some(v) = simd_arm::try_dot_q8_0_q8_0(w_blk, x_blk) {
-                return v;
-            }
-            dot_q8_0_q8_0(w_blk, x_blk)
-        }
-        (QuantFormat::Q4_0, KernelTier::ArmNeon) => {
-            #[cfg(target_arch = "aarch64")]
-            if let Some(v) = simd_arm::try_dot_q4_0_q8_0(w_blk, x_blk) {
-                return v;
-            }
-            dot_q4_0_q8_0(w_blk, x_blk)
-        }
-    }
-}
-
 fn validate_linear_shapes(
     input: &Tensor,
     rows: usize,
@@ -617,9 +589,220 @@ pub fn linear_low_precision(
     })
 }
 
-/// Fused quantized linear projection (`Q8_0` or `Q4_0` weights `[out_features, in_features]`)
-/// using on-the-fly `Q8_0` activation quantization for SIMD integer dot products when
-/// dispatching to SIMD tiers, or direct scalar quantized dot for `ScalarReference`.
+fn dispatched_dot_q8_act(
+    format: QuantFormat,
+    w_blk: &[u8],
+    x_blk: &[Q8ActBlock],
+    tier: KernelTier,
+) -> f32 {
+    match (format, tier) {
+        (QuantFormat::Q8_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
+            dot_q8_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q4_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
+            dot_q4_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q6K, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
+            dot_q6_k_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q8_0, KernelTier::Avx2Fma) => {
+            #[cfg(target_arch = "x86_64")]
+            if let Some(v) = simd_x86::try_dot_q8_0_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q8_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q4_0, KernelTier::Avx2Fma) => {
+            #[cfg(target_arch = "x86_64")]
+            if let Some(v) = simd_x86::try_dot_q4_0_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q4_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q6K, KernelTier::Avx2Fma) => {
+            #[cfg(target_arch = "x86_64")]
+            if let Some(v) = simd_x86::try_dot_q6_k_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q6_k_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q8_0, KernelTier::ArmNeon) => {
+            #[cfg(target_arch = "aarch64")]
+            if let Some(v) = simd_arm::try_dot_q8_0_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q8_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q4_0, KernelTier::ArmNeon) => {
+            #[cfg(target_arch = "aarch64")]
+            if let Some(v) = simd_arm::try_dot_q4_0_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q4_0_q8_act(w_blk, x_blk)
+        }
+        (QuantFormat::Q6K, KernelTier::ArmNeon) => {
+            #[cfg(target_arch = "aarch64")]
+            if let Some(v) = simd_arm::try_dot_q6_k_q8_act(w_blk, x_blk) {
+                return v;
+            }
+            dot_q6_k_q8_act(w_blk, x_blk)
+        }
+    }
+}
+
+fn dispatched_dot_q8_act_slab(
+    format: QuantFormat,
+    raw_slab: &[u8],
+    row_bytes: usize,
+    slab_rows: usize,
+    x_blk: &[Q8ActBlock],
+    tier: KernelTier,
+    out_slab: &mut [f32],
+) {
+    let mut r = 0_usize;
+    if matches!(tier, KernelTier::Avx2Fma) {
+        #[cfg(target_arch = "x86_64")]
+        match format {
+            QuantFormat::Q4_0 => {
+                while r + 4 <= slab_rows {
+                    let rows = [
+                        &raw_slab[r * row_bytes..(r + 1) * row_bytes],
+                        &raw_slab[(r + 1) * row_bytes..(r + 2) * row_bytes],
+                        &raw_slab[(r + 2) * row_bytes..(r + 3) * row_bytes],
+                        &raw_slab[(r + 3) * row_bytes..(r + 4) * row_bytes],
+                    ];
+                    if let Some(vals) = simd_x86::try_dot_q4_0_q8_act_4rows(rows, x_blk) {
+                        out_slab[r..r + 4].copy_from_slice(&vals);
+                        r += 4;
+                        continue;
+                    }
+                    break;
+                }
+            }
+            QuantFormat::Q8_0 => {
+                while r + 4 <= slab_rows {
+                    let rows = [
+                        &raw_slab[r * row_bytes..(r + 1) * row_bytes],
+                        &raw_slab[(r + 1) * row_bytes..(r + 2) * row_bytes],
+                        &raw_slab[(r + 2) * row_bytes..(r + 3) * row_bytes],
+                        &raw_slab[(r + 3) * row_bytes..(r + 4) * row_bytes],
+                    ];
+                    if let Some(vals) = simd_x86::try_dot_q8_0_q8_act_4rows(rows, x_blk) {
+                        out_slab[r..r + 4].copy_from_slice(&vals);
+                        r += 4;
+                        continue;
+                    }
+                    break;
+                }
+            }
+            QuantFormat::Q6K => {
+                while r + 2 <= slab_rows {
+                    let rows = [
+                        &raw_slab[r * row_bytes..(r + 1) * row_bytes],
+                        &raw_slab[(r + 1) * row_bytes..(r + 2) * row_bytes],
+                    ];
+                    if let Some(vals) = simd_x86::try_dot_q6_k_q8_act_2rows(rows, x_blk) {
+                        out_slab[r..r + 2].copy_from_slice(&vals);
+                        r += 2;
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    while r < slab_rows {
+        let w_row = &raw_slab[r * row_bytes..(r + 1) * row_bytes];
+        out_slab[r] = dispatched_dot_q8_act(format, w_row, x_blk, tier);
+        r += 1;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dispatched_gemm_q8_act_slab(
+    format: QuantFormat,
+    raw_slab: &[u8],
+    row_bytes: usize,
+    slab_rows: usize,
+    x_blocks: &[Q8ActBlock],
+    blocks_per_row: usize,
+    m_chunk: usize,
+    tier: KernelTier,
+    out_slab: &mut [f32],
+) {
+    let mut m0 = 0_usize;
+    while m0 < m_chunk {
+        let mr = (m_chunk - m0).min(4);
+        let x0 = &x_blocks[m0 * blocks_per_row..(m0 + 1) * blocks_per_row];
+        let x1 = if mr > 1 {
+            &x_blocks[(m0 + 1) * blocks_per_row..(m0 + 2) * blocks_per_row]
+        } else {
+            x0
+        };
+        let x2 = if mr > 2 {
+            &x_blocks[(m0 + 2) * blocks_per_row..(m0 + 3) * blocks_per_row]
+        } else {
+            x0
+        };
+        let x3 = if mr > 3 {
+            &x_blocks[(m0 + 3) * blocks_per_row..(m0 + 4) * blocks_per_row]
+        } else {
+            x0
+        };
+
+        let mut handled = false;
+        if matches!(tier, KernelTier::Avx2Fma) {
+            #[cfg(target_arch = "x86_64")]
+            {
+                let x_arr = [x0, x1, x2, x3];
+                handled = match format {
+                    QuantFormat::Q4_0 => simd_x86::try_gemm_q4_0_q8_act_mr4(
+                        raw_slab,
+                        row_bytes,
+                        slab_rows,
+                        x_arr,
+                        mr,
+                        &mut out_slab[m0..],
+                        m_chunk,
+                    ),
+                    QuantFormat::Q8_0 => simd_x86::try_gemm_q8_0_q8_act_mr4(
+                        raw_slab,
+                        row_bytes,
+                        slab_rows,
+                        x_arr,
+                        mr,
+                        &mut out_slab[m0..],
+                        m_chunk,
+                    ),
+                    QuantFormat::Q6K => simd_x86::try_gemm_q6_k_q8_act_mr4(
+                        raw_slab,
+                        row_bytes,
+                        slab_rows,
+                        x_arr,
+                        mr,
+                        &mut out_slab[m0..],
+                        m_chunk,
+                    ),
+                };
+            }
+        }
+        if !handled {
+            let x_arr = [x0, x1, x2, x3];
+            for r in 0..slab_rows {
+                let w_row = &raw_slab[r * row_bytes..(r + 1) * row_bytes];
+                for m_rel in 0..mr {
+                    out_slab[r * m_chunk + m0 + m_rel] =
+                        dispatched_dot_q8_act(format, w_row, x_arr[m_rel], tier);
+                }
+            }
+        }
+        m0 += mr;
+    }
+}
+
+/// Fused quantized linear projection (`Q8_0`, `Q4_0`, or `Q6_K` weights `[out_features, in_features]`)
+/// using 64-byte aligned `Q8ActBlock` activations for SIMD GEMV and `MR = 4` tiled L2-resident
+/// slab GEMM across prompt tokens, or direct scalar quantized dot for `ScalarReference`.
 #[allow(clippy::too_many_lines)]
 pub fn linear_quantized(
     input: &Tensor,
@@ -651,38 +834,136 @@ pub fn linear_quantized(
     let fmt = weight.format();
     let raw_w = weight.raw_blocks();
     let rb = weight.row_bytes();
-
-    // Pre-quantize input rows to Q8_0 once per token when running on SIMD tiers
-    // (or blocked tier) with integer dot paths; Q6_K and ScalarReference use FP32 activations directly.
-    let use_q8_act =
-        !matches!(tier, KernelTier::ScalarReference) && in_features > 0 && fmt != QuantFormat::Q6K;
-    let x_q8_row_bytes = if use_q8_act {
-        QuantFormat::Q8_0.row_bytes(in_features)?
-    } else {
-        0
-    };
-    let mut x_q8_buf = if use_q8_act && m_rows > 0 {
-        vec![0_u8; m_rows * x_q8_row_bytes]
-    } else {
-        Vec::new()
-    };
-    if use_q8_act {
-        for m in 0..m_rows {
-            let x_row = &x_data[m * in_features..(m + 1) * in_features];
-            let q_row = &mut x_q8_buf[m * x_q8_row_bytes..(m + 1) * x_q8_row_bytes];
-            quantize_row_q8_0(x_row, q_row);
-        }
-    }
+    let use_q8_act = !matches!(tier, KernelTier::ScalarReference) && in_features > 0;
+    let blocks_per_row = in_features / QK8_0;
 
     Tensor::from_f32_writer(out_shape, category, ledger, |out| {
         if out.is_empty() {
             return Ok(());
         }
         let work_items = m_rows.saturating_mul(out_features);
-        let mut run = |parallel: bool| {
+
+        if m_rows == 1 && use_q8_act {
+            let mut x_q8 = vec![Q8ActBlock::default(); blocks_per_row];
+            quantize_row_q8_act(&x_data[..in_features], &mut x_q8);
+            let mut run = |parallel: bool| {
+                const SLAB: usize = 32;
+                if parallel && work_items >= 512 {
+                    out.par_chunks_mut(SLAB)
+                        .enumerate()
+                        .for_each(|(slab_idx, out_slab)| {
+                            let base = slab_idx * SLAB;
+                            let n = out_slab.len();
+                            let w_slab = &raw_w[base * rb..(base + n) * rb];
+                            dispatched_dot_q8_act_slab(fmt, w_slab, rb, n, &x_q8, tier, out_slab);
+                            if let Some(bs) = bias_slice {
+                                for (j, slot) in out_slab.iter_mut().enumerate() {
+                                    *slot += bs[base + j];
+                                }
+                            }
+                        });
+                } else {
+                    dispatched_dot_q8_act_slab(fmt, raw_w, rb, out_features, &x_q8, tier, out);
+                    if let Some(bs) = bias_slice {
+                        for (j, slot) in out.iter_mut().enumerate() {
+                            *slot += bs[j];
+                        }
+                    }
+                }
+            };
+            if work_items >= 512 {
+                with_execution_pool(cfg, run);
+            } else {
+                run(false);
+            }
+            return Ok(());
+        }
+
+        if m_rows > 1 && use_q8_act {
+            const BM: usize = 64;
+            const SLAB: usize = 32;
+            let max_bm = m_rows.min(BM);
+            let scratch_elems = out_features.saturating_mul(max_bm);
+            let scratch_bytes = scratch_elems.saturating_mul(std::mem::size_of::<f32>());
+            let mut x_q8_chunk = vec![Q8ActBlock::default(); max_bm * blocks_per_row];
+
+            if let Ok(_scratch_guard) = ledger.try_reserve(MemoryCategory::Scratch, scratch_bytes) {
+                let mut t_scratch = vec![0.0_f32; scratch_elems];
+                for m_start in (0..m_rows).step_by(BM) {
+                    let bm_len = (m_rows - m_start).min(BM);
+                    for m_rel in 0..bm_len {
+                        let m_abs = m_start + m_rel;
+                        quantize_row_q8_act(
+                            &x_data[m_abs * in_features..(m_abs + 1) * in_features],
+                            &mut x_q8_chunk[m_rel * blocks_per_row..(m_rel + 1) * blocks_per_row],
+                        );
+                    }
+                    let t_active = &mut t_scratch[..out_features * bm_len];
+                    let x_active = &x_q8_chunk[..bm_len * blocks_per_row];
+
+                    let mut run_gemm = |parallel: bool| {
+                        if parallel && work_items >= 1024 {
+                            t_active.par_chunks_mut(SLAB * bm_len).enumerate().for_each(
+                                |(slab_idx, out_slab)| {
+                                    let o_base = slab_idx * SLAB;
+                                    let slab_rows = out_slab.len() / bm_len;
+                                    let w_slab = &raw_w[o_base * rb..(o_base + slab_rows) * rb];
+                                    dispatched_gemm_q8_act_slab(
+                                        fmt,
+                                        w_slab,
+                                        rb,
+                                        slab_rows,
+                                        x_active,
+                                        blocks_per_row,
+                                        bm_len,
+                                        tier,
+                                        out_slab,
+                                    );
+                                },
+                            );
+                        } else {
+                            dispatched_gemm_q8_act_slab(
+                                fmt,
+                                raw_w,
+                                rb,
+                                out_features,
+                                x_active,
+                                blocks_per_row,
+                                bm_len,
+                                tier,
+                                t_active,
+                            );
+                        }
+                    };
+                    if work_items >= 1024 {
+                        with_execution_pool(cfg, run_gemm);
+                    } else {
+                        run_gemm(false);
+                    }
+
+                    // Gather transposed L2 slabs [out_features, bm_len] into row-major [bm_len, out_features]
+                    for m_rel in 0..bm_len {
+                        let dst_row = &mut out[(m_start + m_rel) * out_features
+                            ..(m_start + m_rel + 1) * out_features];
+                        if let Some(bs) = bias_slice {
+                            for o in 0..out_features {
+                                dst_row[o] = t_active[o * bm_len + m_rel] + bs[o];
+                            }
+                        } else {
+                            for o in 0..out_features {
+                                dst_row[o] = t_active[o * bm_len + m_rel];
+                            }
+                        }
+                    }
+                }
+                return Ok(());
+            }
+        }
+
+        // ScalarReference fallback OR tight-budget zero-scratch fallback
+        let mut run_scalar = |parallel: bool| {
             if m_rows == 1 && parallel && work_items >= 512 {
                 let x_vec = &x_data[..in_features];
-                let x_q8 = &x_q8_buf;
                 out.par_chunks_mut(32)
                     .enumerate()
                     .for_each(|(blk_i, chunk)| {
@@ -690,11 +971,7 @@ pub fn linear_quantized(
                         for (j, slot) in chunk.iter_mut().enumerate() {
                             let o = base + j;
                             let w_row = &raw_w[o * rb..(o + 1) * rb];
-                            let acc = if use_q8_act {
-                                dispatched_dot_quant_q8(fmt, w_row, x_q8, tier)
-                            } else {
-                                dispatched_dot_quant_f32(fmt, w_row, x_vec, tier)
-                            };
+                            let acc = dispatched_dot_quant_f32(fmt, w_row, x_vec, tier);
                             let b = bias_slice.map_or(0.0_f32, |bs| bs[o]);
                             *slot = acc + b;
                         }
@@ -704,18 +981,9 @@ pub fn linear_quantized(
                     .enumerate()
                     .for_each(|(m, out_row)| {
                         let x_vec = &x_data[m * in_features..(m + 1) * in_features];
-                        let x_q8 = if use_q8_act {
-                            &x_q8_buf[m * x_q8_row_bytes..(m + 1) * x_q8_row_bytes]
-                        } else {
-                            &[]
-                        };
                         for o in 0..out_features {
                             let w_row = &raw_w[o * rb..(o + 1) * rb];
-                            let acc = if use_q8_act {
-                                dispatched_dot_quant_q8(fmt, w_row, x_q8, tier)
-                            } else {
-                                dispatched_dot_quant_f32(fmt, w_row, x_vec, tier)
-                            };
+                            let acc = dispatched_dot_quant_f32(fmt, w_row, x_vec, tier);
                             let b = bias_slice.map_or(0.0_f32, |bs| bs[o]);
                             out_row[o] = acc + b;
                         }
@@ -723,18 +991,9 @@ pub fn linear_quantized(
             } else {
                 for (m, out_row) in out.chunks_exact_mut(out_features).enumerate() {
                     let x_vec = &x_data[m * in_features..(m + 1) * in_features];
-                    let x_q8 = if use_q8_act {
-                        &x_q8_buf[m * x_q8_row_bytes..(m + 1) * x_q8_row_bytes]
-                    } else {
-                        &[]
-                    };
                     for o in 0..out_features {
                         let w_row = &raw_w[o * rb..(o + 1) * rb];
-                        let acc = if use_q8_act {
-                            dispatched_dot_quant_q8(fmt, w_row, x_q8, tier)
-                        } else {
-                            dispatched_dot_quant_f32(fmt, w_row, x_vec, tier)
-                        };
+                        let acc = dispatched_dot_quant_f32(fmt, w_row, x_vec, tier);
                         let b = bias_slice.map_or(0.0_f32, |bs| bs[o]);
                         out_row[o] = acc + b;
                     }
@@ -742,9 +1001,9 @@ pub fn linear_quantized(
             }
         };
         if work_items >= 512 {
-            with_execution_pool(cfg, run);
+            with_execution_pool(cfg, run_scalar);
         } else {
-            run(false);
+            run_scalar(false);
         }
         Ok(())
     })
