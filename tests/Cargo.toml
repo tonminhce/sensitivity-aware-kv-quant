@@ -79,5 +79,9 @@ path = "phase7_quantization.rs"
 name = "phase7_gguf_loader"
 path = "phase7_gguf_loader.rs"
 
+[[test]]
+name = "phase8_tiled_attention"
+path = "phase8_tiled_attention.rs"
+
 [lints]
 workspace = true

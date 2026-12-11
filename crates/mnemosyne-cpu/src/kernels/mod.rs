@@ -11,3 +11,4 @@ pub mod scalar;
 pub mod simd_arm;
 #[cfg(target_arch = "x86_64")]
 pub mod simd_x86;
+pub mod tiled_attention;

@@ -492,3 +492,86 @@ kernel void gqa_sdpa_decode_f32(
         out[qh * head_dim + tid] = out_acc / l_sum;
     }
 }
+
+// Phase 8: Threadgroup-tiled IO-aware online-softmax GQA attention supporting
+// prefill (q_len >= 1) & decode (q_len = 1) with threadgroup KV tile caching.
+kernel void gqa_tiled_attention_f32(
+    device const float* q [[buffer(0)]],
+    device const float* k_cache [[buffer(1)]],
+    device const float* v_cache [[buffer(2)]],
+    device float* out [[buffer(3)]],
+    constant uint& n_q_heads [[buffer(4)]],
+    constant uint& n_kv_heads [[buffer(5)]],
+    constant uint& max_seq_len [[buffer(6)]],
+    constant uint& q_len [[buffer(7)]],
+    constant uint& kv_len [[buffer(8)]],
+    constant uint& past_len [[buffer(9)]],
+    constant uint& head_dim [[buffer(10)]],
+    constant float& scale [[buffer(11)]],
+    uint2 gid [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]],
+    uint tg_size [[threads_per_threadgroup]])
+{
+    uint qh = gid.x;
+    uint q_pos = gid.y;
+    if (qh >= n_q_heads || q_pos >= q_len || tid >= head_dim) {
+        return;
+    }
+    uint n_rep = n_q_heads / n_kv_heads;
+    uint kvh = qh / n_rep;
+    device const float* q_vec = q + (qh * q_len + q_pos) * head_dim;
+    device const float* k_head = k_cache + kvh * max_seq_len * head_dim;
+    device const float* v_head = v_cache + kvh * max_seq_len * head_dim;
+    uint allowed_max = past_len + q_pos;
+
+    float m_max = -INFINITY;
+    float l_sum = 0.0f;
+    float out_acc = 0.0f;
+
+    constexpr uint TILE_KV = 32u;
+    threadgroup float score_tile[TILE_KV];
+    threadgroup float q_shared[256];
+    if (tid < head_dim && head_dim <= 256u) {
+        q_shared[tid] = q_vec[tid];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    for (uint k_start = 0; k_start < kv_len && k_start <= allowed_max; k_start += TILE_KV) {
+        uint bc = min(TILE_KV, kv_len - k_start);
+        if (tid < bc) {
+            uint k_pos = k_start + tid;
+            if (k_pos > allowed_max) {
+                score_tile[tid] = -INFINITY;
+            } else {
+                float dot = 0.0f;
+                for (uint d = 0; d < head_dim; ++d) {
+                    dot += q_shared[d] * k_head[k_pos * head_dim + d];
+                }
+                score_tile[tid] = dot * scale;
+            }
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+
+        float v_elem_acc = 0.0f;
+        float tile_max = -INFINITY;
+        for (uint c = 0; c < bc; ++c) {
+            tile_max = fmax(tile_max, score_tile[c]);
+        }
+        if (tile_max > -INFINITY) {
+            float m_next = fmax(m_max, tile_max);
+            float alpha = (m_max == -INFINITY) ? 0.0f : exp(m_max - m_next);
+            float tile_sum = 0.0f;
+            for (uint c = 0; c < bc; ++c) {
+                float w = exp(score_tile[c] - m_next);
+                tile_sum += w;
+                v_elem_acc += w * v_head[(k_start + c) * head_dim + tid];
+            }
+            out_acc = out_acc * alpha + v_elem_acc;
+            l_sum = l_sum * alpha + tile_sum;
+            m_max = m_next;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    out[(qh * q_len + q_pos) * head_dim + tid] = (l_sum == 0.0f) ? 0.0f : (out_acc / l_sum);
+}

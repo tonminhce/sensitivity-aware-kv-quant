@@ -15,14 +15,15 @@ use std::fmt;
 use mnemosyne_core::Device;
 
 pub use dispatch::{
-    ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, dot_f32, get_execution_config,
-    set_execution_config, with_execution_pool,
+    ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, axpy_f32_with_tier, dot_f32,
+    dot_f32_with_tier, get_execution_config, set_execution_config, with_execution_pool,
 };
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};
+pub use kernels::tiled_attention::TiledAttentionConfig;
 pub use ops::{
     add, causal_mask, div, embedding_lookup, linear, matmul, matvec, mul, repeat_kv, rmsnorm, rope,
-    scale, scaled_dot_product_attention, silu, softmax, sub,
+    scale, scaled_dot_product_attention, silu, softmax, sub, tiled_scaled_dot_product_attention,
 };
 pub use workspace::ScratchWorkspace;
 

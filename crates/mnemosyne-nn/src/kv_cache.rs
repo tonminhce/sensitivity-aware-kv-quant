@@ -6,9 +6,45 @@ use mnemosyne_core::{
     DType, Device, MemoryCategory, MemoryLedger, MemoryReservation, MnemosyneError, Result, Shape,
     Tensor,
 };
-use mnemosyne_cpu::{ScratchWorkspace, axpy_f32, dot_f32};
+use mnemosyne_cpu::{
+    ScratchWorkspace, TiledAttentionConfig, active_kernel_tier, axpy_f32_with_tier,
+    dot_f32_with_tier, get_execution_config, with_execution_pool,
+};
+use rayon::prelude::*;
 
 use crate::config::TransformerConfig;
+
+/// Attention execution strategy selected for [`KvCache`] and Transformer layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum AttentionMode {
+    /// Existing Phase 4 $O(K)$-scratch SDPA per query row.
+    #[default]
+    StandardSdpa,
+    /// Phase 8 IO-aware `(block_q, block_kv)`-tiled online-softmax attention.
+    TiledOnlineSoftmax,
+}
+
+impl AttentionMode {
+    /// Parses a CLI/config attention mode identifier (`standard` or `tiled`).
+    pub fn parse(raw: &str) -> Result<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "standard" | "sdpa" => Ok(Self::StandardSdpa),
+            "tiled" | "flash" | "online" => Ok(Self::TiledOnlineSoftmax),
+            _ => Err(MnemosyneError::InvalidParameter {
+                name: "attention",
+                reason: format!("unknown attention mode '{raw}' (expected standard or tiled)"),
+            }),
+        }
+    }
+
+    /// Canonical lowercase label.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::StandardSdpa => "standard",
+            Self::TiledOnlineSoftmax => "tiled",
+        }
+    }
+}
 
 /// Per-layer pre-allocated K/V buffers in `[n_kv_heads, max_seq_len, head_dim]`
 /// row-major layout so each head's historical key and value vectors sit
@@ -21,6 +57,7 @@ pub struct LayerKvCache {
     max_seq_len: usize,
     head_dim: usize,
     seq_len: usize,
+    attention_mode: AttentionMode,
     reservation: MemoryReservation,
 }
 
@@ -73,8 +110,19 @@ impl LayerKvCache {
             max_seq_len,
             head_dim,
             seq_len: 0,
+            attention_mode: AttentionMode::StandardSdpa,
             reservation,
         })
+    }
+
+    /// Active attention kernel mode (`StandardSdpa` or `TiledOnlineSoftmax`).
+    pub const fn attention_mode(&self) -> AttentionMode {
+        self.attention_mode
+    }
+
+    /// Configures the attention kernel mode for subsequent SDPA calls.
+    pub fn set_attention_mode(&mut self, mode: AttentionMode) {
+        self.attention_mode = mode;
     }
 
     /// Number of tokens currently populated (`0..=max_seq_len`).
@@ -209,6 +257,18 @@ impl LayerKvCache {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Tensor> {
+        if self.attention_mode == AttentionMode::TiledOnlineSoftmax {
+            return self.sdpa_tiled_with_scratch(
+                q,
+                past_len,
+                scale,
+                TiledAttentionConfig::default(),
+                scratch,
+                category,
+                ledger,
+            );
+        }
+
         if q.device() != Device::Cpu {
             return Err(MnemosyneError::UnsupportedDevice {
                 device: q.device(),
@@ -267,6 +327,7 @@ impl LayerKvCache {
                     return Ok(());
                 }
 
+                let tier = active_kernel_tier();
                 for q_h in 0..n_q_heads {
                     let kv_h = q_h / n_rep;
                     let kv_head_base = kv_h * head_cap;
@@ -282,8 +343,11 @@ impl LayerKvCache {
                         let mut has_nan = false;
                         for (k_pos, slot) in scores[..valid_keys].iter_mut().enumerate() {
                             let k_off = kv_head_base + k_pos * self.head_dim;
-                            let s =
-                                dot_f32(q_vec, &self.k[k_off..k_off + self.head_dim]) * attn_scale;
+                            let s = dot_f32_with_tier(
+                                q_vec,
+                                &self.k[k_off..k_off + self.head_dim],
+                                tier,
+                            ) * attn_scale;
                             *slot = s;
                             if s.is_nan() {
                                 has_nan = true;
@@ -318,11 +382,242 @@ impl LayerKvCache {
                                 continue;
                             }
                             let v_off = kv_head_base + k_pos * self.head_dim;
-                            axpy_f32(prob, &self.v[v_off..v_off + self.head_dim], out_row);
+                            axpy_f32_with_tier(
+                                prob,
+                                &self.v[v_off..v_off + self.head_dim],
+                                out_row,
+                                tier,
+                            );
                         }
                     }
                 }
 
+                Ok(())
+            },
+        )
+    }
+
+    /// Executes Phase 8 IO-aware `(block_q, block_kv)`-tiled online-softmax GQA attention
+    /// directly over the cached `[0..self.seq_len]` K and V slices using
+    /// `dot_f32`/`axpy_f32` and strict `O(block_q * block_kv)` scratch.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::too_many_arguments,
+        clippy::too_many_lines
+    )]
+    pub fn sdpa_tiled_with_scratch(
+        &self,
+        q: &Tensor,
+        past_len: usize,
+        scale: Option<f32>,
+        config: TiledAttentionConfig,
+        scratch: &mut ScratchWorkspace,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<Tensor> {
+        let tile_elems = config.validate()?;
+        if q.device() != Device::Cpu {
+            return Err(MnemosyneError::UnsupportedDevice {
+                device: q.device(),
+                reason: "LayerKvCache::sdpa_tiled requires Device::Cpu",
+            });
+        }
+        if q.dtype() != DType::F32 {
+            return Err(MnemosyneError::UnsupportedDType {
+                dtype: q.dtype(),
+                operation: "kv_cache_sdpa_tiled",
+            });
+        }
+        let qd = q.shape().dims();
+        if qd.len() != 4 || qd[0] != 1 || qd[3] != self.head_dim {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: qd.to_vec(),
+                to: vec![
+                    1,
+                    qd.get(1).copied().unwrap_or(0),
+                    qd.get(2).copied().unwrap_or(0),
+                    self.head_dim,
+                ],
+                reason: "sdpa_tiled Q must have shape [1, n_q_heads, q_len, head_dim]".to_string(),
+            });
+        }
+        let n_q_heads = qd[1];
+        let q_len = qd[2];
+        if n_q_heads == 0 || n_q_heads % self.n_kv_heads != 0 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "n_q_heads",
+                reason: format!(
+                    "n_q_heads ({n_q_heads}) must be divisible by n_kv_heads ({})",
+                    self.n_kv_heads
+                ),
+            });
+        }
+
+        let total_kv = self.seq_len;
+        let attn_scale = scale.unwrap_or_else(|| 1.0_f32 / (self.head_dim as f32).sqrt());
+        let n_rep = n_q_heads / self.n_kv_heads;
+        let q_contig = q.contiguous()?;
+        let q_data = q_contig.as_contiguous_f32_slice()?;
+        let head_cap = self.max_seq_len * self.head_dim;
+
+        let tier = active_kernel_tier();
+        let run_q_tile = |q_h: usize,
+                          q_start: usize,
+                          br: usize,
+                          scores_buf: &mut [f32],
+                          out_tile: &mut [f32]| {
+            let kv_h = q_h / n_rep;
+            let kv_head_base = kv_h * head_cap;
+            let q_end = q_start + br;
+            let mut m = vec![f32::NEG_INFINITY; br];
+            let mut l = vec![0.0_f32; br];
+            let mut has_nan = vec![false; br];
+            let mut has_pos_inf = vec![false; br];
+            out_tile.fill(0.0);
+
+            let mut k_start = 0_usize;
+            while k_start < total_kv {
+                let bc = (total_kv - k_start).min(config.block_kv);
+                let global_max_valid = past_len
+                    .saturating_add(q_end - 1)
+                    .saturating_add(1)
+                    .min(total_kv);
+                if k_start >= global_max_valid {
+                    break;
+                }
+
+                for r in 0..br {
+                    let q_pos = q_start + r;
+                    let q_vec_off = (q_h * q_len + q_pos) * self.head_dim;
+                    let q_vec = &q_data[q_vec_off..q_vec_off + self.head_dim];
+                    let allowed_max = past_len.saturating_add(q_pos);
+                    for c in 0..bc {
+                        let k_pos = k_start + c;
+                        let score = if k_pos > allowed_max {
+                            f32::NEG_INFINITY
+                        } else {
+                            let k_off = kv_head_base + k_pos * self.head_dim;
+                            dot_f32_with_tier(q_vec, &self.k[k_off..k_off + self.head_dim], tier)
+                                * attn_scale
+                        };
+                        scores_buf[r * bc + c] = score;
+                    }
+                }
+
+                for r in 0..br {
+                    if has_nan[r] || has_pos_inf[r] {
+                        continue;
+                    }
+                    let row_scores = &scores_buf[r * bc..(r + 1) * bc];
+                    let mut tile_max = f32::NEG_INFINITY;
+                    for &s in row_scores {
+                        if s.is_nan() {
+                            has_nan[r] = true;
+                            break;
+                        }
+                        if s == f32::INFINITY {
+                            has_pos_inf[r] = true;
+                            break;
+                        }
+                        if s > tile_max {
+                            tile_max = s;
+                        }
+                    }
+                    if has_nan[r] || has_pos_inf[r] || tile_max == f32::NEG_INFINITY {
+                        continue;
+                    }
+
+                    let out_row = &mut out_tile[r * self.head_dim..(r + 1) * self.head_dim];
+                    let m_new = m[r].max(tile_max);
+                    if m[r] == f32::NEG_INFINITY {
+                        l[r] = 0.0;
+                        out_row.fill(0.0);
+                    } else if tile_max > m[r] {
+                        let alpha = (m[r] - m_new).exp();
+                        l[r] *= alpha;
+                        for val in out_row.iter_mut() {
+                            *val *= alpha;
+                        }
+                    }
+                    let mut tile_sum = 0.0_f32;
+                    for (c, &s) in row_scores.iter().enumerate() {
+                        let w = (s - m_new).exp();
+                        if w == 0.0 {
+                            continue;
+                        }
+                        tile_sum += w;
+                        let v_off = kv_head_base + (k_start + c) * self.head_dim;
+                        axpy_f32_with_tier(w, &self.v[v_off..v_off + self.head_dim], out_row, tier);
+                    }
+                    m[r] = m_new;
+                    l[r] += tile_sum;
+                }
+
+                k_start += config.block_kv;
+            }
+
+            for r in 0..br {
+                let out_row = &mut out_tile[r * self.head_dim..(r + 1) * self.head_dim];
+                if has_nan[r] || has_pos_inf[r] {
+                    out_row.fill(f32::NAN);
+                } else if m[r] == f32::NEG_INFINITY || l[r] == 0.0 {
+                    out_row.fill(0.0);
+                } else {
+                    let inv_l = 1.0_f32 / l[r];
+                    for val in out_row.iter_mut() {
+                        *val *= inv_l;
+                    }
+                }
+            }
+        };
+
+        let scratch_len = tile_elems;
+        let single_scores = scratch.as_mut_slice(scratch_len)?;
+
+        Tensor::from_f32_writer(
+            Shape::from([1, n_q_heads, q_len, self.head_dim]),
+            category,
+            ledger,
+            |out| {
+                if out.is_empty() {
+                    return Ok(());
+                }
+                if total_kv == 0 {
+                    out.fill(f32::NAN);
+                    return Ok(());
+                }
+                let head_elems = q_len * self.head_dim;
+                let total_work = n_q_heads * q_len * total_kv * self.head_dim;
+                with_execution_pool(get_execution_config(), |parallel| {
+                    if !parallel || total_work < 8192 {
+                        for (q_h, head_out) in out.chunks_exact_mut(head_elems).enumerate() {
+                            let mut q_start = 0_usize;
+                            for out_tile in head_out.chunks_mut(config.block_q * self.head_dim) {
+                                let br = out_tile.len() / self.head_dim;
+                                run_q_tile(q_h, q_start, br, single_scores, out_tile);
+                                q_start += br;
+                            }
+                        }
+                        return;
+                    }
+
+                    let tiles_per_head = q_len.div_ceil(config.block_q);
+                    let mut tasks = Vec::with_capacity(n_q_heads * tiles_per_head);
+                    for (q_h, head_out) in out.chunks_exact_mut(head_elems).enumerate() {
+                        let mut q_start = 0_usize;
+                        for out_tile in head_out.chunks_mut(config.block_q * self.head_dim) {
+                            let br = out_tile.len() / self.head_dim;
+                            tasks.push((q_h, q_start, br, out_tile));
+                            q_start += br;
+                        }
+                    }
+                    tasks
+                        .into_par_iter()
+                        .for_each(|(q_h, q_start, br, out_tile)| {
+                            let mut local_scores = vec![0.0_f32; tile_elems];
+                            run_q_tile(q_h, q_start, br, &mut local_scores, out_tile);
+                        });
+                });
                 Ok(())
             },
         )
@@ -392,6 +687,20 @@ impl KvCache {
         for layer in &mut self.layers {
             layer.reset();
         }
+    }
+
+    /// Configures attention kernel mode across all layers in this cache.
+    pub fn set_attention_mode(&mut self, mode: AttentionMode) {
+        for layer in &mut self.layers {
+            layer.set_attention_mode(mode);
+        }
+    }
+
+    /// Returns active attention kernel mode configured on layer 0.
+    pub fn attention_mode(&self) -> AttentionMode {
+        self.layers
+            .first()
+            .map_or(AttentionMode::StandardSdpa, LayerKvCache::attention_mode)
     }
 
     /// Mutable borrow of a single layer's cache.

@@ -48,6 +48,7 @@ pub const EXPECTED_KERNEL_NAMES: &[&str] = &[
     "matvec_q4_0_f32",
     "kv_cache_append_f32",
     "gqa_sdpa_decode_f32",
+    "gqa_tiled_attention_f32",
 ];
 
 /// Metal resource storage mode mapping Apple Silicon unified memory semantics.

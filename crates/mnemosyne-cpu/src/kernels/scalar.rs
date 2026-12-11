@@ -94,7 +94,7 @@ pub(crate) fn ensure_cpu_i32<'a>(tensor: &'a Tensor, op_name: &'static str) -> R
     tensor.storage().as_cpu()?.as_i32_slice()
 }
 
-fn validate_out_len(out: &[f32], expected: usize, context: &'static str) -> Result<()> {
+pub(crate) fn validate_out_len(out: &[f32], expected: usize, context: &'static str) -> Result<()> {
     if out.len() != expected {
         return Err(MnemosyneError::IncompatibleShape {
             from: vec![out.len()],

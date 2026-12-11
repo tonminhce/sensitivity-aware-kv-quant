@@ -273,3 +273,70 @@ pub fn scaled_dot_product_attention(
         )
     })
 }
+
+/// Phase 8 IO-aware tiled online-softmax attention `[B, H_q, Q, D] x [B, H_kv, K, D] x [B, H_kv, K, D_v]`.
+///
+/// Reserves strictly `O(block_q * block_kv)` score scratch in [`MemoryLedger`] independent of
+/// sequence length and dispatches `KernelTier::ScalarReference` to the pure scalar tiled
+/// kernel and higher tiers (`BlockedSafe` / `Avx2Fma` / `ArmNeon`) to the SIMD+Rayon
+/// tiled kernel.
+#[allow(clippy::too_many_arguments)]
+pub fn tiled_scaled_dot_product_attention(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    attn_mask: Option<&Tensor>,
+    is_causal: bool,
+    past_len: usize,
+    scale: Option<f32>,
+    config: crate::kernels::tiled_attention::TiledAttentionConfig,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    use crate::KernelTier;
+    use crate::dispatch::resolve_tier;
+    use crate::kernels::tiled_attention::{
+        tiled_scaled_dot_product_attention_fast_into,
+        tiled_scaled_dot_product_attention_scalar_with_scratch_into, validate_tiled_sdpa,
+    };
+
+    let (plan, tile_elems) = validate_tiled_sdpa(q, k, v, attn_mask, scale, config)?;
+    let scratch_bytes = tile_elems.checked_mul(std::mem::size_of::<f32>()).ok_or(
+        mnemosyne_core::MnemosyneError::SizeOverflow {
+            context: "tiled sdpa scratch bytes",
+        },
+    )?;
+    let _scratch_guard = ledger.try_reserve(MemoryCategory::Scratch, scratch_bytes)?;
+    let tier = resolve_tier(get_execution_config());
+
+    if tier == KernelTier::ScalarReference {
+        let mut tile_scores = Vec::new();
+        tile_scores.try_reserve_exact(tile_elems).map_err(|_| {
+            mnemosyne_core::MnemosyneError::AllocationFailed {
+                requested_bytes: scratch_bytes,
+                context: "tiled sdpa scalar scratch buffer",
+            }
+        })?;
+        tile_scores.resize(tile_elems, 0.0_f32);
+        return Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
+            tiled_scaled_dot_product_attention_scalar_with_scratch_into(
+                q,
+                k,
+                v,
+                attn_mask,
+                is_causal,
+                past_len,
+                scale,
+                config,
+                &mut tile_scores,
+                out,
+            )
+        });
+    }
+
+    Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
+        tiled_scaled_dot_product_attention_fast_into(
+            q, k, v, attn_mask, is_causal, past_len, scale, config, out,
+        )
+    })
+}

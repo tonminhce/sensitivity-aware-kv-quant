@@ -461,6 +461,7 @@ dependencies = [
  "mnemosyne-core",
  "mnemosyne-cpu",
  "mnemosyne-quant",
+ "rayon",
 ]
 
 [[package]]
@@ -471,6 +472,7 @@ dependencies = [
  "mnemosyne-core",
  "mnemosyne-cpu",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

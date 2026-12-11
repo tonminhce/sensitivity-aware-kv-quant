@@ -27,5 +27,9 @@ harness = false
 name = "phase3b_simd"
 harness = false
 
+[[bench]]
+name = "phase8_tiled_attention"
+harness = false
+
 [lints]
 workspace = true
