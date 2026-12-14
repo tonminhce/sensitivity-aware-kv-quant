@@ -60,6 +60,89 @@ impl KvMode {
     }
 }
 
+/// Per-layer KV precision schedule across Transformer depth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum KvPrecisionSchedule {
+    /// Apply the configured [`KvPrecision`] uniformly across all layers.
+    #[default]
+    Uniform,
+    /// Pyramid-style allocation: `edge` precision for first and last layers
+    /// (`layer_idx == 0 || layer_idx + 1 == num_layers`), and `interior`
+    /// precision for intermediate layers.
+    Pyramid {
+        /// Precision assigned to the first and last Transformer layers.
+        edge: KvPrecision,
+        /// Precision assigned to intermediate Transformer layers.
+        interior: KvPrecision,
+    },
+}
+
+impl KvPrecisionSchedule {
+    /// Parses a CLI/config KV precision schedule identifier.
+    pub fn parse(raw: &str) -> Result<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "uniform" => Ok(Self::Uniform),
+            "pyramid-int8-4v" => Ok(Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int8KInt4V,
+            }),
+            "pyramid-int8-4" => Ok(Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int4,
+            }),
+            "pyramid-int8-kivi2" => Ok(Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Kivi2Bit,
+            }),
+            _ => Err(MnemosyneError::InvalidParameter {
+                name: "kv_precision_schedule",
+                reason: format!(
+                    "unknown KV precision schedule '{raw}' (expected uniform, pyramid-int8-4v, pyramid-int8-4, or pyramid-int8-kivi2)"
+                ),
+            }),
+        }
+    }
+
+    /// Canonical lowercase label.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Uniform => "uniform",
+            Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int8KInt4V,
+            } => "pyramid-int8-4v",
+            Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int4,
+            } => "pyramid-int8-4",
+            Self::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Kivi2Bit,
+            } => "pyramid-int8-kivi2",
+            Self::Pyramid { .. } => "pyramid-custom",
+        }
+    }
+
+    /// Resolves the [`KvPrecision`] for `layer_idx` out of `num_layers`.
+    pub const fn precision_for_layer(
+        self,
+        default_precision: KvPrecision,
+        layer_idx: usize,
+        num_layers: usize,
+    ) -> KvPrecision {
+        match self {
+            Self::Uniform => default_precision,
+            Self::Pyramid { edge, interior } => {
+                if layer_idx == 0 || (num_layers > 0 && layer_idx + 1 == num_layers) {
+                    edge
+                } else {
+                    interior
+                }
+            }
+        }
+    }
+}
+
 /// Complete configuration for constructing a [`ManagedKvCache`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KvCacheConfig {
@@ -67,6 +150,8 @@ pub struct KvCacheConfig {
     pub mode: KvMode,
     /// Numerical precision used when `mode == KvMode::Quantized` (or `F32` baseline).
     pub precision: KvPrecision,
+    /// Per-layer precision schedule (`Uniform` or `Pyramid`) for `mode == KvMode::Quantized`.
+    pub precision_schedule: KvPrecisionSchedule,
     /// Attention kernel variant (`StandardSdpa` vs `TiledOnlineSoftmax`).
     pub attention_mode: AttentionMode,
     /// Pre-allocated capacity (contiguous) or logical ceiling.
@@ -84,6 +169,7 @@ impl Default for KvCacheConfig {
         Self {
             mode: KvMode::Contiguous,
             precision: KvPrecision::F32,
+            precision_schedule: KvPrecisionSchedule::Uniform,
             attention_mode: AttentionMode::StandardSdpa,
             max_seq_len: 512,
             page_block_size: 16,
@@ -144,6 +230,8 @@ enum CacheBackend {
 pub struct ManagedKvCache {
     cfg: KvCacheConfig,
     num_layers: usize,
+    n_kv_heads: usize,
+    head_dim: usize,
     backend: CacheBackend,
 }
 
@@ -155,7 +243,10 @@ impl ManagedKvCache {
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Self> {
         model_cfg.validate()?;
-        if cfg.precision != KvPrecision::F32 && cfg.mode == KvMode::Contiguous {
+        if (cfg.precision != KvPrecision::F32
+            || cfg.precision_schedule != KvPrecisionSchedule::Uniform)
+            && cfg.mode == KvMode::Contiguous
+        {
             cfg.mode = KvMode::Quantized;
         }
         let backend = match cfg.mode {
@@ -182,9 +273,14 @@ impl ManagedKvCache {
             }
             KvMode::Quantized => {
                 let mut layers = Vec::with_capacity(model_cfg.num_hidden_layers);
-                for _ in 0..model_cfg.num_hidden_layers {
-                    layers.push(QuantizedLayerKvCache::new(
+                for layer_idx in 0..model_cfg.num_hidden_layers {
+                    let layer_precision = cfg.precision_schedule.precision_for_layer(
                         cfg.precision,
+                        layer_idx,
+                        model_cfg.num_hidden_layers,
+                    );
+                    layers.push(QuantizedLayerKvCache::new(
+                        layer_precision,
                         model_cfg.num_key_value_heads,
                         model_cfg.head_dim,
                         cfg.kivi_residual_len,
@@ -217,6 +313,8 @@ impl ManagedKvCache {
         Ok(Self {
             cfg,
             num_layers: model_cfg.num_hidden_layers,
+            n_kv_heads: model_cfg.num_key_value_heads,
+            head_dim: model_cfg.head_dim,
             backend,
         })
     }
@@ -229,12 +327,25 @@ impl ManagedKvCache {
         ledger: &Arc<MemoryLedger>,
     ) -> Result<Self> {
         let num_layers = session.tables().len();
+        let (n_kv_heads, head_dim) = if let Some(first_pool) = session.pools().first() {
+            let guard = first_pool
+                .lock()
+                .map_err(|_| MnemosyneError::InternalStatePoisoned {
+                    context: "ManagedKvCache::from_paged_session",
+                })?;
+            let pcfg = guard.config();
+            (pcfg.n_kv_heads, pcfg.head_dim)
+        } else {
+            (0, 0)
+        };
         Ok(Self {
             cfg: KvCacheConfig {
                 mode: KvMode::Paged,
                 ..cfg
             },
             num_layers,
+            n_kv_heads,
+            head_dim,
             backend: CacheBackend::Paged {
                 session,
                 scratch: ScratchWorkspace::new(ledger)?,
@@ -296,6 +407,173 @@ impl ManagedKvCache {
     /// Configured attention kernel mode.
     pub const fn attention_mode(&self) -> AttentionMode {
         self.cfg.attention_mode
+    }
+
+    /// Updates the attention kernel mode (`StandardSdpa` vs `TiledOnlineSoftmax`).
+    pub fn set_attention_mode(&mut self, mode: AttentionMode) {
+        self.cfg.attention_mode = mode;
+        if let CacheBackend::Contiguous(kv) = &mut self.backend {
+            kv.set_attention_mode(mode);
+        }
+    }
+
+    /// Returns the active [`KvPrecision`] for each Transformer layer.
+    pub fn layer_precisions(&self) -> Vec<KvPrecision> {
+        match &self.backend {
+            CacheBackend::Contiguous(_)
+            | CacheBackend::Paged { .. }
+            | CacheBackend::SnapKv { .. } => vec![KvPrecision::F32; self.num_layers],
+            CacheBackend::Quantized { layers, .. } => layers
+                .iter()
+                .map(QuantizedLayerKvCache::precision)
+                .collect(),
+        }
+    }
+
+    /// Reclaims idle physical blocks from `Paged` block pools back to [`MemoryLedger`].
+    ///
+    /// Returns the total number of reclaimed blocks across all layers (`0` for non-paged modes).
+    pub fn reclaim_free_blocks(&mut self) -> Result<usize> {
+        match &mut self.backend {
+            CacheBackend::Paged { session, .. } => {
+                let mut reclaimed = 0_usize;
+                for pool in session.pools() {
+                    let mut guard =
+                        pool.lock()
+                            .map_err(|_| MnemosyneError::InternalStatePoisoned {
+                                context: "ManagedKvCache::reclaim_free_blocks",
+                            })?;
+                    reclaimed += guard.reclaim_free_blocks();
+                }
+                Ok(reclaimed)
+            }
+            CacheBackend::Contiguous(_)
+            | CacheBackend::Quantized { .. }
+            | CacheBackend::SnapKv { .. } => Ok(0),
+        }
+    }
+
+    /// Tightens the `SnapKV` per-layer retained token budget and immediately compacts
+    /// all layers, returning `(old_bytes, new_bytes)`.
+    pub fn tighten_snapkv_budget(
+        &mut self,
+        new_max_tokens: usize,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<(usize, usize)> {
+        match &mut self.backend {
+            CacheBackend::SnapKv { layers, .. } => {
+                let mut old_total = 0_usize;
+                let mut new_total = 0_usize;
+                for layer in layers {
+                    let (old_b, new_b) = layer.tighten_budget(new_max_tokens, ledger)?;
+                    old_total += old_b;
+                    new_total += new_b;
+                }
+                if let Some(ref mut snap) = self.cfg.snapkv {
+                    snap.max_cache_tokens = new_max_tokens;
+                    snap.enabled = true;
+                } else {
+                    self.cfg.snapkv = Some(SnapKvConfig {
+                        max_cache_tokens: new_max_tokens,
+                        enabled: true,
+                        ..SnapKvConfig::default()
+                    });
+                }
+                Ok((old_total, new_total))
+            }
+            CacheBackend::Contiguous(_)
+            | CacheBackend::Paged { .. }
+            | CacheBackend::Quantized { .. } => Err(MnemosyneError::InvalidParameter {
+                name: "kv_mode",
+                reason: format!(
+                    "tighten_snapkv_budget requires KvMode::SnapKv (active mode: {})",
+                    self.cfg.mode.as_str()
+                ),
+            }),
+        }
+    }
+
+    /// Dynamically transcodes all layers to `target_precision` under `schedule`,
+    /// returning `(old_bytes, new_bytes)`.
+    pub fn downgrade_precision_schedule(
+        &mut self,
+        target_precision: KvPrecision,
+        schedule: KvPrecisionSchedule,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<(usize, usize)> {
+        let num_layers = self.num_layers;
+        for l_idx in 0..num_layers {
+            if schedule.precision_for_layer(target_precision, l_idx, num_layers)
+                == KvPrecision::Kivi2Bit
+                && self.cfg.kivi_residual_len == 0
+            {
+                return Err(MnemosyneError::InvalidParameter {
+                    name: "kivi_residual_len",
+                    reason: "kivi_residual_len must be > 0".to_string(),
+                });
+            }
+        }
+
+        match &mut self.backend {
+            CacheBackend::Quantized {
+                layers, precision, ..
+            } => {
+                let mut old_total = 0_usize;
+                let mut new_total = 0_usize;
+                for (l_idx, layer) in layers.iter_mut().enumerate() {
+                    let layer_target =
+                        schedule.precision_for_layer(target_precision, l_idx, num_layers);
+                    let (old_b, new_b) =
+                        layer.transcode_to(layer_target, self.cfg.kivi_residual_len, ledger)?;
+                    old_total += old_b;
+                    new_total += new_b;
+                }
+                *precision = target_precision;
+                self.cfg.precision = target_precision;
+                self.cfg.precision_schedule = schedule;
+                Ok((old_total, new_total))
+            }
+            CacheBackend::Contiguous(kv) => {
+                if kv.current_len() > 0 {
+                    return Err(MnemosyneError::InvalidParameter {
+                        name: "kv_mode",
+                        reason: "cannot transcode populated Contiguous KV cache; initialize with KvMode::Quantized (KvPrecision::F32) to support live precision downgrades".to_string(),
+                    });
+                }
+                let old_bytes = kv.total_bytes();
+                let mut new_layers = Vec::with_capacity(num_layers);
+                for l_idx in 0..num_layers {
+                    let layer_target =
+                        schedule.precision_for_layer(target_precision, l_idx, num_layers);
+                    new_layers.push(QuantizedLayerKvCache::new(
+                        layer_target,
+                        self.n_kv_heads,
+                        self.head_dim,
+                        self.cfg.kivi_residual_len,
+                        ledger,
+                    )?);
+                }
+                let new_scratch = ScratchWorkspace::new(ledger)?;
+                self.backend = CacheBackend::Quantized {
+                    layers: new_layers,
+                    scratch: new_scratch,
+                    precision: target_precision,
+                };
+                self.cfg.mode = KvMode::Quantized;
+                self.cfg.precision = target_precision;
+                self.cfg.precision_schedule = schedule;
+                Ok((old_bytes, 0))
+            }
+            CacheBackend::Paged { .. } | CacheBackend::SnapKv { .. } => {
+                Err(MnemosyneError::InvalidParameter {
+                    name: "kv_mode",
+                    reason: format!(
+                        "downgrade_precision_schedule is not supported for KvMode::{}",
+                        self.cfg.mode.as_str()
+                    ),
+                })
+            }
+        }
     }
 
     /// Resets cached tokens across all layers while keeping configuration.
@@ -417,9 +695,14 @@ impl ManagedKvCache {
                     residual += b.residual_bytes;
                 }
                 let total = payload + metadata + residual;
+                let reported_precision = layers
+                    .iter()
+                    .map(QuantizedLayerKvCache::precision)
+                    .max_by_key(|p| p.compression_rank())
+                    .unwrap_or(*precision);
                 KvRuntimeStats {
                     mode: KvMode::Quantized,
-                    precision: *precision,
+                    precision: reported_precision,
                     attention_mode: self.cfg.attention_mode,
                     logical_tokens: logical,
                     physical_tokens: physical,
@@ -453,5 +736,148 @@ impl ManagedKvCache {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::ModelArchitecture;
+    use mnemosyne_core::{MemoryBudget, Shape};
+
+    fn tiny_model_cfg(num_layers: usize) -> TransformerConfig {
+        TransformerConfig {
+            architecture: ModelArchitecture::Llama,
+            vocab_size: 32,
+            hidden_size: 16,
+            intermediate_size: 32,
+            num_hidden_layers: num_layers,
+            num_attention_heads: 4,
+            num_key_value_heads: 2,
+            head_dim: 4,
+            rms_norm_eps: 1e-5,
+            rope_theta: 10000.0,
+            max_position_embeddings: 64,
+            tie_word_embeddings: true,
+            attention_bias: false,
+            bos_token_id: Some(1),
+            eos_token_ids: vec![2],
+        }
+    }
+
+    #[test]
+    fn precision_schedule_parse_and_layer_mapping() {
+        assert_eq!(
+            KvPrecisionSchedule::parse("uniform").expect("uniform"),
+            KvPrecisionSchedule::Uniform
+        );
+        assert_eq!(
+            KvPrecisionSchedule::parse("pyramid-int8-4v").expect("4v"),
+            KvPrecisionSchedule::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int8KInt4V,
+            }
+        );
+        assert_eq!(
+            KvPrecisionSchedule::parse("pyramid-int8-4").expect("4"),
+            KvPrecisionSchedule::Pyramid {
+                edge: KvPrecision::Int8,
+                interior: KvPrecision::Int4,
+            }
+        );
+        let kivi_sched =
+            KvPrecisionSchedule::parse("pyramid-int8-kivi2").expect("pyramid-int8-kivi2");
+        assert_eq!(kivi_sched.as_str(), "pyramid-int8-kivi2");
+
+        let precs: Vec<_> = (0..4)
+            .map(|l| kivi_sched.precision_for_layer(KvPrecision::F32, l, 4))
+            .collect();
+        assert_eq!(
+            precs,
+            vec![
+                KvPrecision::Int8,
+                KvPrecision::Kivi2Bit,
+                KvPrecision::Kivi2Bit,
+                KvPrecision::Int8,
+            ]
+        );
+    }
+
+    #[test]
+    fn managed_kv_pyramid_downgrade_and_reclaim() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let m_cfg = tiny_model_cfg(4);
+
+        // Start in Quantized F32 and append 4 tokens across all 4 layers
+        let mut mkv = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::F32,
+                kivi_residual_len: 4,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("mkv");
+        assert_eq!(mkv.layer_precisions(), vec![KvPrecision::F32; 4]);
+
+        let q = Tensor::from_vec(
+            vec![0.1_f32; 64],
+            Shape::from([1, 4, 4, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        let k = Tensor::from_vec(
+            vec![0.2_f32; 32],
+            Shape::from([1, 2, 4, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("k");
+        let v = Tensor::from_vec(
+            vec![0.3_f32; 32],
+            Shape::from([1, 2, 4, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("v");
+        for l in 0..4 {
+            let _ = mkv
+                .append_and_attend_layer(l, &q, &k, &v, MemoryCategory::Activations, &ledger)
+                .expect("append");
+        }
+
+        let sched = KvPrecisionSchedule::parse("pyramid-int8-4v").expect("sched");
+        let (old_b, new_b) = mkv
+            .downgrade_precision_schedule(KvPrecision::Int8, sched, &ledger)
+            .expect("downgrade");
+        assert!(old_b > new_b);
+        assert_eq!(
+            mkv.layer_precisions(),
+            vec![
+                KvPrecision::Int8,
+                KvPrecision::Int8KInt4V,
+                KvPrecision::Int8KInt4V,
+                KvPrecision::Int8,
+            ]
+        );
+        assert_eq!(mkv.stats().precision, KvPrecision::Int8KInt4V);
+        assert_eq!(mkv.stats().total_reserved_bytes, new_b);
+        assert_eq!(mkv.reclaim_free_blocks().expect("reclaim"), 0);
+
+        // Empty Contiguous -> Quantized swap + set_attention_mode
+        let mut contig =
+            ManagedKvCache::new(&m_cfg, KvCacheConfig::default(), &ledger).expect("contig");
+        contig.set_attention_mode(AttentionMode::TiledOnlineSoftmax);
+        assert_eq!(contig.attention_mode(), AttentionMode::TiledOnlineSoftmax);
+        let (c_old, c_new) = contig
+            .downgrade_precision_schedule(KvPrecision::Int8, KvPrecisionSchedule::Uniform, &ledger)
+            .expect("empty contig downgrade");
+        assert!(c_old > 0);
+        assert_eq!(c_new, 0);
+        assert_eq!(contig.mode(), KvMode::Quantized);
+        assert_eq!(contig.layer_precisions(), vec![KvPrecision::Int8; 4]);
     }
 }

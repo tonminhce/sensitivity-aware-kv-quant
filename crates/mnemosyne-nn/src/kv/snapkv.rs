@@ -183,6 +183,74 @@ impl SnapKvLayerKvCache {
         Ok(())
     }
 
+    /// Tightens the `SnapKV` retained token budget to `new_max_cache_tokens`,
+    /// immediately compacting retained slots (preserving `sink_tokens`, the
+    /// most-recent middle slots up to budget, and trailing `window_size`,
+    /// keeping `original_positions` sorted and `next_rope_position` intact)
+    /// and releasing freed capacity back to [`MemoryLedger`].
+    pub fn tighten_budget(
+        &mut self,
+        new_max_cache_tokens: usize,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<(usize, usize)> {
+        let _ = ledger;
+        let mut next_cfg = self.cfg;
+        next_cfg.max_cache_tokens = new_max_cache_tokens;
+        next_cfg.enabled = true;
+        next_cfg.validate()?;
+        self.cfg = next_cfg;
+
+        let old_bytes = self.reservation.reserved_bytes();
+        let total = self.original_positions.len();
+        if total > new_max_cache_tokens {
+            let sinks = self.cfg.sink_tokens.min(total);
+            let window = self.cfg.window_size.min(total.saturating_sub(sinks));
+            let win_start = total - window;
+            let middle_count = win_start.saturating_sub(sinks);
+            let keep_middle = new_max_cache_tokens
+                .saturating_sub(sinks + window)
+                .min(middle_count);
+            let mid_start = win_start - keep_middle;
+            let kept_count = sinks + keep_middle + window;
+            let stride = self.n_kv_heads * self.head_dim;
+
+            let mut new_k = Vec::with_capacity(kept_count * stride);
+            let mut new_v = Vec::with_capacity(kept_count * stride);
+            let mut new_pos = Vec::with_capacity(kept_count);
+
+            if sinks > 0 {
+                new_k.extend_from_slice(&self.k_slots[..sinks * stride]);
+                new_v.extend_from_slice(&self.v_slots[..sinks * stride]);
+                new_pos.extend_from_slice(&self.original_positions[..sinks]);
+            }
+            if keep_middle > 0 {
+                new_k.extend_from_slice(&self.k_slots[mid_start * stride..win_start * stride]);
+                new_v.extend_from_slice(&self.v_slots[mid_start * stride..win_start * stride]);
+                new_pos.extend_from_slice(&self.original_positions[mid_start..win_start]);
+            }
+            if window > 0 {
+                new_k.extend_from_slice(&self.k_slots[win_start * stride..total * stride]);
+                new_v.extend_from_slice(&self.v_slots[win_start * stride..total * stride]);
+                new_pos.extend_from_slice(&self.original_positions[win_start..total]);
+            }
+
+            let evicted = total.saturating_sub(new_pos.len());
+            self.k_slots = new_k;
+            self.v_slots = new_v;
+            self.original_positions = new_pos;
+            self.evicted_tokens += evicted;
+            self.compression_events += 1;
+        }
+
+        self.k_slots.shrink_to_fit();
+        self.v_slots.shrink_to_fit();
+        self.original_positions.shrink_to_fit();
+
+        let new_bytes = self.current_bytes();
+        self.reservation.try_shrink_to(new_bytes)?;
+        Ok((old_bytes, new_bytes))
+    }
+
     /// Clears retained tokens and resets monotonic cursor back to `0`.
     pub fn reset(&mut self) {
         self.k_slots.clear();
@@ -456,5 +524,76 @@ impl SnapKvLayerKvCache {
         self.compression_events += 1;
         self.sync_reservation()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mnemosyne_core::MemoryBudget;
+
+    #[test]
+    fn tighten_budget_preserves_sinks_recent_middle_window_and_rope_pos() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let cfg = SnapKvConfig {
+            max_cache_tokens: 16,
+            window_size: 2,
+            sink_tokens: 2,
+            pool_kernel_size: 3,
+            enabled: false,
+        };
+        let mut cache = SnapKvLayerKvCache::new(cfg, 2, 4, &ledger).expect("snapkv");
+        let mut scratch = ScratchWorkspace::new(&ledger).expect("scratch");
+        let q = Tensor::from_vec(
+            vec![0.1_f32; 80],
+            Shape::from([1, 2, 10, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        let k = Tensor::from_vec(
+            vec![0.2_f32; 80],
+            Shape::from([1, 2, 10, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("k");
+        let v = Tensor::from_vec(
+            vec![0.3_f32; 80],
+            Shape::from([1, 2, 10, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("v");
+
+        let _ = cache
+            .append_and_sdpa(
+                &q,
+                &k,
+                &v,
+                None,
+                &mut scratch,
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("append");
+        assert_eq!(cache.retained_len(), 10);
+        assert_eq!(cache.next_rope_position(), 10);
+
+        // Invalid tighten below sink + window (= 4) must fail cleanly
+        let err = cache
+            .tighten_budget(3, &ledger)
+            .expect_err("below sink+window");
+        assert!(matches!(err, MnemosyneError::InvalidParameter { .. }));
+
+        // Tighten from 10 retained down to 6: 2 sinks [0, 1] + 2 most-recent middle [6, 7] + 2 window [8, 9]
+        let (old_b, new_b) = cache.tighten_budget(6, &ledger).expect("tighten");
+        assert!(old_b > new_b);
+        assert_eq!(cache.retained_len(), 6);
+        assert_eq!(cache.reserved_bytes(), new_b);
+        assert_eq!(cache.next_rope_position(), 10);
+        assert_eq!(cache.original_positions(), &[0, 1, 6, 7, 8, 9]);
+        assert_eq!(cache.telemetry().evicted_tokens, 4);
+        assert!(cache.telemetry().compression_enabled);
     }
 }

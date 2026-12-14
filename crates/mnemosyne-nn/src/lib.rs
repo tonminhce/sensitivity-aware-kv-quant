@@ -9,8 +9,9 @@ pub mod policy;
 pub use config::{ModelArchitecture, TransformerConfig};
 pub use kv::{
     BlockPool, BlockPoolConfig, CompressionTelemetry, KvCacheConfig, KvMode, KvPrecision,
-    KvRuntimeStats, ManagedKvCache, PagedKvSession, PrefixCache, PrefixCacheStats,
-    QuantizedKvBytes, QuantizedLayerKvCache, SequenceBlockTable, SnapKvConfig, SnapKvLayerKvCache,
+    KvPrecisionSchedule, KvRuntimeStats, ManagedKvCache, PagedKvSession, PrefixCache,
+    PrefixCacheStats, QuantizedKvBytes, QuantizedLayerKvCache, SequenceBlockTable, SnapKvConfig,
+    SnapKvLayerKvCache,
 };
 pub use kv_cache::{AttentionMode, KvCache, LayerKvCache};
 pub use modules::{
