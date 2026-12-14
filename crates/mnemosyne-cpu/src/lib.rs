@@ -15,8 +15,11 @@ use std::fmt;
 use mnemosyne_core::Device;
 
 pub use dispatch::{
-    ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, axpy_f32_with_tier, dot_f32,
-    dot_f32_with_tier, get_execution_config, set_execution_config, with_execution_pool,
+    ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, axpy_f32_bf16_with_tier,
+    axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier,
+    axpy_f32_with_tier, dot_f32, dot_f32_bf16_with_tier, dot_f32_f16_with_tier,
+    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_with_tier, get_execution_config,
+    set_execution_config, with_execution_pool,
 };
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};

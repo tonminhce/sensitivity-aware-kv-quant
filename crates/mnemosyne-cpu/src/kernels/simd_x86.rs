@@ -9,9 +9,13 @@
 #![allow(unsafe_code)]
 
 use std::arch::x86_64::{
-    __m256, _mm_add_ps, _mm_add_ss, _mm_cvtss_f32, _mm_movehl_ps, _mm_shuffle_ps, _mm256_add_ps,
-    _mm256_castps256_ps128, _mm256_extractf128_ps, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_mul_ps,
-    _mm256_set1_ps, _mm256_setzero_ps, _mm256_storeu_ps,
+    __m128i, __m256, __m256i, _mm_add_ps, _mm_add_ss, _mm_and_si128, _mm_cvtsi32_si128,
+    _mm_cvtsi64_si128, _mm_cvtss_f32, _mm_movehl_ps, _mm_set1_epi8, _mm_shuffle_ps, _mm_srli_epi16,
+    _mm_unpacklo_epi8, _mm256_add_ps, _mm256_castps256_ps128, _mm256_castsi256_ps,
+    _mm256_cvtepi8_epi32, _mm256_cvtepi32_ps, _mm256_cvtepu8_epi32, _mm256_cvtepu16_epi32,
+    _mm256_cvtph_ps, _mm256_extractf128_ps, _mm256_fmadd_ps, _mm256_loadu_ps, _mm256_mul_ps,
+    _mm256_set1_epi32, _mm256_set1_ps, _mm256_setzero_ps, _mm256_slli_epi32, _mm256_storeu_ps,
+    _mm256_sub_epi32,
 };
 
 use rayon::prelude::*;
@@ -532,4 +536,467 @@ pub fn matmul_2d_transposed_rhs(
             // SAFETY: disjoint row chunks; AVX2+FMA verified.
             unsafe { matmul_transposed_block(lhs_slice, rhs, out_chunk, c_rows, inner, cols) };
         });
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn load_i8x8_as_f32(ptr: *const i8) -> __m256 {
+    // SAFETY: caller guarantees at least 8 readable `i8` elements at `ptr`.
+    let raw8 = unsafe { std::ptr::read_unaligned(ptr.cast::<i64>()) };
+    let v8 = _mm_cvtsi64_si128(raw8);
+    let v32 = _mm256_cvtepi8_epi32(v8);
+    _mm256_cvtepi32_ps(v32)
+}
+
+#[inline]
+#[target_feature(enable = "avx2,f16c")]
+unsafe fn load_f16x8_as_f32(ptr: *const u16) -> __m256 {
+    // SAFETY: caller guarantees at least 8 readable `u16` elements at `ptr`.
+    let v16 = unsafe { std::ptr::read_unaligned(ptr.cast::<__m128i>()) };
+    _mm256_cvtph_ps(v16)
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn load_bf16x8_as_f32(ptr: *const u16) -> __m256 {
+    // SAFETY: caller guarantees at least 8 readable `u16` elements at `ptr`.
+    let v16 = unsafe { std::ptr::read_unaligned(ptr.cast::<__m128i>()) };
+    let v32 = _mm256_cvtepu16_epi32(v16);
+    _mm256_castsi256_ps(_mm256_slli_epi32::<16>(v32))
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn unpack_i4x8_avx2(ptr: *const u8, mask_0f: __m128i, bias_8: __m256i) -> __m256 {
+    // SAFETY: caller guarantees at least 4 readable bytes at `ptr`.
+    let raw4 = unsafe { std::ptr::read_unaligned(ptr.cast::<i32>()) };
+    let bytes = _mm_cvtsi32_si128(raw4);
+    let lo = _mm_and_si128(bytes, mask_0f);
+    let hi = _mm_and_si128(_mm_srli_epi16::<4>(bytes), mask_0f);
+    let interleaved = _mm_unpacklo_epi8(lo, hi);
+    let u32_vals = _mm256_cvtepu8_epi32(interleaved);
+    let i32_vals = _mm256_sub_epi32(u32_vals, bias_8);
+    _mm256_cvtepi32_ps(i32_vals)
+}
+
+/// Computes `sum_i q[i] * (k_q[i] as f32)` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `q.len() == k_q.len()`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn dot_f32_i8_avx2_fma_unchecked(q: &[f32], k_q: &[i8]) -> f32 {
+    debug_assert_eq!(q.len(), k_q.len());
+    let len = q.len();
+    let mut acc0 = _mm256_setzero_ps();
+    let mut acc1 = _mm256_setzero_ps();
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_q.as_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: idx + 16 <= len guarantees 16-element reads on `q` and `k_q` are in bounds.
+        unsafe {
+            let vq0 = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk0 = load_i8x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq0, vk0, acc0);
+
+            let vq1 = _mm256_loadu_ps(q_ptr.add(idx + 8));
+            let vk1 = load_i8x8_as_f32(k_ptr.add(idx + 8));
+            acc1 = _mm256_fmadd_ps(vq1, vk1, acc1);
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element reads on `q` and `k_q` are in bounds.
+        unsafe {
+            let vq = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk = load_i8x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq, vk, acc0);
+        }
+        idx += 8;
+    }
+
+    // SAFETY: AVX2+FMA enabled by caller contract.
+    let mut sum = unsafe { hsum256_ps(_mm256_add_ps(acc0, acc1)) };
+    while idx < len {
+        sum += q[idx] * f32::from(k_q[idx]);
+        idx += 1;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * (v_q[i] as f32)` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `v_q.len() == out.len()`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn axpy_f32_i8_avx2_fma_unchecked(alpha: f32, v_q: &[i8], out: &mut [f32]) {
+    debug_assert_eq!(v_q.len(), out.len());
+    let len = v_q.len();
+    let va = _mm256_set1_ps(alpha);
+    let mut idx = 0_usize;
+    let v_ptr = v_q.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element read/write bounds on `v_q` and `out`.
+        unsafe {
+            let vv = load_i8x8_as_f32(v_ptr.add(idx));
+            let vy = _mm256_loadu_ps(out_ptr.add(idx));
+            let res = _mm256_fmadd_ps(va, vv, vy);
+            _mm256_storeu_ps(out_ptr.add(idx), res);
+        }
+        idx += 8;
+    }
+
+    while idx < len {
+        out[idx] += alpha * f32::from(v_q[idx]);
+        idx += 1;
+    }
+}
+
+/// Computes `sum_i q[i] * f16::from_bits(k_bits[i])` using AVX2+FMA+F16C.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2`, `fma`, and `f16c`, and `q.len() == k_bits.len()`.
+#[target_feature(enable = "avx2,fma,f16c")]
+pub unsafe fn dot_f32_f16_avx2_f16c_unchecked(q: &[f32], k_bits: &[u16]) -> f32 {
+    debug_assert_eq!(q.len(), k_bits.len());
+    let len = q.len();
+    let mut acc0 = _mm256_setzero_ps();
+    let mut acc1 = _mm256_setzero_ps();
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_bits.as_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: idx + 16 <= len guarantees 16-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let vq0 = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk0 = load_f16x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq0, vk0, acc0);
+
+            let vq1 = _mm256_loadu_ps(q_ptr.add(idx + 8));
+            let vk1 = load_f16x8_as_f32(k_ptr.add(idx + 8));
+            acc1 = _mm256_fmadd_ps(vq1, vk1, acc1);
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let vq = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk = load_f16x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq, vk, acc0);
+        }
+        idx += 8;
+    }
+
+    // SAFETY: AVX2+FMA enabled by caller contract.
+    let mut sum = unsafe { hsum256_ps(_mm256_add_ps(acc0, acc1)) };
+    while idx < len {
+        sum += q[idx] * half::f16::from_bits(k_bits[idx]).to_f32();
+        idx += 1;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * f16::from_bits(v_bits[i])` using AVX2+FMA+F16C.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2`, `fma`, and `f16c`, and `v_bits.len() == out.len()`.
+#[target_feature(enable = "avx2,fma,f16c")]
+pub unsafe fn axpy_f32_f16_avx2_f16c_unchecked(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    debug_assert_eq!(v_bits.len(), out.len());
+    let len = v_bits.len();
+    let va = _mm256_set1_ps(alpha);
+    let mut idx = 0_usize;
+    let v_ptr = v_bits.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element read/write bounds on `v_bits` and `out`.
+        unsafe {
+            let vv = load_f16x8_as_f32(v_ptr.add(idx));
+            let vy = _mm256_loadu_ps(out_ptr.add(idx));
+            let res = _mm256_fmadd_ps(va, vv, vy);
+            _mm256_storeu_ps(out_ptr.add(idx), res);
+        }
+        idx += 8;
+    }
+
+    while idx < len {
+        out[idx] += alpha * half::f16::from_bits(v_bits[idx]).to_f32();
+        idx += 1;
+    }
+}
+
+/// Computes `sum_i q[i] * bf16::from_bits(k_bits[i])` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `q.len() == k_bits.len()`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn dot_f32_bf16_avx2_fma_unchecked(q: &[f32], k_bits: &[u16]) -> f32 {
+    debug_assert_eq!(q.len(), k_bits.len());
+    let len = q.len();
+    let mut acc0 = _mm256_setzero_ps();
+    let mut acc1 = _mm256_setzero_ps();
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_bits.as_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: idx + 16 <= len guarantees 16-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let vq0 = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk0 = load_bf16x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq0, vk0, acc0);
+
+            let vq1 = _mm256_loadu_ps(q_ptr.add(idx + 8));
+            let vk1 = load_bf16x8_as_f32(k_ptr.add(idx + 8));
+            acc1 = _mm256_fmadd_ps(vq1, vk1, acc1);
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let vq = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk = load_bf16x8_as_f32(k_ptr.add(idx));
+            acc0 = _mm256_fmadd_ps(vq, vk, acc0);
+        }
+        idx += 8;
+    }
+
+    // SAFETY: AVX2+FMA enabled by caller contract.
+    let mut sum = unsafe { hsum256_ps(_mm256_add_ps(acc0, acc1)) };
+    while idx < len {
+        sum += q[idx] * half::bf16::from_bits(k_bits[idx]).to_f32();
+        idx += 1;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * bf16::from_bits(v_bits[i])` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `v_bits.len() == out.len()`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn axpy_f32_bf16_avx2_fma_unchecked(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    debug_assert_eq!(v_bits.len(), out.len());
+    let len = v_bits.len();
+    let va = _mm256_set1_ps(alpha);
+    let mut idx = 0_usize;
+    let v_ptr = v_bits.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element read/write bounds on `v_bits` and `out`.
+        unsafe {
+            let vv = load_bf16x8_as_f32(v_ptr.add(idx));
+            let vy = _mm256_loadu_ps(out_ptr.add(idx));
+            let res = _mm256_fmadd_ps(va, vv, vy);
+            _mm256_storeu_ps(out_ptr.add(idx), res);
+        }
+        idx += 8;
+    }
+
+    while idx < len {
+        out[idx] += alpha * half::bf16::from_bits(v_bits[idx]).to_f32();
+        idx += 1;
+    }
+}
+
+/// Computes `sum_i q[i] * unpack_i4(k_packed, i)` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `k_packed.len() == q.len().div_ceil(2)`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn dot_f32_i4_packed_avx2_fma_unchecked(q: &[f32], k_packed: &[u8]) -> f32 {
+    debug_assert_eq!(k_packed.len(), q.len().div_ceil(2));
+    let len = q.len();
+    let mut acc0 = _mm256_setzero_ps();
+    let mut acc1 = _mm256_setzero_ps();
+    let mask_0f = _mm_set1_epi8(0x0F);
+    let bias_8 = _mm256_set1_epi32(8);
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_packed.as_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: `idx` is even and `idx + 16 <= len`, so `idx / 2 + 8 <= len.div_ceil(2) == k_packed.len()`.
+        unsafe {
+            let vq0 = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk0 = unpack_i4x8_avx2(k_ptr.add(idx / 2), mask_0f, bias_8);
+            acc0 = _mm256_fmadd_ps(vq0, vk0, acc0);
+
+            let vq1 = _mm256_loadu_ps(q_ptr.add(idx + 8));
+            let vk1 = unpack_i4x8_avx2(k_ptr.add(idx / 2 + 4), mask_0f, bias_8);
+            acc1 = _mm256_fmadd_ps(vq1, vk1, acc1);
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        // SAFETY: `idx` is even and `idx + 8 <= len`, so `idx / 2 + 4 <= len.div_ceil(2) == k_packed.len()`.
+        unsafe {
+            let vq = _mm256_loadu_ps(q_ptr.add(idx));
+            let vk = unpack_i4x8_avx2(k_ptr.add(idx / 2), mask_0f, bias_8);
+            acc0 = _mm256_fmadd_ps(vq, vk, acc0);
+        }
+        idx += 8;
+    }
+
+    // SAFETY: AVX2+FMA enabled by caller contract.
+    let mut sum = unsafe { hsum256_ps(_mm256_add_ps(acc0, acc1)) };
+    while idx + 2 <= len {
+        let byte = k_packed[idx / 2];
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let k1 = f32::from(byte >> 4) - 8.0_f32;
+        sum += q[idx] * k0 + q[idx + 1] * k1;
+        idx += 2;
+    }
+    if idx < len {
+        let byte = k_packed[idx / 2];
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        sum += q[idx] * k0;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * unpack_i4(v_packed, i)` using AVX2+FMA.
+///
+/// # Safety
+/// Caller must ensure host supports `avx2` and `fma`, and `v_packed.len() == out.len().div_ceil(2)`.
+#[target_feature(enable = "avx2,fma")]
+pub unsafe fn axpy_f32_i4_packed_avx2_fma_unchecked(alpha: f32, v_packed: &[u8], out: &mut [f32]) {
+    debug_assert_eq!(v_packed.len(), out.len().div_ceil(2));
+    let len = out.len();
+    let va = _mm256_set1_ps(alpha);
+    let mask_0f = _mm_set1_epi8(0x0F);
+    let bias_8 = _mm256_set1_epi32(8);
+    let mut idx = 0_usize;
+    let v_ptr = v_packed.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: `idx` is even and `idx + 16 <= len`, so `idx / 2 + 8 <= v_packed.len()` and `out` has 16 elements.
+        unsafe {
+            let vv0 = unpack_i4x8_avx2(v_ptr.add(idx / 2), mask_0f, bias_8);
+            let vy0 = _mm256_loadu_ps(out_ptr.add(idx));
+            _mm256_storeu_ps(out_ptr.add(idx), _mm256_fmadd_ps(va, vv0, vy0));
+
+            let vv1 = unpack_i4x8_avx2(v_ptr.add(idx / 2 + 4), mask_0f, bias_8);
+            let vy1 = _mm256_loadu_ps(out_ptr.add(idx + 8));
+            _mm256_storeu_ps(out_ptr.add(idx + 8), _mm256_fmadd_ps(va, vv1, vy1));
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        // SAFETY: `idx` is even and `idx + 8 <= len`, so `idx / 2 + 4 <= v_packed.len()` and `out` has 8 elements.
+        unsafe {
+            let vv = unpack_i4x8_avx2(v_ptr.add(idx / 2), mask_0f, bias_8);
+            let vy = _mm256_loadu_ps(out_ptr.add(idx));
+            _mm256_storeu_ps(out_ptr.add(idx), _mm256_fmadd_ps(va, vv, vy));
+        }
+        idx += 8;
+    }
+
+    while idx + 2 <= len {
+        let byte = v_packed[idx / 2];
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let v1 = f32::from(byte >> 4) - 8.0_f32;
+        out[idx] += alpha * v0;
+        out[idx + 1] += alpha * v1;
+        idx += 2;
+    }
+    if idx < len {
+        let byte = v_packed[idx / 2];
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        out[idx] += alpha * v0;
+    }
+}
+
+/// Safe AVX2+FMA `f32 . i8` dot product (`q.len() == k_q.len()`).
+pub fn dot_f32_i8(q: &[f32], k_q: &[i8]) -> f32 {
+    assert_eq!(q.len(), k_q.len(), "dot_f32_i8 length mismatch");
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; equal slice lengths asserted above.
+    unsafe { dot_f32_i8_avx2_fma_unchecked(q, k_q) }
+}
+
+/// Safe AVX2+FMA `out[i] += alpha * (v_q[i] as f32)` (`v_q.len() == out.len()`).
+pub fn axpy_f32_i8(alpha: f32, v_q: &[i8], out: &mut [f32]) {
+    assert_eq!(v_q.len(), out.len(), "axpy_f32_i8 length mismatch");
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; equal slice lengths asserted above.
+    unsafe { axpy_f32_i8_avx2_fma_unchecked(alpha, v_q, out) }
+}
+
+/// Safe AVX2+FMA+F16C `f32 . f16` dot product (`q.len() == k_bits.len()`).
+pub fn dot_f32_f16(q: &[f32], k_bits: &[u16]) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_f16 length mismatch");
+    debug_assert!(
+        std::is_x86_feature_detected!("avx2")
+            && std::is_x86_feature_detected!("fma")
+            && std::is_x86_feature_detected!("f16c")
+    );
+    // SAFETY: runtime AVX2+FMA+F16C support verified; equal slice lengths asserted above.
+    unsafe { dot_f32_f16_avx2_f16c_unchecked(q, k_bits) }
+}
+
+/// Safe AVX2+FMA+F16C `out[i] += alpha * f16::from_bits(v_bits[i])` (`v_bits.len() == out.len()`).
+pub fn axpy_f32_f16(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    assert_eq!(v_bits.len(), out.len(), "axpy_f32_f16 length mismatch");
+    debug_assert!(
+        std::is_x86_feature_detected!("avx2")
+            && std::is_x86_feature_detected!("fma")
+            && std::is_x86_feature_detected!("f16c")
+    );
+    // SAFETY: runtime AVX2+FMA+F16C support verified; equal slice lengths asserted above.
+    unsafe { axpy_f32_f16_avx2_f16c_unchecked(alpha, v_bits, out) }
+}
+
+/// Safe AVX2+FMA `f32 . bf16` dot product (`q.len() == k_bits.len()`).
+pub fn dot_f32_bf16(q: &[f32], k_bits: &[u16]) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_bf16 length mismatch");
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; equal slice lengths asserted above.
+    unsafe { dot_f32_bf16_avx2_fma_unchecked(q, k_bits) }
+}
+
+/// Safe AVX2+FMA `out[i] += alpha * bf16::from_bits(v_bits[i])` (`v_bits.len() == out.len()`).
+pub fn axpy_f32_bf16(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    assert_eq!(v_bits.len(), out.len(), "axpy_f32_bf16 length mismatch");
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; equal slice lengths asserted above.
+    unsafe { axpy_f32_bf16_avx2_fma_unchecked(alpha, v_bits, out) }
+}
+
+/// Safe AVX2+FMA `f32 . packed-i4` dot product (`k_packed.len() == q.len().div_ceil(2)`).
+pub fn dot_f32_i4_packed(q: &[f32], k_packed: &[u8]) -> f32 {
+    assert_eq!(
+        k_packed.len(),
+        q.len().div_ceil(2),
+        "dot_f32_i4_packed length mismatch"
+    );
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; packed length asserted above.
+    unsafe { dot_f32_i4_packed_avx2_fma_unchecked(q, k_packed) }
+}
+
+/// Safe AVX2+FMA `out[i] += alpha * unpack_i4(v_packed, i)` (`v_packed.len() == out.len().div_ceil(2)`).
+pub fn axpy_f32_i4_packed(alpha: f32, v_packed: &[u8], out: &mut [f32]) {
+    assert_eq!(
+        v_packed.len(),
+        out.len().div_ceil(2),
+        "axpy_f32_i4_packed length mismatch"
+    );
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified; packed length asserted above.
+    unsafe { axpy_f32_i4_packed_avx2_fma_unchecked(alpha, v_packed, out) }
 }

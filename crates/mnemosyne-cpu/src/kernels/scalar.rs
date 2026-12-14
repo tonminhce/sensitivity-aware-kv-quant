@@ -1548,3 +1548,114 @@ pub fn scaled_dot_product_attention_into(
         out,
     )
 }
+
+/// Scalar `f32 . i8` dot product (`sum_i q[i] * k_q[i] as f32`).
+pub fn dot_f32_i8_scalar(q: &[f32], k_q: &[i8]) -> f32 {
+    assert_eq!(q.len(), k_q.len(), "dot_f32_i8_scalar length mismatch");
+    let mut sum = 0.0_f32;
+    for (&qv, &kv) in q.iter().zip(k_q) {
+        sum += qv * f32::from(kv);
+    }
+    sum
+}
+
+/// Scalar `out[i] += alpha * (v_q[i] as f32)`.
+pub fn axpy_f32_i8_scalar(alpha: f32, v_q: &[i8], out: &mut [f32]) {
+    assert_eq!(v_q.len(), out.len(), "axpy_f32_i8_scalar length mismatch");
+    for (dst, &vv) in out.iter_mut().zip(v_q) {
+        *dst += alpha * f32::from(vv);
+    }
+}
+
+/// Scalar `f32 . f16` dot product from raw IEEE-754 binary16 `u16` bit patterns.
+pub fn dot_f32_f16_scalar(q: &[f32], k_bits: &[u16]) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_f16_scalar length mismatch");
+    let mut sum = 0.0_f32;
+    for (&qv, &bits) in q.iter().zip(k_bits) {
+        sum += qv * half::f16::from_bits(bits).to_f32();
+    }
+    sum
+}
+
+/// Scalar `out[i] += alpha * f16::from_bits(v_bits[i])`.
+pub fn axpy_f32_f16_scalar(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    assert_eq!(
+        v_bits.len(),
+        out.len(),
+        "axpy_f32_f16_scalar length mismatch"
+    );
+    for (dst, &bits) in out.iter_mut().zip(v_bits) {
+        *dst += alpha * half::f16::from_bits(bits).to_f32();
+    }
+}
+
+/// Scalar `f32 . bf16` dot product from raw `bfloat16` `u16` bit patterns.
+pub fn dot_f32_bf16_scalar(q: &[f32], k_bits: &[u16]) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_bf16_scalar length mismatch");
+    let mut sum = 0.0_f32;
+    for (&qv, &bits) in q.iter().zip(k_bits) {
+        sum += qv * half::bf16::from_bits(bits).to_f32();
+    }
+    sum
+}
+
+/// Scalar `out[i] += alpha * bf16::from_bits(v_bits[i])`.
+pub fn axpy_f32_bf16_scalar(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    assert_eq!(
+        v_bits.len(),
+        out.len(),
+        "axpy_f32_bf16_scalar length mismatch"
+    );
+    for (dst, &bits) in out.iter_mut().zip(v_bits) {
+        *dst += alpha * half::bf16::from_bits(bits).to_f32();
+    }
+}
+
+/// Scalar `f32 . packed-i4` dot product.
+///
+/// Each byte in `k_packed` stores two offset-binary 4-bit signed values in `[-8, 7]`:
+/// low nibble `(byte & 0x0F) - 8` at index `2 * j` and high nibble `(byte >> 4) - 8`
+/// at index `2 * j + 1`, matching `QuantizedLayerKvCache::quantize_symmetric_i4_packed`.
+pub fn dot_f32_i4_packed_scalar(q: &[f32], k_packed: &[u8]) -> f32 {
+    assert_eq!(
+        k_packed.len(),
+        q.len().div_ceil(2),
+        "dot_f32_i4_packed_scalar length mismatch"
+    );
+    let pairs = q.len() / 2;
+    let mut sum = 0.0_f32;
+    for (j, &byte) in k_packed[..pairs].iter().enumerate() {
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let k1 = f32::from(byte >> 4) - 8.0_f32;
+        sum += q[2 * j] * k0 + q[2 * j + 1] * k1;
+    }
+    if q.len() % 2 == 1 {
+        let byte = k_packed[pairs];
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        sum += q[q.len() - 1] * k0;
+    }
+    sum
+}
+
+/// Scalar `out[i] += alpha * unpack_i4(v_packed, i)`.
+///
+/// Uses the same offset-binary nibble encoding as [`dot_f32_i4_packed_scalar`].
+pub fn axpy_f32_i4_packed_scalar(alpha: f32, v_packed: &[u8], out: &mut [f32]) {
+    assert_eq!(
+        v_packed.len(),
+        out.len().div_ceil(2),
+        "axpy_f32_i4_packed_scalar length mismatch"
+    );
+    let pairs = out.len() / 2;
+    for (j, &byte) in v_packed[..pairs].iter().enumerate() {
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let v1 = f32::from(byte >> 4) - 8.0_f32;
+        out[2 * j] += alpha * v0;
+        out[2 * j + 1] += alpha * v1;
+    }
+    if out.len() % 2 == 1 {
+        let byte = v_packed[pairs];
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        out[out.len() - 1] += alpha * v0;
+    }
+}

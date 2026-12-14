@@ -8,6 +8,7 @@ authors.workspace = true
 description = "CPU capability detection and portable scalar/SIMD execution backend for Project Mnemosyne."
 
 [dependencies]
+half = "2"
 mnemosyne-core = { path = "../mnemosyne-core" }
 rayon = "1"
 

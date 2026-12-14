@@ -7,7 +7,11 @@
 #![allow(unsafe_code)]
 
 use std::arch::aarch64::{
-    vaddq_f32, vaddvq_f32, vdupq_n_f32, vfmaq_f32, vld1q_f32, vmulq_f32, vst1q_f32,
+    float32x4_t, int16x8_t, uint8x8_t, vaddq_f32, vaddvq_f32, vand_u8, vcvtq_f32_s32, vdup_n_u8,
+    vdupq_n_f32, vdupq_n_s16, vfmaq_f32, vget_high_s16, vget_high_u16, vget_low_s16, vget_low_u16,
+    vld1_s8, vld1_u8, vld1_u16, vld1q_f32, vld1q_u16, vmovl_s8, vmovl_s16, vmovl_u8, vmovl_u16,
+    vmulq_f32, vreinterpretq_f32_u32, vreinterpretq_s16_u16, vshlq_n_u32, vshr_n_u8, vst1q_f32,
+    vsubq_s16, vzip1_u8, vzip2_u8,
 };
 
 use rayon::prelude::*;
@@ -290,4 +294,376 @@ pub fn matmul_2d_transposed_rhs(
                 }
             }
         });
+}
+
+#[inline]
+#[target_feature(enable = "neon")]
+unsafe fn load_i8x8_as_f32x4x2(ptr: *const i8) -> (float32x4_t, float32x4_t) {
+    // SAFETY: caller guarantees at least 8 readable `i8` elements at `ptr`.
+    let v8 = unsafe { vld1_s8(ptr) };
+    let v16 = vmovl_s8(v8);
+    let lo32 = vmovl_s16(vget_low_s16(v16));
+    let hi32 = vmovl_s16(vget_high_s16(v16));
+    (vcvtq_f32_s32(lo32), vcvtq_f32_s32(hi32))
+}
+
+#[inline]
+#[target_feature(enable = "neon")]
+unsafe fn load_bf16x4_as_f32x4(ptr: *const u16) -> float32x4_t {
+    // SAFETY: caller guarantees at least 4 readable `u16` elements at `ptr`.
+    let v16 = unsafe { vld1_u16(ptr) };
+    let v32 = vshlq_n_u32::<16>(vmovl_u16(v16));
+    vreinterpretq_f32_u32(v32)
+}
+
+#[inline]
+#[target_feature(enable = "neon")]
+unsafe fn load_bf16x8_as_f32x4x2(ptr: *const u16) -> (float32x4_t, float32x4_t) {
+    // SAFETY: caller guarantees at least 8 readable `u16` elements at `ptr`.
+    let v16 = unsafe { vld1q_u16(ptr) };
+    let lo32 = vshlq_n_u32::<16>(vmovl_u16(vget_low_u16(v16)));
+    let hi32 = vshlq_n_u32::<16>(vmovl_u16(vget_high_u16(v16)));
+    (vreinterpretq_f32_u32(lo32), vreinterpretq_f32_u32(hi32))
+}
+
+#[inline]
+#[target_feature(enable = "neon")]
+fn unpack_u8x8_biased_i4(bytes: uint8x8_t, bias_8: int16x8_t) -> (float32x4_t, float32x4_t) {
+    let s16 = vsubq_s16(vreinterpretq_s16_u16(vmovl_u8(bytes)), bias_8);
+    let lo32 = vmovl_s16(vget_low_s16(s16));
+    let hi32 = vmovl_s16(vget_high_s16(s16));
+    (vcvtq_f32_s32(lo32), vcvtq_f32_s32(hi32))
+}
+
+/// Computes `sum_i q[i] * (k_q[i] as f32)` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `q.len() == k_q.len()` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn dot_f32_i8_neon_unchecked(q: &[f32], k_q: &[i8]) -> f32 {
+    debug_assert_eq!(q.len(), k_q.len());
+    let len = q.len();
+    let mut acc0 = vdupq_n_f32(0.0);
+    let mut acc1 = vdupq_n_f32(0.0);
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_q.as_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element reads on `q` and `k_q` are in bounds.
+        unsafe {
+            let (vk0, vk1) = load_i8x8_as_f32x4x2(k_ptr.add(idx));
+            let vq0 = vld1q_f32(q_ptr.add(idx));
+            let vq1 = vld1q_f32(q_ptr.add(idx + 4));
+            acc0 = vfmaq_f32(acc0, vq0, vk0);
+            acc1 = vfmaq_f32(acc1, vq1, vk1);
+        }
+        idx += 8;
+    }
+
+    let mut sum = vaddvq_f32(vaddq_f32(acc0, acc1));
+    while idx < len {
+        sum += q[idx] * f32::from(k_q[idx]);
+        idx += 1;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * (v_q[i] as f32)` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `v_q.len() == out.len()` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn axpy_f32_i8_neon_unchecked(alpha: f32, v_q: &[i8], out: &mut [f32]) {
+    debug_assert_eq!(v_q.len(), out.len());
+    let len = v_q.len();
+    let va = vdupq_n_f32(alpha);
+    let mut idx = 0_usize;
+    let v_ptr = v_q.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element read/write bounds on `v_q` and `out`.
+        unsafe {
+            let (vv0, vv1) = load_i8x8_as_f32x4x2(v_ptr.add(idx));
+            let vy0 = vld1q_f32(out_ptr.add(idx));
+            let vy1 = vld1q_f32(out_ptr.add(idx + 4));
+            vst1q_f32(out_ptr.add(idx), vfmaq_f32(vy0, va, vv0));
+            vst1q_f32(out_ptr.add(idx + 4), vfmaq_f32(vy1, va, vv1));
+        }
+        idx += 8;
+    }
+
+    while idx < len {
+        out[idx] += alpha * f32::from(v_q[idx]);
+        idx += 1;
+    }
+}
+
+/// Computes `sum_i q[i] * bf16::from_bits(k_bits[i])` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `q.len() == k_bits.len()` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn dot_f32_bf16_neon_unchecked(q: &[f32], k_bits: &[u16]) -> f32 {
+    debug_assert_eq!(q.len(), k_bits.len());
+    let len = q.len();
+    let mut acc0 = vdupq_n_f32(0.0);
+    let mut acc1 = vdupq_n_f32(0.0);
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_bits.as_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let (vk0, vk1) = load_bf16x8_as_f32x4x2(k_ptr.add(idx));
+            let vq0 = vld1q_f32(q_ptr.add(idx));
+            let vq1 = vld1q_f32(q_ptr.add(idx + 4));
+            acc0 = vfmaq_f32(acc0, vq0, vk0);
+            acc1 = vfmaq_f32(acc1, vq1, vk1);
+        }
+        idx += 8;
+    }
+
+    while idx + 4 <= len {
+        // SAFETY: idx + 4 <= len guarantees 4-element reads on `q` and `k_bits` are in bounds.
+        unsafe {
+            let vk = load_bf16x4_as_f32x4(k_ptr.add(idx));
+            let vq = vld1q_f32(q_ptr.add(idx));
+            acc0 = vfmaq_f32(acc0, vq, vk);
+        }
+        idx += 4;
+    }
+
+    let mut sum = vaddvq_f32(vaddq_f32(acc0, acc1));
+    while idx < len {
+        sum += q[idx] * half::bf16::from_bits(k_bits[idx]).to_f32();
+        idx += 1;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * bf16::from_bits(v_bits[i])` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `v_bits.len() == out.len()` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn axpy_f32_bf16_neon_unchecked(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    debug_assert_eq!(v_bits.len(), out.len());
+    let len = v_bits.len();
+    let va = vdupq_n_f32(alpha);
+    let mut idx = 0_usize;
+    let v_ptr = v_bits.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 8 <= len {
+        // SAFETY: idx + 8 <= len guarantees 8-element read/write bounds on `v_bits` and `out`.
+        unsafe {
+            let (vv0, vv1) = load_bf16x8_as_f32x4x2(v_ptr.add(idx));
+            let vy0 = vld1q_f32(out_ptr.add(idx));
+            let vy1 = vld1q_f32(out_ptr.add(idx + 4));
+            vst1q_f32(out_ptr.add(idx), vfmaq_f32(vy0, va, vv0));
+            vst1q_f32(out_ptr.add(idx + 4), vfmaq_f32(vy1, va, vv1));
+        }
+        idx += 8;
+    }
+
+    while idx + 4 <= len {
+        // SAFETY: idx + 4 <= len guarantees 4-element read/write bounds on `v_bits` and `out`.
+        unsafe {
+            let vv = load_bf16x4_as_f32x4(v_ptr.add(idx));
+            let vy = vld1q_f32(out_ptr.add(idx));
+            vst1q_f32(out_ptr.add(idx), vfmaq_f32(vy, va, vv));
+        }
+        idx += 4;
+    }
+
+    while idx < len {
+        out[idx] += alpha * half::bf16::from_bits(v_bits[idx]).to_f32();
+        idx += 1;
+    }
+}
+
+/// Computes `sum_i q[i] * unpack_i4(k_packed, i)` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `k_packed.len() == q.len().div_ceil(2)` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn dot_f32_i4_packed_neon_unchecked(q: &[f32], k_packed: &[u8]) -> f32 {
+    debug_assert_eq!(k_packed.len(), q.len().div_ceil(2));
+    let len = q.len();
+    let mut acc0 = vdupq_n_f32(0.0);
+    let mut acc1 = vdupq_n_f32(0.0);
+    let mut acc2 = vdupq_n_f32(0.0);
+    let mut acc3 = vdupq_n_f32(0.0);
+    let mask_0f = vdup_n_u8(0x0F);
+    let bias_8 = vdupq_n_s16(8);
+    let mut idx = 0_usize;
+    let q_ptr = q.as_ptr();
+    let k_ptr = k_packed.as_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: `idx` is even and `idx + 16 <= len`, so `idx / 2 + 8 <= k_packed.len()` and `q` has 16 elements.
+        unsafe {
+            let bytes = vld1_u8(k_ptr.add(idx / 2));
+            let lo = vand_u8(bytes, mask_0f);
+            let hi = vshr_n_u8::<4>(bytes);
+            let (vk0, vk1) = unpack_u8x8_biased_i4(vzip1_u8(lo, hi), bias_8);
+            let (vk2, vk3) = unpack_u8x8_biased_i4(vzip2_u8(lo, hi), bias_8);
+            acc0 = vfmaq_f32(acc0, vld1q_f32(q_ptr.add(idx)), vk0);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(q_ptr.add(idx + 4)), vk1);
+            acc2 = vfmaq_f32(acc2, vld1q_f32(q_ptr.add(idx + 8)), vk2);
+            acc3 = vfmaq_f32(acc3, vld1q_f32(q_ptr.add(idx + 12)), vk3);
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        let mut buf = [0_u8; 8];
+        // SAFETY: `idx` is even and `idx + 8 <= len`, so `idx / 2 + 4 <= k_packed.len()` and `q` has 8 elements.
+        unsafe {
+            std::ptr::copy_nonoverlapping(k_ptr.add(idx / 2), buf.as_mut_ptr(), 4);
+            let bytes = vld1_u8(buf.as_ptr());
+            let lo = vand_u8(bytes, mask_0f);
+            let hi = vshr_n_u8::<4>(bytes);
+            let (vk0, vk1) = unpack_u8x8_biased_i4(vzip1_u8(lo, hi), bias_8);
+            acc0 = vfmaq_f32(acc0, vld1q_f32(q_ptr.add(idx)), vk0);
+            acc1 = vfmaq_f32(acc1, vld1q_f32(q_ptr.add(idx + 4)), vk1);
+        }
+        idx += 8;
+    }
+
+    let combined = vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3));
+    let mut sum = vaddvq_f32(combined);
+    while idx + 2 <= len {
+        let byte = k_packed[idx / 2];
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let k1 = f32::from(byte >> 4) - 8.0_f32;
+        sum += q[idx] * k0 + q[idx + 1] * k1;
+        idx += 2;
+    }
+    if idx < len {
+        let byte = k_packed[idx / 2];
+        let k0 = f32::from(byte & 0x0F) - 8.0_f32;
+        sum += q[idx] * k0;
+    }
+    sum
+}
+
+/// Updates `out[i] += alpha * unpack_i4(v_packed, i)` using ARM64 NEON.
+///
+/// # Safety
+/// Caller must ensure `v_packed.len() == out.len().div_ceil(2)` and NEON availability on `aarch64`.
+#[target_feature(enable = "neon")]
+pub unsafe fn axpy_f32_i4_packed_neon_unchecked(alpha: f32, v_packed: &[u8], out: &mut [f32]) {
+    debug_assert_eq!(v_packed.len(), out.len().div_ceil(2));
+    let len = out.len();
+    let va = vdupq_n_f32(alpha);
+    let mask_0f = vdup_n_u8(0x0F);
+    let bias_8 = vdupq_n_s16(8);
+    let mut idx = 0_usize;
+    let v_ptr = v_packed.as_ptr();
+    let out_ptr = out.as_mut_ptr();
+
+    while idx + 16 <= len {
+        // SAFETY: `idx` is even and `idx + 16 <= len`, so `idx / 2 + 8 <= v_packed.len()` and `out` has 16 elements.
+        unsafe {
+            let bytes = vld1_u8(v_ptr.add(idx / 2));
+            let lo = vand_u8(bytes, mask_0f);
+            let hi = vshr_n_u8::<4>(bytes);
+            let (vv0, vv1) = unpack_u8x8_biased_i4(vzip1_u8(lo, hi), bias_8);
+            let (vv2, vv3) = unpack_u8x8_biased_i4(vzip2_u8(lo, hi), bias_8);
+            let vy0 = vld1q_f32(out_ptr.add(idx));
+            let vy1 = vld1q_f32(out_ptr.add(idx + 4));
+            let vy2 = vld1q_f32(out_ptr.add(idx + 8));
+            let vy3 = vld1q_f32(out_ptr.add(idx + 12));
+            vst1q_f32(out_ptr.add(idx), vfmaq_f32(vy0, va, vv0));
+            vst1q_f32(out_ptr.add(idx + 4), vfmaq_f32(vy1, va, vv1));
+            vst1q_f32(out_ptr.add(idx + 8), vfmaq_f32(vy2, va, vv2));
+            vst1q_f32(out_ptr.add(idx + 12), vfmaq_f32(vy3, va, vv3));
+        }
+        idx += 16;
+    }
+
+    while idx + 8 <= len {
+        let mut buf = [0_u8; 8];
+        // SAFETY: `idx` is even and `idx + 8 <= len`, so `idx / 2 + 4 <= v_packed.len()` and `out` has 8 elements.
+        unsafe {
+            std::ptr::copy_nonoverlapping(v_ptr.add(idx / 2), buf.as_mut_ptr(), 4);
+            let bytes = vld1_u8(buf.as_ptr());
+            let lo = vand_u8(bytes, mask_0f);
+            let hi = vshr_n_u8::<4>(bytes);
+            let (vv0, vv1) = unpack_u8x8_biased_i4(vzip1_u8(lo, hi), bias_8);
+            let vy0 = vld1q_f32(out_ptr.add(idx));
+            let vy1 = vld1q_f32(out_ptr.add(idx + 4));
+            vst1q_f32(out_ptr.add(idx), vfmaq_f32(vy0, va, vv0));
+            vst1q_f32(out_ptr.add(idx + 4), vfmaq_f32(vy1, va, vv1));
+        }
+        idx += 8;
+    }
+
+    while idx + 2 <= len {
+        let byte = v_packed[idx / 2];
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        let v1 = f32::from(byte >> 4) - 8.0_f32;
+        out[idx] += alpha * v0;
+        out[idx + 1] += alpha * v1;
+        idx += 2;
+    }
+    if idx < len {
+        let byte = v_packed[idx / 2];
+        let v0 = f32::from(byte & 0x0F) - 8.0_f32;
+        out[idx] += alpha * v0;
+    }
+}
+
+/// Safe NEON `f32 . i8` dot product (`q.len() == k_q.len()`).
+pub fn dot_f32_i8(q: &[f32], k_q: &[i8]) -> f32 {
+    assert_eq!(q.len(), k_q.len(), "dot_f32_i8 length mismatch");
+    // SAFETY: aarch64 mandates NEON baseline; lengths asserted equal.
+    unsafe { dot_f32_i8_neon_unchecked(q, k_q) }
+}
+
+/// Safe NEON `out[i] += alpha * (v_q[i] as f32)` (`v_q.len() == out.len()`).
+pub fn axpy_f32_i8(alpha: f32, v_q: &[i8], out: &mut [f32]) {
+    assert_eq!(v_q.len(), out.len(), "axpy_f32_i8 length mismatch");
+    // SAFETY: aarch64 mandates NEON baseline; lengths asserted equal.
+    unsafe { axpy_f32_i8_neon_unchecked(alpha, v_q, out) }
+}
+
+/// Safe NEON `f32 . bf16` dot product (`q.len() == k_bits.len()`).
+pub fn dot_f32_bf16(q: &[f32], k_bits: &[u16]) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_bf16 length mismatch");
+    // SAFETY: aarch64 mandates NEON baseline; lengths asserted equal.
+    unsafe { dot_f32_bf16_neon_unchecked(q, k_bits) }
+}
+
+/// Safe NEON `out[i] += alpha * bf16::from_bits(v_bits[i])` (`v_bits.len() == out.len()`).
+pub fn axpy_f32_bf16(alpha: f32, v_bits: &[u16], out: &mut [f32]) {
+    assert_eq!(v_bits.len(), out.len(), "axpy_f32_bf16 length mismatch");
+    // SAFETY: aarch64 mandates NEON baseline; lengths asserted equal.
+    unsafe { axpy_f32_bf16_neon_unchecked(alpha, v_bits, out) }
+}
+
+/// Safe NEON `f32 . packed-i4` dot product (`k_packed.len() == q.len().div_ceil(2)`).
+pub fn dot_f32_i4_packed(q: &[f32], k_packed: &[u8]) -> f32 {
+    assert_eq!(
+        k_packed.len(),
+        q.len().div_ceil(2),
+        "dot_f32_i4_packed length mismatch"
+    );
+    // SAFETY: aarch64 mandates NEON baseline; packed length asserted above.
+    unsafe { dot_f32_i4_packed_neon_unchecked(q, k_packed) }
+}
+
+/// Safe NEON `out[i] += alpha * unpack_i4(v_packed, i)` (`v_packed.len() == out.len().div_ceil(2)`).
+pub fn axpy_f32_i4_packed(alpha: f32, v_packed: &[u8], out: &mut [f32]) {
+    assert_eq!(
+        v_packed.len(),
+        out.len().div_ceil(2),
+        "axpy_f32_i4_packed length mismatch"
+    );
+    // SAFETY: aarch64 mandates NEON baseline; packed length asserted above.
+    unsafe { axpy_f32_i4_packed_neon_unchecked(alpha, v_packed, out) }
 }

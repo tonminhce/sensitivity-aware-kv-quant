@@ -410,6 +410,7 @@ version = "0.0.1"
 name = "mnemosyne-cpu"
 version = "0.0.1"
 dependencies = [
+ "half",
  "mnemosyne-core",
  "rayon",
 ]

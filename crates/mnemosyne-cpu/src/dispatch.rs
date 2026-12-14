@@ -227,6 +227,170 @@ pub fn axpy_f32_with_tier(alpha: f32, x: &[f32], y: &mut [f32], tier: KernelTier
     }
 }
 
+/// `f32 . i8` dot product under an explicit [`KernelTier`].
+#[inline]
+pub fn dot_f32_i8_with_tier(q: &[f32], k_q: &[i8], tier: KernelTier) -> f32 {
+    assert_eq!(q.len(), k_q.len(), "dot_f32_i8 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            return simd_x86::dot_f32_i8(q, k_q);
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        return simd_arm::dot_f32_i8(q, k_q);
+    }
+    let _ = tier;
+    scalar::dot_f32_i8_scalar(q, k_q)
+}
+
+/// `out[i] += alpha * (v_q[i] as f32)` under an explicit [`KernelTier`].
+#[inline]
+pub fn axpy_f32_i8_with_tier(alpha: f32, v_q: &[i8], out: &mut [f32], tier: KernelTier) {
+    assert_eq!(v_q.len(), out.len(), "axpy_f32_i8 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            simd_x86::axpy_f32_i8(alpha, v_q, out);
+            return;
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        simd_arm::axpy_f32_i8(alpha, v_q, out);
+        return;
+    }
+    let _ = tier;
+    scalar::axpy_f32_i8_scalar(alpha, v_q, out);
+}
+
+/// `f32 . f16` dot product under an explicit [`KernelTier`].
+#[inline]
+pub fn dot_f32_f16_with_tier(q: &[f32], k_bits: &[u16], tier: KernelTier) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_f16 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma && f.f16c {
+            return simd_x86::dot_f32_f16(q, k_bits);
+        }
+    }
+    let _ = tier;
+    scalar::dot_f32_f16_scalar(q, k_bits)
+}
+
+/// `out[i] += alpha * f16::from_bits(v_bits[i])` under an explicit [`KernelTier`].
+#[inline]
+pub fn axpy_f32_f16_with_tier(alpha: f32, v_bits: &[u16], out: &mut [f32], tier: KernelTier) {
+    assert_eq!(v_bits.len(), out.len(), "axpy_f32_f16 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma && f.f16c {
+            simd_x86::axpy_f32_f16(alpha, v_bits, out);
+            return;
+        }
+    }
+    let _ = tier;
+    scalar::axpy_f32_f16_scalar(alpha, v_bits, out);
+}
+
+/// `f32 . bf16` dot product under an explicit [`KernelTier`].
+#[inline]
+pub fn dot_f32_bf16_with_tier(q: &[f32], k_bits: &[u16], tier: KernelTier) -> f32 {
+    assert_eq!(q.len(), k_bits.len(), "dot_f32_bf16 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            return simd_x86::dot_f32_bf16(q, k_bits);
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        return simd_arm::dot_f32_bf16(q, k_bits);
+    }
+    let _ = tier;
+    scalar::dot_f32_bf16_scalar(q, k_bits)
+}
+
+/// `out[i] += alpha * bf16::from_bits(v_bits[i])` under an explicit [`KernelTier`].
+#[inline]
+pub fn axpy_f32_bf16_with_tier(alpha: f32, v_bits: &[u16], out: &mut [f32], tier: KernelTier) {
+    assert_eq!(v_bits.len(), out.len(), "axpy_f32_bf16 length mismatch");
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            simd_x86::axpy_f32_bf16(alpha, v_bits, out);
+            return;
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        simd_arm::axpy_f32_bf16(alpha, v_bits, out);
+        return;
+    }
+    let _ = tier;
+    scalar::axpy_f32_bf16_scalar(alpha, v_bits, out);
+}
+
+/// `f32 . packed-i4` dot product under an explicit [`KernelTier`].
+#[inline]
+pub fn dot_f32_i4_packed_with_tier(q: &[f32], k_packed: &[u8], tier: KernelTier) -> f32 {
+    assert_eq!(
+        k_packed.len(),
+        q.len().div_ceil(2),
+        "dot_f32_i4_packed length mismatch"
+    );
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            return simd_x86::dot_f32_i4_packed(q, k_packed);
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        return simd_arm::dot_f32_i4_packed(q, k_packed);
+    }
+    let _ = tier;
+    scalar::dot_f32_i4_packed_scalar(q, k_packed)
+}
+
+/// `out[i] += alpha * unpack_i4(v_packed, i)` under an explicit [`KernelTier`].
+#[inline]
+pub fn axpy_f32_i4_packed_with_tier(
+    alpha: f32,
+    v_packed: &[u8],
+    out: &mut [f32],
+    tier: KernelTier,
+) {
+    assert_eq!(
+        v_packed.len(),
+        out.len().div_ceil(2),
+        "axpy_f32_i4_packed length mismatch"
+    );
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        if f.avx2 && f.fma {
+            simd_x86::axpy_f32_i4_packed(alpha, v_packed, out);
+            return;
+        }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        simd_arm::axpy_f32_i4_packed(alpha, v_packed, out);
+        return;
+    }
+    let _ = tier;
+    scalar::axpy_f32_i4_packed_scalar(alpha, v_packed, out);
+}
+
 /// Dispatched elementwise addition.
 pub fn add_with_config_into(
     lhs: &Tensor,
@@ -671,4 +835,189 @@ pub fn linear_with_config_into(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        KernelTier, axpy_f32_bf16_with_tier, axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier,
+        axpy_f32_i8_with_tier, detect_best_tier, dot_f32_bf16_with_tier, dot_f32_f16_with_tier,
+        dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier,
+    };
+
+    fn assert_close(actual: f32, expected: f32, tol: f32, ctx: &str) {
+        let diff = (actual - expected).abs();
+        assert!(
+            diff <= tol,
+            "{ctx}: actual={actual}, expected={expected}, diff={diff} > tol={tol}"
+        );
+    }
+
+    fn make_q_and_out(len: usize) -> (Vec<f32>, Vec<f32>) {
+        let q = (0..len)
+            .map(|i| (f32::from(u8::try_from(i % 13).unwrap()) - 6.0) * 0.25)
+            .collect();
+        let out = (0..len)
+            .map(|i| (f32::from(u8::try_from(i % 7).unwrap()) - 3.0) * 0.125)
+            .collect();
+        (q, out)
+    }
+
+    fn active_tiers() -> [KernelTier; 3] {
+        [
+            KernelTier::ScalarReference,
+            KernelTier::BlockedSafe,
+            detect_best_tier(),
+        ]
+    }
+
+    #[test]
+    fn i8_tiers_match_scalar() {
+        let alpha = 0.375_f32;
+        for len in 0..=67_usize {
+            let (q, base_out) = make_q_and_out(len);
+            let k_i8: Vec<i8> = (0..len)
+                .map(|i| {
+                    let v = i16::try_from((i * 19) % 255).unwrap() - 128;
+                    i8::try_from(v).unwrap()
+                })
+                .collect();
+            let ref_dot = dot_f32_i8_with_tier(&q, &k_i8, KernelTier::ScalarReference);
+            let mut ref_axpy = base_out.clone();
+            axpy_f32_i8_with_tier(alpha, &k_i8, &mut ref_axpy, KernelTier::ScalarReference);
+
+            for tier in active_tiers() {
+                assert_close(
+                    dot_f32_i8_with_tier(&q, &k_i8, tier),
+                    ref_dot,
+                    1e-4,
+                    &format!("dot_i8 len={len} tier={tier}"),
+                );
+                let mut out = base_out.clone();
+                axpy_f32_i8_with_tier(alpha, &k_i8, &mut out, tier);
+                for (i, (&actual, &expected)) in out.iter().zip(&ref_axpy).enumerate() {
+                    assert_close(
+                        actual,
+                        expected,
+                        1e-5,
+                        &format!("axpy_i8 len={len} i={i} tier={tier}"),
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f16_tiers_match_scalar() {
+        let alpha = 0.375_f32;
+        for len in 0..=67_usize {
+            let (q, base_out) = make_q_and_out(len);
+            let k_bits: Vec<u16> = (0..len)
+                .map(|i| {
+                    let v = (f32::from(u8::try_from(i % 17).unwrap()) - 8.0) * 0.15;
+                    half::f16::from_f32(v).to_bits()
+                })
+                .collect();
+            let ref_dot = dot_f32_f16_with_tier(&q, &k_bits, KernelTier::ScalarReference);
+            let mut ref_axpy = base_out.clone();
+            axpy_f32_f16_with_tier(alpha, &k_bits, &mut ref_axpy, KernelTier::ScalarReference);
+
+            for tier in active_tiers() {
+                assert_close(
+                    dot_f32_f16_with_tier(&q, &k_bits, tier),
+                    ref_dot,
+                    1e-4,
+                    &format!("dot_f16 len={len} tier={tier}"),
+                );
+                let mut out = base_out.clone();
+                axpy_f32_f16_with_tier(alpha, &k_bits, &mut out, tier);
+                for (i, (&actual, &expected)) in out.iter().zip(&ref_axpy).enumerate() {
+                    assert_close(
+                        actual,
+                        expected,
+                        1e-5,
+                        &format!("axpy_f16 len={len} i={i} tier={tier}"),
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bf16_tiers_match_scalar() {
+        let alpha = 0.375_f32;
+        for len in 0..=67_usize {
+            let (q, base_out) = make_q_and_out(len);
+            let k_bits: Vec<u16> = (0..len)
+                .map(|i| {
+                    let v = (f32::from(u8::try_from(i % 19).unwrap()) - 9.0) * 0.2;
+                    half::bf16::from_f32(v).to_bits()
+                })
+                .collect();
+            let ref_dot = dot_f32_bf16_with_tier(&q, &k_bits, KernelTier::ScalarReference);
+            let mut ref_axpy = base_out.clone();
+            axpy_f32_bf16_with_tier(alpha, &k_bits, &mut ref_axpy, KernelTier::ScalarReference);
+
+            for tier in active_tiers() {
+                assert_close(
+                    dot_f32_bf16_with_tier(&q, &k_bits, tier),
+                    ref_dot,
+                    1e-4,
+                    &format!("dot_bf16 len={len} tier={tier}"),
+                );
+                let mut out = base_out.clone();
+                axpy_f32_bf16_with_tier(alpha, &k_bits, &mut out, tier);
+                for (i, (&actual, &expected)) in out.iter().zip(&ref_axpy).enumerate() {
+                    assert_close(
+                        actual,
+                        expected,
+                        1e-5,
+                        &format!("axpy_bf16 len={len} i={i} tier={tier}"),
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn i4_packed_tiers_match_scalar() {
+        let alpha = 0.375_f32;
+        for len in 0..=67_usize {
+            let (q, base_out) = make_q_and_out(len);
+            let packed_len = len.div_ceil(2);
+            let k_i4: Vec<u8> = (0..packed_len)
+                .map(|j| {
+                    let lo = u8::try_from((j * 3) % 16).unwrap();
+                    let hi = if 2 * j + 1 < len {
+                        u8::try_from((j * 7 + 5) % 16).unwrap()
+                    } else {
+                        8_u8
+                    };
+                    (lo & 0x0F) | ((hi & 0x0F) << 4)
+                })
+                .collect();
+            let ref_dot = dot_f32_i4_packed_with_tier(&q, &k_i4, KernelTier::ScalarReference);
+            let mut ref_axpy = base_out.clone();
+            axpy_f32_i4_packed_with_tier(alpha, &k_i4, &mut ref_axpy, KernelTier::ScalarReference);
+
+            for tier in active_tiers() {
+                assert_close(
+                    dot_f32_i4_packed_with_tier(&q, &k_i4, tier),
+                    ref_dot,
+                    1e-4,
+                    &format!("dot_i4 len={len} tier={tier}"),
+                );
+                let mut out = base_out.clone();
+                axpy_f32_i4_packed_with_tier(alpha, &k_i4, &mut out, tier);
+                for (i, (&actual, &expected)) in out.iter().zip(&ref_axpy).enumerate() {
+                    assert_close(
+                        actual,
+                        expected,
+                        1e-5,
+                        &format!("axpy_i4 len={len} i={i} tier={tier}"),
+                    );
+                }
+            }
+        }
+    }
 }
