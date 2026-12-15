@@ -32,6 +32,10 @@ We introduce Milestone 4 (Phase 12) across three coordinated layers:
 
 3. **SIMD Quantized KV Dot & Axpy Kernels (`mnemosyne-cpu`):**
    - Portable scalar references (`dot_f32_{i8,f16,bf16,i4_packed}_scalar`, `axpy_f32_{...}_scalar`) verified identically against isolated `x86_64` AVX2+FMA (+ runtime-checked F16C `_mm256_cvtph_ps` for `F16` and `_mm_unpacklo_epi8` sequential nibble unpack for `Int4`) and `aarch64` NEON (`cfg`-gated, pending physical Apple Silicon execution).
+4. **Selectable Pressure Metric (`mnemosyne-engine::PressureMetric`):**
+   - `TotalBudgetFraction` (default, original behaviour): `(live + projected) / hard_limit`.
+   - `HeadroomRelative`: `((live - weights) + projected) / (hard_limit - weights)`, i.e. pressure against the bytes that KV cache, activations, and scratch can still compete for, with the fixed weight footprint excluded from both numerator and denominator.
+   - **Rationale (measured):** on commodity hardware with `Q4_0` weights, fixed weights occupy 93-98% of a tight ceiling. The total-fraction metric is then pinned above the critical watermark from token 0, and every survival run descended to the most aggressive rung (`kivi2`) even where a uniform `Int8` KV cache fitted the headroom. Switching only the metric moved the final rung to `int8k4v` / `int4` / `int8`, cut the adaptation count from 6/5/6 to 3/4/1, raised decode throughput by 44%/27%/1%, and kept every run budget-compliant (reproduced twice; see `research/RESULTS.md` Section 2.4).
 
 ## Literature Grounding
 

@@ -148,6 +148,7 @@ def exp3_table(doc: dict) -> str:
             [
                 f"`{r.get('scenario','?')}`",
                 f"`{r.get('mode_label','?')}`",
+                fmt(r.get("pressure_metric")),
                 fmt(r.get("succeeded")),
                 fmt(r.get("exit_code")),
                 fmt(r.get("pp_tok_s_median")),
@@ -164,6 +165,7 @@ def exp3_table(doc: dict) -> str:
         [
             "Scenario",
             "Mode",
+            "metric",
             "succeeded",
             "exit",
             "pp tok/s",
@@ -218,7 +220,11 @@ def main() -> None:
 
     print("## Provenance")
     print()
-    print(f"- source JSON: `{path.relative_to(ROOT)}`")
+    try:
+        shown = str(path.relative_to(ROOT))
+    except ValueError:
+        shown = str(path)
+    print(f"- source JSON: `{shown}`")
     print(f"- git commit: `{doc.get('git_commit')}`")
     print(f"- rustc: `{doc.get('rustc_version')}`")
     print(f"- host: `{doc.get('host',{}).get('os')}` / `{doc.get('host',{}).get('arch')}`")

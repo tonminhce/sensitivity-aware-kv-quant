@@ -623,6 +623,27 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 - The unambiguous win is **capacity**: managed peak 1,212,721,664 B (F32) -> 1,115,458,048 B (`int8k4v`) at ctx 2048; OS RSS 1,309.7 -> 1,146.8 MiB at ctx 4096 (12.5%).
 - **Run-to-run instability:** a discarded pilot of the same protocol (run under concurrent literature-retrieval activity) produced F32 decode 14.29 vs `int8` 21.06 tok/s — the **opposite ranking** — and F32 prefill 57.07 vs 79.66 tok/s (up to 50% absolute drift). Throughput claims from single runs on a shared host are not reliable; this is recorded in `research/RESULTS.md` §3.6 and drives ablation A11.
 
+
+#### 4.4 Ablation A8 — headroom-relative pressure metric (H7) — **Supported (exploratory)**
+
+- **Implementation:** new `mnemosyne_engine::PressureMetric` enum with `TotalBudgetFraction` (previous behaviour, still the default) and `HeadroomRelative` = `((total - weights) + projected) / (hard_limit - weights)`. Wired through `AdaptiveControllerConfig::pressure_metric`, the CLI (`--adaptive-pressure-metric total|headroom`), and `mnemosyne-bench` (`--pressure-metric total|headroom`). `AdaptiveRunReport` now reports `pressure_metric`.
+- **Unit tests added:** `headroom_relative_pressure_ignores_fixed_weight_footprint` (mirrors the measured 7B scenario: total-fraction must classify the first boundary as `Critical` while headroom-relative must classify it `Normal`, and must still escalate when the growable budget is consumed and when no headroom exists at all) and `pressure_metric_parses_cli_identifiers`. `tests/phase12_adaptive_memory.rs` now has **8 tests, all passing in debug and release**.
+- **Measurement (Exp 3 re-run with everything else fixed):**
+
+| Scenario | Metric | Final KV | Events | Prefill tok/s | Decode tok/s | Tracked peak | Compliant |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `0.5B_ctx4096_432mb` | total | `kivi2` | 6 | 97.29 | 23.26 | 437,315,072 B | yes |
+| `0.5B_ctx4096_432mb` | **headroom** | **`int8k4v`** | **3** | **142.10** | **33.48** | 452,273,664 B | yes |
+| `1.5B_ctx4096_1056mb` | total | `kivi2` | 5 | 41.78 | 14.43 | 1,090,783,744 B | yes |
+| `1.5B_ctx4096_1056mb` | **headroom** | **`int4`** | **4** | **61.19** | **18.35** | 1,104,265,728 B | yes |
+| `7B_ctx1024_4288mb` | total | `kivi2` | 6 | 18.73 | 6.87 | 4,447,326,208 B | yes |
+| `7B_ctx1024_4288mb` | **headroom** | **`int8`** | **1** | **20.32** | **6.96** | 4,490,317,824 B | yes |
+
+- The ablation was executed **twice** with the same qualitative outcome (final rung `kivi2` -> `int8k4v`/`int4`/`int8`; events 6/5/6 -> 3/4/1); prefill throughput varied 2-3% between the two runs.
+- **Interpretation:** the normalization constant of the pressure signal is a first-class design parameter. Dividing by the total ceiling conflates "occupied" with "contested"; dividing by the growable headroom separates them. The 7B case is extreme (`weights / ceiling ~ 98%`), so the total-fraction metric was pinned near the critical watermark for the whole run.
+- **Not yet established:** the *quality* half of H7 (the surviving precisions have not been evaluated with the Exp 2 quality suite), the growth-rate and hybrid pressure variants, and the watermark/cooldown sweep under the new metric. `TotalBudgetFraction` remains the default so existing behaviour is unchanged unless the operator opts in.
+- **Artifacts:** `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`). The recorded full baseline was **not** overwritten: the harness now writes partial runs to a separate artifact and prints `Partial run: writing to ... (full baseline is not overwritten)`.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
@@ -634,12 +655,12 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 
 ### 6. Known Bugs, Caveats, and Technical Debt
 
-- **Controller over-compresses under weight-dominated budgets** (Section 4.1). The pressure metric needs a headroom-relative or growth-rate-relative formulation (H7 / A8 / E8).
+- **Controller over-compresses under weight-dominated budgets** — **mitigated** by the new `PressureMetric::HeadroomRelative` (Section 4.4), but the default metric is unchanged (`TotalBudgetFraction`) and the quality half of H7 is still unmeasured. The growth-rate and hybrid pressure variants do not exist yet.
 - `QualityConstraints.max_relative_ppl_delta` is an **interface field that the controller does not consume**; it must be implemented or explicitly documented as unimplemented before any "quality-preserving" claim.
 - `allow_extreme_quant = false` is not absolute: under `Critical` pressure the controller may still select `Int4`/`Kivi2Bit`. This is described in ADR-0017 but must be surfaced in user-facing text.
 - `ManagedKvCache::downgrade_precision_schedule` is **not transactional across layers**: if a later layer fails, earlier layers are already converted while the aggregate precision field is not yet updated. The error propagates (no silent ignore), but atomic rollback is not implemented.
 - Adaptive runs were never compared against a **static oracle** configuration, so no adaptive-vs-static statement is possible yet.
-- The M4 evaluation used **one repetition** for Exp 2/Exp 3 and 1-2 for Exp 1; the protocol target is >=3 (target >=5 for throughput).
+- The M4 evaluation used **one repetition** for Exp 2/Exp 3 and 1-2 for Exp 1; the protocol target is >=3 (target >=5 for throughput). The A8 ablation was executed twice (consistent final precision and event counts) but still at n=1 per cell.
 - Per-run raw stdout JSON for every variant is still not archived separately (the aggregated JSON plus the console log are retained).
 - **Apple Silicon ARM64 NEON and Metal remain `Pending (macOS ARM64 / Mac mini M4)`** — no runtime correctness or performance evidence exists for them in this session.
 - `research/` documents are AI-drafted and **not independently reviewed**; bibliographic metadata was verified for title/author/date/arXiv id, but most papers were read only at abstract level.
@@ -660,7 +681,7 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 
 ### 9. Next Recommended Task (Concrete)
 
-1. **Implement the headroom-relative pressure signal** (`AdaptiveMemoryController::classify_pressure` alternative + `AdaptiveControllerConfig` fields), then re-run Exp 3 and check whether the controller stops at `Int8`/`Int8KInt4V` instead of always `kivi2` (H7/A8/E8).
+1. ~~**Implement the headroom-relative pressure signal**~~ **DONE in this session (see Section 4.4).** Next: evaluate the surviving precisions (`int8k4v`, `int4`, `int8`) with the Exp 2 quality suite to close the quality half of H7; implement the growth-rate and hybrid pressure variants; sweep watermarks/cooldown under the new metric; and decide whether `HeadroomRelative` should become the default.
 2. **Build the matched-byte quality grid** for the 0.5B model: add a configuration whose managed KV bytes match `int8k4v` (4,992 B/token) so H2 can be tested as specified (A2/E4).
 3. **Add >=5 repetitions with a recorded host-load check** to Exp 1 and add the isolated KV-kernel benchmark `E1` so the SIMD hypothesis can be separated from noise (A4/A11).
 4. **Build the static-oracle grid** (`E6`) so adaptive control can be compared against the best static plan that fits the same ceiling (H8).

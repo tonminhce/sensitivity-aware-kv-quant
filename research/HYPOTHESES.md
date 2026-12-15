@@ -91,8 +91,8 @@
 - **Prediction:** Headroom-relative signals retain higher precision (less over-compression) for longer and produce equal quality or better with the same 100% compliance rate in weight-dominated regimes; they may be indifferent when weights are a small fraction of budget.
 - **Falsification:** If headroom-relative signals do not reduce over-compression or cause more violations/failures, the current watermarks are acceptable for the tested regimes.
 - **Confounds:** forecast errors for remaining-context KV bytes; activation estimate inaccuracies; quality metrics on tight budgets; arbitrary thresholds.
-- **Current evidence:** Pilot run for 0.5B (ctx p=256, 432 MiB) produced a cascade of shrink/transcode events and final KIVI2 precision with only 256 prompt tokens; 1.5B at 1056 MiB and 7B at 4288 MiB also ended in Kivi2Bit. This supports the motivation but is not yet a controlled comparison.
-- **Status:** Planned; motivated by exploratory observation.
+- **Current evidence:** Pilot runs for 0.5B (ctx p=256, 432 MiB), 1.5B (1056 MiB) and 7B (4288 MiB) all ended in `Kivi2Bit` although a uniform `Int8` KV cache would have fitted the headroom in two of the three. **Ablation A8 then implemented the headroom-relative metric and re-ran the survival experiment with everything else fixed:** the final rung moved to `int8k4v` (0.5B), `int4` (1.5B) and `int8` (7B), the adaptation count fell from 6/5/6 to 3/4/1, decode throughput rose 44%/27%/1%, and every run stayed budget-compliant. The result reproduced across two independent executions of the ablation. The *quality* half of H7 (does the retained higher precision actually preserve output quality under the ceiling?) is still unmeasured because the survival runs report throughput, not PPL/KL. See `research/RESULTS.md` Section 2.4.
+- **Status:** **Supported (exploratory)** for the pressure/compliance/throughput half; quality half pending.
 
 ## H8 — Static Oracle Configuration Can Match Adaptive Control in Known Workloads
 
@@ -143,7 +143,7 @@
 | H4 | E1, E2, E7 | ≥3 per ctx/config | Provisional M4 Exp 1 rows; pending completion |
 | H5 | E4 | ≥3 passages; model-size sweep | Synthetic exploratory support |
 | H6 | E4 | Sensitivity calibration + repeated passages | Planned |
-| H7 | E8 | ≥3 per config | Motivated by pilot; planned |
+| H7 | E8 | ≥3 per config | Supported (exploratory) via ablation A8; quality half pending |
 | H8 | E6 | ≥3 per config | Planned |
 | H9 | E9 | ≥3 per config | Not implemented |
 | H10 | E10 | Meta-analysis of existing/new data | Planned |

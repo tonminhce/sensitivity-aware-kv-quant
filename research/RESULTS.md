@@ -80,6 +80,35 @@ For the 0.5B and 7B scenarios a uniform `Int8` KV cache would have fit inside th
 
 This is a **negative result about the current controller design**, not a positive result. It is reported here rather than in a footnote because it is the most actionable finding of this evaluation.
 
+### 2.4 Ablation A8 — headroom-relative pressure (H7) — **Supported (exploratory)**
+
+Because Section 2.3 identified the pressure metric as the likely cause of the over-compression, the metric was changed and the survival experiment re-run. Two implementations now exist in `mnemosyne-engine`:
+
+- `PressureMetric::TotalBudgetFraction` (previous behaviour): `(total + projected) / hard_limit`.
+- `PressureMetric::HeadroomRelative` (new): `(total - weights + projected) / (hard_limit - weights)` — pressure is measured against the bytes that KV cache, activations, and scratch can still compete for, with the fixed weight footprint excluded from both numerator and denominator.
+
+Everything else in the policy is identical (same watermarks 0.70/0.82/0.90, same cooldown, same chunk ladder, same authorization flags). The only changed argument is the formula. Raw artifact: `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`); the recorded full baseline was **not** overwritten (the harness now refuses to write a partial run into the full-baseline path).
+
+| Scenario | Metric | Final KV | Events | Prefill tok/s | Decode tok/s | Tracked peak B | Compliant |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `0.5B_ctx4096_432mb` | total | `kivi2` | 6 | 97.29 | 23.26 | 437,315,072 | yes |
+| `0.5B_ctx4096_432mb` | **headroom** | **`int8k4v`** | **3** | **142.10** | **33.48** | 452,273,664 | yes |
+| `1.5B_ctx4096_1056mb` | total | `kivi2` | 5 | 41.78 | 14.43 | 1,090,783,744 | yes |
+| `1.5B_ctx4096_1056mb` | **headroom** | **`int4`** | **4** | **61.19** | **18.35** | 1,104,265,728 | yes |
+| `7B_ctx1024_4288mb` | total | `kivi2` | 6 | 18.73 | 6.87 | 4,447,326,208 | yes |
+| `7B_ctx1024_4288mb` | **headroom** | **`int8`** | **1** | **20.32** | **6.96** | 4,490,317,824 | yes |
+
+**Observations.**
+
+1. **The controller stops compressing at a much higher precision.** The final rung moved from the most aggressive (`kivi2`) to `int8k4v` (0.5B), `int4` (1.5B) and `int8` (7B).
+2. **Fewer adaptations are needed.** The 7B scenario needed **one** event (an initial `int8` KV selection) instead of six, and the 0.5B scenario needed three instead of six.
+3. **Throughput improves** because the working set is smaller and no live transcoding pass is performed: decode +44% (0.5B: 23.26 -> 33.48 tok/s), +27% (1.5B: 14.43 -> 18.35 tok/s), +1% (7B: 6.87 -> 6.96 tok/s); prefill +46% / +46% / +8%.
+4. **Compliance is preserved.** Every headroom run stayed under its ceiling and reported `budget_compliant: true`. The headroom runs use *more* of the budget (e.g. 452.3 MB vs 437.3 MB for 0.5B) because they keep higher precision — the point of the change.
+5. **The result reproduced.** The ablation was executed twice with the same qualitative outcome (final precision `kivi2` -> `int8k4v`/`int4`/`int8`; events 6 -> 3/4/1), with prefill throughput varying by ~2-3% between the two runs.
+
+**H7 verdict: Supported (exploratory).** The prediction was that headroom-relative pressure would retain higher precision with equal or better compliance and quality. Compliance held, precision was higher, adaptation count fell, and throughput rose. Quality was not measured in this ablation (the survival runs report throughput, not PPL/KL), so the *quality* half of the hypothesis remains untested; the next step is to evaluate the surviving precision (`int8k4v`/`int4`/`int8`) with the Exp 2 quality suite, which Section 3 already characterizes.
+
+**Scope and caveats.** This is one factor changed in one ablation, on one machine, with one repetition per cell. It does not establish that headroom-relative pressure is optimal (A8 also specifies growth-rate and hybrid variants that were not implemented), nor does it compare against a static oracle (H8 remains untested). The `TotalBudgetFraction` default is retained as the default so that existing behaviour is unchanged unless the operator opts in.
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
@@ -280,7 +309,7 @@ These are outcomes, not noise, and are retained deliberately.
 
 1. **Repetitions (A11).** Every throughput conclusion above is inside the observed run-to-run band. >=5 repetitions per variant on an idle machine with a recorded load check are required before any speed claim.
 2. **Matched-byte grid (A2/E4).** The central H2 test is missing; the current comparison mixes byte counts and quality.
-3. **Pressure-metric ablation (A8/E8).** Section 2.3 shows the controller compressing below what was needed; the fix (headroom-relative pressure) must be implemented and measured before the survival numbers can be interpreted as "best achievable".
+3. **Pressure-metric ablation (A8/E8).** **Done in part (Section 2.4).** The headroom-relative metric is implemented, unit-tested, and measured; it stops at much higher precision with fewer events and equal compliance. Still missing: the growth-rate and hybrid variants, watermark/cooldown sweeps under the new metric, and the quality half of H7 (evaluate the surviving precisions with the Exp 2 suite).
 4. **Static-oracle comparison (A12/E6).** The adaptive runs were never compared against the best static configuration that fits the same ceiling, so no statement about adaptive-vs-static is possible yet.
 5. **Isolated kernel benchmark (E1/A4).** Without it, the SIMD hypothesis cannot be separated from end-to-end noise.
 6. **Hardware diversity (A13/E7).** Everything here is one x86-64 machine; the ARM64/Metal paths are unmeasured.
@@ -295,14 +324,14 @@ These are outcomes, not noise, and are retained deliberately.
 | H4 SIMD quantized KV improves throughput | **Not supported in the recorded run; inconclusive** | F32 decode was fastest at ctx 2048 (21.42 vs 17.22 tok/s); ranking flipped between two runs. Capacity benefit is unambiguous (RSS 1,309.7 -> 1,146.8 MiB at ctx 4096). |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. |
 | H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
-| H7 weight-dominated budgets need headroom-relative pressure | **Motivated by a concrete observation** | All 3 successful runs ended at `kivi2` although uniform `Int8` KV fit the headroom in 2 of 3 scenarios. |
+| H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory)** | Ablation A8: switching only the metric moved the final rung from `kivi2` to `int8k4v`/`int4`/`int8`, cut events from 6/5/6 to 3/4/1, raised decode by 44%/27%/1%, and kept every run compliant. Quality half still untested. |
 | H8 static oracle can match adaptive control | **Not tested** | No static-oracle grid was run. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |
 | H10 managed vs OS memory changes conclusions | **Partially observed** | Tracked peak and OS RSS agreed in ordering here (F32 highest in both), but the ~180 MiB magnitude difference at ctx 4096 shows they are not interchangeable quantities. |
 
 ## 8. Next Actions Generated by These Results
 
-1. Implement the headroom-relative pressure signal (H7/A8) and re-run Exp 3; the target is to reach the highest precision that fits rather than always `kivi2`.
+1. ~~Implement the headroom-relative pressure signal (H7/A8) and re-run Exp 3.~~ **Done - see Section 2.4.** Next: evaluate the surviving precisions (`int8k4v`, `int4`, `int8`) with the Exp 2 quality suite, and decide whether `HeadroomRelative` should become the default.
 2. Build the matched-byte quality grid (H2/A2) for the 0.5B model, adding a uniform `Int8` variant at the same bytes as `int8k4v` (6,528 vs 4,992 B/token).
 3. Add >=5 repetitions with a recorded host-load check to Exp 1, and add the isolated KV-kernel benchmark (E1).
 4. Build the static-oracle grid (E6) so adaptive control can be compared against the best static plan.

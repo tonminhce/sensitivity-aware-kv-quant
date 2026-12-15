@@ -150,7 +150,31 @@ Measured 2026-12-15 on the Windows x86-64 host (i5-14600K, `x86_64-avx2-fma`, 14
 
 *Positive:* the guardrail works. Without `--allow-lossy-kv` the controller refuses to run rather than silently degrading the model, which is the property that separates a memory **controller** from a memory **compressor**.
 
-*Negative:* every successful run descended to the most aggressive rung (`kivi2`), even in the 0.5B and 7B scenarios where a uniform `Int8` KV cache would have fitted inside the headroom. The cause is structural: with weights occupying 93-98% of the ceiling, the pressure metric `(live + projected) / hard_limit` is already above the critical watermark at token 0. A control law that divides by the *total* ceiling cannot distinguish "the budget is nearly full" from "the budget is nearly full **with respect to the part that can still grow**". The fix (headroom-relative or growth-rate-relative pressure) is hypothesis H7 in [`research/HYPOTHESES.md`](../../research/HYPOTHESES.md) and the first planned ablation A8/E8.
+*Negative:* every successful run descended to the most aggressive rung (`kivi2`), even in the 0.5B and 7B scenarios where a uniform `Int8` KV cache would have fitted inside the headroom. The cause is structural: with weights occupying 93-98% of the ceiling, the pressure metric `(live + projected) / hard_limit` is already above the critical watermark at token 0. A control law that divides by the *total* ceiling cannot distinguish "the budget is nearly full" from "the budget is nearly full **with respect to the part that can still grow**".
+
+### 8.4 The fix: headroom-relative pressure (ablation A8)
+
+`mnemosyne-engine` now implements two pressure metrics:
+
+- `TotalBudgetFraction`: $u = (B_{live} + \Delta B_{proj}) / B_{max}$
+- `HeadroomRelative`: $u = ((B_{live} - B_W) + \Delta B_{proj}) / (B_{max} - B_W)$
+
+where $B_W$ is the **fixed** weight footprint. The second form measures pressure against the bytes that KV cache, activations, and scratch can actually compete for, with the weights excluded from both numerator and denominator. It reduces to the first when weights are negligible.
+
+Measured on the same three survival scenarios with every other policy parameter fixed:
+
+| Scenario | Metric | Final KV | Events | Decode tok/s | Tracked peak | Compliant |
+| :--- | :--- | :--- | ---: | ---: | ---: | :--- |
+| `0.5B` ctx 4096, 432 MiB | total | `kivi2` | 6 | 23.26 | 417.1 MiB | yes |
+| `0.5B` ctx 4096, 432 MiB | **headroom** | **`int8k4v`** | **3** | **33.48** | 431.3 MiB | yes |
+| `1.5B` ctx 4096, 1056 MiB | total | `kivi2` | 5 | 14.43 | 1040.3 MiB | yes |
+| `1.5B` ctx 4096, 1056 MiB | **headroom** | **`int4`** | **4** | **18.35** | 1053.1 MiB | yes |
+| `7B` ctx 1024, 4288 MiB | total | `kivi2` | 6 | 6.87 | 4241.3 MiB | yes |
+| `7B` ctx 1024, 4288 MiB | **headroom** | **`int8`** | **1** | **6.96** | 4282.3 MiB | yes |
+
+*Pedagogical takeaway.* This is the clearest control-design lesson in the project. The **normalization constant** of a pressure signal determines behaviour as strongly as the thresholds do. Dividing by the total ceiling conflates "occupied" with "contested"; dividing by the growable headroom separates them. The 7B case is the extreme: $B_W / B_{max} \approx 98\%$, so the total-fraction metric is pinned near the critical watermark for the entire run, whereas the headroom metric sees a nearly empty growth pool. The result is a controller that does one initial precision choice instead of a six-step cascade of live transcodes.
+
+`TotalBudgetFraction` remains the default so that behaviour is unchanged unless the operator opts in with `--pressure-metric headroom`.
 
 ---
 
