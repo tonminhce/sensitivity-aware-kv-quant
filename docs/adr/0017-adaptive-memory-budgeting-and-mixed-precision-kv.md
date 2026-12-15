@@ -36,6 +36,11 @@ We introduce Milestone 4 (Phase 12) across three coordinated layers:
    - `TotalBudgetFraction` (default, original behaviour): `(live + projected) / hard_limit`.
    - `HeadroomRelative`: `((live - weights) + projected) / (hard_limit - weights)`, i.e. pressure against the bytes that KV cache, activations, and scratch can still compete for, with the fixed weight footprint excluded from both numerator and denominator.
    - **Rationale (measured):** on commodity hardware with `Q4_0` weights, fixed weights occupy 93-98% of a tight ceiling. The total-fraction metric is then pinned above the critical watermark from token 0, and every survival run descended to the most aggressive rung (`kivi2`) even where a uniform `Int8` KV cache fitted the headroom. Switching only the metric moved the final rung to `int8k4v` / `int4` / `int8`, cut the adaptation count from 6/5/6 to 3/4/1, raised decode throughput by 44%/27%/1%, and kept every run budget-compliant (reproduced twice; see `research/RESULTS.md` Section 2.4).
+5. **Selectable Ladder Ordering (`mnemosyne-engine::LadderOrdering`):**
+   - `CompressionRank` (default, original behaviour): rungs ordered by `KvPrecision::compression_rank`.
+   - `QualityPerByte`: rungs ordered by measured quality per byte — `F32 -> F16 -> Int8 -> Int8KInt4V(Pyramid) -> Int8KInt4V(Uniform) -> Kivi2Bit(Uniform) -> Int4(Pyramid) -> Int4(Uniform)`.
+   - **Rationale (measured):** quality is **not monotone in compression ratio**. On `Qwen2.5-0.5B-Q4_0` the mean KL ordering is `int8` 0.0158 < `int8k4v` 0.0281 < `kivi2` 0.4779 < `int4` 1.0984, while uniform `int4` occupies *more* bytes than `kivi2` (3,456 vs 2,688 B/token) and is the only tested format that fails needle retrieval (0/3). A byte-ordered ladder therefore selects `int4` where `kivi2` would fit; the quality-ordered ladder selects `kivi2` instead, at an identical tracked peak and event count but ~20% lower prefill/decode throughput (the KIVI per-channel key path is more expensive per byte in the current CPU implementation).
+   - `evaluate_live` additionally refuses any ladder step whose estimated bytes-per-token exceed the current rung, so a quality-ordered ladder can never grow the KV footprint.
 
 ## Literature Grounding
 

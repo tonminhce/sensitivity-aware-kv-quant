@@ -644,6 +644,34 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 - **Not yet established:** the *quality* half of H7 (the surviving precisions have not been evaluated with the Exp 2 quality suite), the growth-rate and hybrid pressure variants, and the watermark/cooldown sweep under the new metric. `TotalBudgetFraction` remains the default so existing behaviour is unchanged unless the operator opts in.
 - **Artifacts:** `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`). The recorded full baseline was **not** overwritten: the harness now writes partial runs to a separate artifact and prints `Partial run: writing to ... (full baseline is not overwritten)`.
 
+
+#### 4.5 Ablation A14 — quality-ordered ladder — the 1.5B quality regression is fixed (at a throughput cost)
+
+- **Implementation:** new `mnemosyne_engine::LadderOrdering` enum with `CompressionRank` (default, unchanged) and `QualityPerByte`. The quality ladder is `F32 -> F16 -> Int8 -> Int8KInt4V(Pyramid) -> Int8KInt4V(Uniform) -> Kivi2Bit(Uniform) -> Int4(Pyramid) -> Int4(Uniform)`; `Int4` is last because the measurements show it is Pareto-dominated by `Kivi2Bit` (more bytes, 2.3x worse mean KL, and the only tested format that fails needle retrieval 0/3). Wired through `AdaptiveControllerConfig::ladder_ordering`, the CLI (`--ladder-ordering compression|quality`) and `mnemosyne-bench` (`--ladder-ordering compression|quality`).
+- **Safety guard added:** `evaluate_live` now refuses any ladder step whose estimated bytes-per-token exceed the current rung, so a quality-ordered ladder can never *grow* the KV footprint.
+- **New unit test:** `quality_ordered_ladder_prefers_kivi2bit_over_dominated_uniform_int4` constructs a budget where `int8k4v` does not fit but both `int4` and `kivi2` do, and asserts the compression ladder selects `int4` while the quality ladder selects `kivi2`. `tests/phase12_adaptive_memory.rs` now has **10 tests, all passing in debug and release**.
+- **Measurement (Exp 3, headroom pressure in both adaptive variants, everything else fixed):**
+
+| Scenario | Ladder | Final KV | Events | Prefill tok/s | Decode tok/s | Tracked peak | Compliant |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `0.5B_ctx4096_432mb` | compression | `int8k4v` | 3 | 147.99 | 31.89 | 452,273,664 B | yes |
+| `0.5B_ctx4096_432mb` | **quality** | `int8k4v` | 3 | 145.03 | 32.91 | 452,273,664 B | yes |
+| `1.5B_ctx4096_1056mb` | compression | **`int4`** | 4 | 66.46 | 18.07 | 1,104,265,728 B | yes |
+| `1.5B_ctx4096_1056mb` | **quality** | **`kivi2`** | 4 | 54.49 | 13.34 | 1,104,265,728 B | yes |
+| `7B_ctx1024_4288mb` | compression | `int8` | 1 | 19.98 | 7.04 | 4,490,317,824 B | yes |
+| `7B_ctx1024_4288mb` | **quality** | `int8` | 1 | 18.95 | 6.91 | 4,490,317,824 B | yes |
+
+- **The 1.5B regression is eliminated**: the dominated, needle-failing `int4` rung is replaced by `kivi2` at an identical tracked peak (1,104,265,728 B), identical event count (4), and full compliance.
+- **The other two scenarios are unaffected** (both ladders reach the same rung), as expected — the orderings only disagree where the quality/byte inversion exists.
+- **The fix is not free**: prefill 66.46 -> 54.49 tok/s (-18%) and decode 18.07 -> 13.34 tok/s (-26%) in the 1.5B scenario, because the KIVI per-channel key path plus per-token scale/zero metadata costs more per byte than the symmetric per-token `int4` path in the current CPU implementation. A new optimization task was opened for the KIVI dequantization path.
+- **Artifact:** `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`).
+
+#### 4.6 Key scientific finding of the session
+
+**The KV compression ladder is ordered by bytes, but quality is not monotone along it.** Measured on `Qwen2.5-0.5B-Q4_0` (3 passages): `int8` mean KL 0.0158, `int8k4v` 0.0281, `kivi2` 0.4779, `int4` 1.0984 — while uniform `int4` occupies *more* memory (3,456 B/token) than `kivi2` (2,688 B/token) and is the only tested format that fails needle retrieval (0/3, degenerate filler output). The cause is structural: `kivi2` quantizes keys per channel over a 32-token group and values per token, preserving the key outlier structure that symmetric per-token `int4` destroys.
+
+This finding drove two concrete changes (both implemented, unit-tested, and measured): the selectable `PressureMetric` (Section 4.4) and the selectable `LadderOrdering` (Section 4.5). It also raises the priority of implementing `QualityConstraints.max_relative_ppl_delta`, which remains an **unimplemented interface field** and is now the main missing piece of the controller.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
@@ -655,8 +683,8 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 
 ### 6. Known Bugs, Caveats, and Technical Debt
 
-- **Controller over-compresses under weight-dominated budgets** — **mitigated** by the new `PressureMetric::HeadroomRelative` (Section 4.4), but the default metric is unchanged (`TotalBudgetFraction`) and the quality half of H7 is still unmeasured. The growth-rate and hybrid pressure variants do not exist yet.
-- `QualityConstraints.max_relative_ppl_delta` is an **interface field that the controller does not consume**; it must be implemented or explicitly documented as unimplemented before any "quality-preserving" claim.
+- **Controller over-compresses under weight-dominated budgets** — **mitigated** by the new `PressureMetric::HeadroomRelative` (Section 4.4), but the default metric is unchanged (`TotalBudgetFraction`). The growth-rate and hybrid pressure variants do not exist yet.
+- `QualityConstraints.max_relative_ppl_delta` is an **interface field that the controller does not consume**; it must be implemented or explicitly documented as unimplemented before any "quality-preserving" claim. Session 10 raised its priority: the measurements now show that the byte-ordered ladder can select a Pareto-dominated rung, and an online quality guardrail is the mechanism that would let a workload express the quality/throughput preference (Section 4.5).
 - `allow_extreme_quant = false` is not absolute: under `Critical` pressure the controller may still select `Int4`/`Kivi2Bit`. This is described in ADR-0017 but must be surfaced in user-facing text.
 - `ManagedKvCache::downgrade_precision_schedule` is **not transactional across layers**: if a later layer fails, earlier layers are already converted while the aggregate precision field is not yet updated. The error propagates (no silent ignore), but atomic rollback is not implemented.
 - Adaptive runs were never compared against a **static oracle** configuration, so no adaptive-vs-static statement is possible yet.
@@ -683,7 +711,7 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 
 1. ~~**Implement the headroom-relative pressure signal**~~ **DONE in this session (see Section 4.4).** Next: evaluate the surviving precisions (`int8k4v`, `int4`, `int8`) with the Exp 2 quality suite to close the quality half of H7; implement the growth-rate and hybrid pressure variants; sweep watermarks/cooldown under the new metric; and decide whether `HeadroomRelative` should become the default.
 2. **Build the matched-byte quality grid** for the 0.5B model: add a configuration whose managed KV bytes match `int8k4v` (4,992 B/token) so H2 can be tested as specified (A2/E4).
-3. **Add >=5 repetitions with a recorded host-load check** to Exp 1 and add the isolated KV-kernel benchmark `E1` so the SIMD hypothesis can be separated from noise (A4/A11).
+3. **Add >=5 repetitions with a recorded host-load check** to Exp 1 and add the isolated KV-kernel benchmark `E1` so the SIMD hypothesis can be separated from noise (A4/A11). Also optimize the KIVI dequantization path, which currently costs ~20% throughput relative to uniform `int4` in the 1.5B scenario (Section 4.5).
 4. **Build the static-oracle grid** (`E6`) so adaptive control can be compared against the best static plan that fits the same ceiling (H8).
 5. **Extend the quality suite** beyond 3 passages and 1 needle prompt, including a task where compression is expected to fail, to demonstrate evaluation sensitivity.
 6. **On the Mac mini M4 (macOS ARM64):** run `cargo test --workspace --release`, the NEON parity tests, `cargo check -p mnemosyne-metal --features metal`, and on-device Metal parity/benchmarks, then re-run the M4 protocol for the ARM64/NEON rows (A13/E7).

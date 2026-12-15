@@ -176,6 +176,26 @@ Measured on the same three survival scenarios with every other policy parameter 
 
 `TotalBudgetFraction` remains the default so that behaviour is unchanged unless the operator opts in with `--pressure-metric headroom`.
 
+### 8.5 The ladder must be ordered by quality, not by bytes
+
+The 0.5B run in Section 8.4 lands on `int8k4v` and the 7B run on `int8` — both good outcomes. The 1.5B run lands on **`int4`**, and Section 8.1 explains why that is the worst possible choice: `int4` has mean KL 1.0984 (vs `kivi2` 0.4779), it occupies *more* bytes than `kivi2` (3,456 vs 2,688 B/token), and it is the only tested format that fails needle retrieval (0/3).
+
+The cause is a property of the *ladder*, not of the pressure signal. The ladder was ordered by `compression_rank`, so the controller's "walk down the ladder until it fits" rule reaches `int4` before `kivi2`. **Quality is not monotone in compression ratio**, so a byte-ordered ladder can step through the worst rung on its way to a better one.
+
+`mnemosyne-engine` therefore exposes two orderings:
+
+$$\text{CompressionRank}:\; F32 \to F16 \to \text{Int8} \to \text{Int8KInt4V} \to \text{Int4} \to \text{Kivi2Bit}$$
+$$\text{QualityPerByte}:\; F32 \to F16 \to \text{Int8} \to \text{Int8KInt4V} \to \text{Kivi2Bit} \to \text{Int4}$$
+
+Measured effect on the 1.5B survival scenario (identical tracked peak, identical event count, both compliant):
+
+| Ladder | Final KV | Prefill tok/s | Decode tok/s | mean KL (0.5B) | needle (1.5B) |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| `CompressionRank` | `int4` | 66.46 | 18.07 | 1.0984 | **0/3** |
+| `QualityPerByte` | `kivi2` | 54.49 | 13.34 | **0.4779** | not measured |
+
+*Pedagogical takeaway.* Two lessons. First, **a compression ladder encodes a quality claim that must be measured, not assumed**: any ordering that is used to decide *how much* to degrade must be validated against a quality metric, because the bytes you save are not a proxy for the quality you lose. Second, the fix is not free: `kivi2` buys the quality back with ~20% throughput on this CPU, because per-channel key groups plus per-token scale/zero metadata cost more per byte than symmetric per-token `int4`. That is exactly the situation the still-unimplemented `QualityConstraints.max_relative_ppl_delta` is meant to arbitrate — and it is why the ladder ordering is exposed as a knob (`--ladder-ordering quality|compression`) rather than being hard-coded.
+
 ---
 
 ## Worked Example: Sizing a Tight 1 GiB Budget for `Qwen2.5-1.5B-Q4_0` at `ctx = 4096`
