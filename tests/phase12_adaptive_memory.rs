@@ -19,8 +19,8 @@ use mnemosyne_cpu::{
     dot_f32_i8_with_tier,
 };
 use mnemosyne_engine::{
-    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession, PressureLevel,
-    PressureMetric,
+    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession, LadderOrdering,
+    PressureLevel, PressureMetric,
 };
 use mnemosyne_models::generate::GenerationConfig;
 use mnemosyne_nn::{
@@ -557,6 +557,88 @@ fn pressure_metric_parses_cli_identifiers() {
     );
     assert_eq!(PressureMetric::HeadroomRelative.as_str(), "headroom");
     assert!(PressureMetric::parse("nope").is_err());
+}
+#[test]
+fn quality_ordered_ladder_prefers_kivi2bit_over_dominated_uniform_int4() {
+    // `research/RESULTS.md` Section 2.5: uniform `int4` is Pareto-dominated by
+    // `kivi2` on the tested models (more bytes AND worse quality AND the only
+    // format that fails needle retrieval 0/3). A byte-ordered ladder selects
+    // `int4` when it fits; the quality-ordered ladder must select `kivi2`
+    // instead, even though `kivi2` uses fewer bytes.
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    let (m_cfg, _model) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &ledger);
+    drop(ledger);
+
+    // Budget is sized so that `int8k4v` does NOT fit but both `int4` and
+    // `kivi2bit` do, which is exactly the discriminating regime.
+    let budget_snap = MemoryBudgetSnapshot {
+        hard_limit_bytes: 1_000_000,
+        total_bytes: 765_000,
+        weights_bytes: 530_000,
+        kv_cache_bytes: 235_000,
+        available_bytes: 235_000,
+    };
+    let workload = WorkloadCharacteristics {
+        target_context_len: 512,
+        prompt_len: 480,
+        max_new_tokens: 32,
+        batch_size: 1,
+        num_layers: m_cfg.num_hidden_layers,
+        n_kv_heads: m_cfg.num_key_value_heads,
+        head_dim: m_cfg.head_dim,
+    };
+    let caps = default_test_caps();
+    let lossy = QualityConstraints {
+        allow_lossy_kv: true,
+        allow_eviction: false,
+        max_relative_ppl_delta: None,
+    };
+
+    let compression = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            ladder_ordering: LadderOrdering::CompressionRank,
+            allow_extreme_quant: true,
+            ..AdaptiveControllerConfig::default()
+        },
+        lossy,
+    );
+    let quality = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            ladder_ordering: LadderOrdering::QualityPerByte,
+            allow_extreme_quant: true,
+            ..AdaptiveControllerConfig::default()
+        },
+        lossy,
+    );
+
+    let (plan_c, _) = compression.plan_initial(&budget_snap, &workload, &caps);
+    let (plan_q, _) = quality.plan_initial(&budget_snap, &workload, &caps);
+
+    assert_eq!(plan_c.kv_mode, KvMode::Quantized);
+    assert_eq!(plan_q.kv_mode, KvMode::Quantized);
+    assert_eq!(
+        plan_c.kv_precision,
+        KvPrecision::Int4,
+        "byte-ordered ladder is expected to select the dominated Int4 rung here"
+    );
+    assert_eq!(
+        plan_q.kv_precision,
+        KvPrecision::Kivi2Bit,
+        "quality-ordered ladder must not select the Pareto-dominated uniform Int4 rung"
+    );
+}
+#[test]
+fn ladder_ordering_parses_cli_identifiers() {
+    assert_eq!(
+        LadderOrdering::parse("compression").expect("compression"),
+        LadderOrdering::CompressionRank,
+    );
+    assert_eq!(
+        LadderOrdering::parse("QUALITY").expect("quality"),
+        LadderOrdering::QualityPerByte,
+    );
+    assert_eq!(LadderOrdering::QualityPerByte.as_str(), "quality");
+    assert!(LadderOrdering::parse("nope").is_err());
 }
 #[test]
 fn adaptive_controller_lossless_mode_never_enables_lossy_and_enforces_budget() {

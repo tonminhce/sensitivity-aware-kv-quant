@@ -95,6 +95,8 @@ pub struct AdaptiveControllerConfig {
     pub check_interval_tokens: usize,
     /// Formula used to classify live memory pressure (`default = TotalBudgetFraction`).
     pub pressure_metric: PressureMetric,
+    /// Ordering of the KV precision ladder (`default = CompressionRank`).
+    pub ladder_ordering: LadderOrdering,
 }
 
 impl Default for AdaptiveControllerConfig {
@@ -110,6 +112,7 @@ impl Default for AdaptiveControllerConfig {
             allow_extreme_quant: false,
             check_interval_tokens: 16,
             pressure_metric: PressureMetric::default(),
+            ladder_ordering: LadderOrdering::default(),
         }
     }
 }
@@ -189,6 +192,90 @@ pub struct AdaptationEvent {
 }
 
 const DEFAULT_KIVI_RESIDUAL_LEN: usize = 32;
+
+/// Ordering used when the controller walks its KV precision ladder.
+///
+/// The two orderings differ because **quality is not monotone in compression
+/// ratio**. Measured on `Qwen2.5-0.5B-Q4_0` (3 passages, `research/RESULTS.md`
+/// Section 3.3): `int8` mean KL 0.0158, `int8k4v` 0.0281, `kivi2` 0.4779,
+/// `int4` 1.0984 — while `int4` (3,456 B/token) occupies *more* memory than
+/// `kivi2` (2,688 B/token) and is the only tested format that fails the needle
+/// retrieval test (0/3). A byte-ordered ladder therefore walks through the
+/// worst-quality rung before reaching a better one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
+pub enum LadderOrdering {
+    /// Order rungs by `KvPrecision::compression_rank` (least compressed first).
+    /// This is the historical behaviour and the default.
+    #[default]
+    CompressionRank,
+    /// Order rungs by measured quality per byte: `F32 -> F16 -> Int8 ->
+    /// Int8KInt4V -> Kivi2Bit -> Int4`. `Int4` is Pareto-dominated by
+    /// `Kivi2Bit` on the tested models (more bytes *and* worse quality), so it is
+    /// only reachable when nothing else fits.
+    QualityPerByte,
+}
+
+impl LadderOrdering {
+    /// Parses a CLI/config ladder ordering identifier.
+    pub fn parse(raw: &str) -> Result<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "compression" | "compression-rank" | "compression_rank" | "bytes" => {
+                Ok(Self::CompressionRank)
+            }
+            "quality" | "quality-per-byte" | "quality_per_byte" => Ok(Self::QualityPerByte),
+            _ => Err(MnemosyneError::InvalidParameter {
+                name: "ladder_ordering",
+                reason: format!(
+                    "unknown ladder ordering '{raw}' (expected compression or quality)"
+                ),
+            }),
+        }
+    }
+
+    /// Canonical lowercase label.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::CompressionRank => "compression",
+            Self::QualityPerByte => "quality",
+        }
+    }
+}
+
+/// Rungs of the KV precision ladder, ordered by **quality** (best first).
+///
+/// Ordering rationale (measured, `research/RESULTS.md` Section 3.3):
+/// `int8` mean KL 0.0158 > `int8k4v` 0.0281 > `kivi2` 0.4779 > `int4` 1.0984,
+/// while `int4` occupies *more* bytes than `kivi2` and is the only tested format
+/// that fails needle retrieval (0/3). `Kivi2Bit` therefore precedes `Int4` even
+/// though it compresses less, and `Int4` is retained only as a last-resort
+/// fallback. `Kivi2Bit` is listed with the uniform schedule because the
+/// pyramid variant protects the edge layers at `Int8` and therefore costs
+/// *more* bytes than uniform `Kivi2Bit`; the pyramid `Int4` variant is kept
+/// after uniform `Kivi2Bit` for the same reason.
+const LADDER_QUALITY: &[(KvPrecision, KvPrecisionSchedule, bool)] = &[
+    (KvPrecision::F32, KvPrecisionSchedule::Uniform, false),
+    (KvPrecision::F16, KvPrecisionSchedule::Uniform, false),
+    (KvPrecision::Int8, KvPrecisionSchedule::Uniform, false),
+    (
+        KvPrecision::Int8KInt4V,
+        KvPrecisionSchedule::Pyramid {
+            edge: KvPrecision::Int8,
+            interior: KvPrecision::Int8KInt4V,
+        },
+        false,
+    ),
+    (KvPrecision::Int8KInt4V, KvPrecisionSchedule::Uniform, false),
+    (KvPrecision::Kivi2Bit, KvPrecisionSchedule::Uniform, true),
+    (
+        KvPrecision::Int4,
+        KvPrecisionSchedule::Pyramid {
+            edge: KvPrecision::Int8,
+            interior: KvPrecision::Int4,
+        },
+        true,
+    ),
+    (KvPrecision::Int4, KvPrecisionSchedule::Uniform, true),
+];
 
 const LADDER: &[(KvPrecision, KvPrecisionSchedule, bool)] = &[
     (KvPrecision::F32, KvPrecisionSchedule::Uniform, false),
@@ -285,6 +372,14 @@ impl AdaptiveMemoryController {
     /// Enforced quality constraints preventing silent degradation.
     pub const fn constraints(&self) -> &QualityConstraints {
         &self.constraints
+    }
+
+    /// Returns the KV precision ladder in the configured order.
+    fn ladder(&self) -> &'static [(KvPrecision, KvPrecisionSchedule, bool)] {
+        match self.cfg.ladder_ordering {
+            LadderOrdering::CompressionRank => LADDER,
+            LadderOrdering::QualityPerByte => LADDER_QUALITY,
+        }
     }
 
     /// Chronological audit trail of triggered [`AdaptationEvent`]s.
@@ -430,7 +525,7 @@ impl AdaptiveMemoryController {
             && fp32_kv.saturating_add(chunk_act) > bounded_avail
         {
             let mut picked = None;
-            for &(prec, sched, is_extreme) in LADDER {
+            for &(prec, sched, is_extreme) in self.ladder() {
                 if is_extreme && !self.cfg.allow_extreme_quant {
                     continue;
                 }
@@ -607,11 +702,33 @@ impl AdaptiveMemoryController {
             && (pressure >= PressureLevel::High || pressure == PressureLevel::Critical)
         {
             let cur_rank = kv_stats.precision.compression_rank();
-            for &(prec, sched, is_extreme) in LADDER {
+            // Never step to a rung that would *grow* the KV footprint: the ladder
+            // may be ordered by quality (Section 2.5 of `research/RESULTS.md`),
+            // and quality ordering is not byte ordering on every model.
+            let cur_bytes_per_token = kv_stats
+                .precision
+                .estimated_bytes_per_token_per_layer(
+                    model_cfg.num_key_value_heads,
+                    model_cfg.head_dim,
+                    DEFAULT_KIVI_RESIDUAL_LEN,
+                )
+                .saturating_mul(model_cfg.num_hidden_layers);
+            for &(prec, sched, is_extreme) in self.ladder() {
                 if is_extreme
                     && !self.cfg.allow_extreme_quant
                     && pressure != PressureLevel::Critical
                 {
+                    continue;
+                }
+                let target_bytes_per_token = estimate_schedule_kv_bytes(
+                    prec,
+                    sched,
+                    1,
+                    model_cfg.num_hidden_layers,
+                    model_cfg.num_key_value_heads,
+                    model_cfg.head_dim,
+                );
+                if target_bytes_per_token > cur_bytes_per_token {
                     continue;
                 }
                 if prec.compression_rank() > cur_rank {

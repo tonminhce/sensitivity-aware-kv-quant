@@ -20,7 +20,7 @@ use mnemosyne_cpu::{
 };
 use mnemosyne_engine::{
     AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveRunReport, AdaptiveSession,
-    PressureMetric,
+    LadderOrdering, PressureMetric,
 };
 use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
@@ -59,6 +59,7 @@ struct BenchOpts {
     allow_eviction: bool,
     allow_extreme_quant: bool,
     pressure_metric: PressureMetric,
+    ladder_ordering: LadderOrdering,
     prefill_chunk: Option<usize>,
     snapkv_budget: Option<usize>,
     enable_profile: bool,
@@ -96,6 +97,7 @@ fn parse_args() -> Result<BenchOpts> {
     let mut allow_eviction = false;
     let mut allow_extreme_quant = false;
     let mut pressure_metric = PressureMetric::default();
+    let mut ladder_ordering = LadderOrdering::default();
     let mut prefill_chunk: Option<usize> = None;
     let mut snapkv_budget: Option<usize> = None;
     let mut enable_profile = false;
@@ -217,6 +219,9 @@ fn parse_args() -> Result<BenchOpts> {
             "--pressure-metric" => {
                 pressure_metric = PressureMetric::parse(&next_val(&mut args, &arg)?)?;
             }
+            "--ladder-ordering" => {
+                ladder_ordering = LadderOrdering::parse(&next_val(&mut args, &arg)?)?;
+            }
             "--prefill-chunk" => {
                 let raw = next_val(&mut args, &arg)?;
                 prefill_chunk =
@@ -248,7 +253,7 @@ fn parse_args() -> Result<BenchOpts> {
                      [--kv-profile uniform|pyramid-int8-4v|pyramid-int8-4|pyramid-int8-kivi2] \
                      [--attention standard|tiled] [--prefill-chunk N] [--snapkv-budget N] \
                      [--adaptive] [--allow-lossy-kv] [--allow-eviction] [--allow-extreme-quant] \
-                     [--pressure-metric total|headroom] \
+                     [--pressure-metric total|headroom] [--ladder-ordering compression|quality] \
                      [--profile] [--breakdown] [-o json|md]"
                 );
                 std::process::exit(0);
@@ -288,6 +293,7 @@ fn parse_args() -> Result<BenchOpts> {
         allow_eviction,
         allow_extreme_quant,
         pressure_metric,
+        ladder_ordering,
         prefill_chunk,
         snapkv_budget,
         enable_profile,
@@ -370,6 +376,7 @@ fn run_bench() -> Result<()> {
         let mut ctrl_cfg = AdaptiveControllerConfig {
             allow_extreme_quant: opts.allow_extreme_quant,
             pressure_metric: opts.pressure_metric,
+            ladder_ordering: opts.ladder_ordering,
             ..AdaptiveControllerConfig::default()
         };
         if let Some(c) = opts.prefill_chunk {

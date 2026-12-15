@@ -112,6 +112,7 @@ def run_bench_variant(
     allow_eviction: bool = False,
     allow_extreme: bool = False,
     pressure_metric: str = "total",
+    ladder_ordering: str = "compression",
     allow_fail: bool = False,
 ) -> dict:
     cmd = [
@@ -154,6 +155,7 @@ def run_bench_variant(
     if allow_extreme:
         cmd.append("--allow-extreme-quant")
     cmd.extend(["--pressure-metric", pressure_metric])
+    cmd.extend(["--ladder-ordering", ladder_ordering])
 
     rc, stdout_data, stderr_data, peak_rss = run_process_allow_fail(cmd)
     if rc != 0:
@@ -167,6 +169,7 @@ def run_bench_variant(
             "adaptive": adaptive,
             "allow_lossy_kv": allow_lossy,
             "pressure_metric": pressure_metric,
+            "ladder_ordering": ladder_ordering,
             "os_peak_rss_mib": round(peak_rss / (1024**2), 2) if peak_rss else None,
         }
     payload = json.loads(stdout_data)
@@ -175,6 +178,7 @@ def run_bench_variant(
     row["kv_profile"] = kv_profile
     row["budget_mb"] = budget_mb
     row["pressure_metric"] = pressure_metric
+    row["ladder_ordering"] = ladder_ordering
     row["os_peak_rss_bytes"] = peak_rss
     row["os_peak_rss_mib"] = round(peak_rss / (1024**2), 2) if peak_rss else None
     return row
@@ -515,14 +519,24 @@ def main() -> None:
         survival_scenarios.append(("7B_ctx1024_4288mb", MODEL_7B, 1024, 4288, 8))
 
     for name, model_path, ctx, budget_mb, n_gen in (survival_scenarios if run_exp3 else []):
-        for mode_label, adaptive, allow_lossy, allow_extreme, metric in [
-            ("static_f32", False, False, False, "total"),
-            ("adaptive_lossless_only", True, False, False, "total"),
-            ("adaptive_lossy", True, True, False, "total"),
+        for mode_label, adaptive, allow_lossy, allow_extreme, metric, ladder in [
+            ("static_f32", False, False, False, "total", "compression"),
+            ("adaptive_lossless_only", True, False, False, "total", "compression"),
+            ("adaptive_lossy", True, True, False, "total", "compression"),
             # Ablation A8: identical policy, but pressure is measured against the
             # growable headroom (hard limit minus fixed weight bytes) instead of the
             # total ceiling. Tests hypothesis H7.
-            ("adaptive_lossy_headroom", True, True, False, "headroom"),
+            ("adaptive_lossy_headroom", True, True, False, "headroom", "compression"),
+            # Ablation A14: quality-ordered ladder (Kivi2Bit before the Pareto-
+            # dominated uniform Int4 rung). See research/RESULTS.md Section 2.5.
+            (
+                "adaptive_lossy_quality_ladder",
+                True,
+                True,
+                False,
+                "headroom",
+                "quality",
+            ),
         ]:
             row = run_bench_variant(
                 model_path,
@@ -538,6 +552,7 @@ def main() -> None:
                 allow_lossy=allow_lossy,
                 allow_extreme=allow_extreme,
                 pressure_metric=metric,
+                ladder_ordering=ladder,
                 allow_fail=not allow_lossy,
             )
             row["scenario"] = name
