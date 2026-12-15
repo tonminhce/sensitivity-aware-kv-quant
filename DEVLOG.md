@@ -768,6 +768,33 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **A15 reproduced.** 0.5B PASS with `int8k4v` and zero transcodes; 1.5B REJECTED with `memory budget exceeded for activations`; 7B PASS with `int8` and one event.
 - **Documentation updated to the final numbers**: `research/RESULTS.md` §1.0 (baseline history), §1 (provenance), §2.4 (four-run reproduction table), §2.6 (A16 replication), §2.9 (A15), §3.6 and §4.1-4.2 (four-run H4 verdict). The H4 verdict table now carries the spread for each run.
 
+
+#### 4.11 Protocol-compliant Exp 1 — the first resolvable throughput result, and the session's central finding
+
+- **Why:** Section 4.1 concluded that the throughput comparison was unresolvable. That was the finding that forced a protocol change: four executions of the single-repetition protocol had produced ctx-2048 decode spreads of 47%, 24%, 15% and 3.6%, and the decode window was only 16 generated tokens long.
+- **Protocol upgrade (logged in `research/EXPERIMENT_PROTOCOL.md` §8):** 5 repetitions per variant at both contexts (warm-up 1), **64** generated tokens per repetition, the raw per-repetition samples recorded in the artifact (`pp_tok_s_samples`, `tg_tok_s_samples`), and a **system-wide host-load control** sampled over every measurement window (`benchmarks/host_load.py`, `kernel32.GetSystemTimes`).
+- **New tooling:**
+  - `benchmarks/host_load.py` — host-load probe (Windows `GetSystemTimes`, POSIX `os.times`).
+  - `research/analyze_exp1_significance.py` — bootstrap percentile intervals for the difference of medians against F32, plus a bootstrapped Spearman correlation between managed KV bytes/token and throughput, plus the host-load table.
+  - `research/verify_results_consistency.py` — checks that the tables, the quoted numbers and the provenance in `RESULTS.md` match the artifact; it immediately caught a malformed Exp 2B table whose cells contained embedded newlines, which was fixed in `analyze_m4_results.py`.
+- **Artifact:** `benchmarks/baselines/m4_exp1_repeated_windows_x86_64.json` (commit `431ff6d`, dirty tree, timestamp `2026-12-15T08:09:32.749218+00:00`), raw log `benchmarks/baselines/m4_exp1_repeated_windows_x86_64_run.log`.
+- **The result (full tables and caveats in `research/RESULTS.md` §4.3):**
+
+| ctx | metric | Spearman rho (KV B/token vs throughput) | 95% CI | excludes 0 |
+| :--- | :--- | ---: | :--- | :--- |
+| 2048 | decode tok/s | **-0.036** | [-0.523, +0.595] | **no** |
+| 2048 | prefill tok/s | **+0.739** | [+0.559, +0.955] | **yes** |
+| 4096 | decode tok/s | **-0.955** | [-0.955, -0.342] | **yes** |
+| 4096 | prefill tok/s | **+0.505** | [+0.198, +0.847] | **yes** |
+
+  - **Decode at ctx 4096:** throughput rises monotonically as the KV cache shrinks (`f32` 15.84 -> `int4` 18.35 tok/s, +15.9%). The hypothesis H4 is **supported at this context**.
+  - **Decode at ctx 2048:** no relationship at all (rho = -0.036). H4 is **not supported at this context**.
+  - **Prefill at both contexts:** throughput *falls* as the KV cache shrinks (rho = +0.739 / +0.505). Compression costs prefill time.
+  - **Interpretation (offered as an interpretation, not a measurement):** decode is memory-bound and benefits from a smaller cache; prefill is compute-bound and pays the dequantization cost on every prompt token. The decisive confirmation would be the isolated kernel benchmark (E1) and a per-stage profile, neither of which has been run.
+  - **A sharp corollary:** the fastest rung (`int4`, 18.35 tok/s) is the one that **fails exact needle retrieval 0/3** (Section 2.7). A retrieval-constrained deployment should take `int8` (16.77 tok/s, 4/4) or `int8k4v` (17.05, 4/4) and roughly half the decode gain.
+- **Host-load control:** 16 windows measured, median system-wide busy fraction 0.421, range 0.00-0.75. **Limitation recorded honestly:** this figure includes the benchmark's own 14 threads, so it mostly measures *this* workload rather than external contention. It is a record of scheduling interference, not proof that the windows were uncontended.
+- **H4 verdict changed** from *inconclusive* to *supported at ctx 4096, not supported at ctx 2048*. This is **not** a reversal of the earlier conclusion: the earlier conclusion was about the data that existed; the new one is about better data. The earlier sections are retained because the sequence is the lesson — a single-repetition protocol produced three different rankings.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

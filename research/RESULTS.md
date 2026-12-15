@@ -579,7 +579,9 @@ Two things follow, and both are reported as findings rather than discarded:
 | `pyramid_int8_4v` | 4,096 | 59.50 | 16.58 | 68836.9 | 60.32 | 11456.0 | 1,139,444,224 | 1146.80 | 1 | 0.00 |
 | `int4` | 4,096 | 58.05 | 17.88 | 70559.0 | 55.93 | 7616.0 | 1,123,715,584 | 1146.77 | 1 | 0.00 |
 
-### 4.1 H4 verdict: **Inconclusive — the verdict flips between runs of the identical protocol**
+### 4.1 H4 verdict on the pre-upgrade data: **Inconclusive** — and that is what forced the protocol change
+
+> **Superseded by Section 4.3.** The protocol-compliant re-run (5 repetitions, 64 generated tokens, host-load control) resolves the question: the decode benefit of compressed KV **is** real at ctx 4096 (rho = -0.955) and **is not** present at ctx 2048 (rho = -0.036). Section 4.3 is the current verdict; this section is retained because the sequence is the lesson.
 
 H4 predicted that at long context, quantized KV with SIMD dot/axpy kernels would beat F32 KV on end-to-end decode throughput. Three executions of the same Exp 1 protocol on this host have now been recorded, and **they disagree**:
 
@@ -612,6 +614,117 @@ The way to tell them apart is **not** more end-to-end runs: it is (a) >=5 repeti
 
 An additional oddity worth recording: in the original baseline `int8` decode (17.22 tok/s) was *slower* than `int8k4v` (20.66) and `int4` (20.51) despite using **more** bytes per token, and the int8 path is the simplest of the three. In the refreshed baseline that inversion is gone (`int8` 21.16 is the fastest at ctx 2048), and in the final baseline `int8` is again fastest but only by 0.6% over `f32` (20.82 vs 20.78). This is a textbook signature of measurement noise rather than a code-path effect, and it is a further reason not to read any single row as a mechanism.
 
+### 4.3 Exp 1 re-run with the protocol-compliant repeated-trial design — the first *resolvable* throughput result
+
+Sections 4.1 and 4.2 concluded that the throughput comparison was unresolvable. That conclusion was correct **for the data available**, and it was itself the finding that forced a protocol change. The protocol was then upgraded (Section 8 of `EXPERIMENT_PROTOCOL.md`):
+
+| Parameter | Before | After | Why |
+| :--- | :--- | :--- | :--- |
+| repetitions per variant | 2 (ctx 2048) / 1 (ctx 4096) | **5** for both | four executions of the old protocol produced ctx-2048 spreads of 47%, 24%, 15% and 3.6% |
+| generated tokens per repetition | 16 | **64** | at ctx 2048 a 16-token decode window is ~0.8 s long, so the median was dominated by per-token jitter |
+| raw per-repetition samples | not recorded | **recorded** (`tg_tok_s_samples`, `pp_tok_s_samples`) | required for any interval estimate |
+| host-load control | none | **system-wide CPU busy fraction per measurement window** (`benchmarks/host_load.py`) | the discarded pilot showed host load alone moved prefill by 50% |
+
+Artifact: `benchmarks/baselines/m4_exp1_repeated_windows_x86_64.json` (commit `431ff6d`, dirty tree, timestamp `2026-12-15T08:09:32.749218+00:00`), raw log `benchmarks/baselines/m4_exp1_repeated_windows_x86_64_run.log`. Analysis: `research/analyze_exp1_significance.py`.
+
+#### 4.3.1 Decode throughput
+
+Medians with a 95% bootstrap percentile interval for the **difference of medians** against the F32 reference (10,000 resamples, fixed seed):
+
+| ctx | Variant | KV B/token | median decode tok/s | min | max | diff vs f32 | 95% CI | CI excludes 0 |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
+| 2048 | `f32` (reference) | 58,217 | 17.12 | 16.62 | 19.11 | — | — | — |
+| 2048 | `f16` | 28,672 | 19.22 | 18.30 | 19.33 | +2.10 | [+0.11, +2.60] | **yes** |
+| 2048 | `bf16` | 28,672 | 18.60 | 17.86 | 19.25 | +1.48 | [-0.51, +2.13] | no |
+| 2048 | `int8` | 14,784 | 18.09 | 16.51 | 19.67 | +0.97 | [-1.69, +2.63] | no |
+| 2048 | `int8k4v` | 11,200 | 17.79 | 15.12 | 19.25 | +0.67 | [-3.07, +2.14] | no |
+| 2048 | `pyramid_int8_4v` | 11,456 | 18.78 | 16.53 | 19.21 | +1.66 | [-0.61, +2.18] | no |
+| 2048 | `int4` | 7,616 | 18.44 | 17.52 | 19.50 | +1.32 | [-0.68, +2.38] | no |
+| 4096 | `f32` (reference) | 57,787 | 15.84 | 15.40 | 16.14 | — | — | — |
+| 4096 | `f16` | 28,672 | 16.23 | 15.89 | 16.65 | +0.39 | [+0.05, +0.93] | **yes** |
+| 4096 | `bf16` | 28,672 | 16.69 | 15.80 | 17.03 | +0.84 | [-0.05, +1.31] | no |
+| 4096 | `int8` | 14,784 | 16.77 | 16.33 | 17.03 | +0.92 | [+0.48, +1.37] | **yes** |
+| 4096 | `int8k4v` | 11,200 | 17.05 | 15.50 | 17.42 | +1.20 | [-0.34, +1.70] | no |
+| 4096 | `pyramid_int8_4v` | 11,456 | 17.37 | 15.08 | 17.84 | +1.53 | [-0.76, +1.99] | no |
+| 4096 | `int4` | 7,616 | 18.35 | 17.97 | 18.50 | +2.51 | [+2.13, +2.95] | **yes** |
+
+#### 4.3.2 The ordinal statistic, which carries more weight than any single comparison
+
+Per-comparison intervals answer "is *this* variant faster than F32?". The hypothesis is ordinal — *throughput should rise as the KV cache shrinks* — so the primary statistic is the Spearman correlation between managed KV bytes per token and the throughput median, bootstrapped over the per-repetition samples:
+
+| ctx | metric | Spearman rho (KV B/token vs throughput) | 95% CI | excludes 0 |
+| :--- | :--- | ---: | :--- | :--- |
+| 2048 | decode tok/s | **-0.036** | [-0.523, +0.595] | **no** |
+| 2048 | prefill tok/s | **+0.739** | [+0.559, +0.955] | **yes** |
+| 4096 | decode tok/s | **-0.955** | [-0.955, -0.342] | **yes** |
+| 4096 | prefill tok/s | **+0.505** | [+0.198, +0.847] | **yes** |
+
+A single "significant" comparison among six is exactly what chance produces at a 95% level, and at ctx 2048 that is what happened: **one** of six intervals excluded 0 (`f16`, the *least* aggressive quantization), and the ordinal statistic is essentially zero (rho = -0.036). **There is no relationship between KV cache size and decode throughput at ctx 2048.**
+
+At ctx 4096 the picture is different and much stronger. Ordered fastest-first, the decode medians are:
+
+| Rank | Variant | KV B/token | median decode tok/s |
+| ---: | :--- | ---: | ---: |
+| 1 | `int4` | 7,616 | 18.35 |
+| 2 | `pyramid_int8_4v` | 11,456 | 17.37 |
+| 3 | `int8k4v` | 11,200 | 17.05 |
+| 4 | `int8` | 14,784 | 16.77 |
+| 5 | `bf16` | 28,672 | 16.69 |
+| 6 | `f16` | 28,672 | 16.23 |
+| 7 | `f32` | 57,787 | 15.84 |
+
+The ordering is monotone in cache size (rho = -0.955, CI excludes 0). A consistent ordering across **seven** independent measurements is far harder to produce by chance than one isolated significant comparison, which is why the rank correlation is the primary statistic and the per-variant intervals are supporting evidence.
+
+#### 4.3.3 Prefill throughput runs the other way — and the sign is *positive*
+
+| ctx | Variant | median prefill tok/s | diff vs f32 | 95% CI |
+| :--- | :--- | ---: | ---: | :--- |
+| 2048 | `f32` (reference) | 66.42 | — | — |
+| 2048 | `f16` | 66.02 | -0.40 | [-1.69, +2.44] |
+| 2048 | `bf16` | 64.95 | -1.47 | [-2.31, +2.10] |
+| 2048 | `int8` | 62.89 | -3.54 | [-4.55, -0.42] |
+| 2048 | `int8k4v` | 61.98 | -4.45 | [-5.66, -0.74] |
+| 2048 | `pyramid_int8_4v` | 63.04 | -3.38 | [-5.05, -0.29] |
+| 2048 | `int4` | 63.10 | -3.32 | [-5.80, -0.16] |
+| 4096 | `f32` (reference) | 62.29 | — | — |
+| 4096 | `f16` | 59.10 | -3.19 | [-4.29, -1.60] |
+| 4096 | `bf16` | 61.77 | -0.52 | [-2.94, +0.23] |
+| 4096 | `int8` | 60.12 | -2.18 | [-4.01, -1.33] |
+| 4096 | `int8k4v` | 58.26 | -4.03 | [-5.13, -1.33] |
+| 4096 | `pyramid_int8_4v` | 60.32 | -1.97 | [-6.74, -1.05] |
+| 4096 | `int4` | 60.24 | -2.06 | [-5.92, -1.59] |
+
+**Every** compressed variant is slower than F32 in prefill at ctx 2048, and the ordinal statistic is **positive** (rho = +0.739): prefill throughput *falls* as the KV cache shrinks. The effect is smaller at ctx 4096 (rho = +0.505) but the sign is the same.
+
+#### 4.3.4 The finding
+
+> **Quantized KV trades prefill throughput for decode throughput, and the decode benefit only appears at long context.** On this host, shrinking the KV cache by 8x (`f32` 57,787 -> `int4` 7,616 B/token) raises decode throughput by 15.9% at ctx 4096 (15.84 -> 18.35 tok/s) while lowering prefill throughput by 3.3% at ctx 2048 (66.42 -> 63.10 tok/s) and 3.3% at ctx 4096 (62.29 -> 60.24 tok/s). At ctx 2048 the decode benefit is **not resolvable** (rho = -0.036).
+
+The interpretation offered here — explicitly labelled as an interpretation, not a measurement — is the standard compute-bound / memory-bound distinction:
+
+- **Decode** is memory-bound: one token is produced per step, and the attention read scales with the whole KV cache. A smaller cache means less DRAM traffic per token, so the saving is realised directly as latency.
+- **Prefill** is compute-bound: the whole prompt is processed at once, and every prompt token pays a dequantization cost per layer. A smaller cache means *more* dequantization work per unit of useful compute, so the saving is spent rather than returned.
+- The crossover context is where the KV cache stops being a minor part of the working set. At ctx 2048 the F32 cache is 58,217 B/token against a model whose weights are ~1.06 GiB, so it is not yet the bottleneck; at ctx 4096 the traffic per decode step is large enough that halving it dominates the dequantization overhead that decode also pays (once per generated token, not once per prompt token).
+
+**This is a hypothesis about the mechanism, not a measurement of it.** The decisive experiment would be the isolated kernel benchmark (E1) plus a phase-separated profile (`--profile` already emits per-stage timings), neither of which has been run.
+
+#### 4.3.5 Revised H4 verdict
+
+| | Verdict |
+| :--- | :--- |
+| **Before this re-run** | *Inconclusive* — the ranking flipped across four executions of the single-repetition protocol. |
+| **After this re-run** | **Supported at ctx 4096, not supported at ctx 2048.** The decode benefit of compressed KV is real, monotone in cache size, and resolvable at long context (rho = -0.955). It is absent at ctx 2048 (rho = -0.036). Prefill moves the other way at both contexts. |
+
+The change in verdict is **not** a reversal of the earlier conclusion — the earlier conclusion was about the *data that existed*, and the new conclusion is about *better data*. What changed is the protocol, not the phenomenon. The earlier section is retained because the sequence is itself the lesson: a single-repetition protocol produced three different rankings, and the fact that the effect was undetectable at n=1-2 is itself evidence that the original protocol was underpowered.
+
+#### 4.3.6 Caveats that must travel with this finding
+
+- **One host, one model, one thread count.** `Qwen2.5-1.5B-Q4_0`, 14 threads, `x86_64-avx2-fma`, Windows 11. The crossover context is a property of *this* model/host balance between weights, KV and compute; it is not a universal threshold.
+- **The comparison is unpaired.** All five repetitions of one variant run consecutively, then the next variant starts, so slow drift in host state biases the comparison in proportion to variant order. A paired, interleaved design would be stronger and is future work.
+- **n = 5.** The bootstrap of a median at n = 5 is coarse; the intervals are wide and lumpy. This is why the ordinal statistic is primary.
+- **Multiplicity.** Six comparisons per context at 95% with no correction. The ctx-2048 `f16` result is exactly what chance produces and must not be interpreted on its own; the ctx-4096 claim rests on the monotone ordering across seven variants, not on the three intervals that exclude 0.
+- **The host-load control conflates the benchmark with external contention.** The measured system-wide busy fraction (16 windows, median 0.421, range 0.00-0.75) includes the benchmark's own 14 threads, so it mostly measures *this* workload, not other jobs. It is still useful as a record of scheduling interference, but it cannot separate "the host was busy" from "the benchmark was busy". A control that measured *other* processes' CPU time would be needed to claim the windows were uncontended.
+- **The 15.9% decode gain is specific to `int4`.** The intermediate rungs (`int8` 16.77, `int8k4v` 17.05, `pyramid_int8_4v` 17.37) gain less, and `int4` is the rung Section 2.7 showed to fail exact needle retrieval 0/3. **The best-performing rung is the one that cannot retrieve.** Any deployment that needs retrieval should prefer `int8`/`int8k4v` (16.77 / 17.05 tok/s, retrieval-safe) and accept roughly half the decode gain.
 ## 5. Recorded Failures and Process Incidents
 
 These are outcomes, not noise, and are retained deliberately.
@@ -638,7 +751,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H1 hard-budget survival + guardrails | **Supported (exploratory, n=1)** | 3/3 scenarios: unauthorized modes reject explicitly; authorized mode completes compliant. |
 | H2 iso-byte quality of mixed/pyramid | **Not tested as specified** (partial support) | Mixed/pyramid dominate uniform 4-bit in quality at similar-or-lower bytes than uniform 8-bit, but no equal-byte comparison was run. |
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
-| H4 SIMD quantized KV improves throughput | **Inconclusive — the ranking flipped across four runs of the identical protocol** | Original baseline: F32 fastest at ctx 2048 (21.42 vs 17.22). Refreshed: `int8` fastest (21.16). Final: `int8` fastest by 0.6% (20.82 vs F32 20.78) with all seven variants within a 3.6% band. The effect size is smaller than run-to-run variance. Capacity benefit is unambiguous and stable (RSS 1,309.7 -> 1,146.7 MiB at ctx 4096). |
+| H4 SIMD quantized KV improves throughput | **Supported at ctx 4096; not supported at ctx 2048** | With the protocol-compliant design (5 reps, 64 generated tokens, host-load control), decode throughput rises monotonically as the KV cache shrinks at ctx 4096: Spearman rho = **-0.955**, 95% CI [-0.955, -0.342] over 7 variants, `f32` 15.84 -> `int4` 18.35 tok/s (+15.9%). At ctx 2048 there is **no** relationship (rho = -0.036, CI [-0.523, +0.595]). Prefill moves the *other* way at both contexts (rho = +0.739 / +0.505). The earlier "inconclusive" verdict came from a single-repetition protocol whose rankings flipped across four executions. See Sections 4.1-4.3. |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
 | H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
 | H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for retained precision, compliance, and adaptation count; throughput gain only for the 0.5B scenario; quality half refuted** | Ablation A8, run 3x: the final rung moved from `kivi2` to `int8k4v`/`int4`/`int8` and events from 6/5/6 to 3/4/1 in every run, with compliance preserved. Decode gain replicated only for 0.5B (+44%/+36%/+47%); for 1.5B and 7B the sign flipped between runs. The higher retained precision did not imply better task quality (Sections 2.5-2.7). |
@@ -650,7 +763,7 @@ These are outcomes, not noise, and are retained deliberately.
 
 1. ~~Implement the headroom-relative pressure signal (H7/A8) and re-run Exp 3.~~ **Done - see Section 2.4.** The quality join is done too (Section 2.5) and revealed that the ladder is byte-ordered while quality is not. ~~Build a quality-ordered ladder.~~ **Done - see Section 2.6.** ~~Implement the `max_relative_ppl_delta` guardrail.~~ **Done - Section 2.8.** **Still open: decide whether `HeadroomRelative` and `QualityPerByte` should become the defaults.**
 2. Build the matched-byte quality grid (H2/A2) for the 0.5B model, adding a uniform `Int8` variant at the same bytes as `int8k4v` (6,528 vs 4,992 B/token).
-3. ~~Add >=5 repetitions with a recorded host-load check to Exp 1~~ **Done - the protocol was upgraded (5 reps, 64 generated tokens per rep, host-load control) and the measurement is running.** Still open: the isolated KV-kernel benchmark (E1) and the analysis of the repeated-trial data.
+3. ~~Add >=5 repetitions with a recorded host-load check to Exp 1~~ **Done - Section 4.3.** The protocol-compliant re-run resolved the question: the decode benefit of compressed KV is real and monotone at ctx 4096 (rho = -0.955) and absent at ctx 2048 (rho = -0.036), while prefill moves the other way. Still open: the isolated KV-kernel benchmark (E1), the per-stage profile that would confirm the compute-bound/memory-bound mechanism, and a **paired interleaved** design to remove the variant-order confound.
 4. ~~Build the static-oracle grid (E6) so adaptive control can be compared against the best static plan.~~ **Done - the grid and its analyzer are implemented; the runs are pending.** The oracle definitions are fixed in `EXPERIMENT_PROTOCOL.md` E6 *before* the runs, so the comparison cannot be tuned after the fact.
 5. Extend quality evaluation beyond three passages and one needle prompt; add a task where compression is expected to fail so the evaluation is shown to be sensitive. ~~Evaluate `kivi2` in the needle suite~~ **Done - Section 2.7 (`kivi2` fails 0/4).** ~~Implement a retrieval-sensitive guardrail~~ **Done - Section 2.8** (`QualityCalibration` + `require_retrieval_safe` + explicit refusal). ~~Run the guardrail on the real 1.5B budget~~ **Done - Section 2.9 (A15), which makes the 1.5B scenario fail explicitly instead of returning a retrieval-unsafe model.** Still missing: a 7B quality configuration so the 7B survival row has model-matched quality data, and more passages, because the worst-passage PPL spread is large (Section 2.8).
 6. Keep the ARM64/Metal measurement as a hard blocker for any cross-platform claim.

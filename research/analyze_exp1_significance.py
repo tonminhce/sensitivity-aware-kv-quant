@@ -184,6 +184,119 @@ def exp1_significance_table(doc: dict, metric: str = "tg") -> str:
     return "\n".join(out)
 
 
+def _rank(values: list[float]) -> list[float]:
+    """Average ranks (1-based) for a list of values, ties share the mean rank."""
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        mean_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = mean_rank
+        i = j + 1
+    return ranks
+
+
+def _spearman(xs: list[float], ys: list[float]) -> float:
+    """Spearman rank correlation; returns NaN when a series is constant."""
+    if len(xs) < 2:
+        return float("nan")
+    rx, ry = _rank(xs), _rank(ys)
+    n = len(xs)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((rx[i] - mx) * (ry[i] - my) for i in range(n))
+    den = (sum((r - mx) ** 2 for r in rx) * sum((r - my) ** 2 for r in ry)) ** 0.5
+    if den == 0:
+        return float("nan")
+    return num / den
+
+
+def rank_correlation_table(doc: dict, metric: str = "tg") -> str:
+    """Spearman correlation between managed KV bytes/token and throughput.
+
+    The per-comparison bootstrap intervals answer "is this one variant faster
+    than F32?". The rank correlation answers the *ordinal* question the
+    hypothesis actually implies: "does throughput increase as the KV cache
+    shrinks?". A consistent ordering across all seven variants is much harder
+    to produce by chance than one isolated significant comparison, so this
+    statistic carries most of the weight of the conclusion.
+
+    The correlation is bootstrapped by resampling the per-repetition samples
+    within each variant, so the interval reflects measurement noise only and
+    not sampling of the seven variants.
+    """
+    rows = doc.get("exp1_simd_kv_throughput", [])
+    if not rows:
+        return "_no Exp 1 rows_"
+    sample_key = "tg_tok_s_samples" if metric == "tg" else "pp_tok_s_samples"
+    unit = "decode tok/s" if metric == "tg" else "prefill tok/s"
+    out: list[str] = []
+    for ctx in sorted({r.get("n_prompt") for r in rows}):
+        ctx_rows = [r for r in rows if r.get("n_prompt") == ctx]
+        usable = [r for r in ctx_rows if r.get(sample_key) and r.get("kv_bytes_per_logical_token")]
+        out.append(f"#### ctx {ctx:,} - {unit} vs managed KV bytes/token")
+        out.append("")
+        if len(usable) < 3:
+            out.append("_fewer than three variants with raw samples; not computed._")
+            out.append("")
+            continue
+        bytes_per_token = [float(r["kv_bytes_per_logical_token"]) for r in usable]
+        medians = [_median([float(x) for x in r[sample_key]]) for r in usable]
+        point = _spearman(bytes_per_token, medians)
+        rng = random.Random(BOOTSTRAP_SEED)
+        draws: list[float] = []
+        for _ in range(BOOTSTRAP_RESAMPLES):
+            resampled = []
+            for r in usable:
+                samples = [float(x) for x in r[sample_key]]
+                resampled.append(
+                    _median([samples[rng.randrange(len(samples))] for _ in samples])
+                )
+            value = _spearman(bytes_per_token, resampled)
+            if value == value:
+                draws.append(value)
+        draws.sort()
+        lo = _percentile(draws, 0.025) if draws else float("nan")
+        hi = _percentile(draws, 0.975) if draws else float("nan")
+        excludes_zero = (lo > 0.0) or (hi < 0.0)
+        out.append(
+            f"- Spearman rho (KV bytes/token vs {unit}) = **{point:+.3f}**, "
+            f"95% CI [{lo:+.3f}, {hi:+.3f}] over {len(usable)} variants"
+        )
+        out.append(
+            "- interval excludes 0: **"
+            + ("yes**" if excludes_zero else "no**")
+            + " (a strongly negative rho means throughput *rises* as the KV cache shrinks)"
+        )
+        out.append("")
+        order_rows = sorted(
+            zip(usable, bytes_per_token, medians), key=lambda t: t[2]
+        )
+        out.append(
+            _table(
+                [
+                    "Variant (fastest first)",
+                    "KV B/token",
+                    "median " + unit,
+                ],
+                [
+                    [
+                        "'" + str(r.get("label")) + "'",
+                        _fmt(b, 0),
+                        _fmt(m),
+                    ]
+                    for r, b, m in order_rows
+                ],
+            )
+        )
+        out.append("")
+    return "\n".join(out)
+
+
 def host_load_table(doc: dict) -> str:
     """Host-load control recorded during the run."""
     summary = doc.get("host_load_summary") or {"samples": 0}
@@ -232,6 +345,9 @@ if __name__ == "__main__":
     print("## Exp 1 bootstrap significance (" + title + ")")
     print()
     print(exp1_significance_table(doc, args.metric))
+    print("## Exp 1 rank correlation (KV bytes vs throughput)")
+    print()
+    print(rank_correlation_table(doc, args.metric))
     print("## Host-load control")
     print()
     print(host_load_table(doc))
