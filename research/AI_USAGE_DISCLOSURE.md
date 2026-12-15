@@ -42,6 +42,17 @@ The model identifiers above are those available in local logs/system context. Ex
 - Summary tables, interpretations, and research documents are AI-drafted from raw JSON/DEVLOG results. Statistical reasoning in the research documents (repetitions, confidence intervals, effect sizes, protocol amendments) is advice; it has not been independently audited.
 - No simulated or fabricated data were intentionally generated. If a citation or analysis is wrong, it must be corrected in the repository; this disclosure and the research documents should record the correction.
 
+
+### Session 10 addendum (2026-12-15, DeepSeek Harness / DeepSeek-Flash, continuing the same project)
+
+- **New mechanism implemented and measured:** `mnemosyne_engine::PressureMetric::HeadroomRelative` (Ablation A8) and `mnemosyne_engine::LadderOrdering::QualityPerByte` (Ablation A14), with CLI flags `--adaptive-pressure-metric` / `--pressure-metric` / `--ladder-ordering`, plus 3 new unit tests (the Phase 12 suite now has 10 tests, all passing in debug and release).
+- **Two AI-caused corrections that are recorded rather than hidden:**
+  1. The first `LadderOrdering` implementation placed the *pyramid* `Kivi2Bit` rung ahead of uniform `Kivi2Bit`, which made the quality-ordered ladder select the **more expensive** rung and failed the new unit test. The ladder was reordered so uniform `Kivi2Bit` precedes it (the pyramid variant protects edge layers at `Int8` and therefore costs more bytes). This was an AI reasoning error caught by a test, not by the benchmark.
+  2. The first draft of `research/RESULTS.md` §2.5 argued that the quality-ordered ladder "restores retrieval quality". That argument was **false** and was retracted in §2.7 after measuring `kivi2` in the needle suite (0/4, fluent-but-wrong answers). The claim was narrowed to a logit-fidelity claim in the same session.
+- **Measurement-hygiene correction:** a refreshed full baseline (commit `cc85af5`) reproduced the *policy* outcomes of A8 exactly (final precision and event counts in all 3 scenarios) but **reversed** the 1.5B and 7B throughput gains and **flipped the H4 decode ranking a third time**. The prior "H4 not supported" reading and the later "+44%/+27%/+1% throughput" reading were both single-run artifacts; the documents now report H4 as inconclusive and quote only the replicated 0.5B throughput delta. This is recorded as a protocol failure of the original single-repetition design, not hidden.
+- **Superseded artifacts were retained, not deleted** (`m4_adaptive_memory_exp3_*.json`, `m4_adaptive_memory_exp2b_*.json`, and the original baseline values quoted in `RESULTS.md` §1.0). The harness now refuses to let a partial `--only` run overwrite the full baseline.
+- **Analysis text** in `RESULTS.md` §2.4-2.7, §3.6, §4.1-4.2 and `LIMITATIONS.md` is AI-drafted from the raw JSON and is not independently audited.
+
 ## 5. Known Limitations and Risks of AI Assistance
 
 - **Citation hallucination/error risk:** even with metadata verification, author lists, venues, and claims extracted from abstracts may contain errors; full-text verification is incomplete.

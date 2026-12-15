@@ -67,8 +67,8 @@
 - **Prediction:** `Int8KInt4V` error is bounded near the Int4-V error envelope and significantly below uniform Int4 where key error matters; per-channel K sensitivity varies by model/layer.
 - **Falsification:** If Int4 Keys are not the dominant error for uniform Int4, or if `Int8KInt4V` has error much higher than Int4 at the same V precision, the simple “keys matter more” model is incomplete for these models. This would motivate outlier-aware/non-uniform approaches (KVQuant/Kitty style).
 - **Confounds:** activation quantization error mixing, GQA head count/head_dim, short-context evaluation, passage difficulty, small model capacity.
-- **Current evidence:** Synthetic tiny-model unit test measured Int8=0.0040, Int8KInt4V=0.0905, Pyramid(Int8,Int8KInt4V)=0.0148, Int4=0.0884 max logit error vs F32, supporting V-dominance in that setting. Exact representation tests verify mixed K dequantizes exactly like Int8 and mixed V exactly like Int4. Real-model M4 Exp 2 pending complete analysis.
-- **Status:** Exploratory (synthetic support); real-model confirmation pending.
+- **Current evidence:** Synthetic tiny-model unit test measured Int8=0.0040, Int8KInt4V=0.0905, Pyramid(Int8,Int8KInt4V)=0.0148, Int4=0.0884 max logit error vs F32, supporting V-dominance in that setting. Exact representation tests verify mixed K dequantizes exactly like Int8 and mixed V exactly like Int4. Real-model M4 Exp 2 confirms the pattern on the **logit** metric (mean KL: int8 0.0158 < int8k4v 0.0281 << kivi2 0.4779 < int4 1.0984), **but the retrieval metric does not follow it**: on `Qwen2.5-1.5B-Q4_0` both `kivi2` (0/4) and `int4` (0/3) fail exact needle retrieval, so at 2 bits the asymmetric scheme buys logit fidelity without buying retrieval.
+- **Status:** **Supported for the logit/perplexity metric; extended with a negative retrieval result** (`research/RESULTS.md` Section 2.7).
 
 ## H6 — Fixed Edge-Protected Pyramid Is Not Universally Optimal
 

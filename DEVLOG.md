@@ -685,6 +685,47 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **This raised the priority of the unimplemented `QualityConstraints.max_relative_ppl_delta`** and showed that a perplexity-only guardrail would be insufficient: a configuration can score acceptably on perplexity while failing exact retrieval. A retrieval-sensitive guardrail is the open design question.
 - **The baseline is being refreshed** so that the recorded full-baseline JSON includes `kivi2` in the needle suite (the earlier baseline predates that variant).
 
+
+#### 4.8 Refreshed full baseline — the throughput rankings do not reproduce, and the A8 gains only partly do
+
+- **Why:** the Exp 2B needle suite was missing `kivi2`, so the recorded full baseline could not support the ladder argument in Section 4.6. `kivi2` was added to the suite, the quality-ladder row was added to Exp 3, and the **entire protocol was re-run** (commit `cc85af5`, timestamp `2026-12-15T05:28:11.398682+00:00`, dirty tree, Windows x86-64).
+- **Artifacts:** `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json` (refreshed), `_run.log`, `_tables.md`. The superseded baseline values are preserved in `research/RESULTS.md` §1.0 and quoted in §3.6 / §4.1 as the *first* and *second* executions of the same protocol.
+- **Finding 1 — the decode ranking is not reproducible.** Three executions of the identical Exp 1 protocol produced three different rankings:
+
+| Protocol execution | ctx 2048 fastest | ctx 2048 slowest | ctx 4096 fastest | ctx 4096 slowest |
+| :--- | :--- | :--- | :--- | :--- |
+| Pilot (discarded, under load) | `int8` 21.06 | `f32` 14.29 | not run | not run |
+| Original baseline (`ac913ef`) | `f32` 21.42 | `int8` 17.22 | `int4` 16.82 | `int8k4v` 15.73 |
+| Refreshed baseline (`cc85af5`) | `int8` 21.16 | `int4` 18.68 | `int4` 18.32 | `bf16` 16.11 |
+
+  The **capacity** numbers did not move (F32 tracked peak 1,212,721,664 B; OS RSS 1,197.5 MiB at ctx 2048 and 1,309.7 MiB at ctx 4096 versus 1,146.7 MiB for compressed variants). Only the *speed* numbers moved. **H4 is therefore reported as inconclusive, not supported and not refuted** — the earlier "not supported" reading was an artifact of trusting a single run, and this document does not repeat that mistake in the opposite direction.
+- **Finding 2 — the A8/A14 *policy* outcomes reproduced exactly, the throughput outcomes did not.**
+
+| Scenario | Configuration | Run 1 tg | Run 2 tg | Run 3 tg |
+| :--- | :--- | ---: | ---: | ---: |
+| `0.5B_ctx4096_432mb` | total / `kivi2` | 23.26 | 23.46 | 21.36 |
+| `0.5B_ctx4096_432mb` | headroom / `int8k4v` | 33.48 | 31.89 | 31.37 |
+| `1.5B_ctx4096_1056mb` | total / `kivi2` | 14.43 | 14.79 | 13.71 |
+| `1.5B_ctx4096_1056mb` | headroom / `int4` | 18.35 | 18.07 | **12.88** |
+| `7B_ctx1024_4288mb` | total / `kivi2` | 6.87 | 6.66 | **4.54** |
+| `7B_ctx1024_4288mb` | headroom / `int8` | 6.96 | 7.04 | **4.08** |
+
+  The deterministic controller decisions (final precision `kivi2` -> `int8k4v`/`int4`/`int8`; events 6 -> 3/4/1) held in **all three runs**. The throughput deltas held only for the 0.5B scenario (+44% / +36% / +47%); for 1.5B and 7B the sign flipped between runs. The absolute throughput of the *unchanged* 7B `kivi2` configuration fell by 34% across runs, which is a host-state effect, not a policy effect.
+  **Consequence:** only the 0.5B throughput delta is quoted as a finding, and the H7 verdict was rewritten from "throughput improved" to "precision, compliance, and adaptation count improved; throughput improved only for 0.5B; the quality half was refuted".
+- **Finding 3 — the A14 rung selection and its ~20% throughput cost replicated.**
+
+| Scenario | Ladder | Final KV | Run 2 tg | Run 3 tg |
+| :--- | :--- | :--- | ---: | ---: |
+| `0.5B_ctx4096_432mb` | compression | `int8k4v` | 31.89 | 31.37 |
+| `0.5B_ctx4096_432mb` | quality | `int8k4v` | 32.91 | 29.64 |
+| `1.5B_ctx4096_1056mb` | compression | `int4` | 18.07 | 12.88 |
+| `1.5B_ctx4096_1056mb` | quality | `kivi2` | 13.34 | 10.11 |
+| `7B_ctx1024_4288mb` | compression | `int8` | 7.04 | 4.08 |
+| `7B_ctx1024_4288mb` | quality | `int8` | 6.91 | 4.95 |
+
+  The quality ladder selected `kivi2` (not the Pareto-dominated `int4`) in the 1.5B scenario in both runs, at an identical tracked peak and identical event count, and it was ~20-22% slower than the `int4` rung in both runs. This is the most stable throughput effect measured in the project, because both ladders are measured **within the same run**.
+- **An AI reasoning error was caught by a test, not by the benchmark.** The first `LadderOrdering` implementation placed the *pyramid* `Kivi2Bit` rung ahead of uniform `Kivi2Bit`; because the pyramid variant protects edge layers at `Int8`, it costs **more** bytes than uniform `Kivi2Bit`, so the "quality-ordered" ladder could select the more expensive rung. The new unit test `quality_ordered_ladder_prefers_kivi2bit_over_dominated_uniform_int4` failed, the ladder was reordered, and the test then passed. Recorded here rather than silently fixed.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

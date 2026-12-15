@@ -11,15 +11,25 @@ Every measurement here is **exploratory**. The run used one repetition per confi
 
 ## 1. Provenance
 
-## Provenance
-
-- source JSON: `benchmarks\baselines\m4_adaptive_memory_windows_x86_64.json`
-- git commit: `ac913ef`
+- source JSON: `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`
+- git commit: `cc85af5` (the refreshed baseline was produced by this commit)
 - rustc: `rustc 1.100.1 (20ddd0171 2026-11-25)`
 - host: `Windows-11-10.0.26300-SP0` / `AMD64`
 - python: `3.14.8`
-- timestamp (UTC): `2026-12-15T04:10:12.324623+00:00`
-- working tree at run time: DIRTY (see JSON field git_status_porcelain)
+- timestamp (UTC): `2026-12-15T05:28:11.398682+00:00`
+- working tree at run time: DIRTY (see JSON field `git_status_porcelain`)
+- raw log: `benchmarks/baselines/m4_adaptive_memory_windows_x86_64_run.log`; generated tables: `benchmarks/baselines/m4_adaptive_memory_windows_x86_64_tables.md`
+
+### 1.0 Baseline history (superseded baselines are retained, not deleted)
+
+| Baseline | Commit | Timestamp (UTC) | What changed | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| Original | `ac913ef` | `2026-12-15T04:10:12` | First full M4 run (Exp 1/2/3). Needle suite had no `kivi2`. Exp 3 had no headroom or quality-ladder rows. | Superseded; the numbers it produced are quoted in Sections 3.6 and 4.1 as the *first* execution of each protocol |
+| Ablation A8 | `a42b2e5` | same session | Exp 3 re-run with the headroom-relative pressure metric, written to a **separate** artifact so the full baseline was not overwritten. | Retained as `m4_adaptive_memory_exp3_windows_x86_64.json` |
+| Ablation A14 | `ebbee89` | same session | Exp 3 re-run with the headroom metric *and* the quality-ordered ladder. | Retained as `m4_adaptive_memory_exp3_windows_x86_64.json` (run 2) |
+| **Refreshed (current)** | `cc85af5` | `2026-12-15T05:28:11` | Full protocol re-run with `kivi2` added to the needle suite and the quality-ladder row added to Exp 3. | **Current** |
+
+The refreshed baseline is the one quoted by this document unless a section explicitly says otherwise. All four artifacts are in `benchmarks/baselines/`.
 
 ### 1.1 Protocol deviations in this run
 
@@ -30,19 +40,25 @@ Every measurement here is **exploratory**. The run used one repetition per confi
 
 ## 2. Experiment 3 — Hard-Budget Survival and Guardrail Integrity (H1)
 
-## Exp 3 — hard-budget survival
+### 2.0 Exp 3 — hard-budget survival
 
-| Scenario | Mode | succeeded | exit | pp tok/s | tg tok/s | final KV | events | tracked peak B | compliant | OS RSS MiB | error |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `0.5B_ctx4096_432mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.38 | `FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, av` |
-| `0.5B_ctx4096_432mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.36 | `FAIL: memory budget exceeded for kv_cache: requested 4227072 bytes, av` |
-| `0.5B_ctx4096_432mb` | `adaptive_lossy` | true | n/a | 84.00 | 23.08 | kivi2 | 6 | 437,315,072 | true | 538.30 | `` |
-| `1.5B_ctx4096_1056mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.80 | `FAIL: memory budget exceeded for kv_cache: requested 8486912 bytes, av` |
-| `1.5B_ctx4096_1056mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.86 | `FAIL: memory budget exceeded for kv_cache: requested 8454144 bytes, av` |
-| `1.5B_ctx4096_1056mb` | `adaptive_lossy` | true | n/a | 39.36 | 13.36 | kivi2 | 5 | 1,090,783,744 | true | 1146.79 | `` |
-| `7B_ctx1024_4288mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4356.15 | `FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, av` |
-| `7B_ctx1024_4288mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4356.26 | `FAIL: memory budget exceeded for kv_cache: requested 4292608 bytes, av` |
-| `7B_ctx1024_4288mb` | `adaptive_lossy` | true | n/a | 18.52 | 6.68 | kivi2 | 6 | 4,447,326,208 | true | 4355.09 | `` |
+| Scenario | Mode | metric | succeeded | exit | pp tok/s | tg tok/s | final KV | events | tracked peak B | compliant | OS RSS MiB | error |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `0.5B_ctx4096_432mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.43 | `FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, av` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.36 | `FAIL: memory budget exceeded for kv_cache: requested 4227072 bytes, av` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy` | total | true | n/a | 91.40 | 21.36 | kivi2 | 6 | 437,315,072 | true | 538.41 | `` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 137.05 | 31.37 | int8k4v | 3 | 452,273,664 | true | 538.40 | `` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 133.67 | 29.64 | int8k4v | 3 | 452,273,664 | true | 538.39 | `` |
+| `1.5B_ctx4096_1056mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.83 | `FAIL: memory budget exceeded for kv_cache: requested 8486912 bytes, av` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.81 | `FAIL: memory budget exceeded for kv_cache: requested 8454144 bytes, av` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy` | total | true | n/a | 40.08 | 13.71 | kivi2 | 5 | 1,090,783,744 | true | 1146.86 | `` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 53.33 | 12.88 | int4 | 4 | 1,104,265,728 | true | 1146.85 | `` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 43.41 | 10.11 | kivi2 | 4 | 1,104,265,728 | true | 1146.80 | `` |
+| `7B_ctx1024_4288mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 3720.46 | `FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, av` |
+| `7B_ctx1024_4288mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4270.73 | `FAIL: memory budget exceeded for kv_cache: requested 4292608 bytes, av` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy` | total | true | n/a | 15.62 | 4.54 | kivi2 | 6 | 4,447,326,208 | true | 4356.15 | `` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 15.18 | 4.08 | int8 | 1 | 4,490,317,824 | true | 4356.27 | `` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 15.23 | 4.95 | int8 | 1 | 4,490,317,824 | true | 4356.22 | `` |
 
 ### 2.1 What was observed
 
@@ -90,7 +106,7 @@ Because Section 2.3 identified the pressure metric as the likely cause of the ov
 Everything else in the policy is identical (same watermarks 0.70/0.82/0.90, same cooldown, same chunk ladder, same authorization flags). The only changed argument is the formula. Raw artifact: `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`); the recorded full baseline was **not** overwritten (the harness now refuses to write a partial run into the full-baseline path).
 
 | Scenario | Metric | Final KV | Events | Prefill tok/s | Decode tok/s | Tracked peak B | Compliant |
-| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: | :--- |
 | `0.5B_ctx4096_432mb` | total | `kivi2` | 6 | 97.29 | 23.26 | 437,315,072 | yes |
 | `0.5B_ctx4096_432mb` | **headroom** | **`int8k4v`** | **3** | **142.10** | **33.48** | 452,273,664 | yes |
 | `1.5B_ctx4096_1056mb` | total | `kivi2` | 5 | 41.78 | 14.43 | 1,090,783,744 | yes |
@@ -98,15 +114,26 @@ Everything else in the policy is identical (same watermarks 0.70/0.82/0.90, same
 | `7B_ctx1024_4288mb` | total | `kivi2` | 6 | 18.73 | 6.87 | 4,447,326,208 | yes |
 | `7B_ctx1024_4288mb` | **headroom** | **`int8`** | **1** | **20.32** | **6.96** | 4,490,317,824 | yes |
 
+**Reproduction table — three executions of the same ablation** (run 1 = the table above, run 2 = the `A14` ladder run, run 3 = the refreshed full baseline; all three on the same host, same binary family, same protocol):
+
+| Scenario | Configuration | Run 1 decode tok/s | Run 2 decode tok/s | Run 3 decode tok/s | Final KV (all runs) | Events (all runs) |
+| :--- | :--- | ---: | ---: | ---: | :--- | ---: |
+| `0.5B_ctx4096_432mb` | total / `kivi2` | 23.26 | 23.46 | 21.36 | `kivi2` | 6 |
+| `0.5B_ctx4096_432mb` | headroom / `int8k4v` | 33.48 | 31.89 | 31.37 | `int8k4v` | 3 |
+| `1.5B_ctx4096_1056mb` | total / `kivi2` | 14.43 | 14.79 | 13.71 | `kivi2` | 5 |
+| `1.5B_ctx4096_1056mb` | headroom / `int4` | 18.35 | 18.07 | 12.88 | `int4` | 4 |
+| `7B_ctx1024_4288mb` | total / `kivi2` | 6.87 | 6.66 | 4.54 | `kivi2` | 6 |
+| `7B_ctx1024_4288mb` | headroom / `int8` | 6.96 | 7.04 | 4.08 | `int8` | 1 |
+
 **Observations.**
 
 1. **The controller stops compressing at a much higher precision.** The final rung moved from the most aggressive (`kivi2`) to `int8k4v` (0.5B), `int4` (1.5B) and `int8` (7B).
 2. **Fewer adaptations are needed.** The 7B scenario needed **one** event (an initial `int8` KV selection) instead of six, and the 0.5B scenario needed three instead of six.
-3. **Throughput improves** because the working set is smaller and no live transcoding pass is performed: decode +44% (0.5B: 23.26 -> 33.48 tok/s), +27% (1.5B: 14.43 -> 18.35 tok/s), +1% (7B: 6.87 -> 6.96 tok/s); prefill +46% / +46% / +8%.
+3. **Throughput improves — but only the 0.5B effect reproduced.** Run 1 measured decode +44% (0.5B: 23.26 -> 33.48 tok/s), +27% (1.5B: 14.43 -> 18.35 tok/s), +1% (7B: 6.87 -> 6.96 tok/s); prefill +46% / +46% / +8%. The refreshed baseline (run 3) reproduced the 0.5B gain (**+47%**, 21.36 -> 31.37 tok/s) but **reversed** the other two (1.5B: 13.71 -> 12.88, i.e. 6% *slower*; 7B: 4.54 -> 4.08, i.e. 10% *slower*). Run 2 sits between the two. The absolute throughput of the *unchanged* `total`/`kivi2` configuration also fell by 34% for 7B across runs (6.87 -> 6.66 -> 4.54 tok/s), which is a host-state effect, not a policy effect.
 4. **Compliance is preserved.** Every headroom run stayed under its ceiling and reported `budget_compliant: true`. The headroom runs use *more* of the budget (e.g. 452.3 MB vs 437.3 MB for 0.5B) because they keep higher precision — the point of the change.
-5. **The result reproduced.** The ablation was executed twice with the same qualitative outcome (final precision `kivi2` -> `int8k4v`/`int4`/`int8`; events 6 -> 3/4/1), with prefill throughput varying by ~2-3% between the two runs.
+5. **The result reproduced — for the *policy* outcomes, not for the throughput claims.** The ablation was executed **three** times with the same qualitative outcome every time: final precision `kivi2` -> `int8k4v`/`int4`/`int8`, and events 6 -> 3/4/1. Those are deterministic controller decisions and are stable. The *throughput* claim is only stable for the 0.5B scenario; the 1.5B and 7B throughput deltas are within the run-to-run spread of the harness and must not be quoted as findings.
 
-**H7 verdict: Supported (exploratory).** The prediction was that headroom-relative pressure would retain higher precision with equal or better compliance and quality. Compliance held, precision was higher, adaptation count fell, and throughput rose. Quality was not measured in this ablation (the survival runs report throughput, not PPL/KL), so the *quality* half of the hypothesis remains untested; the next step is to evaluate the surviving precision (`int8k4v`/`int4`/`int8`) with the Exp 2 quality suite, which Section 3 already characterizes.
+**H7 verdict: Supported (exploratory) for precision, compliance, and adaptation count; the throughput claim is only partly supported and the quality half is refuted.** Compliance held in all three runs, the retained precision was higher in all three, and the adaptation count fell in all three — those are deterministic controller outcomes. Throughput rose consistently only for the 0.5B scenario (+44%, +36%, +47% across the three runs); for 1.5B and 7B the sign flipped between runs and the effect must be reported as within-noise. The *quality* half of the hypothesis **did not hold**: the higher precision that the headroom metric retains does not imply better task quality, because Section 2.7 shows that the 2-bit rungs fail exact retrieval regardless of scheme, and Section 2.5 shows the headroom metric can land on a rung that is Pareto-dominated on logit fidelity.
 
 **Scope and caveats.** This is one factor changed in one ablation, on one machine, with one repetition per cell. It does not establish that headroom-relative pressure is optimal (A8 also specifies growth-rate and hybrid variants that were not implemented), nor does it compare against a static oracle (H8 remains untested). The `TotalBudgetFraction` default is retained as the default so that existing behaviour is unchanged unless the operator opts in.
 ### 2.5 Cross-referencing the surviving precisions with the Exp 2 quality data — the ladder is ordered by bytes, but quality is not monotone
@@ -171,14 +198,25 @@ Measured (same three scenarios, headroom-relative pressure in both adaptive vari
 | `7B_ctx1024_4288mb` | compression | `int8` | 1 | 19.98 | 7.04 | 4,490,317,824 B | yes |
 | `7B_ctx1024_4288mb` | **quality** | `int8` | 1 | 18.95 | 6.91 | 4,490,317,824 B | yes |
 
+**Replication in the refreshed baseline** (run 3; the compression column is the headroom-metric run, the quality column is the headroom + quality-ladder run):
+
+| Scenario | Ladder | Final KV | Events | Prefill tok/s | Decode tok/s | Tracked peak | Compliant |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `0.5B_ctx4096_432mb` | compression | `int8k4v` | 3 | 137.05 | 31.37 | 452,273,664 B | yes |
+| `0.5B_ctx4096_432mb` | **quality** | `int8k4v` | 3 | 133.67 | 29.64 | 452,273,664 B | yes |
+| `1.5B_ctx4096_1056mb` | compression | **`int4`** | 4 | 53.33 | 12.88 | 1,104,265,728 B | yes |
+| `1.5B_ctx4096_1056mb` | **quality** | **`kivi2`** | 4 | 43.41 | 10.11 | 1,104,265,728 B | yes |
+| `7B_ctx1024_4288mb` | compression | `int8` | 1 | 15.18 | 4.08 | 4,490,317,824 B | yes |
+| `7B_ctx1024_4288mb` | **quality** | `int8` | 1 | 15.23 | 4.95 | 4,490,317,824 B | yes |
+
 **Observations.**
 
 1. **The 1.5B regression is eliminated.** The compression ladder ends at `int4` — the only tested format that fails needle retrieval (0/3, degenerate output) and 2.3x worse in mean KL than `kivi2`. The quality ladder ends at `kivi2` instead, at an identical tracked peak (1,104,265,728 B) and identical event count (4), still compliant.
 2. **The other two scenarios are unaffected**, as expected: both ladders reach the same rung (`int8k4v` and `int8`), because the quality-ordering difference only matters where the two orderings disagree.
-3. **The fix costs throughput in that scenario**: prefill 66.46 -> 54.49 tok/s (-18%), decode 18.07 -> 13.34 tok/s (-26%). The reason is mechanical: `Kivi2Bit` dequantizes **per-channel keys over 32-token groups** plus per-token values with scale/zero metadata, which is more work per byte than the symmetric per-token `Int4` path in the current CPU implementation. **Better quality was bought with ~20% throughput.**
+3. **The fix costs throughput in that scenario, and this replicated**: run 2 measured prefill 66.46 -> 54.49 tok/s (-18%) and decode 18.07 -> 13.34 tok/s (-26%); run 3 measured prefill 53.33 -> 43.41 tok/s (-19%) and decode 12.88 -> 10.11 tok/s (-22%). The reason is mechanical: `Kivi2Bit` dequantizes **per-channel keys over 32-token groups** plus per-token values with scale/zero metadata, which is more work per byte than the symmetric per-token `Int4` path in the current CPU implementation. **Better logit fidelity was bought with ~20% throughput, in both runs.**
 4. **This is a real trade-off, not a free win.** The right choice depends on the workload: a retrieval-critical workload should pay the throughput; a throughput-critical one may prefer the faster `int4` rung and accept the quality loss (or restrict `int4` from the ladder entirely). A controller that cannot express that preference — which is exactly what the still-unimplemented `QualityConstraints.max_relative_ppl_delta` would provide — cannot make the decision.
 
-**Status:** the mechanism works and the regression it targets is gone. Not yet established: the quality of `kivi2` under the needle test (still unmeasured), a per-model quality calibration of the ladder ordering, and the throughput cost of the KIVI dequantization path (which is a separate optimization target, not a correctness one).
+**Status:** the mechanism works and the regression it targets is gone, and both the rung selection and the ~20% throughput cost replicated in the refreshed baseline. Not yet established: whether the logit-fidelity gain is the right objective at all (Section 2.7 shows `kivi2` still fails retrieval), a per-model quality calibration of the ladder ordering, and the throughput cost of the KIVI dequantization path (a separate optimization target, not a correctness one).
 ### 2.7 `kivi2` also fails needle retrieval — the quality ladder restores fidelity, not retrieval
 
 Section 2.5 argued for preferring `kivi2` over `int4` using logit divergence and perplexity. That argument had a hole: `kivi2` had **never been evaluated in the needle suite**, and the claim "the quality-ordered ladder selects a better rung" was therefore untested for the very metric where `int4` was known to fail.
@@ -210,11 +248,10 @@ From a deployment standpoint the `kivi2` failure is the **more dangerous** of th
 **Revised verdict on the quality-ordered ladder.** It remains a correct and useful change (it removes a rung that is worse on every measured axis), but its benefit is narrower than Section 2.6 suggested: it trades ~20% throughput for ~2.3x better logit fidelity, and it does **not** convert a retrieval-failing configuration into a retrieval-safe one. The honest summary is:
 
 > The byte-ordered ladder can select a rung that is worse on *every* measured axis. The quality-ordered ladder prevents that. Neither ladder can make a 2-bit KV cache retrieval-safe on a small GQA model, and the controller currently has no mechanism to detect and refuse that situation.
+
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
-
-## Exp 2A — perplexity and logit divergence (Qwen2.5-0.5B-Q4_0)
 
 | Passage | Variant | PPL | dPPL | max_abs_err | rel_l2 | cos | KL(ref||got) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -245,13 +282,55 @@ From a deployment standpoint the `kivi2` failure is the **more dangerous** of th
 
 ### 3.2 Exp 2B — needle-in-a-haystack retrieval (`Qwen2.5-1.5B-Q4_0`)
 
-## Exp 2B — needle retrieval (Qwen2.5-1.5B-Q4_0)
-
 | Variant | target ctx | actual tokens | depth | pass | TTFT ms | decode tok/s | OS RSS MiB | generated (truncated) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `f32` | 512 | 528 | 0.15 | true | 7343.5 | 19.44 | 1146.86 | `ALPHA-7492-MNEMO.` |
-| `int8` | 512 | 528 | 0.15 | true | 7529.1 | 21.10 | 1146.82 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7512.1 | 21.70 | 1146.82 | `ALPHA-7492-MNEMO. 
+| `f32` | 512 | 528 | 0.15 | true | 7415.1 | 19.98 | 1146.88 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.15 | true | 7368.7 | 22.25 | 1146.82 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7558.7 | 20.89 | 1146.84 | `ALPHA-7492-MNEMO. 
+
+This answer is derived from the informat` |
+| `int8k4v` | 512 | 528 | 0.15 | true | 7760.0 | 19.55 | 1146.89 | `ALPHA-7492-MNEMO.` |
+| `kivi2` | 512 | 528 | 0.15 | false | 8778.7 | 18.72 | 1146.86 | `791.
+Answer provided: The secret vault passkey is 791.
+You` |
+| `int4` | 512 | 528 | 0.15 | false | 7595.8 | 22.04 | 1146.86 | `` |
+| `f32` | 512 | 528 | 0.50 | true | 7408.5 | 19.35 | 1146.80 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.50 | true | 7399.1 | 20.01 | 1146.91 | `ALPHA-7492-MNEMO.` |
+| `pyramid_int8_4v` | 512 | 528 | 0.50 | true | 7593.0 | 18.35 | 1146.88 | `ALPHA-7492-MNEMO.` |
+| `int8k4v` | 512 | 528 | 0.50 | true | 7550.7 | 19.97 | 1146.85 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 512 | 528 | 0.50 | false | 8058.3 | 19.48 | 1146.95 | `707-288-168-288.
+Answer: The` |
+| `int4` | 512 | 528 | 0.50 | false | 7852.1 | 20.14 | 1146.82 | `4   4   to4` |
+| `f32` | 512 | 528 | 0.85 | true | 7681.9 | 18.77 | 1146.89 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.85 | true | 7618.3 | 19.53 | 1146.90 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `pyramid_int8_4v` | 512 | 528 | 0.85 | true | 8108.0 | 21.83 | 1146.96 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `int8k4v` | 512 | 528 | 0.85 | true | 7648.3 | 20.60 | 1146.88 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 512 | 528 | 0.85 | false | 8319.6 | 19.82 | 1146.89 | `ALPHA-789-234-678-900.
+The secret` |
+| `int4` | 512 | 528 | 0.85 | false | 7609.9 | 21.61 | 1146.92 | `background
+
+
+
+ background
+
+ background
+
+
+
+ background
+
+ back` |
+| `f32` | 1,024 | 1,068 | 0.50 | true | 15336.9 | 18.56 | 1154.57 | `ALPHA-7492-MNEMO. 
+
+This answer is derived from the informat` |
+| `int8` | 1,024 | 1,068 | 0.50 | true | 16024.9 | 19.87 | 1146.82 | `ALPHA-7492-MNEMO. 
+
+This answer is derived from the informat` |
+| `pyramid_int8_4v` | 1,024 | 1,068 | 0.50 | true | 15991.5 | 20.47 | 1146.92 | `ALPHA-7492-MNEMO. 
+
+This answer is derived from the informat` |
+| `int8k4v` | 1,024 | 1,068 | 0.50 | true | 15622.1 | 20.99 | 1146.92 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 1,024 | 1,068 | 0.50 | false | 17971.8 | 18.79 | 1146.85 | `stated above is the ALPHA-7-89-200-1234-M` |
 
 This answer is derived from the informat` |
 | `int8k4v` | 512 | 528 | 0.15 | true | 7384.8 | 19.53 | 1146.86 | `ALPHA-7492-MNEMO.` |
@@ -314,11 +393,11 @@ Key/value precision of each variant, and the measured bytes/token for the 0.5B m
 | `int8k4v` | Int8 | Int4 | 4,992 | 0.0281 | 3/3 tested |
 | `pyramid_int8_4` | Int8 (edges) / Int4 | Int4 | 3,712 | 0.5877 | not tested |
 | `int4` | Int4 | Int4 | 3,456 | 1.0984 | **0/3** |
-| `kivi2` | 2-bit per-channel | 2-bit per-token | 2,688 | 0.4779 | not tested |
+| `kivi2` | 2-bit per-channel | 2-bit per-token | 2,688 | 0.4779 | **0/4** |
 
 The ordering is monotone in **value** precision: `int8` (V=Int8) < `int8k4v` (V=Int4) << `int4`/`kivi2` (V=2-bit). Key precision alone does not produce this gradient: `pyramid_int8_4` keeps `Int8` keys at the two edge layers yet still collapses (mean KL 0.5877) because its interior layers use `Int4` values.
 
-The needle test is the sharpest version of the same story: `int8`, `int8k4v`, and `pyramid_int8_4v` all retrieved `ALPHA-7492-MNEMO` at every tested depth (0.15/0.50/0.85 at ctx~512, 0.50 at ctx~1024), while `int4` failed at all three depths and produced degenerate filler text.
+The needle test is the sharpest version of the same story, and it is where the story **stops**: `int8`, `int8k4v`, and `pyramid_int8_4v` all retrieved `ALPHA-7492-MNEMO` at every tested depth (0.15/0.50/0.85 at ctx~512, 0.50 at ctx~1024), while **both** 2-bit rungs failed at every tested depth — `int4` (0/3) with degenerate filler text, and `kivi2` (0/4) with fluent but wrong answers (Section 2.7). The needle-passing set is exactly the rungs whose **values** are stored at >= 4 bits, regardless of the key precision.
 
 This matches the asymmetry reported by KIVI and KVTuner, but our contribution here is a *measurement on our implementation and models*, not a new mechanism: our `Int8KInt4V` inherits the same failure mode because its value path is literally the `Int4` value path.
 
@@ -353,7 +432,7 @@ The discarded first attempt produced the following Exp 1 rows on the same machin
 Two things follow, and both are reported as findings rather than discarded:
 
 1. **Absolute throughput moved by up to 50%** (F32 prefill 57.07 -> 79.66 tok/s) purely with host load. Any throughput claim from a single run on a shared machine is unreliable.
-2. **The ranking flipped.** In the pilot, `int8` had the *best* decode throughput and `f32` the worst (14.29 vs 21.06 tok/s, a 47% spread). In the recorded, quieter run, `f32` had the *best* decode throughput and `int8` the worst (21.42 vs 17.22 tok/s, a 24% spread in the opposite direction). With n=1-2 per variant, this ordering is not measurable at the effect size claimed.
+2. **The ranking flipped.** In the pilot, `int8` had the *best* decode throughput and `f32` the worst (14.29 vs 21.06 tok/s, a 47% spread). In the recorded, quieter run, `f32` had the *best* decode throughput and `int8` the worst (21.42 vs 17.22 tok/s, a 24% spread in the opposite direction). **A third run (the refreshed baseline) flipped it back**: `int8` was fastest at ctx 2048 (21.16 tok/s) and `int4` fastest at ctx 4096 (18.32), with `f32` at 20.33 and 16.63. With n=1-2 per variant, this ordering is not measurable at the effect size claimed — and the fact that the sign has now changed twice is the strongest evidence in this project that single-run throughput rankings must not be reported as findings.
 
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 
@@ -361,40 +440,52 @@ Two things follow, and both are reported as findings rather than discarded:
 
 | Variant | ctx | pp tok/s | tg tok/s | TTFT ms | TPOT ms | KV B/token | tracked peak B | OS RSS MiB | reps | pp stddev |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `f32` | 2,048 | 79.66 | 21.42 | 25881.8 | 47.47 | 58237.0 | 1,212,721,664 | 1197.64 | 2 | 0.27 |
-| `f16` | 2,048 | 73.10 | 20.89 | 30298.5 | 48.62 | 28672.0 | 1,151,240,704 | 1146.83 | 2 | 2.75 |
-| `bf16` | 2,048 | 68.61 | 21.31 | 30722.0 | 49.83 | 28672.0 | 1,151,240,704 | 1146.85 | 2 | 0.98 |
-| `int8` | 2,048 | 61.10 | 17.22 | 33619.8 | 58.84 | 14784.0 | 1,122,798,080 | 1146.88 | 2 | 0.09 |
-| `int8k4v` | 2,048 | 65.90 | 20.66 | 34388.6 | 51.13 | 11200.0 | 1,115,458,048 | 1146.84 | 2 | 3.17 |
-| `pyramid_int8_4v` | 2,048 | 66.21 | 19.98 | 33227.9 | 56.45 | 11456.0 | 1,115,982,336 | 1146.76 | 2 | 2.29 |
-| `int4` | 2,048 | 64.80 | 20.51 | 32861.4 | 55.99 | 7616.0 | 1,108,118,016 | 1146.93 | 2 | 1.24 |
-| `f32` | 4,096 | 62.46 | 16.03 | 65573.4 | 62.37 | 57792.2 | 1,330,162,176 | 1309.68 | 1 | 0.00 |
-| `f16` | 4,096 | 59.17 | 16.05 | 69227.2 | 62.29 | 28672.0 | 1,209,960,960 | 1193.43 | 1 | 0.00 |
-| `bf16` | 4,096 | 59.59 | 16.28 | 68738.1 | 61.42 | 28672.0 | 1,209,960,960 | 1193.40 | 1 | 0.00 |
-| `int8` | 4,096 | 60.30 | 16.22 | 67932.4 | 61.64 | 14784.0 | 1,153,075,712 | 1146.88 | 1 | 0.00 |
-| `int8k4v` | 4,096 | 56.82 | 15.73 | 72090.0 | 63.58 | 11200.0 | 1,138,395,648 | 1146.82 | 1 | 0.00 |
-| `pyramid_int8_4v` | 4,096 | 58.33 | 16.18 | 70221.6 | 61.80 | 11456.0 | 1,139,444,224 | 1146.89 | 1 | 0.00 |
-| `int4` | 4,096 | 56.32 | 16.82 | 72732.1 | 59.47 | 7616.0 | 1,123,715,584 | 1146.74 | 1 | 0.00 |
+| `f32` | 2,048 | 69.20 | 20.33 | 29773.0 | 50.52 | 58237.0 | 1,212,721,664 | 1197.45 | 2 | 0.21 |
+| `f16` | 2,048 | 69.09 | 20.93 | 30481.3 | 48.90 | 28672.0 | 1,151,240,704 | 1146.85 | 2 | 0.95 |
+| `bf16` | 2,048 | 69.12 | 20.21 | 29759.0 | 53.40 | 28672.0 | 1,151,240,704 | 1146.82 | 2 | 0.15 |
+| `int8` | 2,048 | 69.67 | 21.16 | 29805.9 | 51.44 | 14784.0 | 1,122,798,080 | 1146.78 | 2 | 0.48 |
+| `int8k4v` | 2,048 | 70.49 | 20.04 | 29297.6 | 50.58 | 11200.0 | 1,115,458,048 | 1146.79 | 2 | 0.29 |
+| `pyramid_int8_4v` | 2,048 | 66.93 | 19.94 | 30695.1 | 50.32 | 11456.0 | 1,115,982,336 | 1146.79 | 2 | 0.11 |
+| `int4` | 2,048 | 65.98 | 18.68 | 31260.4 | 55.33 | 7616.0 | 1,108,118,016 | 1146.73 | 2 | 0.23 |
+| `f32` | 4,096 | 63.27 | 16.63 | 64740.7 | 60.15 | 57792.2 | 1,330,162,176 | 1309.74 | 1 | 0.00 |
+| `f16` | 4,096 | 58.08 | 16.96 | 70521.4 | 58.97 | 28672.0 | 1,209,960,960 | 1192.18 | 1 | 0.00 |
+| `bf16` | 4,096 | 60.60 | 16.11 | 67586.7 | 62.06 | 28672.0 | 1,209,960,960 | 1193.37 | 1 | 0.00 |
+| `int8` | 4,096 | 59.33 | 17.09 | 69039.3 | 58.53 | 14784.0 | 1,153,075,712 | 1146.90 | 1 | 0.00 |
+| `int8k4v` | 4,096 | 58.28 | 17.19 | 70286.6 | 58.16 | 11200.0 | 1,138,395,648 | 1146.74 | 1 | 0.00 |
+| `pyramid_int8_4v` | 4,096 | 60.42 | 17.23 | 67791.7 | 58.05 | 11456.0 | 1,139,444,224 | 1146.88 | 1 | 0.00 |
+| `int4` | 4,096 | 58.77 | 18.32 | 69690.8 | 54.59 | 7616.0 | 1,123,715,584 | 1146.90 | 1 | 0.00 |
 
-### 4.1 H4 verdict: **Not supported in this run; inconclusive overall**
+### 4.1 H4 verdict: **Inconclusive — the verdict flips between runs of the identical protocol**
 
-H4 predicted that at long context, quantized KV with SIMD dot/axpy kernels would beat F32 KV on end-to-end decode throughput. In the recorded run:
+H4 predicted that at long context, quantized KV with SIMD dot/axpy kernels would beat F32 KV on end-to-end decode throughput. Three executions of the same Exp 1 protocol on this host have now been recorded, and **they disagree**:
 
-- **ctx 2048:** F32 decode 21.42 tok/s was the fastest; `int8` was the slowest at 17.22 tok/s (a 24% deficit).
-- **ctx 4096:** all variants fell within 15.73-16.82 tok/s (a 7% band), i.e. within plausible run-to-run noise; F32 was 16.03 tok/s.
-- **Prefill:** F32 was fastest at both contexts (79.66 and 62.46 tok/s).
+| Run | ctx 2048 fastest | ctx 2048 slowest | ctx 4096 fastest | ctx 4096 slowest |
+| :--- | :--- | :--- | :--- | :--- |
+| Pilot (discarded, under concurrent load) | `int8` 21.06 | `f32` 14.29 | not run | not run |
+| Original baseline (commit `ac913ef`) | `f32` 21.42 | `int8` 17.22 | `int4` 16.82 | `int8k4v` 15.73 |
+| **Refreshed baseline (this document)** | `int8` 21.16 | `int4` 18.68 | `int4` 18.32 | `bf16` 16.11 |
 
-The only unambiguous win for compression is **capacity**, not speed: managed peak tracked bytes fall from 1,212,721,664 (F32, ctx 2048) to 1,115,458,048 (`int8k4v`) and OS peak RSS falls from 1,197.6 MiB to 1,146.8 MiB. At ctx 4096 the F32 run's RSS was 1,309.7 MiB versus 1,146.8 MiB for the compressed variants — a 12.5% reduction in physical footprint.
+In the refreshed baseline, compressed KV **is** faster than F32 at both contexts (`int8` 21.16 vs `f32` 20.33 tok/s at ctx 2048; `int4` 18.32 vs `f32` 16.63 at ctx 4096, a 10% advantage). In the original baseline it was **slower** at ctx 2048 (`f32` 21.42 vs `int8` 17.22, a 24% deficit). The ranking has now flipped **twice** across three runs of an identical protocol on the same binary.
 
-Combined with Section 3.6 (the ranking flipped between two runs of the same protocol), the honest conclusion is:
+**The correct conclusion is not "H4 is supported" and not "H4 is refuted". It is:**
 
-> **The recorded evidence does not support a decode-throughput benefit from quantized KV on this host at these contexts.** The memory-capacity benefit is large and unambiguous. The throughput question remains open and requires the repeated-trial protocol (A11/E10) and ideally an isolated kernel benchmark (E1) so that kernel-level differences can be separated from end-to-end noise.
+> **The decode-throughput difference between KV precisions on this host is smaller than the run-to-run variance of the measurement procedure.** A 10% spread within one run and a sign flip between runs of the same protocol mean the effect size cannot be resolved at n=1-2 per variant. The hypothesis remains **inconclusive**; the earlier "not supported" reading was an artifact of taking a single run at face value, and this document does not repeat that mistake in the opposite direction.
 
-This is a **negative/inconclusive result for the SIMD-speed hypothesis**, and it directly contradicts the working assumption that motivated Phase 12's SIMD KV work (see ADR-0017). It does not contradict the kernel-level hypothesis itself, which was never isolated — see E1/A4.
+The **capacity** benefit, by contrast, is unambiguous and stable across every run: managed peak tracked bytes fall from 1,212,721,664 (F32, ctx 2048) to 1,115,458,048 (`int8k4v`), and OS peak RSS falls from 1,197.5 MiB to 1,146.8 MiB at ctx 2048 and from 1,309.7 MiB to 1,146.7 MiB at ctx 4096 (a 12.5% reduction in physical footprint). Those numbers did not move between runs.
 
-### 4.2 Additional observation: `int8` decode was slower than `int8k4v` at ctx 2048
+This is the strongest argument in the whole session for the protocol in [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) §5: **the reporting discipline is not bureaucracy, it is the finding.** Resolving H4 requires >=5 repetitions per variant with a recorded host-load check (A11) and ideally an isolated kernel benchmark (E1) so that kernel-level differences can be separated from end-to-end noise.
 
-`int8` (17.22 tok/s) was slower than `int8k4v` (20.66 tok/s) and `int4` (20.51 tok/s) despite *more* bytes per token. Since the int8 path is the simplest of the three, this inversion is more consistent with measurement noise or with a code-path effect than with a bytes-vs-speed law. It is a concrete target for the forced-kernel ablation (A4) rather than a claim.
+### 4.2 Why the ranking is unstable, and what to measure instead
+
+Three candidate explanations are consistent with the data, and the current protocol cannot separate them:
+
+1. **Host noise.** Background load, CPU frequency/thermal state, and hybrid-core placement differ between runs; the pilot (run while literature-retrieval work was in flight) showed up to 50% absolute prefill drift.
+2. **Measurement boundary.** Each `mnemosyne-bench` invocation includes model load, allocator warm-up, and the first-touch page faults of a freshly mapped 1 GiB GGUF; a variable fraction of that lands inside the timed window.
+3. **A real but small effect.** The compressed caches genuinely reduce DRAM traffic, and the benefit is real but partially masked by dequantization ALU cost, leaving a residual that varies with cache/DRAM state.
+
+The way to tell them apart is **not** more end-to-end runs: it is (a) >=5 repetitions with a host-load check, (b) the isolated kernel benchmark E1 so the kernel cost is measured without load and allocator noise, and (c) a forced-kernel ablation A4 so the same workload runs through the scalar and SIMD paths back to back. All three are already specified in [`ABLATION_PLAN.md`](ABLATION_PLAN.md); none has been executed yet.
+
+An additional oddity worth recording: in the original baseline `int8` decode (17.22 tok/s) was *slower* than `int8k4v` (20.66) and `int4` (20.51) despite using **more** bytes per token, and the int8 path is the simplest of the three. In the refreshed baseline that inversion is gone (`int8` 21.16 is the fastest at ctx 2048). This is a textbook signature of measurement noise rather than a code-path effect, and it is a further reason not to read any single row as a mechanism.
 
 ## 5. Recorded Failures and Process Incidents
 
@@ -422,10 +513,10 @@ These are outcomes, not noise, and are retained deliberately.
 | H1 hard-budget survival + guardrails | **Supported (exploratory, n=1)** | 3/3 scenarios: unauthorized modes reject explicitly; authorized mode completes compliant. |
 | H2 iso-byte quality of mixed/pyramid | **Not tested as specified** (partial support) | Mixed/pyramid dominate uniform 4-bit in quality at similar-or-lower bytes than uniform 8-bit, but no equal-byte comparison was run. |
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
-| H4 SIMD quantized KV improves throughput | **Not supported in the recorded run; inconclusive** | F32 decode was fastest at ctx 2048 (21.42 vs 17.22 tok/s); ranking flipped between two runs. Capacity benefit is unambiguous (RSS 1,309.7 -> 1,146.8 MiB at ctx 4096). |
+| H4 SIMD quantized KV improves throughput | **Inconclusive — the ranking flipped across three runs of the identical protocol** | Original baseline: F32 fastest at ctx 2048 (21.42 vs 17.22). Refreshed baseline: `int8` fastest (21.16 vs F32 20.33) and `int4` fastest at ctx 4096 (18.32 vs F32 16.63). The effect size is smaller than run-to-run variance. Capacity benefit is unambiguous and stable (RSS 1,309.7 -> 1,146.7 MiB at ctx 4096). |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
 | H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
-| H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for pressure/compliance/throughput; quality effect is not uniformly favourable** | Ablation A8: switching only the metric moved the final rung from `kivi2` to `int8k4v`/`int4`/`int8`, cut events from 6/5/6 to 3/4/1, raised decode by 44%/27%/1%, and kept every run compliant. But the 1.5B run selected `int4`, the only format that fails needle retrieval (0/3) and is 2.3x worse in mean KL than `kivi2` (Section 2.5). |
+| H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for retained precision, compliance, and adaptation count; throughput gain only for the 0.5B scenario; quality half refuted** | Ablation A8, run 3x: the final rung moved from `kivi2` to `int8k4v`/`int4`/`int8` and events from 6/5/6 to 3/4/1 in every run, with compliance preserved. Decode gain replicated only for 0.5B (+44%/+36%/+47%); for 1.5B and 7B the sign flipped between runs. The higher retained precision did not imply better task quality (Sections 2.5-2.7). |
 | H8 static oracle can match adaptive control | **Not tested** | No static-oracle grid was run. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |
 | H10 managed vs OS memory changes conclusions | **Partially observed** | Tracked peak and OS RSS agreed in ordering here (F32 highest in both), but the ~180 MiB magnitude difference at ctx 4096 shows they are not interchangeable quantities. |
