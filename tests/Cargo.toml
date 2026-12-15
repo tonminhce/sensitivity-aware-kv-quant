@@ -15,6 +15,7 @@ mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
 mnemosyne-metal = { path = "../crates/mnemosyne-metal" }
 mnemosyne-models = { path = "../crates/mnemosyne-models" }
 mnemosyne-nn = { path = "../crates/mnemosyne-nn" }
+mnemosyne-engine = { path = "../crates/mnemosyne-engine" }
 mnemosyne-quant = { path = "../crates/mnemosyne-quant" }
 
 [dev-dependencies]
@@ -86,6 +87,10 @@ path = "phase8_tiled_attention.rs"
 [[test]]
 name = "phase9_advanced_kv"
 path = "phase9_advanced_kv.rs"
+
+[[test]]
+name = "phase12_adaptive_memory"
+path = "phase12_adaptive_memory.rs"
 
 [lints]
 workspace = true

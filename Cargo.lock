@@ -395,6 +395,7 @@ version = "0.0.1"
 dependencies = [
  "mnemosyne-core",
  "mnemosyne-cpu",
+ "mnemosyne-engine",
  "mnemosyne-metal",
  "mnemosyne-models",
  "mnemosyne-nn",
@@ -416,12 +417,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "mnemosyne-engine"
+version = "0.0.1"
+dependencies = [
+ "mnemosyne-core",
+ "mnemosyne-cpu",
+ "mnemosyne-models",
+ "mnemosyne-nn",
+ "serde",
+]
+
+[[package]]
 name = "mnemosyne-integration-tests"
 version = "0.0.1"
 dependencies = [
  "half",
  "mnemosyne-core",
  "mnemosyne-cpu",
+ "mnemosyne-engine",
  "mnemosyne-metal",
  "mnemosyne-models",
  "mnemosyne-nn",

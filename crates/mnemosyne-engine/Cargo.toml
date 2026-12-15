@@ -1,0 +1,18 @@
+[package]
+name = "mnemosyne-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Closed-loop adaptive memory budgeting controller and runtime session for Project Mnemosyne (Phase 12)."
+
+[dependencies]
+mnemosyne-core = { path = "../mnemosyne-core" }
+mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+mnemosyne-models = { path = "../mnemosyne-models" }
+mnemosyne-nn = { path = "../mnemosyne-nn" }
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

@@ -1816,6 +1816,51 @@ mod tests {
     }
 
     #[test]
+    fn int8k4v_matches_int8_keys_and_int4_values_exactly() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let n_kv = 2;
+        let hd = 7; // odd head_dim exercises the packed 4-bit tail
+        let k_t = make_tensor([1, n_kv, 5, hd], 0.07, &ledger);
+        let v_t = make_tensor([1, n_kv, 5, hd], -0.04, &ledger);
+
+        let mut mixed = QuantizedLayerKvCache::new(KvPrecision::Int8KInt4V, n_kv, hd, 4, &ledger)
+            .expect("mixed");
+        mixed.append(&k_t, &v_t).expect("append mixed");
+        let mut k8 =
+            QuantizedLayerKvCache::new(KvPrecision::Int8, n_kv, hd, 4, &ledger).expect("k8");
+        k8.append(&k_t, &v_t).expect("append k8");
+        let mut v4 =
+            QuantizedLayerKvCache::new(KvPrecision::Int4, n_kv, hd, 4, &ledger).expect("v4");
+        v4.append(&k_t, &v_t).expect("append v4");
+
+        let mut got = vec![0.0_f32; hd];
+        let mut expected = vec![0.0_f32; hd];
+        for tok in 0..5 {
+            for h in 0..n_kv {
+                mixed
+                    .dequantize_token_head_k(tok, h, &mut got)
+                    .expect("mixed k");
+                k8.dequantize_token_head_k(tok, h, &mut expected)
+                    .expect("i8 k");
+                assert_eq!(
+                    got, expected,
+                    "mixed K must match Int8 K at tok={tok} h={h}"
+                );
+
+                mixed
+                    .dequantize_token_head_v(tok, h, &mut got)
+                    .expect("mixed v");
+                v4.dequantize_token_head_v(tok, h, &mut expected)
+                    .expect("i4 v");
+                assert_eq!(
+                    got, expected,
+                    "mixed V must match Int4 V at tok={tok} h={h}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn transcode_propagates_budget_exceeded_under_tight_limit() {
         let n_kv = 2;
         let hd = 8;

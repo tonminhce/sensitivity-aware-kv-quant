@@ -1,0 +1,693 @@
+//! Phase 12 (Milestone 4): SIMD quantized KV attention parity, mixed-precision
+//! `Int8KInt4V` & `Pyramid` schedule accounting, live layer-by-layer transcoding,
+//! closed-loop `AdaptiveMemoryController` survival under tight fixed budgets, and
+//! `SnapKV` live tightening tests.
+
+use std::sync::Arc;
+
+use half::{bf16, f16};
+use mnemosyne_core::{MemoryBudget, MemoryCategory, MemoryLedger, MnemosyneError, Tensor};
+use mnemosyne_cpu::dispatch::detect_best_tier;
+use mnemosyne_cpu::kernels::scalar::{
+    axpy_f32_bf16_scalar, axpy_f32_f16_scalar, axpy_f32_i4_packed_scalar, axpy_f32_i8_scalar,
+    dot_f32_bf16_scalar, dot_f32_f16_scalar, dot_f32_i4_packed_scalar, dot_f32_i8_scalar,
+};
+use mnemosyne_cpu::{
+    KernelTier, RopeConfig, RopePairing, ScratchWorkspace, axpy_f32_bf16_with_tier,
+    axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier,
+    dot_f32_bf16_with_tier, dot_f32_f16_with_tier, dot_f32_i4_packed_with_tier,
+    dot_f32_i8_with_tier,
+};
+use mnemosyne_engine::{AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession};
+use mnemosyne_models::generate::GenerationConfig;
+use mnemosyne_nn::{
+    DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata, KvCacheConfig,
+    KvMode, KvPrecision, KvPrecisionSchedule, Linear, ManagedKvCache, MemoryBudgetSnapshot,
+    MemoryPolicyAdvisor, ModelArchitecture, QualityConstraints, QuantizedLayerKvCache, RmsNorm,
+    SnapKvConfig, SnapKvLayerKvCache, SwiGluMlp, TransformerConfig, TransformerModel,
+    WorkloadCharacteristics,
+};
+
+#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+fn build_synthetic_transformer(
+    num_layers: usize,
+    hidden_size: usize,
+    intermediate_size: usize,
+    n_heads: usize,
+    n_kv_heads: usize,
+    max_seq: usize,
+    ledger: &Arc<MemoryLedger>,
+) -> (TransformerConfig, TransformerModel) {
+    let head_dim = hidden_size / n_heads;
+    let cfg = TransformerConfig {
+        architecture: ModelArchitecture::Llama,
+        vocab_size: 48,
+        hidden_size,
+        intermediate_size,
+        num_hidden_layers: num_layers,
+        num_attention_heads: n_heads,
+        num_key_value_heads: n_kv_heads,
+        head_dim,
+        rms_norm_eps: 1e-5,
+        rope_theta: 10_000.0,
+        max_position_embeddings: max_seq,
+        tie_word_embeddings: false,
+        attention_bias: false,
+        bos_token_id: Some(1),
+        eos_token_ids: vec![2],
+    };
+    let w = |shape: [usize; 2], bias: f32| -> Linear {
+        let len = shape[0] * shape[1];
+        let vals: Vec<f32> = (0..len)
+            .map(|i| (((i * 23 + 7) % 37) as f32 - 18.0) * 0.015 + bias)
+            .collect();
+        Linear::new(
+            Tensor::from_vec(vals, shape, MemoryCategory::Weights, ledger).expect("w"),
+            None,
+        )
+        .expect("linear")
+    };
+    let emb_vals: Vec<f32> = (0..cfg.vocab_size * cfg.hidden_size)
+        .map(|i| (((i * 13 + 5) % 29) as f32 - 14.0) * 0.02)
+        .collect();
+    let embed = Embedding::new(
+        Tensor::from_vec(
+            emb_vals,
+            [cfg.vocab_size, cfg.hidden_size],
+            MemoryCategory::Weights,
+            ledger,
+        )
+        .expect("emb"),
+    )
+    .expect("embedding");
+    let norm = |b: f32| -> RmsNorm {
+        RmsNorm::new(
+            Tensor::from_vec(
+                vec![1.0 + b; cfg.hidden_size],
+                [cfg.hidden_size],
+                MemoryCategory::Weights,
+                ledger,
+            )
+            .expect("nw"),
+            cfg.rms_norm_eps,
+        )
+        .expect("rmsnorm")
+    };
+    let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
+    for l in 0..cfg.num_hidden_layers {
+        let off = (l as f32) * 0.002;
+        layers.push(DecoderLayer {
+            input_layernorm: norm(off),
+            self_attn: GroupedQueryAttention {
+                q_proj: w(
+                    [cfg.num_attention_heads * cfg.head_dim, cfg.hidden_size],
+                    off,
+                ),
+                k_proj: w(
+                    [cfg.num_key_value_heads * cfg.head_dim, cfg.hidden_size],
+                    -off,
+                ),
+                v_proj: w(
+                    [cfg.num_key_value_heads * cfg.head_dim, cfg.hidden_size],
+                    off * 0.5,
+                ),
+                o_proj: w(
+                    [cfg.hidden_size, cfg.num_attention_heads * cfg.head_dim],
+                    0.0,
+                ),
+                n_heads: cfg.num_attention_heads,
+                n_kv_heads: cfg.num_key_value_heads,
+                head_dim: cfg.head_dim,
+                rope_config: RopeConfig {
+                    rotary_dim: cfg.head_dim,
+                    base_theta: cfg.rope_theta,
+                    pairing: RopePairing::SplitHalf,
+                },
+            },
+            post_attention_layernorm: norm(-off),
+            mlp: SwiGluMlp {
+                gate_proj: w([cfg.intermediate_size, cfg.hidden_size], off),
+                up_proj: w([cfg.intermediate_size, cfg.hidden_size], -off),
+                down_proj: w([cfg.hidden_size, cfg.intermediate_size], 0.0),
+            },
+        });
+    }
+    let model = TransformerModel::new(
+        cfg.clone(),
+        embed,
+        layers,
+        norm(0.0),
+        w([cfg.vocab_size, cfg.hidden_size], 0.0),
+    )
+    .expect("model");
+    (cfg, model)
+}
+
+fn default_test_caps() -> KernelCapabilityMetadata {
+    KernelCapabilityMetadata {
+        cpu_tier: "test-cpu",
+        logical_cores: 4,
+        metal_available: false,
+        supports_tiled_attention: true,
+        supports_quantized_kv: true,
+    }
+}
+
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+fn simd_quantized_kv_dot_and_axpy_match_scalar_across_edge_lengths() {
+    let best = detect_best_tier();
+    for len in [0_usize, 1, 3, 7, 8, 15, 16, 31, 32, 63, 64, 128] {
+        let q: Vec<f32> = (0..len)
+            .map(|i| (((i * 7 + 3) % 19) as f32 - 9.0) * 0.13)
+            .collect();
+        let i8_vals: Vec<i8> = (0..len)
+            .map(|i| i8::try_from((i * 11 + 5) % 25).unwrap_or(0) - 12)
+            .collect();
+        let f16_bits: Vec<u16> = (0..len)
+            .map(|i| f16::from_f32((((i * 5 + 1) % 17) as f32 - 8.0) * 0.25).to_bits())
+            .collect();
+        let bf16_bits: Vec<u16> = (0..len)
+            .map(|i| bf16::from_f32((((i * 9 + 2) % 21) as f32 - 10.0) * 0.25).to_bits())
+            .collect();
+        let packed_len = len.div_ceil(2);
+        let i4_packed: Vec<u8> = (0..packed_len)
+            .map(|j| {
+                let lo = u8::try_from((j * 5 + 3) % 16).unwrap_or(0);
+                let hi = u8::try_from((j * 7 + 9) % 16).unwrap_or(0);
+                lo | (hi << 4)
+            })
+            .collect();
+
+        for tier in [KernelTier::ScalarReference, KernelTier::BlockedSafe, best] {
+            let d_i8_ref = dot_f32_i8_scalar(&q, &i8_vals);
+            let d_i8_got = dot_f32_i8_with_tier(&q, &i8_vals, tier);
+            assert!(
+                (d_i8_ref - d_i8_got).abs() <= 1e-4,
+                "i8 dot mismatch len={len} tier={tier}: {d_i8_ref} vs {d_i8_got}"
+            );
+
+            let d_f16_ref = dot_f32_f16_scalar(&q, &f16_bits);
+            let d_f16_got = dot_f32_f16_with_tier(&q, &f16_bits, tier);
+            assert!(
+                (d_f16_ref - d_f16_got).abs() <= 1e-4,
+                "f16 dot mismatch len={len} tier={tier}: {d_f16_ref} vs {d_f16_got}"
+            );
+
+            let d_brain_ref = dot_f32_bf16_scalar(&q, &bf16_bits);
+            let d_brain_got = dot_f32_bf16_with_tier(&q, &bf16_bits, tier);
+            assert!(
+                (d_brain_ref - d_brain_got).abs() <= 1e-4,
+                "bf16 dot mismatch len={len} tier={tier}: {d_brain_ref} vs {d_brain_got}"
+            );
+
+            let d_i4_ref = dot_f32_i4_packed_scalar(&q, &i4_packed);
+            let d_i4_got = dot_f32_i4_packed_with_tier(&q, &i4_packed, tier);
+            assert!(
+                (d_i4_ref - d_i4_got).abs() <= 1e-4,
+                "i4 dot mismatch len={len} tier={tier}: {d_i4_ref} vs {d_i4_got}"
+            );
+
+            let base_out: Vec<f32> = (0..len).map(|i| (i as f32) * 0.05).collect();
+            let mut o_ref = base_out.clone();
+            let mut o_got = base_out.clone();
+            axpy_f32_i8_scalar(0.37, &i8_vals, &mut o_ref);
+            axpy_f32_i8_with_tier(0.37, &i8_vals, &mut o_got, tier);
+            for (a, b) in o_ref.iter().zip(&o_got) {
+                assert!((a - b).abs() <= 1e-5, "i8 axpy mismatch len={len}");
+            }
+
+            let mut o_ref = base_out.clone();
+            let mut o_got = base_out.clone();
+            axpy_f32_f16_scalar(-0.42, &f16_bits, &mut o_ref);
+            axpy_f32_f16_with_tier(-0.42, &f16_bits, &mut o_got, tier);
+            for (a, b) in o_ref.iter().zip(&o_got) {
+                assert!((a - b).abs() <= 1e-5, "f16 axpy mismatch len={len}");
+            }
+
+            let mut o_ref = base_out.clone();
+            let mut o_got = base_out.clone();
+            axpy_f32_bf16_scalar(0.61, &bf16_bits, &mut o_ref);
+            axpy_f32_bf16_with_tier(0.61, &bf16_bits, &mut o_got, tier);
+            for (a, b) in o_ref.iter().zip(&o_got) {
+                assert!((a - b).abs() <= 1e-5, "bf16 axpy mismatch len={len}");
+            }
+
+            let mut o_ref = base_out.clone();
+            let mut o_got = base_out;
+            axpy_f32_i4_packed_scalar(0.29, &i4_packed, &mut o_ref);
+            axpy_f32_i4_packed_with_tier(0.29, &i4_packed, &mut o_got, tier);
+            for (a, b) in o_ref.iter().zip(&o_got) {
+                assert!((a - b).abs() <= 1e-5, "i4 axpy mismatch len={len}");
+            }
+        }
+    }
+}
+
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+fn int8k4v_and_pyramid_kv_accounting_and_accuracy_vs_f32_int8_int4() {
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    {
+        let (m_cfg, model) = build_synthetic_transformer(4, 32, 64, 4, 2, 128, &ledger);
+        let tokens = [1_i32, 7, 13, 21, 9, 14, 3, 27, 31, 5];
+
+        let mut kv_f32 =
+            ManagedKvCache::new(&m_cfg, KvCacheConfig::default(), &ledger).expect("f32");
+        let mut kv_i8 = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int8,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("i8");
+        let mut kv_mixed = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int8KInt4V,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("i8k4v");
+        let mut kv_pyr = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int8KInt4V,
+                precision_schedule: KvPrecisionSchedule::Pyramid {
+                    edge: KvPrecision::Int8,
+                    interior: KvPrecision::Int8KInt4V,
+                },
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("pyr");
+        let mut kv_i4 = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int4,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("i4");
+
+        let l_f32 = model
+            .forward_next_token_logits_with_cache(&tokens, &mut kv_f32, &ledger, None)
+            .expect("fwd f32")
+            .to_vec_f32()
+            .expect("v f32");
+        let l_i8 = model
+            .forward_next_token_logits_with_cache(&tokens, &mut kv_i8, &ledger, None)
+            .expect("fwd i8")
+            .to_vec_f32()
+            .expect("v i8");
+        let l_mixed = model
+            .forward_next_token_logits_with_cache(&tokens, &mut kv_mixed, &ledger, None)
+            .expect("fwd mixed")
+            .to_vec_f32()
+            .expect("v mixed");
+        let l_pyr = model
+            .forward_next_token_logits_with_cache(&tokens, &mut kv_pyr, &ledger, None)
+            .expect("fwd pyr")
+            .to_vec_f32()
+            .expect("v pyr");
+        let l_i4 = model
+            .forward_next_token_logits_with_cache(&tokens, &mut kv_i4, &ledger, None)
+            .expect("fwd i4")
+            .to_vec_f32()
+            .expect("v i4");
+
+        assert!(kv_mixed.stats().total_reserved_bytes < kv_i8.stats().total_reserved_bytes);
+        assert!(kv_mixed.stats().total_reserved_bytes > kv_i4.stats().total_reserved_bytes);
+        assert_eq!(
+            kv_pyr.layer_precisions(),
+            vec![
+                KvPrecision::Int8,
+                KvPrecision::Int8KInt4V,
+                KvPrecision::Int8KInt4V,
+                KvPrecision::Int8,
+            ]
+        );
+
+        let max_err = |a: &[f32], b: &[f32]| -> f32 {
+            a.iter()
+                .zip(b)
+                .fold(0.0_f32, |m, (&x, &y)| m.max((x - y).abs()))
+        };
+        // On this synthetic random-weight model, Int4 Value quantization dominates the
+        // logit error (observed i8=4.05e-3, mixed=9.05e-2, pyramid=1.48e-2, i4=8.84e-2).
+        let e_i8 = max_err(&l_f32, &l_i8);
+        let e_mixed = max_err(&l_f32, &l_mixed);
+        let e_pyr = max_err(&l_f32, &l_pyr);
+        let e_i4 = max_err(&l_f32, &l_i4);
+        assert!(e_i8 < 5e-3, "int8 logit err {e_i8}");
+        // Int8KInt4V shares the exact Int4 Value encoding, so its logit error must stay
+        // within the uniform-Int4 envelope (measured delta: 2.1e-3).
+        assert!(
+            e_mixed <= e_i4 + 5e-3,
+            "mixed logit err {e_mixed} exceeds i4 envelope {e_i4}"
+        );
+        assert!(e_i4 < 1.2e-1, "int4 logit err {e_i4}");
+        assert!(
+            e_pyr <= e_mixed + 1e-4,
+            "pyramid err {e_pyr} must not exceed uniform mixed err {e_mixed}"
+        );
+    }
+    assert_eq!(ledger.snapshot().expect("snap").total_bytes, 0);
+}
+
+#[test]
+#[allow(clippy::cast_precision_loss)]
+fn live_layer_by_layer_transcoding_preserves_rope_and_shrinks_ledger() {
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    {
+        let (m_cfg, model) = build_synthetic_transformer(4, 32, 64, 4, 2, 128, &ledger);
+        let mut mkv = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::F32,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("mkv f32");
+
+        let _ = model
+            .forward_next_token_logits_with_cache(&[1, 3, 5, 7, 9, 11], &mut mkv, &ledger, None)
+            .expect("p1");
+        assert_eq!(mkv.rope_position(), 6);
+        let b_f32 = mkv.stats().total_reserved_bytes;
+
+        let (before, after_f16) = mkv
+            .downgrade_precision_schedule(KvPrecision::F16, KvPrecisionSchedule::Uniform, &ledger)
+            .expect("f16");
+        assert_eq!(before, b_f32);
+        assert!(after_f16 < b_f32);
+        assert_eq!(mkv.rope_position(), 6);
+
+        let (_, after_pyr) = mkv
+            .downgrade_precision_schedule(
+                KvPrecision::Int8KInt4V,
+                KvPrecisionSchedule::Pyramid {
+                    edge: KvPrecision::Int8,
+                    interior: KvPrecision::Int8KInt4V,
+                },
+                &ledger,
+            )
+            .expect("pyr");
+        assert!(after_pyr < after_f16);
+        assert_eq!(mkv.rope_position(), 6);
+
+        let (_, after_i4) = mkv
+            .downgrade_precision_schedule(KvPrecision::Int4, KvPrecisionSchedule::Uniform, &ledger)
+            .expect("i4");
+        assert!(after_i4 < after_pyr);
+
+        let decode_logits = model
+            .forward_next_token_logits_with_cache(&[13], &mut mkv, &ledger, None)
+            .expect("dec")
+            .to_vec_f32()
+            .expect("v");
+        assert_eq!(mkv.rope_position(), 7);
+        assert!(decode_logits.iter().all(|x| x.is_finite()));
+
+        // Direct QuantizedLayerKvCache::transcode_to works including Kivi2Bit too
+        // 64 tokens > KIVI's 32-token residual group so the flushed 2-bit payload
+        // (plus metadata) is smaller than the Int8 encoding; at 6 tokens the fixed
+        // KIVI residual tail would legitimately be larger than Int8.
+        let seq = 64_usize;
+        let mut ql = QuantizedLayerKvCache::new(KvPrecision::Int8, 2, 16, 32, &ledger).expect("ql");
+        let k = Tensor::from_vec(
+            (0..seq * 2 * 16)
+                .map(|i| (((i * 7) % 13) as f32 - 6.0) * 0.05)
+                .collect(),
+            [1, 2, seq, 16],
+            MemoryCategory::KvCache,
+            &ledger,
+        )
+        .expect("k");
+        let v = Tensor::from_vec(
+            (0..seq * 2 * 16)
+                .map(|i| (((i * 5) % 11) as f32 - 5.0) * 0.04)
+                .collect(),
+            [1, 2, seq, 16],
+            MemoryCategory::KvCache,
+            &ledger,
+        )
+        .expect("v");
+        let _ = ql.append(&k, &v).expect("app");
+        let (b0, b1) = ql
+            .transcode_to(KvPrecision::Kivi2Bit, 32, &ledger)
+            .expect("kivi");
+        assert!(b1 < b0);
+        let mut scratch = ScratchWorkspace::new(&ledger).expect("ws");
+        let q = Tensor::from_vec(
+            vec![0.1_f32; 4 * 16],
+            [1, 4, 1, 16],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        let out = ql
+            .sdpa(
+                &q,
+                seq - 1,
+                None,
+                &mut scratch,
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("sdpa");
+        assert!(out.to_vec_f32().expect("ov").iter().all(|x| x.is_finite()));
+    }
+    assert_eq!(ledger.snapshot().expect("snap").total_bytes, 0);
+}
+
+#[test]
+fn adaptive_controller_lossless_mode_never_enables_lossy_and_enforces_budget() {
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    let (m_cfg, model) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &ledger);
+    drop(ledger);
+
+    let budget_snap = MemoryBudgetSnapshot {
+        hard_limit_bytes: 1_000_000,
+        total_bytes: 850_000,
+        weights_bytes: 800_000,
+        kv_cache_bytes: 50_000,
+        available_bytes: 150_000,
+    };
+    let workload = WorkloadCharacteristics {
+        target_context_len: 512,
+        prompt_len: 480,
+        max_new_tokens: 32,
+        batch_size: 1,
+        num_layers: m_cfg.num_hidden_layers,
+        n_kv_heads: m_cfg.num_key_value_heads,
+        head_dim: m_cfg.head_dim,
+    };
+    let caps = default_test_caps();
+
+    let ctrl_lossless = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig::default(),
+        QualityConstraints {
+            allow_lossy_kv: false,
+            allow_eviction: false,
+            max_relative_ppl_delta: None,
+        },
+    );
+    let (plan, schedule) = ctrl_lossless.plan_initial(&budget_snap, &workload, &caps);
+    assert_eq!(plan.kv_precision, KvPrecision::F32);
+    assert_eq!(plan.kv_mode, KvMode::Contiguous);
+    assert_eq!(schedule, KvPrecisionSchedule::Uniform);
+    assert_eq!(
+        ctrl_lossless
+            .recommend_plan(&budget_snap, &workload, &caps, ctrl_lossless.constraints())
+            .kv_precision,
+        KvPrecision::F32
+    );
+
+    // Impossible budget for F32 KV in lossless mode must fail explicitly with MemoryBudgetExceeded
+    let tight_bytes = {
+        let l = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let (_c, _m) = build_synthetic_transformer(4, 32, 64, 4, 2, 128, &l);
+        l.snapshot().expect("snap").weights_bytes + 4_096
+    };
+    let tight_ledger = MemoryLedger::new_shared(MemoryBudget::new(tight_bytes));
+    let (_cfg2, model2) = build_synthetic_transformer(4, 32, 64, 4, 2, 128, &tight_ledger);
+    let mut ctrl = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig::default(),
+        QualityConstraints::default(),
+    );
+    let prompt = vec![1_i32; 24];
+    let err = AdaptiveSession::run_token_loop(
+        &model2,
+        &prompt,
+        &GenerationConfig {
+            max_new_tokens: 8,
+            temperature: 0.0,
+            ..GenerationConfig::default()
+        },
+        &mut ctrl,
+        &caps,
+        &tight_ledger,
+    )
+    .expect_err("lossless ceiling must fail loudly instead of silently compressing");
+    assert!(matches!(err, MnemosyneError::MemoryBudgetExceeded { .. }));
+    drop(model2);
+    assert_eq!(tight_ledger.snapshot().expect("snap").total_bytes, 0);
+    drop(model);
+}
+
+#[test]
+fn adaptive_session_survives_tight_fixed_budget_with_live_transcoding() {
+    // Measure exact model weight footprint first, then pick a tight hard limit where:
+    // - Full 64-token F32 KV + activation overhead exceeds budget or pushes past watermarks,
+    // - AdaptiveSession starts lossless or F16, observes memory pressure mid-run, and
+    //   live-transcodes KV cache cleanly inside budget!
+    let probe_ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    let (m_cfg, probe_m) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &probe_ledger);
+    let weights_bytes = probe_ledger.snapshot().expect("s").weights_bytes;
+    drop(probe_m);
+
+    // 4 layers * 2 heads * 8 dim * 2 * 4 = 512 B/tok in F32. For 64 tokens F32 = 32,768 B.
+    // Give weights + 36,000 B total headroom: initial prefill chunks fit F32/F16, then live
+    // transcoding MUST kick in so F32->F16/Int8/Int8K4V keeps peak strictly <= limit!
+    let hard_limit = weights_bytes + 36_000;
+
+    // 1. Static F32 pre-allocated for max_context=96 (49,152 B > 36,000 B) fails loudly:
+    let static_ledger = MemoryLedger::new_shared(MemoryBudget::new(hard_limit));
+    let (_c1, m_static) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &static_ledger);
+    let err = ManagedKvCache::new(
+        &m_cfg,
+        KvCacheConfig {
+            max_seq_len: 96,
+            ..KvCacheConfig::default()
+        },
+        &static_ledger,
+    )
+    .expect_err("static F32 should exceed hard budget");
+    assert!(matches!(err, MnemosyneError::MemoryBudgetExceeded { .. }));
+    drop(m_static);
+
+    // 2. AdaptiveSession with allow_lossy_kv=true completes prompt + generation strictly inside hard_limit!
+    let adapt_ledger = MemoryLedger::new_shared(MemoryBudget::new(hard_limit));
+    let (_c2, m_adapt) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &adapt_ledger);
+    let mut ctrl = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            soft_watermark: 0.65,
+            high_watermark: 0.78,
+            critical_watermark: 0.88,
+            min_prefill_chunk: 16,
+            max_prefill_chunk: 32,
+            cooldown_tokens: 8,
+            check_interval_tokens: 4,
+            ..AdaptiveControllerConfig::default()
+        },
+        QualityConstraints {
+            allow_lossy_kv: true,
+            allow_eviction: false,
+            max_relative_ppl_delta: None,
+        },
+    );
+    let prompt: Vec<i32> = (0..72_i32).map(|i| 1 + (i % 40)).collect();
+    let (out_ids, metrics, report) = AdaptiveSession::run_token_loop(
+        &m_adapt,
+        &prompt,
+        &GenerationConfig {
+            max_new_tokens: 16,
+            temperature: 0.0,
+            ..GenerationConfig::default()
+        },
+        &mut ctrl,
+        &default_test_caps(),
+        &adapt_ledger,
+    )
+    .expect("adaptive session must survive inside tight budget");
+
+    assert_ne!(out_ids, [] as [i32; 0]);
+    assert!(report.budget_compliant);
+    assert!(metrics.peak_tracked_bytes <= hard_limit);
+    assert!(report.peak_tracked_bytes <= hard_limit);
+    assert!(
+        report.final_kv_precision != "f32",
+        "expected adaptive compression under tight budget, got {report:?}"
+    );
+    drop(m_adapt);
+    assert_eq!(adapt_ledger.snapshot().expect("snap").total_bytes, 0);
+}
+
+#[test]
+fn adaptive_session_snapkv_tightening_preserves_rope_under_budget() {
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    {
+        let (m_cfg, _m) = build_synthetic_transformer(2, 32, 64, 4, 2, 256, &ledger);
+        let mut layer = SnapKvLayerKvCache::new(
+            SnapKvConfig {
+                max_cache_tokens: 64,
+                window_size: 16,
+                sink_tokens: 4,
+                pool_kernel_size: 5,
+                enabled: true,
+            },
+            m_cfg.num_key_value_heads,
+            m_cfg.head_dim,
+            &ledger,
+        )
+        .expect("snapkv");
+        let q = Tensor::from_vec(
+            vec![0.1_f32; 4 * 48 * 8],
+            [1, 4, 48, 8],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        let k = Tensor::from_vec(
+            vec![0.2_f32; 2 * 48 * 8],
+            [1, 2, 48, 8],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("k");
+        let v = Tensor::from_vec(
+            vec![0.3_f32; 2 * 48 * 8],
+            [1, 2, 48, 8],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("v");
+        let mut ws = ScratchWorkspace::new(&ledger).expect("ws");
+        let _ = layer
+            .append_and_sdpa(
+                &q,
+                &k,
+                &v,
+                None,
+                &mut ws,
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("append");
+        assert_eq!(layer.next_rope_position(), 48);
+        assert_eq!(layer.retained_len(), 48);
+
+        let (before, after) = layer.tighten_budget(28, &ledger).expect("tighten");
+        assert!(after < before);
+        assert_eq!(layer.retained_len(), 28);
+        assert_eq!(layer.next_rope_position(), 48);
+        assert_eq!(layer.original_positions()[..4], [0, 1, 2, 3]);
+        assert_eq!(
+            layer.original_positions()[layer.original_positions().len() - 16..],
+            (32..48).collect::<Vec<_>>()[..]
+        );
+    }
+    assert_eq!(ledger.snapshot().expect("snap").total_bytes, 0);
+}
