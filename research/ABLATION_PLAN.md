@@ -1,0 +1,103 @@
+# Ablation Plan — Project Mnemosyne
+
+> **Status:** Planned ablation program, version 0.1 (2026-12-15). Some ablations are covered by the initial M4 evaluation; most require additional implementation (flags/instrumentation) and confirmatory runs.
+> **Companions:** [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md), [`HYPOTHESES.md`](HYPOTHESES.md), [`RESULTS.md`](RESULTS.md).
+
+## 1. Purpose and Rules
+
+An ablation removes or changes one component/choice at a time to test whether it is responsible for an observed effect. Each ablation must specify: (a) the factor and levels, (b) variables held fixed, (c) metric(s), (d) repetitions, (e) expected outcomes under each hypothesis, and (f) what result would refute the design rationale. If a component fails its ablation, the component is removed or downgraded in the architecture; negative ablations are reported.
+
+All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Where an ablation requires a runtime flag or instrumentation that does not yet exist, the table marks the implementation gap rather than pretending the run happened.
+
+## 2. Ablation Matrix
+
+| ID | Factor / component | Levels | What is held fixed | Primary metrics | Related hypothesis/experiment | Implementation status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| A1 | Uniform KV precision | F32, F16, BF16, Int8, Int4, Kivi2Bit | Model, context, threads, attention, chunk, budget (unlimited for quality; matched ceilings for survival) | PPL/KL/NIAH, prefill/decode tok/s, KV B/tok, RSS | H2/H4; E2, E3 | Exists in CLI/bench |
+| A2 | Asymmetric mixed precision | Int8 / Int4 / Int8KInt4V / Pyramid variants | Same as A1; matched nominal and matched byte budgets where possible | PPL/KL/NIAH, logit error decomposition | H2/H5; E4 | Exists for uniform forms; matched-byte grid needs setup |
+| A3 | Layer allocation schedule | Uniform; edge protection (first/last); sensitivity-ranked schedules; edge-count sweep (1..k); interior precision sweep | Same average KV budget (iso-byte) or same nominal precision | PPL/KL/NIAH vs layer; rank stability across passages/models | H6; E4 | Fixed Pyramid exists; arbitrary sensitivity schedules require implementation |
+| A4 | KV dequantization kernel | Scalar reference vs BlockedSafe vs AVX2+FMA+F16C vs NEON (on ARM) | Same cache config/data, context, threads | Exact parity, kernel time, end-to-end decode tok/s, effective bandwidth | H4; E1, E2 | Parity tests exist; kernel timing harness and force-kernel controls need work |
+| A5 | Zero-loss adaptive actions | Toggle tiled-attention switch ON/OFF; chunk shrink ON/OFF; free-block reclaim ON/OFF; SnapKV tighten ON/OFF | Same budget/model/workload; other actions fixed | Completion, peak bytes, final precision, quality, latency | H1/H7; E5/E8 | Some actions exist; toggle flags not all exposed — planned |
+| A6 | Opt-in lossy/eviction guardrails | allow_lossy_kv ON/OFF; allow_eviction ON/OFF; allow_extreme_quant ON/OFF; max_relative_ppl_delta OFF/unused vs future ON | Same scenario, other flags off | Explicit rejection vs silent lossy, completion, peak, final precision/quality | H1; E5 | Flags exist; `max_relative_ppl_delta` is an interface field not yet enforced — must implement before claiming |
+| A7 | Controller thresholds/hysteresis | soft/high/critical watermarks; cooldown_tokens; check_interval_tokens; min/max chunk | Same model/scenario | Event count/types, final precision, quality at completed workload, latency, peak | H7; E8 | Config exists (`AdaptiveControllerConfig`); CLI exposes soft/high percent only; planned systematic sweep |
+| A8 | Pressure metric | Total-budget fraction (current) vs free-headroom fraction vs forecast growth rate vs hybrid | Same budgets/models | Over-compression, completion, quality, event counts | H7; E8 | Alternative metrics need implementation |
+| A9 | Activation/projection estimator calibration | Conservative heuristic vs measured-from-ledger forecast vs calibrated constants | Same scenarios | Over-compression, false alarms, budget violations, final precision | H7; E8 | Current estimator is a heuristic in controller; calibration planned |
+| A10 | Context/model/GQA stress | Context 512/1024/2048/4096 (where feasible); model 0.5B/1.5B/7B; GQA ratios/head dims present | Same precision/schedule variants within each model; same threads | Throughput, memory, quality failure modes, overhead share | H2/H4/H5/H7; E2/E3/E4 | M4 covers a subset; 3B/0.5B/7B throughput and 3B quality not yet in M4 script |
+| A11 | Trial/warm-up/repetition protocol | 1 repeat vs 3 vs 5; warm-up 0 vs 1; cold vs warm OS page cache | Same binary/model | Variance, median/p95, ranking changes | H10; E10 | Existing data has limited repeats; controlled study planned |
+| A12 | Online adaptation vs static/oracle | Adaptive closed-loop vs static F32 vs static best-fit (oracle) vs static conservative | Same budget and workload | Quality vs peak vs latency, over-compression, event overhead | H8; E6 | Needs static oracle grid + event timing/transient instrumentation |
+| A13 | Hardware path | x86-64 AVX2 vs ARM64 NEON vs Metal GPU (if implemented) | Same model/prompts/context, comparable thread settings | Kernel parity, throughput, peak memory, quality | H4; E7 | ARM64/Metal pending physical hardware and GPU runtime |
+| A14 | Unified precision+eviction (future) | Quantization-only, eviction-only, SnapKV+quantization, joint allocation | Same total managed budget | Quality at matched bytes, latency, memory | H9; E9 | Not implemented — future work only |
+| A15 | Online quality constraint enforcement (future) | No online quality guard vs enforced max_relative_ppl_delta using an online/low-cost proxy | Same budget/scenario | False positives/negatives, quality, completion | H1/H7; E8 | Interface exists but unused; requires design and implementation |
+
+## 3. Detailed Ablation Designs
+
+### A1/A2 — KV precision and asymmetry (foundational)
+**Question:** Which bytes are worth keeping, and does asymmetry beat uniform compression at equal bytes?
+- Build pairs of configurations with actual managed bytes matched within ±2% (compute per-token bytes from `estimated_bytes_per_token_per_layer` plus metadata, then verify from the run’s JSON `kv_bytes_per_logical_token`). Do not compare by nominal bit-width alone.
+- For quality, use at least three passages with per-passage PPL/logit divergence and one needle test; report per-passage effect sizes. For performance, use the E2 sweep at ctx=2048/4096 with repetitions.
+- **What would refute the design:** if `Int8KInt4V`/Pyramid fail to improve quality over uniform at matched bytes, or if compressed formats fail to improve decode throughput at long context despite SIMD (H2/H4).
+- **Status:** M4 provides an initial non-matched sweep; matched-byte and repeated quality tests are pending.
+
+### A3 — Layer/head/channel allocation
+**Question:** Is the fixed edge-interior Pyramid schedule doing useful work, or would a different allocation be better?
+- Levels: (i) uniform; (ii) fixed first/last edge with interior variant; (iii) edge count sweep; (iv) sensitivity-ranked schedule from a calibration set; (v) head-wise budget allocation (Ada-KV-like) if implemented.
+- **Sensitivity estimation:** perturb one layer at a time to a lower precision and measure PPL/KL/needle change; report Spearman rank correlation of layer rankings across passages/models. This separates “sensitivity is real” from “our fixed schedule matches it”.
+- **Byte matching:** compare at equal total managed KV bytes, not equal bit-width labels, since edge layers have different byte costs.
+- **Status:** Fixed Pyramid is implemented and unit-tested; arbitrary schedules/sensitivity sweep are pending.
+
+### A4 — Kernel/SIMD attribution
+**Question:** Are any end-to-end throughput gains attributable to SIMD kernels rather than other changes?
+- Run parity checks and isolated kernel timing for scalar/blocked/SIMD at representative lengths; if feasible, add a force-kernel flag to end-to-end runs and compare scalar vs SIMD with everything else fixed. Without this, end-to-end differences between M3 and M4 cannot be attributed solely to SIMD implementations.
+- **Status:** parity tests exist; force-kernel/end-to-end ablation and standalone KV kernel benchmark pending.
+
+### A5/A6 — Controller components and guardrails
+**Question:** Which adaptive mechanisms are actually used, and do they help or over-trigger?
+- Instrument events to count each action type; run with individual actions disabled (future flags) to measure their contribution. At minimum, compare adaptive lossless-only (no lossy actions) against adaptive lossy to isolate lossy compression, and examine event logs for the order/necessity of actions.
+- Guardrail test: verify `allow_lossy_kv=false` never causes a lossy precision even when the workload cannot fit; verify explicit error is reported; test `allow_eviction=false` similarly. Verify the interface field `max_relative_ppl_delta` is not silently advertised as enforced—currently it is not used by the controller; implement or document as unimplemented.
+- **Status:** guardrail tests exist in `tests/phase12_adaptive_memory.rs` and pass; component toggles/quality constraint enforcement pending.
+
+### A7/A8/A9 — Pressure signal and watermarks
+**Question:** When weights dominate the budget (e.g., 403.2 MiB weights in a 432 MiB ceiling), does total-budget fraction produce prematurely aggressive compression compared with headroom-relative control?
+- Factor 1: pressure definition; factor 2: thresholds/cooldown/check interval; factor 3: activation forecast method. Fix workload and budget; record controlled comparisons.
+- Define **over-compression** operationally: the controller’s final precision is lower than the highest-precision configuration that would have completed inside the same ceiling for the realized sequence (as determined by a post-hoc static grid). Report exact definition and grid.
+- **Expected if H7 holds:** headroom-relative metrics retain higher precision and similar/equal quality with no increase in budget violations. **If H7 fails:** current thresholds may be fine for these regimes; report that.
+- **Status:** not yet implemented/measured; pilot observed aggressive early Critical classification.
+
+### A10 — Workload stress
+**Question:** Do conclusions transfer across model size, context length, and GQA/head-dim configuration?
+- Extend E2/E3 across Qwen2.5-0.5B/1.5B/3B/7B where feasible and across context lengths 512–4096; prioritize points where weights leave narrow headroom. Record runtime; do not run all combinations unplanned if they exceed available time.
+- **Status:** M4 covers 0.5B/1.5B for quality and 1.5B for throughput, plus 0.5B/1.5B/7B survival; 3B and more context points are additional.
+
+### A13 — Hardware
+**Question:** Do memory savings translate into speed on ARM64/Metal, and is the controller behavior identical?
+- Run the same protocol on Mac mini M4 after hardware access; report NEON kernel parity and Metal GPU runtime status. Do not include unmeasured ARM/Metal performance columns.
+- **Status:** blocked/pending hardware.
+
+### A14 — Joint precision–eviction (future)
+**Question:** Does a unified precision/retention policy beat separate quantization vs eviction policies?
+- Implement optional low-precision retention of evicted tokens (MiKV-like) or prefill-time bit allocation (RDKV-like) only after comparing against simpler baselines; start with a minimal factor: SnapKV eviction rate × KV precision, measuring quality at fixed total budget.
+- **Status:** not implemented; not claimed.
+
+## 4. Statistical and Practical Design Notes
+
+- **Sample size:** with 3 passages or 3 repeats, inferential tests have low power; report descriptive statistics and per-unit values. Treat confirmatory claims as requiring larger, prespecified samples where feasible (e.g., more passages, models, tasks).
+- **Multiple comparisons:** if testing many configurations against one baseline, pre-designate primary contrasts; otherwise mark as exploratory and avoid claiming significance from selective comparisons.
+- **Interaction effects:** precision × context length and model size × precision interactions are plausible. Use factorial designs where resources allow, or clearly state that only main effects were tested.
+- **Rank stability:** for H6/H10, report rank correlations (e.g., Spearman) with confidence intervals where sample size permits; small sample sizes yield weak conclusions.
+- **Workload selection:** do not choose only tasks where compression wins. Include retrieval/needle, technical prose PPL, and at least one task where aggressive compression is expected to fail.
+- **Negative controls:** include a known-lossy configuration (e.g., Kivi2Bit or Int4) that should degrade on some task; if it does not, the evaluation may not be sensitive enough to detect effects.
+- **Record every run**, including failures and timeouts; never overwrite previous baselines.
+
+## 5. Prioritized Ablation Backlog
+
+1. **A6 guardrail test + explicit rejection** (supports H1; already partially covered; extend repetitions).
+2. **A1/A2 matched-byte quality grid** (supports H2/H5; high value, moderate cost).
+3. **A7/A8 pressure-metric experiment + activation estimator calibration** (motivated by pilot; likely strongest novelty lead per NOVELTY_ANALYSIS).
+4. **A12 static oracle comparison** (tests whether adaptive complexity pays off; can produce a negative result).
+5. **A4 force-kernel/end-to-end SIMD attribution** (needed to interpret M4 throughput results causally).
+6. **A3 sensitivity ranking** (tests fixed Pyramid rationale).
+7. **A11 repetition/reporting analysis** (necessary for credible stats).
+8. **A10 broader model/context sweep** (external validity).
+9. **A13 ARM64/Metal** (blocked hardware; high value for portability claim).
+10. **A14 joint precision+eviction** (future research direction; do not claim yet).
+

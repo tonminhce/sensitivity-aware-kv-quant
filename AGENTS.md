@@ -12,6 +12,7 @@ Before proposing or writing code in a new session:
 3. Check `docs/adr/` for architectural decisions that constrain your changes.
 4. Check `docs/methodology.md` for numerical tolerance and benchmarking requirements.
 5. Inspect the local host hardware/toolchain if switching machines.
+6. Read `research/RESEARCH_QUESTIONS.md`, `research/HYPOTHESES.md`, `research/EXPERIMENT_PROTOCOL.md`, `research/RESULTS.md`, `research/LIMITATIONS.md`, and `research/AI_USAGE_DISCLOSURE.md` before planning experiments or interpreting results.
 
 ## 2. Environment & Build Commands
 
@@ -51,6 +52,8 @@ python3 reference-python/mnemosyne_ref/verify_env.py
 6. **Respect phase gates:** Do not skip ahead to advanced optimizations (e.g., KV quantization, speculative decoding) before the active phase's correctness gate passes.
 7. **Pedagogical requirement:** Whenever introducing a major algorithm, add or update its learning guide in `docs/learning/` covering all 8 required dimensions (math, dimensions, memory layout, numerical stability, FLOP complexity, memory bandwidth, hardware optimization, and speed/memory/accuracy trade-offs).
 8. **Git safety:** Never push to remotes, force-push, rewrite shared history, or publish releases without explicit user approval.
+9. **Research integrity:** No fabricated experiments, citations, findings, or claims. Verify bibliographic metadata against primary sources; mark uncertain venues as unverified. Distinguish exploratory from confirmatory results, log protocol amendments before/after analysis, report negative results, and do not claim novelty merely because the implementation is in Rust. Keep raw outputs, exact commands, commit state, model hashes, and environment metadata. Do not write a paper claiming success before measurement and independent review.
+10. **Research artifacts:** Preserve raw benchmark JSON/logs without overwriting prior baselines; update `research/RESULTS.md`, `research/LIMITATIONS.md`, and `research/AI_USAGE_DISCLOSURE.md` when experiments, claims, or AI-assisted work change. Engineering contributions and scientific claims must remain explicitly separated (`research/NOVELTY_ANALYSIS.md`).
 
 ## 4. End-of-Session Protocol (Mandatory)
 
@@ -62,3 +65,4 @@ At the end of every development session, append a new dated session entry to `DE
 - Known bugs and environment caveats
 - Technical debt
 - Next recommended task (concrete, actionable starting point for the next machine/agent)
+- Research updates: hypotheses tested or amended, raw artifact paths and commands, protocol amendments, negative results, citation verification status, and whether any AI-assisted research text/analysis was added (update `research/` and `AI_USAGE_DISCLOSURE.md` as applicable).

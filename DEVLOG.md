@@ -548,3 +548,122 @@ Begin **Phase 2B** (completed in Session 3 below).
   3. Lossy `Int4` / `Kivi2Bit` accuracy on small models (`0.5B–1.5B` with `H_kv=2`) motivates asymmetric clipping/outlier channel preservation or mixed `Int8` K + `Int4` V policies in Milestone 4!
 - **Next Recommended Task:**
   - Pull repository on **Home Mac mini M4** (`macOS ARM64`) to close Milestone 2 & 3 Apple Silicon hardware gates (`cargo test --workspace --release`, NEON `Q8ActBlock` & `phase3b_simd` parity/benches, `cargo check -p mnemosyne-metal --features metal`, physical GPU kernel parity including `gqa_tiled_attention_f32` + GPU-resident forward vs `llama.cpp Metal` and `mlx-lm`), then begin **Milestone 4 (Phase 12 Closed-Loop Adaptive Memory Controller)**.
+
+---
+
+## Session 10 — 2026-12-15 (Work PC: Windows 11 x86-64) — Milestone 4 / Phase 12 Closure on Windows + Research Program Initialization
+
+### 1. Session Context and Handoff
+
+- This session resumed **Milestone 4 (Phase 12)** work left mid-flight by a prior Antigravity coding session (local transcripts at `~/.gemini/antigravity/brain/d9793611-84d9-4b1f-83ff-65beed7d389a/`). The prior session had committed Wave 1 (`d662079` SIMD KV kernels, `aafd17c` Int8KInt4V/pyramid/transcoding) and written but not committed Wave 2 (`mnemosyne-engine`, CLI wiring, `tests/phase12_adaptive_memory.rs`, `ADR-0017`, Learning Guide 10, `benchmarks/run_m4_adaptive_eval.py`).
+- The user then added a second directive: turn the project into a **reproducible ML-systems research project** with a publication trajectory, a `research/` package, literature review of adaptive KV quantization/eviction/heterogeneous execution/memory pressure/on-device inference, falsifiable hypotheses, rigorous experimental protocol, and an AI-usage record.
+
+### 2. Completed Work
+
+#### 2.1 Phase 12 Wave 2 completion (code)
+- **Fixed 4 clippy pedantic lints** in `tests/phase12_adaptive_memory.rs` (`cast_possible_wrap` on the `i8` test-vector construction, `useless_conversion`, `assert_is_empty`, `uninlined_format_args`) and added `clippy::too_many_lines` where the test body legitimately exceeds 100 lines.
+- **Corrected two incorrect test expectations** (both were our own bugs, documented in `research/EXPERIMENT_PROTOCOL.md` §8):
+  - The mixed-precision logit bound: measured max logit error was `9.05e-2` (`int8k4v`) / `8.84e-2` (`int4`) vs `4.05e-3` (`int8`) on the synthetic 4-layer random-weight fixture, i.e. **Int4 Value quantization dominates** and the original `< 2e-2` threshold was unrealistic. Replaced with an envelope assertion (`e_mixed <= e_i4 + 5e-3`) plus explicit per-variant bounds and comments.
+  - The KIVI transcode assertion `b1 < b0`: at 6 tokens with a 4-token residual group, KIVI costs `896 B` vs Int8 `480 B` (fixed residual tail + per-group metadata). Corrected to 64 tokens with a 32-token residual group (`2,560 B` vs `4,608 B`), with the caveat documented in Learning Guide 10 §3.
+- **Added a representation-equivalence unit test** `int8k4v_matches_int8_keys_and_int4_values_exactly` in `crates/mnemosyne-nn/src/kv/quantized.rs`, proving the mixed format dequantizes K identically to `Int8` and V identically to `Int4` (bitwise, not approximate).
+- **Local commits created** (nothing pushed):
+  - `ea51dbe` `feat(phase12): create mnemosyne-engine with closed-loop AdaptiveMemoryController and AdaptiveSession`
+  - `ac913ef` `feat(cli): wire adaptive memory controller, pyramid KV profiles, and int8k4v into CLI and bench`
+
+#### 2.2 Documentation and research package
+- **`research/` package created** with `README.md`, `LITERATURE_REVIEW.md`, `RESEARCH_QUESTIONS.md`, `NOVELTY_ANALYSIS.md`, `HYPOTHESES.md`, `EXPERIMENT_PROTOCOL.md`, `BASELINES.md`, `ABLATION_PLAN.md`, `RESULTS.md`, `LIMITATIONS.md`, `AI_USAGE_DISCLOSURE.md`, `references.bib`, and the deterministic analysis script `research/analyze_m4_results.py`.
+- **Literature review** (abstract-level, metadata verified against arXiv/proceedings on 2026-12-15) covering KIVI, KVQuant, KVTuner, MiKV, Ada-KV, PyramidKV, H2O, Scissorhands, StreamingLLM, PagedAttention/vLLM, FlexGen, CacheGen, LLM-in-a-flash, RDKV, TierKV, mzCache, Kitty, and two reviews/benchmarks. Each entry separates *what the paper claims* from *what it implies for our budget-control question*.
+- **`references.bib`** contains 24 verified entries. One earlier AI-supplied arXiv id for MiKV (`2405.17726`) resolved to an unrelated physics paper; it was corrected to `2402.18096` ("No Token Left Behind..."). This is recorded in `research/AI_USAGE_DISCLOSURE.md` §4 as a concrete citation-error incident.
+- **Engineering vs scientific separation** is explicit in `research/NOVELTY_ANALYSIS.md`: the Rust implementation, SIMD kernels, paged KV, mixed-precision KV and the `AdaptiveMemoryController` are classified as *engineering* contributions that overlap with published mechanisms (KIVI, MiKV, KVTuner, Ada-KV, Kitty, RDKV, TierKV, mzCache, PagedAttention). Only five *candidate* scientific contributions are named (C1-C5), each conditional on specific experiments passing, and the document lists explicit non-claims plus the prior-art searches still outstanding.
+- **`AGENTS.md` updated** with a research-integrity rule (item 9), a research-artifact rule (item 10), a mandatory research-document read in the session startup protocol (item 6), and a research-update requirement in the end-of-session protocol.
+- **`ARCHITECTURE.md`, `ROADMAP.md`, `README.md`, `TASKS.md`, `benchmarks/README.md`, `docs/learning/README.md`** updated for Phase 12 and the research package. `TASKS.md` gained the Milestone 4 backlog `T-1201`..`T-1207`.
+
+#### 2.3 Benchmark harness fixes
+- `benchmarks/run_m4_adaptive_eval.py`:
+  - **Artifact location fixed.** Dumped logits previously went to `tempfile.TemporaryDirectory()`; the execution sandbox denies writes outside the workspace, so the first evaluation attempt crashed in Exp 2A with `Access is denied (os error 5)`. Dumps now go to `benchmarks/.m4_work/` (gitignored, retained as raw artifacts).
+  - **Checkpointing added.** The aggregated JSON is rewritten after each experiment so a later failure preserves earlier data.
+  - **`--only exp1,exp2a,exp2b,exp3` selector added** for partial re-runs.
+  - **Provenance fields added:** `git_status_porcelain` (working-tree cleanliness at run time) and `raw_artifact_dir`.
+- `.gitignore`: added `benchmarks/.m4_work/`.
+
+### 3. Tests Executed (Observed Output)
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo fmt --all; cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo test --workspace --release --test phase12_adaptive_memory
+```
+
+- `cargo fmt --all -- --check`: **PASS** (exit 0).
+- `cargo clippy --workspace --all-targets -- -D warnings`: **PASS** (0 warnings, exit 0) after the lint fixes above.
+- `cargo test --workspace`: **PASS** — all test binaries green, including `tests/phase12_adaptive_memory.rs` (6 tests) and `mnemosyne-nn` unit tests (4 KV-quantization tests including the new representation test).
+- `cargo test --workspace --release --test phase12_adaptive_memory`: **PASS — 6 passed, 0 failed** (release build).
+- `python reference-python/mnemosyne_ref/verify_env.py` / `verify_models_manifest.py --check`: not re-run in this session; the M4 evaluation used the manifest-pinned model files (hashes unchanged since Session 9). **Re-run is required before the next formal experiment.**
+
+### 4. Verified Benchmark Results (Release Builds, Windows i5-14600K)
+
+Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw artifacts: `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`, `..._run.log`, `..._tables.md`, dumped logits under `benchmarks/.m4_work/`.
+
+#### 4.1 Hard-budget survival (Exp 3) — H1 **supported (exploratory, n=1)**
+- `0.5B_ctx4096_432mb`: static F32 **rejected** (`MemoryBudgetExceeded`), `--adaptive` lossless-only **rejected**, `--adaptive --allow-lossy-kv` **completed** (prefill 84.00 tok/s, decode 23.08 tok/s, tracked peak 437,315,072 B = 417.1/432 MiB, `budget_compliant=true`, OS RSS 538.30 MiB).
+- `1.5B_ctx4096_1056mb`: static F32 **rejected**, lossless-only **rejected**, adaptive lossy **completed** (prefill 39.36, decode 13.36 tok/s, peak 1,090,783,744 B = 1040.3/1056 MiB, compliant, RSS 1146.79 MiB).
+- `7B_ctx1024_4288mb`: static F32 **rejected**, lossless-only **rejected**, adaptive lossy **completed** (prefill 18.52, decode 6.68 tok/s, peak 4,447,326,208 B = 4241.3/4288 MiB, compliant, RSS 4355.09 MiB).
+- **Guardrail integrity confirmed:** no unauthorized run silently enabled lossy KV or eviction.
+- **Negative finding (new):** all three successful runs ended at `kivi2`, although a uniform `Int8` KV cache would have fitted the headroom in the 0.5B and 7B scenarios (25.5 MiB vs 28.8 MiB headroom; 28.9 MiB vs 67.6 MiB). The `(live + projected) / hard_limit` pressure metric is already above the critical watermark when weights occupy 93-98% of the ceiling. This is the concrete motivation for hypothesis **H7**.
+
+#### 4.2 KV quality (Exp 2) — H5 **supported (exploratory)**
+- `Qwen2.5-0.5B-Q4_0`, 3 held-out passages, mean KL(ref||got): `f16` 0.0011, `int8` 0.0158, `pyramid_int8_4v` 0.0248, `int8k4v` 0.0281, `kivi2` 0.4779, `pyramid_int8_4` 0.5877, `int4` 1.0984.
+- Error is governed by the **value** path: `pyramid_int8_4` keeps `Int8` keys on the edge layers and still collapses; `int8k4v` (Int8 K + Int4 V) stays within KL 0.03.
+- Needle retrieval (`Qwen2.5-1.5B-Q4_0`): `int8`, `int8k4v`, `pyramid_int8_4v` retrieved `ALPHA-7492-MNEMO` at **all** tested depths (0.15/0.50/0.85 at ctx~512; 0.50 at ctx~1024); `int4` failed **3/3** with degenerate filler output.
+
+#### 4.3 Throughput (Exp 1) — H4 **not supported in this run; inconclusive**
+- ctx 2048: `f32` decode 21.42 tok/s (fastest), `int8k4v` 20.66, `int4` 20.51, `f16` 20.89, `bf16` 21.31, `int8` 17.22 (slowest). ctx 4096: all variants within 15.73-16.82 tok/s.
+- The unambiguous win is **capacity**: managed peak 1,212,721,664 B (F32) -> 1,115,458,048 B (`int8k4v`) at ctx 2048; OS RSS 1,309.7 -> 1,146.8 MiB at ctx 4096 (12.5%).
+- **Run-to-run instability:** a discarded pilot of the same protocol (run under concurrent literature-retrieval activity) produced F32 decode 14.29 vs `int8` 21.06 tok/s — the **opposite ranking** — and F32 prefill 57.07 vs 79.66 tok/s (up to 50% absolute drift). Throughput claims from single runs on a shared host are not reliable; this is recorded in `research/RESULTS.md` §3.6 and drives ablation A11.
+
+### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
+
+| Date | Event | Handling |
+| :--- | :--- | :--- |
+| 2026-12-15 | First M4 evaluation attempt crashed in Exp 2A: `dump_logits` write denied by the execution sandbox (writes outside the workspace are blocked). | Harness rewritten (workspace-local artifact dir, checkpointing, `--only` selector). No results JSON was produced by the failed attempt. |
+| 2026-12-15 | Survival budgets 1024 MiB (1.5B) and 4420 MiB (7B) were infeasible: `FAIL: memory budget exceeded for activations: requested 1146880 bytes, available 1143296 bytes (hard limit 1073741824 bytes)`. | Amended to 1056 MiB / 4288 MiB after measuring the actual Q4_0 payloads (1011.16 MiB / 4220.43 MiB). Logged in `research/EXPERIMENT_PROTOCOL.md` §8. |
+| 2026-12-15 | Two Phase 12 test expectations were wrong (mixed-precision logit bound; KIVI-vs-Int8 size at 6 tokens). | Tests corrected with comments; new exact-representation test added. Logged as an amendment. |
+| 2026-12-15 | M4 evaluation ran with a dirty working tree (script/docs uncommitted at run time). | `git_status_porcelain` is now captured in the results JSON; script and documents committed immediately afterwards. Disclosed in `research/LIMITATIONS.md` §3 and `research/RESULTS.md` §1.1. |
+
+### 6. Known Bugs, Caveats, and Technical Debt
+
+- **Controller over-compresses under weight-dominated budgets** (Section 4.1). The pressure metric needs a headroom-relative or growth-rate-relative formulation (H7 / A8 / E8).
+- `QualityConstraints.max_relative_ppl_delta` is an **interface field that the controller does not consume**; it must be implemented or explicitly documented as unimplemented before any "quality-preserving" claim.
+- `allow_extreme_quant = false` is not absolute: under `Critical` pressure the controller may still select `Int4`/`Kivi2Bit`. This is described in ADR-0017 but must be surfaced in user-facing text.
+- `ManagedKvCache::downgrade_precision_schedule` is **not transactional across layers**: if a later layer fails, earlier layers are already converted while the aggregate precision field is not yet updated. The error propagates (no silent ignore), but atomic rollback is not implemented.
+- Adaptive runs were never compared against a **static oracle** configuration, so no adaptive-vs-static statement is possible yet.
+- The M4 evaluation used **one repetition** for Exp 2/Exp 3 and 1-2 for Exp 1; the protocol target is >=3 (target >=5 for throughput).
+- Per-run raw stdout JSON for every variant is still not archived separately (the aggregated JSON plus the console log are retained).
+- **Apple Silicon ARM64 NEON and Metal remain `Pending (macOS ARM64 / Mac mini M4)`** — no runtime correctness or performance evidence exists for them in this session.
+- `research/` documents are AI-drafted and **not independently reviewed**; bibliographic metadata was verified for title/author/date/arXiv id, but most papers were read only at abstract level.
+
+### 7. Research Program Status (Session 10)
+
+- Hypotheses **H1-H10** defined with operationalization, predictions, falsification criteria and confound lists (`research/HYPOTHESES.md`).
+- Experiments **E1-E10** and ablations **A1-A15** specified with implementation status (`research/EXPERIMENT_PROTOCOL.md`, `research/ABLATION_PLAN.md`).
+- Current verdicts: **H1 supported (exploratory, n=1)**; **H5 supported (exploratory)**; **H2 partial but its iso-byte test not run**; **H4 not supported in the recorded run (inconclusive)**; **H6 inconclusive**; **H7 motivated by a concrete observation**; **H3, H8, H9, H10 not yet tested**; **H10 partially observed**.
+- The research package is a **working document set, not a manuscript**. No publication-ready claim is made anywhere.
+
+### 8. AI-Assisted Development and Research Record
+
+- This session used the **DeepSeek Harness** agent (DeepSeek-Flash for the engineering portion, MiniMax-M3.1-Flash for the research/analysis portion). The preceding implementation sessions used the **Antigravity** agent (Gemini-family models per its local logs).
+- AI contributed: all Rust fixes, the harness rewrite, the literature search and metadata verification, and every draft of the `research/` documents.
+- Two AI-caused errors were found and corrected: the wrong arXiv id for MiKV, and the two incorrect Phase 12 test expectations. Both are recorded in `research/AI_USAGE_DISCLOSURE.md`.
+- **Human review of code, citations, and results has not occurred.** Independent review and reproduction are prerequisites for any submission (see `research/AI_USAGE_DISCLOSURE.md` §6).
+
+### 9. Next Recommended Task (Concrete)
+
+1. **Implement the headroom-relative pressure signal** (`AdaptiveMemoryController::classify_pressure` alternative + `AdaptiveControllerConfig` fields), then re-run Exp 3 and check whether the controller stops at `Int8`/`Int8KInt4V` instead of always `kivi2` (H7/A8/E8).
+2. **Build the matched-byte quality grid** for the 0.5B model: add a configuration whose managed KV bytes match `int8k4v` (4,992 B/token) so H2 can be tested as specified (A2/E4).
+3. **Add >=5 repetitions with a recorded host-load check** to Exp 1 and add the isolated KV-kernel benchmark `E1` so the SIMD hypothesis can be separated from noise (A4/A11).
+4. **Build the static-oracle grid** (`E6`) so adaptive control can be compared against the best static plan that fits the same ceiling (H8).
+5. **Extend the quality suite** beyond 3 passages and 1 needle prompt, including a task where compression is expected to fail, to demonstrate evaluation sensitivity.
+6. **On the Mac mini M4 (macOS ARM64):** run `cargo test --workspace --release`, the NEON parity tests, `cargo check -p mnemosyne-metal --features metal`, and on-device Metal parity/benchmarks, then re-run the M4 protocol for the ARM64/NEON rows (A13/E7).
+7. **Research hygiene:** re-verify every BibTeX entry against the final published version; perform a full-text prior-art review of RDKV/TierKV/mzCache/KVTuner/Kitty before any novelty statement; obtain human review and an independent reproduction.

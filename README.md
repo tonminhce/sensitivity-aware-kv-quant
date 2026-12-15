@@ -47,17 +47,19 @@ Mnemosyne differentiates itself by combining:
 │   ├── mnemosyne-metal/       # Modular Apple Metal backend, MemoryLedger guards, & 16 MSL 3.1 kernels
 │   ├── mnemosyne-nn/          # Explicit Llama/Qwen2 decoder, KvCache, Phase 9A-9D kv::* caches, & policy interfaces
 │   ├── mnemosyne-models/      # Zero-unsafe Safetensors + GGUF v2/v3 loaders, BPE/chat templates, generation loops
+│   ├── mnemosyne-engine/      # Phase 12 closed-loop AdaptiveMemoryController, AdaptiveSession, run reports
 │   └── mnemosyne-cli/         # `mnemosyne` CLI & `mnemosyne-bench` benchmark harness
-├── tests/                     # Integration, Phase 1-9 PyTorch/HF/GGUF/Metal/KV parity, & proptest suites
+├── tests/                     # Integration, Phase 1-12 PyTorch/HF/GGUF/Metal/KV/adaptive parity, & proptest suites
 ├── reference-python/          # Deterministic PyTorch/HF correctness oracle (`requirements.lock.txt`)
 ├── benchmarks/                # Benchmark protocol, JSON schema, & Windows x86-64 baselines
 │   ├── baselines/             # phase1, phase2a, phase2b, phase3a, phase3b, & phase5_smollm2_135m
+│   │                          # + Milestone 2-4 quant/thread/engine/long-context/adaptive JSON baselines
 ├── docs/
 │   ├── landscape-review.md    # Rust & systems LLM inference landscape analysis
 │   ├── methodology.md         # Correctness tolerances & reproducible benchmark rules
 │   ├── release-0.1-plan.md    # Detailed plan for Release v0.1.0 (Phases 1–3)
-│   ├── adr/                   # Architecture Decision Records (0001–0011)
-│   └── learning/              # Algorithm math, complexity, bandwidth, & hardware guides
+│   ├── adr/                   # Architecture Decision Records (0001–0017)
+│   └── learning/              # Algorithm math, complexity, bandwidth, & hardware guides (00–10)
 ├── .github/workflows/ci.yml   # Cross-platform CI (Linux, Windows, macOS ARM64)
 ├── ARCHITECTURE.md            # System architecture & portability contracts
 ├── ROADMAP.md                 # Phases 0–17 mapped to working releases
@@ -90,6 +92,20 @@ python reference-python/mnemosyne_ref/phase1_oracle.py --check
 python reference-python/mnemosyne_ref/phase2_oracle.py --check
 python reference-python/mnemosyne_ref/phase2b_oracle.py --check
 python reference-python/mnemosyne_ref/phase4_transformer_oracle.py --check
+```
+
+### Adaptive Memory Budget Example (Phase 12)
+
+Lossy KV compression and eviction are strictly opt-in; without them the controller only applies lossless mitigations or returns `MnemosyneError::MemoryBudgetExceeded`.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+# Tight fixed ceiling: static F32 KV rejects, adaptive lossy survives with auditable events:
+cargo run --release -p mnemosyne-cli -- run `
+  --model models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf `
+  --tokenizer-dir models/Qwen2.5-0.5B-Instruct `
+  --prompt "Explain KV cache quantization." --max-tokens 32 --max-context 4096 `
+  --budget-mb 432 --adaptive --allow-lossy-kv --kv-profile pyramid-int8-4v --json
 ```
 
 ### macOS (Apple Silicon / zsh)

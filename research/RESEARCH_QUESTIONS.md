@@ -1,0 +1,110 @@
+# Research Questions — Project Mnemosyne
+
+> **Status:** Working research questions, not results. Last updated 2026-12-15.
+> **Purpose:** Define falsifiable questions that can be answered with the Mnemosyne artifact and public models, separating engineering milestones from scientific claims.
+
+## 0. System Model and Boundary Conditions
+
+We consider autoregressive LLM inference on a single commodity machine with an externally imposed managed-memory ceiling $B_{\max}$. At any time the managed footprint is
+
+$$B_{\text{live}} = W + K(p, \pi, S) + A(c, S) + R,$$
+
+where $W$ is weight bytes, $K$ is KV bytes determined by precision(s) $p$, per-layer schedule $\pi$, and retained tokens $S$; $A$ is activation/scratch bytes for prefill chunk size $c$ and sequence state; and $R$ is other managed buffers. The controller may take actions from a finite ladder (switch attention mode, shrink prefill chunk, reclaim free paged blocks, transcode KV precision layer-by-layer, tighten SnapKV retention). Lossy KV compression and eviction require explicit authorization (`allow_lossy_kv`, `allow_eviction`); otherwise the controller must fail explicitly rather than silently degrade.
+
+This boundary matters for interpreting all questions: Mnemosyne’s `MemoryLedger` accounts for managed backing allocations, not every byte of OS process memory. OS resident-set measurements are reported separately. Unless stated otherwise, “budget compliance” means `peak_tracked_bytes <= hard_limit_bytes`; “survival” means the workload completes and the budget is compliant.
+
+## RQ1 — Hard-Budget Survival and Guardrail Integrity
+
+**Question:** Under fixed managed-memory ceilings that are infeasible for static F32 KV caches, can the closed-loop controller complete workloads for all tested model/context/budget triples while (a) never exceeding the tracked ceiling, (b) never enabling lossy KV or eviction unless explicitly authorized, and (c) emitting an auditable event for every adaptation?
+
+- **Variables:** model (Qwen2.5-0.5B/1.5B/7B Q4_0 and optionally larger), context length, hard budget, thread count, repeat index; controller authorization flags.
+- **Primary metrics:** completion rate; budget-violation count (with ceiling, peak, and failing category); silent-lossy count (lossy event when `allow_lossy_kv=false`); explicit rejection correctness; number/type of adaptation events; final KV precision/schedule.
+- **Falsification:** any run with `peak_tracked_bytes > hard_limit_bytes`; any successful run that used a lossy precision or eviction without authorization; any run that clearly could not fit but appeared to succeed with unreported degradation.
+- **Baselines:** static F32; static best-fit precision chosen offline; adaptive lossless-only; adaptive lossy; adaptive with different watermarks.
+- **Current evidence:** A single-run M4 survival evaluation was executed on Windows x86-64 for 0.5B/1.5B/7B after budget corrections; see `research/RESULTS.md` and `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`. Repeated trials and seeds are still required before treating this as robust evidence.
+
+## RQ2 — Iso-Budget Quality–Memory Pareto Frontier
+
+**Question:** At matched managed KV bytes, how do uniform precision levels, the asymmetric `Int8KInt4V` format, and per-layer `Pyramid` schedules compare on language-modeling quality and long-context retrieval for small Qwen2.5 models?
+
+- **Variables:** precision/schedule (`F32`, `F16`, `BF16`, `Int8`, `Int8KInt4V`, `Pyramid(Int8, Int8KInt4V)`, `Int4`, `Kivi2Bit`), model size, context length, task (perplexity passages, logit divergence, needle retrieval, greedy continuation).
+- **Primary metrics:** held-out perplexity and $\Delta$PPL; logit cosine similarity, KL divergence, relative L2; exact needle pass rate; greedy token match rate; managed KV bytes per logical token; OS peak RSS.
+- **Controls:** same model files/hashes, tokenizer, prompts, context, sampling scale, attention mode, prefill chunk, thread count. For iso-budget comparisons, choose budgets such that the tested configurations have equal (within documented tolerance) KV bytes, not equal nominal bit-width labels.
+- **Falsification:** if heterogeneous schedules do not outperform uniform schedules at matched bytes on any quality metric across repeated passages/models, the engineering complexity is not justified; if `Int8KInt4V` is not better than uniform `Int4` at matched bytes, the asymmetric format adds no measured quality value on these models.
+- **Current evidence:** M4 evaluation includes PPL/KL and needle ablations, but not yet a fully matched iso-byte grid. Pilot observations show that on synthetic random-weight tiny models, Int4 Value quantization dominates logit error; this is a pilot signal, not a general claim.
+
+## RQ3 — Online Adaptation vs Static Preconfiguration
+
+**Question:** When does closed-loop, pressure-triggered adaptation outperform a static configuration chosen with knowledge of the workload and budget, considering quality, latency, and over-compression?
+
+- **Variables:** static optimal configured baseline (oracle-like grid search over allowed precision/chunk/eviction), static conservative baseline (safe for worst-case context), adaptive closed-loop with fixed watermarks; sequence length; weights-to-budget ratio.
+- **Primary metrics:** peak managed bytes, OS peak RSS, final precisions, KVs actually compressed (over-compression), TTFT/prefill tok/s, decode tok/s/TPOT, mean adaptation actions per 1K tokens, transcoding time and transient headroom, quality metrics at completed output.
+- **Falsification/negative-result handling:** If static configuration matches or beats adaptive on quality at equal peak memory and lower latency across the tested grid, adaptive overhead is not justified for that regime. Reporting such a null result is a required outcome, not a failure.
+- **Current evidence:** Not yet measured. Pilot observations suggest the current watermark rule may over-compress when weights consume a large fraction of the budget (see RQ6), making this comparison especially important.
+
+## RQ4 — Layer/Head/Channel Sensitivity and Schedule Granularity
+
+**Question:** How consistent are quantization sensitivities across Transformer depth, attention heads, channels, model families/sizes, and tasks, and can a small fixed schedule (e.g., edge-protected Pyramid) approximate sensitivity-aware allocation?
+
+- **Variables:** per-layer sensitivity measured by perturbing each layer’s KV precision and recording quality change; per-head/per-channel variants where instrumented; model size and architecture (Qwen2 Llama-family), GQA ratio, head_dim; task type.
+- **Primary metrics:** rank correlation between sensitivity rankings across tasks/models; quality improvement at matched average bits for sensitivity-aware vs fixed schedules; cost of calibration.
+- **Falsification:** if layer rankings are unstable across tasks or model sizes, offline per-model calibration (as in KVTuner) is necessary and a fixed edge-interior heuristic cannot be justified generally. If edge layers are not consistently more sensitive, the current Pyramid assumption is falsified for the tested models.
+- **Current evidence:** Literature reports layer-wise sensitivity (KVTuner, PyramidKV), but Mnemosyne’s `Pyramid` definition (first and last layers at Int8) is a design heuristic and has only been unit-tested for accounting/accuracy ordering, not validated as optimal.
+
+## RQ5 — Hardware Portability and Performance of Quantized KV on Commodity CPUs
+
+**Question:** Under what conditions do reduced KV bytes translate into lower latency/throughput gains on x86-64 AVX2 and ARM64 NEON/Metal commodity hardware, and when does dequantization/metadata overhead dominate?
+
+- **Variables:** kernel path (scalar vs AVX2+FMA+F16C vs NEON vs Metal if available), precision, context length, head_dim, batch/prefill size, thread count, CPU hybrid-core placement.
+- **Primary metrics:** kernel-level time and effective bandwidth; end-to-end TTFT/prefill/decode tok/s; memory traffic estimates; energy (optional future); variance across repeats.
+- **Falsification:** if quantized KV with SIMD does not improve end-to-end throughput over F16/F32 at long context on at least one target hardware, the “bytes saved -> speed” premise fails for that regime even if memory capacity improves.
+- **Current evidence:** M4 Exp 1 measures `Qwen2.5-1.5B-Q4_0` throughput across F32/F16/BF16/Int8/Int8KInt4V/Pyramid/Int4 at ctx=2048 and 4096 on Windows x86-64; results are in `research/RESULTS.md` once finalized. ARM64 NEON and Metal measurements remain pending physical Mac mini M4 hardware.
+
+## RQ6 — What Is the Right Pressure Signal When Weights Dominate?
+
+**Question:** Is pressure defined as live-plus-projected bytes divided by total hard budget the right control signal when weights already occupy a large fraction of the budget, or do headroom-relative and growth-rate-relative signals produce better quality/latency outcomes?
+
+- **Motivating observation:** In a 0.5B Q4_0 pilot with 432 MiB ceiling, weights alone are 403.20 MiB (~93.3% of which bytes?), so total-utilization watermarks (0.70/0.82/0.90) are exceeded immediately and the controller enters Critical quickly, potentially applying extreme quantization before the KV cache itself is large. This is a legitimate design/scientific concern.
+- **Variables:** pressure metric (total-utilization watermarks, free-headroom to remaining-context forecast, growth-rate threshold, hybrid), watermark thresholds, cooldown length, check interval, activation estimate formula.
+- **Primary metrics:** amount of unnecessary compression (precision at points where quality-neutral precision would still fit), budget compliance, failure rate, latency, adaptation count, quality.
+- **Falsification:** if headroom-relative/rate-based signals do not reduce over-compression without increasing violations or failures, the simpler total-utilization rule is preferable.
+- **Current evidence:** Not yet implemented or measured beyond pilot observations of early Critical classification. This is a concrete next engineering iteration after M4 closure.
+
+## RQ7 — Unified Precision-Eviction Allocation (Future Work)
+
+**Question:** At a fixed managed memory budget, can a policy that jointly chooses per-layer/per-head/per-token precision and retention (rather than separate SnapKV eviction or uniform KV precision modes) achieve a better quality–latency frontier than each separately?
+
+- **Related work:** MiKV retains information of evicted tokens at low precision; RDKV performs joint bit allocation post-prefill; SnapKV/Ada-KV handle eviction; KVTuner handles layer-wise precision.
+- **Variables:** mode (quantization-only, eviction-only, adaptive quantization, combined), budget, task, context position of important content.
+- **Primary metrics:** quality at fixed budget, retrieval performance by depth, memory/latency, implementation complexity.
+- **Falsification:** if combined policies do not improve quality at matched bytes over the best single policy, the added complexity is unjustified.
+- **Current evidence:** Not implemented; current modes are separate. The M4 benchmark covers only the first three. This is prospective work and must not be reported as completed.
+
+## RQ8 — Measurement and Reporting Effects
+
+**Question:** How do different memory and quality metrics (managed ledger peak vs OS peak working set, single-run vs repeated-trial medians, perplexity vs task accuracy, average vs worst-case budget behavior) affect the conclusions drawn about adaptive KV inference?
+
+- **Primary metrics:** rank stability of methods across metrics; coefficient of variation across repeats; frequency of outliers; direction of conclusions under average vs worst-case reporting.
+- **Falsification:** if method rankings are invariant across these reporting choices on our test grid, simpler reporting is acceptable; if not, our papers must report the full set.
+- **Current evidence:** The project already observes differences between managed peak bytes and OS RSS (e.g., model weight loading and allocator effects); formal analysis is pending.
+
+## Prioritization and Mapping to Experiments
+
+| Priority | Question | Experiment IDs (see EXPERIMENT_PROTOCOL.md) | Status |
+| :--- | :--- | :--- | :--- |
+| P0 | RQ1 hard-budget survival and guardrails | E3, E5 | Partially measured (single runs); repetitions pending |
+| P0 | RQ2 iso-budget quality–memory frontier | E2, E4 | Partial metrics; matched-byte grid pending |
+| P0 | RQ5 cross-platform performance | E1, E2, E7 | Windows partial; ARM64/Metal pending |
+| P1 | RQ3 online vs static adaptation | E6 | Not yet measured |
+| P1 | RQ6 pressure-signal design | E8 | Motivated by pilot observation; not measured |
+| P1 | RQ4 sensitivity/schedule granularity | E4 | Literature motivation; local sensitivity sweep pending |
+| P2 | RQ7 joint precision–eviction | E9 (future) | Not implemented |
+| P2 | RQ8 measurement/reporting effects | E10 (meta-analysis) | Partially observable from existing runs |
+
+## Rules for Interpreting Answers
+
+1. A hypothesis is only “supported” if the prespecified metric and threshold are met with the required repetitions and controls; otherwise it is “not supported” or “inconclusive”.
+2. Negative results are reported as outcomes. A failed hypothesis is not hidden by changing the metric after seeing the data; any change to metrics/thresholds must be recorded as a protocol amendment with timestamp and reason.
+3. No causal claim is made from a one-factor comparison unless confounders (memory footprint, thread count, prompt token IDs, attention mode, prefill chunk, background load) are controlled and reported.
+4. Findings are scoped to the tested models, hardware, budgets, and tasks until replicated on additional models and on Apple Silicon.
+

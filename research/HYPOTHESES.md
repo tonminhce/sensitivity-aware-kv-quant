@@ -1,0 +1,150 @@
+# Hypotheses — Budget-Constrained Adaptive LLM Inference
+
+> **Status:** Working hypotheses for prospective testing. First written 2026-12-15 while the initial Milestone 4 evaluation was running, before complete results were inspected. Pilot observations and previously published results are explicitly labeled. Confirmatory runs must follow [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md); any threshold or metric changed after inspecting results is a post-hoc amendment and must be recorded as such.
+> **Companions:** [`RESEARCH_QUESTIONS.md`](RESEARCH_QUESTIONS.md), [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md), [`RESULTS.md`](RESULTS.md).
+
+## Conventions
+
+- A **hypothesis** is a falsifiable statement about measurable behavior. Each hypothesis lists: motivation, operationalization, prediction, falsification criterion, controls/confounds, and current status.
+- “Budget” refers to the `MemoryLedger` hard limit unless OS RSS is explicitly named. “Compliance” means the tracked peak never exceeds the ledger ceiling. OS peak working set is reported alongside as a separate measurement.
+- “Lossy” means precision below F16/BF16 (i.e., Int8, Int8KInt4V, Int4, Kivi2Bit) or eviction; F16/BF16 are treated as *lossless* in the controller’s guardrail terminology because `QualityConstraints::allow_lossy_kv` gates `KvPrecision::is_lossy()` values, which excludes F16/BF16/F32. This naming is an engineering convention, not a claim that F16 is information-theoretically lossless; BFloat16/F16 can perturb logits relative to F32.
+- Status tags: `Planned`, `Measured (exploratory)`, `Measured (confirmatory)`, `Supported`, `Not supported`, `Inconclusive`, `Blocked (hardware)`.
+
+## H1 — Closed-Loop Controller Completes Tight-Budget Workloads Without Violations
+
+**Statement.** For the three tested Q4_0 GGUF models (`Qwen2.5-0.5B-Instruct`, `Qwen2.5-1.5B-Instruct`, `Qwen2.5-7B-Instruct`) and the protocol budget scenarios in `EXPERIMENT_PROTOCOL.md` (432 MiB at ctx 4096; 1056 MiB at ctx 4096; 4288 MiB at ctx 1024), the adaptive lossy configuration (`--adaptive --allow-lossy-kv`) completes generation with `peak_tracked_bytes <= hard_limit_bytes` on every repetition, while the static F32 configuration and lossless-only adaptive configuration fail explicitly with `MemoryBudgetExceeded` rather than silently degrading.
+
+- **Motivation:** The M4 controller is designed to trade off zero-loss mitigations (tiled attention, chunk shrinking, paged reclamation) and explicitly authorized lossy steps under a hard ledger ceiling. Prior KV-compression work generally optimizes a compression ratio rather than reporting hard-ceiling survival (see LITERATURE_REVIEW gaps).
+- **Operationalization:** Run `mnemosyne-bench` with the exact protocol flags and budgets; record exit code, stdout/stderr, JSON metrics, adaptation events, peak tracked bytes, final KV precision, and OS peak RSS. Use ≥3 repetitions per configuration after a warm-up where feasible; process isolation and cold start should be documented.
+- **Prediction:** Adaptive lossy completes 100% of protocol runs with zero tracked-budget violations and `budget_compliant == true`. Static F32 and lossless-only adaptive reject with explicit budget errors (or, if they unexpectedly succeed, their peak/quality must be recorded and the budget changed — a successful unnecessary rejection is not evidence of failure unless the controller should have fit).
+- **Falsification:** Any adaptive lossy run that fails to complete, exceeds the hard limit, or requires a silent lossy downgrade when lossy authorization is false. Any lossless-only/static run that silently enables lossy KV/eviction instead of returning an explicit error.
+- **Confounds:** background CPU load; model file mismatch; OS memory pressure from other processes; using `--budget-mb` where rounding of MiB vs MB matters (script states ceilings in MiB; document conversion); load-time allocation outside ledger; thread count.
+- **Current evidence:** Single exploratory runs passed for all three models at the corrected budgets (see RESULTS.md). The original 1024 MiB / 4420 MiB budgets were rejected by pilot runs because actual Q4_0 payloads are 1011.16 MiB / 4220.43 MiB; budgets were amended to 1056 MiB / 4288 MiB with comments in the benchmark script. This budget amendment happened after observing pilot failures and must be reported as a protocol amendment, not hidden. Full repeated trials are pending.
+- **Status:** Planned; exploratory runs measured, confirmatory repetitions pending.
+
+## H2 — Asymmetric Mixed Precision and Pyramid Scheduling Improve Quality at Matched KV Bytes
+
+**Statement.** At equal managed KV bytes (within ±2% after accounting for metadata), at least one heterogeneous schedule among `Int8KInt4V` / `Pyramid(Int8, Int8KInt4V)` / `Pyramid(Int8, Int4)` achieves lower perplexity or logit divergence than the best uniform precision on the majority of the tested model/passage pairs, without a material task-accuracy regression.
+
+- **Motivation:** KIVI establishes key/value asymmetry; KVTuner and PyramidKV suggest layer-wise sensitivity; MiKV suggests importance-aware mixed precision [liu2024kivi, li2025kvtuner, cai2024pyramidkv, yang2024mikv]. Mnemosyne implements `Int8KInt4V` and a fixed edge-interior `Pyramid` schedule.
+- **Operationalization:** Build an iso-byte grid with measured managed bytes per token; evaluate 3 passages for PPL/logit divergence and needle retrieval at 512/1024 tokens; compute paired differences per passage. Pre-specify primary metric (e.g., PPL delta) and ties.
+- **Prediction:** Heterogeneous formats sit on or improve the iso-byte quality–memory frontier relative to uniform Int8/Int4, especially when Int4 value quantization is the dominant error.
+- **Falsification:** If no heterogeneous schedule beats uniform baselines at matched bytes on the primary metric across the majority of pairs, or if the effect is consistently worse, H2 is not supported. A null/negative result is acceptable and should be reported.
+- **Confounds:** comparing nominal bit-widths instead of actual bytes; activation quantization in weight pipelines interacts with KV error; different attention tiles can change quantized activation boundary steps; passages differ in difficulty; tiny model capacity.
+- **Current evidence:** M4 evaluation records PPL/KL and needle results for several uniform and heterogeneous variants, but does not yet contain an exact iso-byte grid or repetitions. Pilot synthetic-model tests measured max logit errors of 0.0040 (Int8), 0.0905 (Int8KInt4V), 0.0148 (pyramid Int8/Int8KInt4V), 0.0884 (Int4) on one fixed random-weight 4-layer tiny model; Int4 value quantization dominated the error. These are unit-test diagnostics, not evidence about real models.
+- **Status:** Planned; partial exploratory measurements exist.
+
+## H3 — Layer-by-Layer Live Transcoding Has Bounded Transient Memory
+
+**Statement.** For any transcode action from a populated quantized cache of $B_{\text{old}}$ tracked bytes to a new layer precision/state whose new per-layer bytes are $b_{\ell}^{\text{new}}$, the incremental tracked peak during transcoding is at most $\max_\ell b_\ell^{\text{new}}$ plus documented fixed overheads; the ledger-level peak of a run that includes transcoding does not exceed the ceiling when H1 holds.
+
+- **Motivation:** A naive full-cache rebuild doubles KV memory transiently; `ManagedKvCache::downgrade_precision_schedule` transcodes layer by layer. Literature reviewed rarely reports transient peaks of live retuning.
+- **Operationalization:** Instrument/inspect `MemoryLedger` peak, byte breakdowns, and adaptation events around each transcode; compare observed peak to the analytical bound from per-layer `byte_breakdown`/`projected_storage_bytes`. Use both unit tests and real-model runs.
+- **Prediction:** Observed transient incremental peak is bounded by one layer’s new allocation (plus scratch and a documented constant), and the controller can transcode inside tight ceilings.
+- **Falsification:** Any observed transient peak above the bound, or a successful transcode that leaves the ledger inconsistent (peak > limit, bytes not reconciled after drop), or repeated budget failures caused by the transient copy.
+- **Confounds:** allocator capacity vs length (`Vec::reserve` may over-allocate); temporary scratch vectors; KIVI residual tail fixed overhead; underestimation by `projected_storage_bytes` for short sequences.
+- **Current evidence:** Unit test `live_layer_by_layer_transcoding_preserves_rope_and_shrinks_ledger` verifies RoPE preservation and byte reduction for a realistic sequence; `transcode_propagates_budget_exceeded_under_tight_limit` verifies explicit error when the transient copy cannot be reserved. Real-model event logs record KV bytes before/after each transcode. A short-sequence KIVI unit test initially assumed Kivi2Bit would always shrink relative to Int8 at 6 tokens; it failed because the fixed KIVI residual/metadata overhead is 896 B vs Int8 480 B. The test was corrected to use 64 tokens with 32-token groups (KIVI 2560 B < Int8 4608 B), and the learning guide documents this caveat.
+- **Status:** Unit-level support; real-model transient-bound analysis pending.
+
+## H4 — SIMD Quantized KV Kernels Improve Long-Context Decode Throughput
+
+**Statement.** On the tested Windows x86-64 AVX2+FMA+F16C host, at long context (≥2048 tokens) and matched generation settings, quantized KV caches using SIMD dot/axpy kernels achieve higher end-to-end decode throughput than the F32 KV baseline, while matching scalar reference outputs within documented tolerances.
+
+- **Motivation:** Scalar dequantization made quantized KV slower than F32 in Milestone 3 despite fewer bytes; M4 adds vectorized kernels [see ADR-0017].
+- **Operationalization:** Compare E1 throughput rows at ctx=2048/4096 with t=14 and fixed prefill chunk 256; separately verify parity of SIMD vs scalar kernels across lengths 0..128 and tiers; report median/p95 with repetitions; compare kernel effective bandwidth where measurement exists.
+- **Prediction:** At least one compressed precision (e.g., Int8 or Int8KInt4V) exceeds F32 decode tok/s at long context; the advantage may be smaller or reversed for aggressive formats with heavier unpacking (e.g., Int4/Kivi2Bit) or short contexts.
+- **Falsification:** On the tested host and context lengths, no compressed precision improves decode throughput over F32 after accounting for run variance; or SIMD parity tests fail.
+- **Confounds:** CPU core migration/hybrid P/E cores, memory bandwidth contention, background processes, `Q8ActBlock` activation quantization interactions, generation length, OS page cache, thermal state.
+- **Current evidence:** M4 Exp 1 (Qwen2.5-1.5B-Q4_0, t=14) is in progress during document drafting; complete results will be recorded in RESULTS.md with exact timestamps. Initial rows at ctx=2048 show F32 tg=14.29 tok/s, F16 17.05, BF16 17.87, Int8 21.06, Int8KInt4V 19.34 tok/s, with KV/token 58237 (F32) vs 28672 / 14784 / 11200 B. These are single-script medians with warm-up for ctx=2048; treat as provisional until the full run is archived.
+- **Status:** Planned; provisional measurements accumulating.
+
+## H5 — Value Quantization Dominates Int8KInt4V Error on Small Models
+
+**Statement.** In `Int8KInt4V`, replacing Int4 values with higher precision (or comparing to uniform Int4) changes logit/PPL error more than changing key precision from Int8 to Int4; the error of `Int8KInt4V` is closer to uniform Int4 than to uniform Int8 on the tested small models and horizons.
+
+- **Motivation:** KVTuner and KIVI report key sensitivity; value errors enter convexly. However, our synthetic test showed Int4 Value quantization drove the error magnitude, and earlier M3 evaluations showed severe degradation for Int4/Kivi2Bit on small GQA models. This hypothesis tests whether that pattern holds on real models/tasks.
+- **Operationalization:** Analyze PPL/KL/NIAH metrics for Int8, Int4, Int8KInt4V, Pyramid schedules from M4 Exp 2; if needed, add a controlled swap of K precision while holding V fixed and vice versa.
+- **Prediction:** `Int8KInt4V` error is bounded near the Int4-V error envelope and significantly below uniform Int4 where key error matters; per-channel K sensitivity varies by model/layer.
+- **Falsification:** If Int4 Keys are not the dominant error for uniform Int4, or if `Int8KInt4V` has error much higher than Int4 at the same V precision, the simple “keys matter more” model is incomplete for these models. This would motivate outlier-aware/non-uniform approaches (KVQuant/Kitty style).
+- **Confounds:** activation quantization error mixing, GQA head count/head_dim, short-context evaluation, passage difficulty, small model capacity.
+- **Current evidence:** Synthetic tiny-model unit test measured Int8=0.0040, Int8KInt4V=0.0905, Pyramid(Int8,Int8KInt4V)=0.0148, Int4=0.0884 max logit error vs F32, supporting V-dominance in that setting. Exact representation tests verify mixed K dequantizes exactly like Int8 and mixed V exactly like Int4. Real-model M4 Exp 2 pending complete analysis.
+- **Status:** Exploratory (synthetic support); real-model confirmation pending.
+
+## H6 — Fixed Edge-Protected Pyramid Is Not Universally Optimal
+
+**Statement.** Quantization sensitivity rankings across layers/heads/channels are not stable enough across models/tasks to make a fixed “first and last layers at higher precision” schedule universally near-optimal; a sensitivity-aware schedule (or a different fixed schedule) will offer better quality at matched bytes for at least some tested models.
+
+- **Motivation:** KVTuner explicitly searches sensitivity-aware layer-wise pairs offline; PyramidKV allocates layer budgets based on pyramidal attention patterns. Mnemosyne’s Pyramid currently protects first/last layers only.
+- **Operationalization:** Instrument per-layer precision perturbations (or use existing per-layer caches) to estimate sensitivity; compare fixed vs sensitivity-aware schedules at matched average bytes; test rank stability across 3 passages and 2 model sizes.
+- **Prediction:** Fixed edge protection helps on some tasks but is not consistently optimal; sensitivity rankings vary by model size at least.
+- **Falsification:** If fixed edge-interior schedules beat or tie sensitivity-aware schedules at matched bytes across models/tasks, the calibration burden of sensitivity-aware allocation is not justified for our setting.
+- **Confounds:** noisy PPL estimates on short passages; calibration cost; only Qwen2.5 small models tested; precision ladder granularity.
+- **Current evidence:** No local sensitivity sweep yet; M4 includes only fixed pyramid schedules. Literature provides motivation, not evidence for our implementation.
+- **Status:** Planned.
+
+## H7 — Weight-Dominated Budgets Need Headroom-Relative Pressure Signals
+
+**Statement.** When fixed weights already consume a large fraction of the hard budget, pressure computed as `(live + projected) / total_budget` against fixed watermarks (0.70/0.82/0.90) causes earlier/more aggressive lossy compression than necessary relative to a headroom-relative or growth-rate-based signal, without improving budget compliance, and increases quality loss.
+
+- **Motivation:** Pilot observation: 0.5B Q4_0 weights alone were 403.2 MiB of a 432 MiB ceiling; the controller entered Critical at the first boundary even when only a small fraction of headroom was projected to be used. Similar early pressure appears for 1.5B/7B tight budgets. Fraction-of-total watermarks are also tied to the intuition of large GPU memory pools where weights are a smaller fraction.
+- **Operationalization:** Implement alternative pressure metrics (free-headroom relative to forecast remaining-context growth; marginal utilization of available headroom; rate of budget consumption), compare over the same survival scenarios and context lengths at matched ceilings; measure final precision, PPL/KL/needle, adaptation events, completion, and peak bytes.
+- **Prediction:** Headroom-relative signals retain higher precision (less over-compression) for longer and produce equal quality or better with the same 100% compliance rate in weight-dominated regimes; they may be indifferent when weights are a small fraction of budget.
+- **Falsification:** If headroom-relative signals do not reduce over-compression or cause more violations/failures, the current watermarks are acceptable for the tested regimes.
+- **Confounds:** forecast errors for remaining-context KV bytes; activation estimate inaccuracies; quality metrics on tight budgets; arbitrary thresholds.
+- **Current evidence:** Pilot run for 0.5B (ctx p=256, 432 MiB) produced a cascade of shrink/transcode events and final KIVI2 precision with only 256 prompt tokens; 1.5B at 1056 MiB and 7B at 4288 MiB also ended in Kivi2Bit. This supports the motivation but is not yet a controlled comparison.
+- **Status:** Planned; motivated by exploratory observation.
+
+## H8 — Static Oracle Configuration Can Match Adaptive Control in Known Workloads
+
+**Statement.** When context length and budget are known in advance, a static configuration chosen by offline grid search can match the adaptive controller’s peak managed memory and quality with lower latency (no transcoding/shrink events) in at least some tested regimes; the adaptive controller’s advantage appears when workloads deviate from the static assumptions or hard ceilings force dynamic trade-offs.
+
+- **Motivation:** KVTuner uses offline-searched configurations; RDKV performs post-prefill allocation once. Online control adds events, transcode cost, and potential over-compression. A rigorous evaluation must include a strong static baseline, not just static F32.
+- **Operationalization:** For each model/context/budget, enumerate static precision/schedule/chunk configurations that complete under the ceiling; pick the best-quality configuration and the lowest-peak configuration; compare with adaptive lossy on quality, peak bytes, TTFT, decode tok/s, and total run time with repetitions.
+- **Prediction:** Static oracle wins on latency; adaptive wins or ties on unknown/mid-run-changing workloads; in some known-workload regimes, adaptive’s conservative heuristics over-compress and lose on quality.
+- **Falsification:** If adaptive matches static oracle quality, peak, and latency across all tested known workloads without over-compression, the distinction is negligible for those regimes; if static oracle is never feasible or always worse even with known workloads, the hypothesis is falsified in the other direction.
+- **Confounds:** grid coverage and cost; adaptive watermarks; hardware variance; definition of “static oracle” using knowledge of future tokens/context (unfair advantage) must be clearly scoped.
+- **Current evidence:** Not yet measured.
+- **Status:** Planned.
+
+## H9 — Joint Precision–Eviction Allocation Beats Separate Policies (Future)
+
+**Statement.** A policy that jointly chooses per-layer/per-head precision and token retention under one memory budget can achieve a better quality–memory frontier than using only quantization or only eviction.
+
+- **Motivation:** MiKV and RDKV motivate joint allocation [yang2024mikv, zhang2026rdkv]; Mnemosyne currently implements them as separate modes.
+- **Falsification:** Joint policy fails to improve over the better single-mode policy at matched bytes on the primary quality metric.
+- **Current evidence:** Not implemented/tested.
+- **Status:** Planned (future work; not claimed as a contribution).
+
+## H10 — Reporting Both Managed Ledger and OS RSS Changes Conclusions
+
+**Statement.** Rank order or relative memory conclusions can differ when reports use managed ledger bytes versus OS peak working set, and when using single runs versus repeated-trial statistics.
+
+- **Motivation:** `MemoryLedger` tracks managed buffers, not allocator metadata/stack/OS overhead; prior sessions observed RSS differences due to load-time behavior and allocator effects. Many papers report only one metric.
+- **Operationalization:** For existing runs and additional repeats, record both metrics; compare method rankings and variance; report coefficient of variation and worst-case values.
+- **Falsification:** If rankings and conclusions are invariant across metrics and repetition statistics, a simpler reporting convention suffices for this benchmark.
+- **Current evidence:** Partial: existing bench JSONs include both managed peak and OS peak RSS; formal cross-metric rank analysis pending.
+- **Status:** Planned (meta-analysis).
+
+## What Would Make a Hypothesis Uninteresting or Invalid
+
+- Testing only on a single prompt/trial and reporting significance without variance.
+- Comparing quantized KV to F32 at different activation quantization or thread settings without disclosure.
+- Changing budgets/thresholds after seeing results without recording an amendment (as happened with the initial 1024/4420 MiB survival budgets; documented above).
+- Treating an implementation feature (e.g., Rust, SIMD) as a scientific finding without controlled measurements.
+- Selecting only the prompts/models where the method wins.
+
+## Hypothesis–Experiment Matrix
+
+| Hypothesis | Primary experiment IDs | Required repetitions | Current status |
+| :--- | :--- | :--- | :--- |
+| H1 | E3, E5 | ≥3 per config | Exploratory single runs passed; confirmatory pending |
+| H2 | E2, E4 | ≥3 per variant/passage where feasible | Partial metrics; matched-byte grid pending |
+| H3 | E6 + unit tests | ≥3 per model run; deterministic unit tests | Unit-level support; real-model analysis pending |
+| H4 | E1, E2, E7 | ≥3 per ctx/config | Provisional M4 Exp 1 rows; pending completion |
+| H5 | E4 | ≥3 passages; model-size sweep | Synthetic exploratory support |
+| H6 | E4 | Sensitivity calibration + repeated passages | Planned |
+| H7 | E8 | ≥3 per config | Motivated by pilot; planned |
+| H8 | E6 | ≥3 per config | Planned |
+| H9 | E9 | ≥3 per config | Not implemented |
+| H10 | E10 | Meta-analysis of existing/new data | Planned |
+

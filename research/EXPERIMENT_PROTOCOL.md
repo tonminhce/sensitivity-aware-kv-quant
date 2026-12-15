@@ -1,0 +1,198 @@
+# Experiment Protocol — Project Mnemosyne
+
+> **Status:** Working protocol; version 0.1 (2026-12-15). Applies to all future Milestone 4+ experiments.
+> **Companions:** [`BASELINES.md`](BASELINES.md), [`ABLATION_PLAN.md`](ABLATION_PLAN.md), [`RESULTS.md`](RESULTS.md), [`HYPOTHESES.md`](HYPOTHESES.md).
+
+## 1. Principles
+
+1. **Measure, do not assert.** No number enters `RESULTS.md`, `DEVLOG.md`, or any paper draft unless produced by an executed command on a recorded artifact. Failed runs and anomalies stay in the record.
+2. **Separate exploratory from confirmatory.** Analyses rushed after observing data are exploratory and must be labeled as such. Confirmatory runs use the protocol and thresholds in this document, with amendments logged before analysis.
+3. **Control the confounders.** Model hash, tokenizer, prompt token IDs, context length, sequence seed/temperature, attention mode, prefill chunk size, thread count, quantization flags, and memory budget must match across compared configurations unless the factor is the variable under study.
+4. **Report both managed and physical memory.** `MemoryLedger` peak is the control variable; OS `PeakWorkingSetSize` (PSAPI on Windows, `resource.getrusage`/`ps` equivalents elsewhere) is the physical proxy. They are not interchangeable.
+5. **Repetition and variance.** Performance measurements use warm-up plus repeated trials; report all trials and summary statistics (median, mean, standard deviation, min/max, p95 where meaningful). Quality measurements report per-unit (passage/task) values alongside aggregates.
+6. **No p-hacking.** Primary endpoints and thresholds are specified before a confirmatory experiment. Post-hoc thresholds, comparisons, or exclusion of outliers must be disclosed with the reason.
+7. **Reproducible artifacts.** Preserve raw JSON/log outputs, exact commands, software revisions, model SHA-256 hashes, hardware metadata, and timestamps.
+
+## 2. Environment and Provenance Record
+
+Every experiment record must include:
+- UTC timestamp (and local timezone if helpful) at run start/end;
+- host OS/version/architecture, CPU model, physical/logical cores, enabled ISA features, RAM size, GPU presence/availability;
+- repository commit hash and `git status --porcelain` snapshot; if the working tree is dirty, archive the diff or a patch;
+- `rustc --version`, `cargo --version`, Python version and package versions (NumPy, PyTorch, Transformers);
+- model identifiers, downstream file paths, and SHA-256 checksums (or reference to `models.manifest.json` plus verification output);
+- exact CLI command lines, benchmark script version/path, environment variables that affect threading/OS behavior.
+
+### Current machine profiles
+
+| Profile | Recorded hardware | Status |
+| :--- | :--- | :--- |
+| Work PC (Windows 11 x86-64) | Intel Core i5-14600K, 14C/20T, 15.77 GB RAM, detected `avx, avx2, fma, f16c, avx-vnni`; integrated Intel UHD 770 treated as CPU-only; active tier `x86_64-avx2-fma` | Used for all measurements through 2026-12-15 |
+| Home Mac (macOS ARM64) | Apple Mac mini M4, 16 GB unified memory, NEON + Metal | Hardware measurements pending; do not claim any ARM64/Metal result until executed |
+
+Toolchain record from DEVLOG and the current environment: Rust pinned by `rust-toolchain.toml` (1.100.1 at time of writing); Python reference environment pinned via `reference-python/requirements.lock.txt`. Re-verify and record actual versions at the start of each formal run.
+
+### Models
+
+Authoritative hashes and revisions: [`models.manifest.json`](../models.manifest.json), verified with:
+
+```bash
+python reference-python/mnemosyne_ref/verify_models_manifest.py --check
+```
+
+Models used in Milestone 4 evaluation:
+- `models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf` (Qwen2.5-0.5B Q4_0; measured GGUF payload 422,782,464 B = 403.20 MiB; file 428,730,208 B); tokenizer directory `models/Qwen2.5-0.5B-Instruct` for PPL runs;
+- `models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf` (measured payload 1,060,276,736 B = 1011.16 MiB; file 1,066,227,232 B);
+- `models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf` (split-shard Q4_0; measured payload 4,425,437,184 B = 4220.43 MiB; first shard file 3,983,228,352 B).
+
+These are **Q4_0 weight-quantized GGUF** models; the qualifier “Q4_0” in result tables refers to weights, not KV cache precision. Do not compare them with F32/BF16-weight HuggingFace results without labeling the difference.
+
+## 3. Metrics and Operational Definitions
+
+| Metric | Definition | Primary use |
+| :--- | :--- | :--- |
+| Completion | Process exits 0 and produces requested tokens/output | Survival |
+| Managed peak (`peak_tracked_bytes`) | Maximum `MemoryLedger` tracked bytes over the run | Budget compliance; capacity |
+| Budget limit (`hard_limit_bytes`) | Configured `--budget-mb` × 1024² (check CLI conversion) | Control |
+| Budget violation | `peak_tracked_bytes > hard_limit_bytes` | Fatal failure for H1 |
+| Silent lossy | Any lossy KV precision or eviction used with `allow_lossy_kv=false` / `allow_eviction=false` respectively | Guardrail failure |
+| KV bytes per logical token | Final cache tracked bytes divided by logical tokens (also reported by CLI JSON) | Iso-byte comparisons |
+| TTFT / prefill tok/s | Time from prefill start to first generated token; prompt tokens divided by TTFT | Performance |
+| Decode tok/s / TPOT | Generated tokens per second during decode; milliseconds per generated token | Performance |
+| OS peak RSS / working set | Maximum OS-reported resident set (PSAPI `PeakWorkingSetSize` on Windows) | Physical memory proxy |
+| Perplexity (PPL) | Exponential of mean negative log-likelihood on held-out tokens, with `--eval-prefix-len` and documented tokenizer/prompt | Quality |
+| Logit divergence | Max absolute error, relative L2, cosine similarity, KL(ref || got) on dumped logits vs F32 reference with identical tokens | Quality |
+| Needle pass | Exact retrieval of a designated passkey string in generated text (documented matching criterion) | Long-context retrieval |
+| Greedy parity | Fraction of generated tokens matching a deterministic reference under temperature 0 and same seed (where applicable) | Correctness |
+| Adaptation event | Controller log row: phase, rope position, pressure, utilization, action, KV bytes before/after, total bytes after | Explainability/overhead |
+
+### Correctness tolerance principles
+
+- SIMD/scalar parity tests use the tolerances documented in `tests/phase12_adaptive_memory.rs` and `docs/methodology.md`; passing those tests is a gate, not a research result.
+- Cross-implementation comparisons against PyTorch/Transformers use the project’s documented tolerances and report actual observed errors, not just pass/fail.
+
+## 4. Experimental Units, Baselines, and Controls
+
+### Baselines
+1. **Internal static baselines:** `F32` contiguous; `F16`, `BF16`, `Int8`, `Int8KInt4V`, `Pyramid(Int8, Int8KInt4V)`, `Pyramid(Int8, Int4)`, `Int4`, `Kivi2Bit` quantized caches; `SnapKV` where budgeted. These isolate mechanisms within Mnemosyne.
+2. **Internal adaptive baselines:** adaptive lossless-only; adaptive lossy; adaptive with different watermarks/check intervals (future).
+3. **External baselines:** Hugging Face Transformers CPU (`torch.bfloat16`/`fp32` as specified) for quality/generation parity and CPU performance; `llama.cpp` (recorded build tag) for engine throughput. External runs use matched prompts/threads where possible and must disclose boundary differences (e.g., isolated kernel loop vs full CLI). Do not compare numbers from different papers/hardware as if they were matched baselines.
+4. **Static oracle baseline (future):** offline-selected configuration from the static grid for the known workload; distinguish from static F32 default.
+
+### Controls held fixed unless being varied
+- Model file (SHA-256) and tokenizer; prompt token IDs (not just text, where possible); context length; number of generated tokens; sampling settings (temperature 0 or fixed seed); stop-token policy;
+- attention mode (`tiled` vs `standard`), prefill chunk size, thread count, quantization flags, memory budget;
+- process isolation, idle machine, no concurrent CPU/memory-heavy jobs; record any unavoidable background load.
+
+### Confound checklist
+Background processes; CPU frequency/thermal throttling; allocator page-cache state; cold vs warm load; OS file cache; model load time boundaries; prefill vs decode sample boundaries; rounding of MiB vs MB; activation quantization interaction with KV errors; output length variance affecting decode time; tokenizer/template differences; public benchmark difficulty.
+
+## 5. Statistical Reporting
+
+- Report per-run raw values **and** summaries. For $n$ repeats, provide median, mean, sample standard deviation (if $n \ge 2$), min/max, and p95 where meaningful. With $n=1$, report the single value and explicitly label it non-inferential.
+- For paired quality comparisons across passages/tasks, use paired differences (e.g., PPL variant minus PPL reference) and report each pair. If $n$ is large enough, use Wilcoxon signed-rank or paired bootstrap confidence intervals; do not apply normal-theory tests to $n \le 5$.
+- When multiple configurations are compared, designate primary endpoints and apply multiple-comparison control (e.g., Holm–Bonferroni) to confirmatory family-wise claims; label other comparisons exploratory.
+- Report effect sizes and uncertainty; avoid treating numerical differences without variance as real effects.
+- Preserve outliers unless a pre-specified, justified rule excludes them; disclose any exclusion and rerun with the rule.
+- Negative results are reported in RESULTS.md and LIMITATIONS.md with the same prominence as positive ones.
+
+## 6. Experiment Catalog
+
+### E1 — Kernel-level parity and SIMD performance
+- **Purpose / hypotheses:** H4; verify scalar/SIMD parity; measure kernel time and effective bandwidth of quantized KV dot/axpy vs scalar/blocked tiers.
+- **Status:** Parity tests exist (`simd_quantized_kv_dot_and_axpy_match_scalar_across_edge_lengths`); dedicated KV-kernel timing benchmark is not yet in the repository and is planned.
+- **Procedure (planned):** Build a benchmark harness over lengths 0,1,3,7,8,15,16,31,32,63,64,128 and realistic head dims (64, 128), tiers scalar/blocked/AVX2+FMA+F16C/NEON, warm-up + repeated trials, report median/p95 and bytes/s. Confirm scalar reference equality within tolerance first.
+- **Metrics:** time, GFLOP/s-style operation counts with exact definitions, effective GB/s, parity max error.
+- **Falsification:** SIMD parity failure, or compressed kernel time not better than scalar/F32 at relevant sizes.
+
+### E2 — End-to-end KV precision throughput sweep
+- **Purpose / hypotheses:** H4, RQ5; quantify memory/throughput trade-off across precisions and context lengths.
+- **Script:** `benchmarks/run_m4_adaptive_eval.py` (Exp 1).
+- **Command (Windows):**
+  ```powershell
+  $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+  cargo build --release -p mnemosyne-cli --bin mnemosyne --bin mnemosyne-bench
+  python -u benchmarks/run_m4_adaptive_eval.py
+  ```
+- **Settings:** Qwen2.5-1.5B-Q4_0; `p_len` 2048/4096; `n_gen=16`; threads 14; tiled attention; chunk 256; variants F32 contiguous, F16/BF16/Int8/Int8KInt4V/Int4 quantized uniform, Pyramid(Int8, Int8KInt4V); reps 2 (ctx=2048, warm-up 1) and 1 (ctx=4096, no warm-up). The low repetition counts at 4096 are a known limitation; future confirmatory runs must add repetitions.
+- **Metrics:** prefill tok/s, decode tok/s, TTFT, TPOT, KV bytes/token, tracked peak, OS peak RSS, exact command/commit.
+- **Output:** `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json` (versioned; do not overwrite without preserving old file).
+
+### E3 — Quality evaluation: PPL, logit divergence, needle retrieval
+- **Purpose / hypotheses:** H2, H3, H4; measure quality cost across precisions/schedules and retrieval failure modes.
+- **Script:** same script, Exp 2A (Qwen2.5-0.5B-Q4_0, 3 passages, prefix-length 128, variants F32/F16/Int8/Int8KInt4V/Pyramid Int8-Int8KInt4V/Pyramid Int8-Int4/Int4/Kivi2Bit) and Exp 2B (Qwen2.5-1.5B-Q4_0 needle at ctx~512 and 1024, depths 0.15/0.50/0.85 for a subset).
+- **Metrics:** PPL, ΔPPL, max-abs error, rel-L2, cosine, KL(ref||got), needle pass/fail, kv_stats, RSS, exact generated text.
+- **Notes:** Passages are short and the needle test is a single task; results are scoped accordingly. Logit divergence uses F32 contiguous reference for the same tokens.
+
+### E4 — Iso-byte precision grid and layer sensitivity
+- **Purpose / hypotheses:** H2, H5, H6; find whether mixed/pyramid schedules beat uniform at equal bytes and whether fixed edge protection generalizes.
+- **Status:** Planned; requires (a) computing actual bytes per token for each schedule, (b) choosing ceilings so compared schedules are byte-matched (±2%), (c) running per-layer sensitivity sweeps or training-free probes.
+- **Procedure:** evaluate all precision/schedule variants on ≥3 passages and ≥2 model sizes; measure managed KV bytes per token and final runtime; compare primary metric (PPL and KL) paired across passages; calculate layer sensitivity by forcing individual layers to a lower precision and measuring output shift/PPL; report rank correlations across tasks/models.
+- **Falsification:** see H2/H5/H6.
+
+### E5 — Hard-budget survival and guardrail integrity
+- **Purpose / hypotheses:** H1, RQ1; check completion, compliance, and explicit refusal/silence behavior.
+- **Script / commands:** Exp 3 of `benchmarks/run_m4_adaptive_eval.py`; scenarios (amended 2026-12-15):
+  - `0.5B_ctx4096_432mb`: Qwen2.5-0.5B Q4_0, p_len=4096, n_gen=16, budget 432 MiB;
+  - `1.5B_ctx4096_1056mb`: Qwen2.5-1.5B Q4_0, p_len=4096, n_gen=16, budget 1056 MiB;
+  - `7B_ctx1024_4288mb`: Qwen2.5-7B Q4_0, p_len=1024, n_gen=8, budget 4288 MiB.
+- **Modes per scenario:** `static_f32` (no adaptive); `adaptive_lossless_only` (`--adaptive` only); `adaptive_lossy` (`--adaptive --allow-lossy-kv`); optionally future `--allow-eviction`, `--allow-extreme-quant`.
+- **Expected classification (H1):** static F32 and lossless-only reject with explicit `MemoryBudgetExceeded`; adaptive lossy succeeds with `budget_compliant=true` and no silent lossy in lossless runs.
+- **Current limitations:** one repetition per configuration in the initial run; future confirmatory work should use ≥3 runs where runtime permits, record process state, and also report cases where the controller over-compresses (final precision more aggressive than needed).
+
+### E6 — Online transcoding/adaptation vs static oracle
+- **Purpose / hypotheses:** H3, H8, RQ3; quantify event overhead and over-compression.
+- **Status:** Planned; requires an oracle static grid and instrumentation of event timing/transient ledger peaks.
+- **Procedure:** for each model/context/budget, run static configurations from the grid; choose oracle by quality under ceiling; run adaptive; compare completion, peak, quality, TTFT, decode tok/s, total runtime, number/type of events, final precision.
+- **Falsification:** see H8.
+
+### E7 — Cross-platform verification (macOS ARM64 / Metal / Linux)
+- **Purpose / hypotheses:** RQ5, H4; portability and hardware-specific performance.
+- **Status:** **Blocked/Pending** physical Apple Silicon hardware. Do not mark complete until executed on the Mac mini M4.
+- **Procedure:** run the full Rust verification suite, NEON parity tests and benchmarks, `cargo check -p mnemosyne-metal --features metal` and on-device Metal kernel parity/real-model inference; record macOS version, chip, unified memory, and GPU details; compare with `llama.cpp` Metal and MLX-LM using matched prompts/threads where possible.
+
+### E8 — Pressure-signal and over-compression ablation
+- **Purpose / hypotheses:** H7, RQ6; compare total-utilization watermarks against headroom-relative/rate-based control.
+- **Status:** Planned; requires implementation of alternative pressure metrics and guardrail instrumentation.
+- **Procedure:** same survival scenarios/context lengths; compare watermarks (e.g., defaults vs shifted thresholds), cooldown lengths, check intervals; measure final precision, number of events, attained quality (PPL/KL/needle), peak bytes, completion. Record over-compression by comparing controller’s precision to the highest-precision schedule that would have fit the realized workload.
+
+### E9 — Joint precision–eviction allocation
+- **Purpose / hypotheses:** H9, RQ7; combine SnapKV retention and KV precision under one budget.
+- **Status:** Not implemented; future work. No results exist.
+
+### E10 — Measurement/meta-analysis
+- **Purpose / hypotheses:** H10, RQ8; compare metrics and reporting statistics.
+- **Status:** Planned; uses archived raw files and future repeated runs. Compare method rankings under managed peak vs OS RSS, single-run vs median/p95, and average vs worst-case.
+
+## 7. Data Retention and Artifact Layout
+
+Raw outputs must be retained, not just summary tables:
+- Versioned baseline JSON files under `benchmarks/baselines/` (existing `m3_*`, `m4_*` and future names with date/hardware suffixes). Do not overwrite an existing recorded baseline; add a new version or preserve the previous copy first.
+- Console logs and stderr from each benchmark invocation (UTF-8) alongside the JSON; if a log is large, archive compressed and record its checksum.
+- Any analysis scripts that transform raw JSON into tables must be committed and deterministic; derived values in docs must cite the raw path and analysis script.
+- Model hashes: `models.manifest.json` plus `verify_models_manifest.py --check` output; model files themselves are not committed (too large) but their exact paths/hashes are recorded.
+- Environment snapshot: git commit/status, rustc/cargo/Python/package versions, OS/CPU/RAM, and timestamp in each experiment record or accompanying manifest. The M4 script currently records git commit, rustc version, OS, architecture, and Python version; hardware details are additionally recorded in DEVLOG. Extending the script to capture `git status`/diff and full hardware metadata is a planned improvement.
+- **Known gap in initial M4 run:** per-run raw stdout JSON for Exp 1–3 is not archived separately; the aggregated JSON plus the console log are retained. Future versions of the harness should archive every run’s raw output and failure stderr. This limitation is disclosed rather than hidden.
+
+## 8. Protocol Amendments and Deviations Log
+
+| Date (local) | Amendment/deviation | Reason | Where recorded |
+| :--- | :--- | :--- | :--- |
+| 2026-12-15 | Survival budgets changed from 1024 MiB to 1056 MiB (1.5B) and from 4420 MiB to 4288 MiB (7B) | Actual Q4_0 payloads (1011.16 MiB and 4220.43 MiB) made the original ceilings infeasible even with minimal KV. The original settings were based on underestimated weight sizes in script comments. | `benchmarks/run_m4_adaptive_eval.py` comments; DEVLOG Session 10; RESULTS.md |
+| 2026-12-15 | KIVI transcode unit test changed from 6 tokens/residual 4 to 64 tokens/residual 32; mixed-precision logit-bound test thresholds calibrated | Observed that KIVI fixed residual/metadata overhead makes it larger than Int8 at tiny lengths (896 B vs 480 B), and synthetic random-weight logit error was V-dominated (mixed=0.0905, Int4=0.0884, threshold originally 0.02). Test corrected with comments and added exact representation test. | `tests/phase12_adaptive_memory.rs`; `crates/mnemosyne-nn/src/kv/quantized.rs`; DEVLOG Session 10 |
+| 2026-12-15 | Research hypotheses written while the initial M4 evaluation was running, before full result inspection | This is a retrospective first draft of the research program, not prospective preregistration. Confirmatory studies must be registered from this protocol going forward. | This file; HYPOTHESES.md header |
+| 2026-12-15 | M4 results generated at commit `ac913ef` with a test/benchmark script that was committed afterward | The script and docs were still uncommitted while the long-running evaluation started. The exact script content is preserved in git history; results JSON records HEAD `ac913ef`. | RESULTS.md; DEVLOG Session 10 |
+
+## 9. Reproducibility Checklist (copy per formal run)
+
+- [ ] `git rev-parse HEAD`, `git status --porcelain` captured (and diff archived if dirty)
+- [ ] rustc/cargo/Python/package versions captured
+- [ ] host OS/CPU/RAM/GPU details and available ISA features captured
+- [ ] model paths and SHA-256 verification recorded
+- [ ] exact commands and environment variables recorded
+- [ ] warm-up and repeat counts recorded; all raw outputs and failures retained
+- [ ] baseline/control configuration matches protocol or deviation logged
+- [ ] raw JSON/log files versioned and not overwritten
+- [ ] summary tables generated by committed script from raw files
+- [ ] negative results and anomalies recorded in RESULTS.md and LIMITATIONS.md
+

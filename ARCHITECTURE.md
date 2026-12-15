@@ -17,10 +17,11 @@ Mnemosyne.
                                     v
 +-----------------------------------------------------------------------+
 |  Scheduler, Engine & Adaptive Memory Controller                       |
-|  - Continuous batching & token sampling (Phase 15)                    |
-|  - Speculative decoding (Phase 14)                                    |
-|  - Adaptive Memory Policy Planner (Phase 12):                         |
-|    jointly selects weight dtype, KV dtype, eviction, tiling, device   |
+|  - Continuous batching & token sampling (Phase 15 — planned)          |
+|  - Speculative decoding (Phase 14 — planned)                          |
+|  - Adaptive Memory Controller (Phase 12, `mnemosyne-engine`):         |
+|    plans + monitors pressure, shrinks chunks, switches attention,     |
+|    layer-wise transcodes KV, reclaims pages, tightens SnapKV          |
 +-----------------------------------------------------------------------+
                                     |
                                     v
@@ -89,25 +90,27 @@ Therefore, memory accounting is built into `mnemosyne-core` from Phase 0:
 - **Tracked vs Untracked Scope (ADR 0005):** `MemoryLedger` tracks managed backing buffer capacity (`Vec::capacity() * element_size_bytes`) across the 5 categories; it does **not** track OS process RSS, allocator slab metadata, stack frames, `Arc` control blocks, or tiny shape/stride metadata vectors.
 - **Safe Storage & Alignment (ADR 0005):** Phase 1 `CpuStorage` uses 100% safe typed `Vec<T>` buffers (`unsafe_code = "deny"`), honestly reporting natural alignment (`align_of::<T>()`, e.g., 4 bytes for `F32`). Custom 64-byte aligned allocation and buffer-pool arenas are deferred to a dedicated safety-reviewed phase.
 
-In Phase 12, the **Adaptive Memory Policy Planner** will read live `MemorySnapshot` pressure and sequence context length to dynamically trade off:
-- Weight bit-width (where multiple/repackable representations are available)
-- KV cache quantization (FP16 vs KIVI 4-bit/2-bit)
-- KV token retention (full vs SnapKV compression)
-- Attention algorithm (standard vs FlashAttention tiled to cap scratch/activation peak)
-- Buffer reuse and CPU vs Metal placement (on Apple Silicon unified memory).
+##### Closed-Loop Adaptive Memory Controller (`mnemosyne-engine`, Phase 12)
+`AdaptiveMemoryController` implements `mnemosyne_nn::MemoryPolicyAdvisor` and reads live `MemorySnapshot` pressure plus projected activation/KV deltas before each prefill chunk and periodically during decode. `AdaptiveSession` executes chunked prefill + autoregressive decode under that controller and records an auditable `AdaptationEvent` trail.
+
+- **Pressure bands & hysteresis:** `Normal < 0.70`, `Elevated < 0.82`, `High < 0.90`, `Critical` (bypassed cooldown) relative to the hard `MemoryBudget`; non-critical KV transitions respect a `cooldown_tokens = 32` positional hysteresis window.
+- **Zero-loss first:** switch to `TiledOnlineSoftmax`, halve the prefill chunk down to `min_prefill_chunk = 32`, reclaim pooled paged blocks.
+- **Opt-in compression ladder:** `F32 -> F16 -> Int8 -> Int8KInt4V (Pyramid) -> Int4 -> Kivi2Bit`, applied layer-by-layer via `transcode_to` with only `O(1/L)` transient headroom. `allow_extreme_quant = false` avoids `Int4`/`Kivi2Bit` unless explicitly enabled or under unrecoverable critical pressure.
+- **Strict guardrails:** `QualityConstraints { allow_lossy_kv, allow_eviction, max_relative_ppl_delta }` — the controller never enables lossy KV or SnapKV eviction without explicit authorization; infeasible budgets return `MnemosyneError::MemoryBudgetExceeded` rather than silently degrading.
+- **Scope:** `MemoryLedger` enforces managed tracked bytes (`Weights`, `KvCache`, `Activations`, `Scratch`, `Other`), not total OS RSS; budget survival measurements therefore report both managed peak bytes and OS `PeakWorkingSetSize`. CPU x86-64 is verified; ARM64 NEON and Metal GPU residency remain pending physical Mac mini M4 hardware.
 
 ## 5. Crate Map (Current vs Planned)
 
 | Crate | Status | Responsibility |
 | :--- | :--- | :--- |
 | `mnemosyne-core` | **Active (Phase 9)** | `DType` (`F32`, `F16`, `BF16`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation` (`try_grow`/`try_shrink_to`), `CpuStorage`, `Tensor` |
-| `mnemosyne-cpu` | **Active (Phase 8)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar/blocked/AVX2+FMA/NEON kernels, `ScratchWorkspace`, SplitHalf & Interleaved RoPE, Phase 8 IO-aware `TiledAttentionConfig` & `tiled_scaled_dot_product_attention` |
-| `mnemosyne-cli` | **Active (Phase 9)** | CLI (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run` w/ `--kv-mode`, `--kv-dtype`, `--attention`, `--prefill-chunk`, `--snapkv-budget`, `--eval-ppl`, `--eval-prefix-len`, `--dump-logits`) & `mnemosyne-bench` |
-| `mnemosyne-nn` | **Active (Phase 9)** | Explicit decoder layers (`WeightMatrix`), `KvCache` (`StandardSdpa` / `TiledOnlineSoftmax`), `kv::*` (`BlockPool`, `SequenceBlockTable`, `PrefixCache`, `QuantizedLayerKvCache`/`Kivi2Bit`, `SnapKvLayerKvCache`, `ManagedKvCache`), `prefill_chunked`, & `policy.rs` (`MemoryPolicyAdvisor`) |
+| `mnemosyne-cpu` | **Active (Phase 12)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar/blocked/AVX2+FMA/NEON kernels, `ScratchWorkspace`, SplitHalf & Interleaved RoPE, Phase 8 IO-aware `TiledAttentionConfig` & `tiled_scaled_dot_product_attention`, and scalar/AVX2+FMA+F16C/NEON quantized KV dot+axpy kernels (`F16`/`BF16`/`Int8`/packed `Int4`) |
+| `mnemosyne-cli` | **Active (Phase 12)** | CLI (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model`, `run` w/ `--kv-mode`, `--kv-dtype`, `--kv-profile`, `--attention`, `--prefill-chunk`, `--snapkv-budget`, `--adaptive`, `--allow-lossy-kv`, `--allow-eviction`, `--allow-extreme-quant`, `--eval-ppl`, `--eval-prefix-len`, `--dump-logits`) & `mnemosyne-bench` (same adaptive/profile flags with JSON telemetry) |
+| `mnemosyne-nn` | **Active (Phase 12)** | Explicit decoder layers (`WeightMatrix`), `KvCache` (`StandardSdpa` / `TiledOnlineSoftmax`), `kv::*` (`BlockPool`, `SequenceBlockTable`, `PrefixCache`, `QuantizedLayerKvCache` incl. `Int8KInt4V` + `Kivi2Bit`, `SnapKvLayerKvCache`, `ManagedKvCache` w/ `KvPrecisionSchedule::Pyramid` and live `transcode_to`/`tighten_budget`), `prefill_chunked`, & `policy.rs` (`MemoryPolicyAdvisor`) |
 | `mnemosyne-models` | **Active (Phase 9)** | Zero-`unsafe` streaming Safetensors & GGUF v2/v3 loaders, HF `Llama`/`Qwen2` config + `minijinja` chat templates, `tokenizers` BPE/GGUF tokenizer, `generate_tokens` & `generate_tokens_with_cache` |
 | `mnemosyne-metal` | **Active (Phase 8 Portable; M4 Pending)** | Portable Metal capability probing, `MemoryLedger` guards, CPU↔GPU transfer telemetry, 16 MSL 3.1 shaders (incl. `gqa_tiled_attention_f32`), and macOS `objc2-metal` runtime |
 | `mnemosyne-quant` | **Active (Milestone 3 P0; NEON Pending M4)** | Packed `Q8_0`/`Q4_0`/`Q6_K` storage, `F16`/`BF16` native dot kernels, 64B `Q8ActBlock` cache-line blocks, AVX2+F16C/`maddubs_epi16` 2/4-row GEMV & `MR=4` L2-slab GEMM, `cfg`-gated NEON |
-| `mnemosyne-engine` | Planned (Phases 12–15) | Closed-loop adaptive budget controller, continuous batching scheduler, speculative decoding |
+| `mnemosyne-engine` | **Active (Phase 12)** | Closed-loop `AdaptiveMemoryController` (initial planning + live pressure evaluation), `AdaptiveSession` (chunked prefill + autoregressive decode with adaptation events), `AdaptiveRunReport` telemetry. Continuous batching (Phase 15) and speculative decoding (Phase 14) remain planned |
 | `mnemosyne-server` | Planned (Phases 16–17) | OpenAI-compatible SSE server & profiling/observability endpoints |
 
 ## 6. External Dependency Policy

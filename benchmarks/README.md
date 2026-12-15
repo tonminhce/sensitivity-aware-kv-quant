@@ -109,3 +109,23 @@ cargo build --release --bin mnemosyne --bin mnemosyne-bench
 python -u benchmarks/run_m3_engine_bench.py
 python -u benchmarks/run_m3_long_context_eval.py
 ```
+
+## Running Milestone 4 Benchmarks (Phase 12: Adaptive Memory Budgeting, Mixed/Pyramid KV, SIMD KV Kernels)
+
+Recorded baseline: `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`.
+
+The script performs three experiments on Windows x86-64 with a PSAPI `PeakWorkingSetSize` guard (11 GiB):
+
+1. **Exp 1 — SIMD quantized KV throughput** (`Qwen2.5-1.5B-Q4_0`, `t=14`, prefill chunk 256, ctx 2048/4096): F32 contiguous vs F16 / BF16 / Int8 / Int8KInt4V / Pyramid(Int8, Int8KInt4V) / Int4 quantized KV caches, reporting prefill tok/s, decode tok/s, KV bytes per logical token, and OS peak RSS.
+2. **Exp 2 — quality** (2A: 3-passage perplexity + logit divergence on `Qwen2.5-0.5B-Q4_0`; 2B: needle-in-a-haystack retrieval on `Qwen2.5-1.5B-Q4_0`) across F32/F16/Int8/Int8KInt4V/Pyramid/Int4/Kivi2Bit.
+3. **Exp 3 — hard-budget survival** under fixed `--budget-mb` ceilings: static F32 vs lossless-only `--adaptive` vs `--adaptive --allow-lossy-kv`, asserting explicit rejection (no silent lossy downgrade) for the non-authorized modes.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo build --release -p mnemosyne-cli --bin mnemosyne --bin mnemosyne-bench
+python -u benchmarks/run_m4_adaptive_eval.py
+```
+
+Survival ceilings (amended 2026-12-15 after pilot runs showed the original values were below actual Q4_0 weight payloads): `0.5B_ctx4096_432mb`, `1.5B_ctx4096_1056mb`, `7B_ctx1024_4288mb`.
+
+Research framing, hypotheses, protocol, results, limitations, and AI-usage disclosure live in [`research/`](../research/README.md). Measurements in this directory are inputs to those documents, not conclusions.
