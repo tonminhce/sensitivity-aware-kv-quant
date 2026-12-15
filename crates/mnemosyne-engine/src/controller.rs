@@ -384,6 +384,10 @@ pub struct AdaptiveMemoryController {
     constraints: QualityConstraints,
     last_adaptation_rope_pos: Option<usize>,
     reclaimed_at_rope_pos: Option<usize>,
+    /// Latch: a quality-guardrail refusal has already been reported for the
+    /// current episode, so the controller does not emit the same refusal event
+    /// at every subsequent evaluation boundary.
+    quality_refusal_reported: bool,
     events: Vec<AdaptationEvent>,
 }
 
@@ -395,6 +399,7 @@ impl AdaptiveMemoryController {
             constraints,
             last_adaptation_rope_pos: None,
             reclaimed_at_rope_pos: None,
+            quality_refusal_reported: false,
             events: Vec::new(),
         }
     }
@@ -831,6 +836,9 @@ impl AdaptiveMemoryController {
                     }
                     continue;
                 }
+                // A successful transcode ends the current refusal episode, so
+                // a later refusal is reported again if the situation recurs.
+                self.quality_refusal_reported = false;
                 return (
                     pressure,
                     AdaptationAction::TranscodeKv {
@@ -846,6 +854,22 @@ impl AdaptiveMemoryController {
                 );
             }
             if let Some(blocked) = blocked_by_quality {
+                if self.quality_refusal_reported {
+                    // The refusal was already reported for this episode. Do not
+                    // emit the same event at every evaluation boundary; the
+                    // guardrail stays in force and no further degradation is
+                    // applied.
+                    return (
+                        pressure,
+                        AdaptationAction::None,
+                        format!(
+                            "quality guardrail still blocks KV degradation ({}); \
+                             refusal already reported, no further degradation applied",
+                            blocked.as_str()
+                        ),
+                    );
+                }
+                self.quality_refusal_reported = true;
                 return (
                     pressure,
                     AdaptationAction::RefuseQualityDegradation { blocked },

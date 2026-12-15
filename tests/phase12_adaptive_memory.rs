@@ -19,16 +19,16 @@ use mnemosyne_cpu::{
     dot_f32_i8_with_tier,
 };
 use mnemosyne_engine::{
-    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession, LadderOrdering,
-    PressureLevel, PressureMetric,
+    AdaptationAction, AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession,
+    LadderOrdering, PressureLevel, PressureMetric,
 };
 use mnemosyne_models::generate::GenerationConfig;
 use mnemosyne_nn::{
-    DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata, KvCacheConfig,
-    KvMode, KvPrecision, KvPrecisionSchedule, KvQualityCalibration, Linear, ManagedKvCache,
-    MemoryBudgetSnapshot, MemoryPolicyAdvisor, ModelArchitecture, QualityCalibration,
-    QualityConstraints, QuantizedLayerKvCache, RmsNorm, SnapKvConfig, SnapKvLayerKvCache,
-    SwiGluMlp, TransformerConfig, TransformerModel, WorkloadCharacteristics,
+    AttentionMode, DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata,
+    KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule, KvQualityCalibration, KvRuntimeStats,
+    Linear, ManagedKvCache, MemoryBudgetSnapshot, MemoryPolicyAdvisor, ModelArchitecture,
+    QualityCalibration, QualityConstraints, QuantizedLayerKvCache, RmsNorm, SnapKvConfig,
+    SnapKvLayerKvCache, SwiGluMlp, TransformerConfig, TransformerModel, WorkloadCharacteristics,
 };
 
 #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
@@ -1002,4 +1002,83 @@ fn quality_guardrail_uses_worst_passage_ppl_delta_not_the_mean() {
     assert!(calibration.permits(KvPrecision::Int4, &lenient));
     // An unmeasured rung is never permitted.
     assert!(!calibration.permits(KvPrecision::Int8, &lenient));
+}
+
+#[test]
+fn quality_guardrail_refusal_is_reported_once_per_episode() {
+    // The guardrail must not emit the same refusal event at every evaluation
+    // boundary: the first evaluation reports it, subsequent evaluations in the
+    // same episode report "no action" instead.
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    let (m_cfg, _model) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &ledger);
+    drop(ledger);
+
+    // Only F32 is permitted, so every lossy rung is blocked and the controller
+    // must refuse to degrade rather than pick one.
+    let calibration = QualityCalibration {
+        model_id: "synthetic-test".to_string(),
+        entries: vec![KvQualityCalibration {
+            precision: KvPrecision::F32,
+            relative_ppl_delta: 0.0,
+            worst_relative_ppl_delta: 0.0,
+            retrieval_safe: true,
+        }],
+    };
+    let constraints = QualityConstraints {
+        allow_lossy_kv: true,
+        allow_eviction: false,
+        max_relative_ppl_delta: Some(0.10),
+        require_retrieval_safe: true,
+    };
+    let mut controller = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            ladder_ordering: LadderOrdering::QualityPerByte,
+            quality_calibration: Some(calibration),
+            allow_extreme_quant: true,
+            ..AdaptiveControllerConfig::default()
+        },
+        constraints,
+    );
+
+    // Simulate an already-over-budget state: the KV is F32 and every rung
+    // below it is blocked by the guardrail (only `int8` is permitted).
+    let snap = MemoryBudgetSnapshot {
+        hard_limit_bytes: 1_000_000,
+        total_bytes: 990_000,
+        weights_bytes: 500_000,
+        kv_cache_bytes: 490_000,
+        available_bytes: 10_000,
+    };
+    let kv_stats = KvRuntimeStats {
+        mode: KvMode::Contiguous,
+        precision: KvPrecision::F32,
+        attention_mode: AttentionMode::TiledOnlineSoftmax,
+        logical_tokens: 512,
+        physical_tokens: 512,
+        payload_bytes: 490_000,
+        metadata_bytes: 0,
+        residual_bytes: 0,
+        total_reserved_bytes: 490_000,
+        evicted_tokens: 0,
+        kv_bytes_per_logical_token: 957.0,
+    };
+
+    let (_, first_action, _) =
+        controller.evaluate_live(&snap, &kv_stats, &m_cfg, 64, 512, "decode");
+    assert_eq!(
+        first_action,
+        AdaptationAction::RefuseQualityDegradation {
+            blocked: KvPrecision::F16
+        },
+        "the first evaluation must report the refusal"
+    );
+
+    // Second evaluation in the same episode: no new refusal event.
+    let (_, second_action, second_reason) =
+        controller.evaluate_live(&snap, &kv_stats, &m_cfg, 64, 512, "decode");
+    assert_eq!(second_action, AdaptationAction::None);
+    assert!(
+        second_reason.contains("already reported"),
+        "the repeat evaluation should say the refusal was already reported"
+    );
 }
