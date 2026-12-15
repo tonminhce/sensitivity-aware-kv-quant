@@ -673,6 +673,7 @@ fn phase9d_snapkv_rope_positions_eviction_reversible_and_synthetic_needle() {
             allow_lossy_kv: true,
             allow_eviction: false,
             max_relative_ppl_delta: None,
+            require_retrieval_safe: false,
         },
     );
     assert_ne!(lossy_rec.kv_precision, KvPrecision::F32);
