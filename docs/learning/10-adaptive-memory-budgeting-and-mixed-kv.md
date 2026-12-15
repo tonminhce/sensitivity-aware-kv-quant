@@ -196,6 +196,28 @@ Measured effect on the 1.5B survival scenario (identical tracked peak, identical
 
 *Pedagogical takeaway.* Two lessons. First, **a compression ladder encodes a quality claim that must be measured, not assumed**: any ordering that is used to decide *how much* to degrade must be validated against a quality metric, because the bytes you save are not a proxy for the quality you lose. Second, the fix is not free: `kivi2` buys the quality back with ~20% throughput on this CPU, because per-channel key groups plus per-token scale/zero metadata cost more per byte than symmetric per-token `int4`. That is exactly the situation the still-unimplemented `QualityConstraints.max_relative_ppl_delta` is meant to arbitrate — and it is why the ladder ordering is exposed as a knob (`--ladder-ordering quality|compression`) rather than being hard-coded.
 
+### 8.6 The measured limit: 2-bit KV is not retrieval-safe on small GQA models
+
+The `kivi2` rung was then added to the needle suite, because the ladder argument above rested on `kivi2` never having been evaluated there. The result contradicts the hopeful reading:
+
+| Variant | ctx~512 d=0.15 | d=0.50 | d=0.85 | ctx~1024 d=0.50 | Passes |
+| :--- | :--- | :--- | :--- | :--- | ---: |
+| `f32` | pass | pass | pass | pass | 4/4 |
+| `int8` | pass | pass | pass | pass | 4/4 |
+| `int8k4v` (uniform and pyramid) | pass | pass | pass | pass | 4/4 |
+| `kivi2` | fail | fail | fail | fail | **0/4** |
+| `int4` | fail | fail | fail | fail | **0/3** |
+
+The *failure modes* differ, and the difference matters:
+
+- `int4` degenerates into filler (`' 4   4   to4'`, `' background background...'`) — an obvious collapse that a caller can detect.
+- `kivi2` emits fluent, well-formed, **wrong** answers: `'Answer provided: The secret vault passkey is 791.'`, `'707-288-168-288.'`, `'ALPHA-789-234-678-900.'`. It recovers the *shape* of the answer and then confabulates the digits.
+
+*Pedagogical takeaway.* This is the sharpest numerical lesson in the project. The compression ladder was reordered by a **logit-divergence** criterion, and that reordering improved exactly the metric it was derived from. It did **not** make the model retrieval-safe, because retrieval depends on the preserved structure of the key vectors rather than on average logit error. Two consequences follow for any memory-adaptive runtime:
+
+1. **A quality metric is only a proxy for the property you actually care about.** Perplexity and logit KL said `kivi2` (KL 0.478) was 2.3x better than `int4` (KL 1.098); the needle test said they were *equally* broken. The proxy was directionally right and operationally insufficient.
+2. **A runtime that degrades quality on the user's behalf must be able to detect the degradation it caused.** On this model no tested 2-bit rung is retrieval-safe, so in the 1.5B tight-budget scenario there is *no* compliant configuration that satisfies a retrieval requirement. A controller with only a memory constraint will happily return a model that cannot retrieve; a controller with an explicit quality constraint could refuse instead. That is the argument for implementing `QualityConstraints.max_relative_ppl_delta` — and, more ambitiously, for a retrieval-sensitive guardrail, since perplexity alone would not flag the failure above.
+
 ---
 
 ## Worked Example: Sizing a Tight 1 GiB Budget for `Qwen2.5-1.5B-Q4_0` at `ctx = 4096`

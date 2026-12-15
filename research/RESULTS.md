@@ -140,7 +140,7 @@ Joined view of what each metric selected, and what that selection implies for qu
 Consequences for the controller design:
 
 1. **"Pick the most aggressive rung that fits" is the wrong objective.** It optimizes bytes, not quality per byte. A controller that walks a byte-ordered ladder can land on a *worse* model than a less aggressive rung that also fits.
-2. **The 1.5B survival run is a concrete instance of the failure.** The headroom metric selected `int4` because it is more compressed than `kivi2` in the ladder ordering, and `int4` is the only tested format that fails the needle test outright (0/3, degenerate filler output). The total metric selected `kivi2`, which on the same model is 2.3x better in mean KL. The two pressure metrics are therefore **not** ordered by quality either.
+2. **The 1.5B survival run is a concrete instance of the failure.** The headroom metric selected `int4` because it is more compressed than `kivi2` in the ladder ordering, and `int4` is the only tested format that fails the needle test outright (0/3, degenerate filler output). The total metric selected `kivi2`, which on the same model is 2.3x better in mean KL. The two pressure metrics are therefore **not** ordered by quality either. **Correction (Section 2.7):** `kivi2` was subsequently measured and *also* fails needle retrieval (0/4), so the claim that the ladder choice restores retrieval quality is false; the ladder argument survives only as a logit-fidelity argument.
 3. **A quality-ordered ladder is required.** The ladder should be ordered by *measured quality per byte* (or by an explicit quality constraint), not by compression ratio. On the evidence above the sensible ordering for these models is `int8` -> `int8k4v` -> `kivi2` -> `int4`, i.e. the uniform `Int4` rung must not be treated as strictly better than `Kivi2Bit`.
 4. **This raises the value of the currently unimplemented `QualityConstraints.max_relative_ppl_delta`.** A controller that cannot measure the quality of the rung it is about to select cannot avoid the failure above. Implementing an online quality proxy (or an offline, per-model ladder calibration) is now a first-class requirement, not a nice-to-have.
 
@@ -148,7 +148,7 @@ Consequences for the controller design:
 - The quality columns come from the **0.5B** model (Exp 2A) and the **1.5B** model (Exp 2B needle). The 7B row therefore has **no model-matched quality data at all**; its "30x better" figure is an extrapolation from smaller models and must not be read as a measurement of 7B behaviour.
 - The join assumes the quality of a format is a property of the format rather than of (format x model x context). Section 3.5 already showed the ranking is not stable across passages within one model, so the join is indicative, not exact.
 - Each cell is n=1 run per configuration; no repetitions, no confidence intervals.
-- `kivi2` was **not** evaluated in the needle suite, so `int4` failing 3/3 is a measured fact while `kivi2` passing is **unknown**. The claim "kivi2 is better than int4" rests on the Exp 2A perplexity/KL measurement on the 0.5B model, not on the needle test.
+- `kivi2` was **not** evaluated in the needle suite when this section was first written. Section 2.7 adds that measurement: `kivi2` also fails needle retrieval 0/4, so the ordering argument holds for logit fidelity only.
 
 **Status:** exploratory, actionable, and directly connected to the next planned work (quality-ordered ladder + online quality guardrail). It is not yet a validated claim; the required follow-ups are listed in Section 8.
 ### 2.6 Ablation A14 — quality-ordered ladder — the 1.5B regression is fixed, at a throughput cost
@@ -179,6 +179,37 @@ Measured (same three scenarios, headroom-relative pressure in both adaptive vari
 4. **This is a real trade-off, not a free win.** The right choice depends on the workload: a retrieval-critical workload should pay the throughput; a throughput-critical one may prefer the faster `int4` rung and accept the quality loss (or restrict `int4` from the ladder entirely). A controller that cannot express that preference — which is exactly what the still-unimplemented `QualityConstraints.max_relative_ppl_delta` would provide — cannot make the decision.
 
 **Status:** the mechanism works and the regression it targets is gone. Not yet established: the quality of `kivi2` under the needle test (still unmeasured), a per-model quality calibration of the ladder ordering, and the throughput cost of the KIVI dequantization path (which is a separate optimization target, not a correctness one).
+### 2.7 `kivi2` also fails needle retrieval — the quality ladder restores fidelity, not retrieval
+
+Section 2.5 argued for preferring `kivi2` over `int4` using logit divergence and perplexity. That argument had a hole: `kivi2` had **never been evaluated in the needle suite**, and the claim "the quality-ordered ladder selects a better rung" was therefore untested for the very metric where `int4` was known to fail.
+
+The `kivi2` rung was added to the needle suite and re-run on `Qwen2.5-1.5B-Q4_0`:
+
+| Variant | ctx~512 d=0.15 | ctx~512 d=0.50 | ctx~512 d=0.85 | ctx~1024 d=0.50 | Passes |
+| :--- | :--- | :--- | :--- | :--- | ---: |
+| `f32` | pass | pass | pass | pass | 4/4 |
+| `int8` | pass | pass | pass | pass | 4/4 |
+| `pyramid_int8_4v` | pass | pass | pass | pass | 4/4 |
+| `int8k4v` | pass | pass | pass | pass | 4/4 |
+| `kivi2` | **fail** | **fail** | **fail** | **fail** | **0/4** |
+| `int4` | **fail** | **fail** | **fail** | fail (not previously run at 1024) | **0/3** |
+
+**What the failure looks like matters.** The two 2-bit rungs fail in *different* ways:
+
+- `int4` produces **degenerate filler** (`' 4   4   to4\n\n\n...'`, `' background background...'`) — an obvious collapse.
+- `kivi2` produces **fluent but wrong answers**: `'Answer provided: The secret vault passkey is 791.'`, `'707-288-168-288.'`, `'ALPHA-789-234-678-900.'`, `'...is the ALPHA-7-89-200-1234-M'`. It retrieves the *shape* of the answer and then confabulates the digits.
+
+From a deployment standpoint the `kivi2` failure is the **more dangerous** of the two: a system that emits a plausible-looking wrong passkey can be trusted by a caller, whereas degenerate output at least signals that something broke. This is a qualitative observation about the outputs, not a quantified metric, and it is reported as such.
+
+**Three consequences.**
+
+1. **The quality-ordered ladder improves logit-level fidelity, not retrieval.** `kivi2` is the better rung on mean KL (0.4779 vs 1.0984) and on output fluency, and is the better choice for language-modelling quality — but it is **not** a retrieval-safe rung. Any claim that the ladder "fixes quality" must be scoped to the metric that was measured.
+2. **On this model, 2-bit KV is unusable for exact retrieval regardless of scheme.** The needle-passing set is exactly the set of rungs at >= 11,200 B/token (`int8k4v` and above). This matches KIVI's own scope (2-bit validated on Llama/Falcon/Mistral with larger `H_kv`), and matches the Milestone 3 observation that uncalibrated 2-bit caches failed retrieval on the small Qwen2.5 GQA models. Our `Int8KInt4V` / `Int8` / `F16` rungs remain retrieval-safe.
+3. **The 1.5B survival scenario cannot preserve retrieval at all.** Weights consume 1011.2 MiB of a 1056 MiB ceiling, leaving 44.8 MiB of headroom, while `Int8` KV at 4096 tokens needs 57.8 MiB. **No tested lossy rung fits within the budget while remaining retrieval-safe.** The controller therefore has no compliant option that satisfies a retrieval-quality requirement — which is precisely the situation the still-unimplemented `QualityConstraints.max_relative_ppl_delta` was meant to catch, and it argues for a **retrieval-sensitive** guardrail rather than a perplexity-only one.
+
+**Revised verdict on the quality-ordered ladder.** It remains a correct and useful change (it removes a rung that is worse on every measured axis), but its benefit is narrower than Section 2.6 suggested: it trades ~20% throughput for ~2.3x better logit fidelity, and it does **not** convert a retrieval-failing configuration into a retrieval-safe one. The honest summary is:
+
+> The byte-ordered ladder can select a rung that is worse on *every* measured axis. The quality-ordered ladder prevents that. Neither ladder can make a 2-bit KV cache retrieval-safe on a small GQA model, and the controller currently has no mechanism to detect and refuse that situation.
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
@@ -392,7 +423,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H2 iso-byte quality of mixed/pyramid | **Not tested as specified** (partial support) | Mixed/pyramid dominate uniform 4-bit in quality at similar-or-lower bytes than uniform 8-bit, but no equal-byte comparison was run. |
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
 | H4 SIMD quantized KV improves throughput | **Not supported in the recorded run; inconclusive** | F32 decode was fastest at ctx 2048 (21.42 vs 17.22 tok/s); ranking flipped between two runs. Capacity benefit is unambiguous (RSS 1,309.7 -> 1,146.8 MiB at ctx 4096). |
-| H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. |
+| H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
 | H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
 | H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for pressure/compliance/throughput; quality effect is not uniformly favourable** | Ablation A8: switching only the metric moved the final rung from `kivi2` to `int8k4v`/`int4`/`int8`, cut events from 6/5/6 to 3/4/1, raised decode by 44%/27%/1%, and kept every run compliant. But the 1.5B run selected `int4`, the only format that fails needle retrieval (0/3) and is 2.3x worse in mean KL than `kivi2` (Section 2.5). |
 | H8 static oracle can match adaptive control | **Not tested** | No static-oracle grid was run. |
@@ -405,6 +436,6 @@ These are outcomes, not noise, and are retained deliberately.
 2. Build the matched-byte quality grid (H2/A2) for the 0.5B model, adding a uniform `Int8` variant at the same bytes as `int8k4v` (6,528 vs 4,992 B/token).
 3. Add >=5 repetitions with a recorded host-load check to Exp 1, and add the isolated KV-kernel benchmark (E1).
 4. Build the static-oracle grid (E6) so adaptive control can be compared against the best static plan.
-5. Extend quality evaluation beyond three passages and one needle prompt; add a task where compression is expected to fail so the evaluation is shown to be sensitive. In particular, evaluate `kivi2` in the needle suite (currently missing) and add a 7B quality configuration so the 7B survival row has model-matched quality data.
+5. Extend quality evaluation beyond three passages and one needle prompt; add a task where compression is expected to fail so the evaluation is shown to be sensitive. ~~Evaluate `kivi2` in the needle suite~~ **Done - Section 2.7 (`kivi2` fails 0/4).** Still missing: a 7B quality configuration so the 7B survival row has model-matched quality data, and a **retrieval-sensitive guardrail** - a `max_relative_ppl_delta`-style check is insufficient because it would not flag a configuration that scores fine on perplexity while failing exact retrieval.
 6. Keep the ARM64/Metal measurement as a hard blocker for any cross-platform claim.
 7. **Optimize the KIVI dequantization path.** Section 2.6 shows `kivi2` costs ~20% throughput relative to `int4` in the 1.5B scenario even though it uses fewer bytes; the per-channel key groups and per-token scale/zero metadata are the suspected cause. This is a performance task, not a correctness one, and it would remove the throughput penalty of the better-quality rung.

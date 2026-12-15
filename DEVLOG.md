@@ -672,6 +672,19 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 
 This finding drove two concrete changes (both implemented, unit-tested, and measured): the selectable `PressureMetric` (Section 4.4) and the selectable `LadderOrdering` (Section 4.5). It also raises the priority of implementing `QualityConstraints.max_relative_ppl_delta`, which remains an **unimplemented interface field** and is now the main missing piece of the controller.
 
+
+#### 4.7 Follow-up measurement — `kivi2` also fails needle retrieval (0/4) — **negative result**
+
+- The Section 4.5/4.6 ladder argument rested on `kivi2` never having been evaluated in the needle suite. It was added to the Exp 2B variant list and re-run on `Qwen2.5-1.5B-Q4_0`.
+- **Result: `kivi2` fails needle retrieval 0/4** (ctx~512 depths 0.15/0.50/0.85 and ctx~1024 depth 0.50), exactly like `int4` (0/3).
+- **The failure modes differ.** `int4` degenerates into filler (`' 4   4   to4'`, `' background background...'`); `kivi2` emits fluent, well-formed but **wrong** answers (`'Answer provided: The secret vault passkey is 791.'`, `'707-288-168-288.'`, `'ALPHA-789-234-678-900.'`, `'...is the ALPHA-7-89-200-1234-M'`). The `kivi2` failure is the more dangerous of the two because a caller cannot detect it from the output surface.
+- **Consequences recorded in `research/RESULTS.md` Section 2.7 and `docs/learning/10` Section 8.6:**
+  1. The quality-ordered ladder improves **logit-level fidelity**, not retrieval. The ordering argument survives, but its scope is now explicitly narrow.
+  2. On this small GQA model, **2-bit KV is unusable for exact retrieval regardless of scheme**; the needle-passing set is exactly the rungs at >= 11,200 B/token.
+  3. In the 1.5B tight-budget scenario there is **no** compliant configuration that satisfies a retrieval requirement (weights leave 44.8 MiB; `Int8` KV at 4096 tokens needs 57.8 MiB). The controller has no mechanism to detect and refuse that situation.
+- **This raised the priority of the unimplemented `QualityConstraints.max_relative_ppl_delta`** and showed that a perplexity-only guardrail would be insufficient: a configuration can score acceptably on perplexity while failing exact retrieval. A retrieval-sensitive guardrail is the open design question.
+- **The baseline is being refreshed** so that the recorded full-baseline JSON includes `kivi2` in the needle suite (the earlier baseline predates that variant).
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
