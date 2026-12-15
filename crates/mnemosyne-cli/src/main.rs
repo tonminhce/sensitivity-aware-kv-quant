@@ -13,6 +13,9 @@ use mnemosyne_cpu::{
     CpuBackendInfo, ExecutionConfig, KernelTier, RopeConfig, RopePositions, active_kernel_tier,
     add, dispatch::detect_best_tier, matmul, matvec, rmsnorm, set_execution_config, softmax,
 };
+use mnemosyne_engine::{
+    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveRunReport, AdaptiveSession,
+};
 use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
     chat_template::{ChatMessage, ChatTemplate},
@@ -23,9 +26,10 @@ use mnemosyne_models::{
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
-    AttentionMode, DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention, KvCache,
-    KvCacheConfig, KvMode, KvPrecision, Linear, ManagedKvCache, ModelArchitecture, RmsNorm,
-    SnapKvConfig, SwiGluMlp, TransformerConfig, TransformerModel,
+    AttentionMode, DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention,
+    KernelCapabilityMetadata, KvCache, KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule,
+    Linear, ManagedKvCache, ModelArchitecture, QualityConstraints, RmsNorm, SnapKvConfig,
+    SwiGluMlp, TransformerConfig, TransformerModel,
 };
 use serde::Deserialize;
 
@@ -54,7 +58,9 @@ fn run_info() {
     let simd = cpu.features.enabled_feature_names();
 
     println!("Project Mnemosyne v{}", env!("CARGO_PKG_VERSION"));
-    println!("Phase:              Phase 6-7 (Low-Precision Quantization, GGUF & Portable Metal)");
+    println!(
+        "Phase:              Phase 12 (Adaptive Memory Budgeting, Mixed-Precision KV & Quantized Engine)"
+    );
     println!(
         "Host OS / Arch:     {} / {}",
         cpu.features.os, cpu.features.arch
@@ -497,6 +503,13 @@ struct RunCliOptions {
     attention_mode: AttentionMode,
     kv_mode: KvMode,
     kv_precision: KvPrecision,
+    kv_profile: KvPrecisionSchedule,
+    adaptive: bool,
+    allow_lossy_kv: bool,
+    allow_eviction: bool,
+    allow_extreme_quant: bool,
+    adaptive_soft_pct: Option<usize>,
+    adaptive_high_pct: Option<usize>,
     prefill_chunk: Option<usize>,
     snapkv_budget: Option<usize>,
     snapkv_window: Option<usize>,
@@ -545,6 +558,13 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut attention_mode = AttentionMode::StandardSdpa;
     let mut kv_mode = KvMode::Contiguous;
     let mut kv_precision = KvPrecision::F32;
+    let mut kv_profile = KvPrecisionSchedule::Uniform;
+    let mut adaptive = false;
+    let mut allow_lossy_kv = false;
+    let mut allow_eviction = false;
+    let mut allow_extreme_quant = false;
+    let mut adaptive_soft_pct: Option<usize> = None;
+    let mut adaptive_high_pct: Option<usize> = None;
     let mut prefill_chunk: Option<usize> = None;
     let mut snapkv_budget: Option<usize> = None;
     let mut snapkv_window: Option<usize> = None;
@@ -661,6 +681,30 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 let raw = next_arg_value(&mut args, "--kv-dtype")?;
                 kv_precision = KvPrecision::parse(&raw)?;
             }
+            "--kv-profile" => {
+                let raw = next_arg_value(&mut args, "--kv-profile")?;
+                kv_profile = KvPrecisionSchedule::parse(&raw)?;
+            }
+            "--adaptive" => adaptive = true,
+            "--allow-lossy-kv" => allow_lossy_kv = true,
+            "--allow-eviction" => allow_eviction = true,
+            "--allow-extreme-quant" => allow_extreme_quant = true,
+            "--adaptive-soft-pct" => {
+                let raw = next_arg_value(&mut args, "--adaptive-soft-pct")?;
+                adaptive_soft_pct =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "adaptive_soft_pct",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
+            "--adaptive-high-pct" => {
+                let raw = next_arg_value(&mut args, "--adaptive-high-pct")?;
+                adaptive_high_pct =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "adaptive_high_pct",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?);
+            }
             "--prefill-chunk" => {
                 let raw = next_arg_value(&mut args, "--prefill-chunk")?;
                 prefill_chunk =
@@ -752,6 +796,13 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         attention_mode,
         kv_mode,
         kv_precision,
+        kv_profile,
+        adaptive,
+        allow_lossy_kv,
+        allow_eviction,
+        allow_extreme_quant,
+        adaptive_soft_pct,
+        adaptive_high_pct,
         prefill_chunk,
         snapkv_budget,
         snapkv_window,
@@ -1147,6 +1198,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     let prompt_ids = tokenizer.encode(&effective_prompt, encode_special)?;
     let use_managed_kv = opts.kv_mode != KvMode::Contiguous
         || opts.kv_precision != KvPrecision::F32
+        || opts.kv_profile != KvPrecisionSchedule::Uniform
         || opts.prefill_chunk.is_some()
         || opts.snapkv_budget.is_some()
         || opts.eval_prefix_len > 0;
@@ -1178,6 +1230,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             KvCacheConfig {
                 mode: effective_mode,
                 precision: opts.kv_precision,
+                precision_schedule: opts.kv_profile,
                 attention_mode: opts.attention_mode,
                 max_seq_len: opts.max_context,
                 page_block_size: 16,
@@ -1359,7 +1412,57 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     }
 
     let mut run_kv_stats = None;
-    let (generated_ids, metrics) = if use_managed_kv {
+    let mut adaptive_report: Option<AdaptiveRunReport> = None;
+    let (generated_ids, metrics) = if opts.adaptive {
+        let cpu_info = CpuBackendInfo::probe();
+        let metal_caps = MetalCapabilities::probe();
+        let caps = KernelCapabilityMetadata {
+            cpu_tier: cpu_info.active_kernel_tier(),
+            logical_cores: cpu_info.features.logical_cores,
+            metal_available: metal_caps.available,
+            supports_tiled_attention: true,
+            supports_quantized_kv: true,
+        };
+        let mut ctrl_cfg = AdaptiveControllerConfig {
+            allow_extreme_quant: opts.allow_extreme_quant,
+            ..AdaptiveControllerConfig::default()
+        };
+        if let Some(c) = opts.prefill_chunk {
+            ctrl_cfg.max_prefill_chunk = c.max(1);
+            ctrl_cfg.min_prefill_chunk = ctrl_cfg.min_prefill_chunk.min(c.max(1));
+        }
+        if let Some(p) = opts.adaptive_soft_pct {
+            ctrl_cfg.soft_watermark = (p.clamp(10, 99) as f64) / 100.0;
+        }
+        if let Some(p) = opts.adaptive_high_pct {
+            ctrl_cfg.high_watermark = (p.clamp(15, 99) as f64) / 100.0;
+        }
+        let mut controller = AdaptiveMemoryController::new(
+            ctrl_cfg,
+            QualityConstraints {
+                allow_lossy_kv: opts.allow_lossy_kv,
+                allow_eviction: opts.allow_eviction,
+                max_relative_ppl_delta: None,
+            },
+        );
+        let (ids, m, rep) = AdaptiveSession::run_generation(
+            &loaded.model,
+            &tokenizer,
+            &prompt_ids,
+            &gen_cfg,
+            &mut controller,
+            &caps,
+            &ledger,
+            |piece| {
+                if !opts.json_output {
+                    print!("{piece}");
+                    let _ = std::io::stdout().flush();
+                }
+            },
+        )?;
+        adaptive_report = Some(rep);
+        (ids, m)
+    } else if use_managed_kv {
         let mut managed_kv = build_managed_kv()?;
         let res = generate_tokens_with_cache(
             &loaded.model,
@@ -1450,6 +1553,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 })),
                 "prefill_profile": metrics.prefill_profile.as_ref().map(prof_json),
                 "decode_profile": metrics.decode_profile.as_ref().map(prof_json),
+                "adaptive": adaptive_report.as_ref().and_then(|r| serde_json::to_value(r).ok()),
                 "generated_text": generated_text,
             })
         );
@@ -1471,6 +1575,16 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             (metrics.kv_cache_bytes as f64) / (1024.0 * 1024.0),
             (metrics.peak_tracked_bytes as f64) / (1024.0 * 1024.0),
         );
+        if let Some(rep) = &adaptive_report {
+            println!(
+                "adaptive: {} ({}) -> {} | events={} | compliant={}",
+                rep.initial_kv_precision,
+                rep.initial_schedule,
+                rep.final_kv_precision,
+                rep.events.len(),
+                rep.budget_compliant,
+            );
+        }
     }
     Ok(())
 }

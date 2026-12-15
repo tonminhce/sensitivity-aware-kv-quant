@@ -5,6 +5,7 @@
 #![allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
     clippy::too_many_lines
 )]
 
@@ -14,7 +15,13 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mnemosyne_core::{MemoryBudget, MemoryLedger, MnemosyneError, Result};
-use mnemosyne_cpu::{ExecutionConfig, KernelTier, active_kernel_tier, set_execution_config};
+use mnemosyne_cpu::{
+    CpuBackendInfo, ExecutionConfig, KernelTier, active_kernel_tier, set_execution_config,
+};
+use mnemosyne_engine::{
+    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveRunReport, AdaptiveSession,
+};
+use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
     generate::{GenerationConfig, select_next_token},
     gguf::load_gguf_llama_or_qwen2,
@@ -23,10 +30,12 @@ use mnemosyne_models::{
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
-    AttentionMode, ForwardProfile, KvCacheConfig, KvMode, KvPrecision, ManagedKvCache, SnapKvConfig,
+    AttentionMode, ForwardProfile, KernelCapabilityMetadata, KvCacheConfig, KvMode, KvPrecision,
+    KvPrecisionSchedule, ManagedKvCache, QualityConstraints, SnapKvConfig,
 };
 use serde_json::json;
 
+#[allow(clippy::struct_excessive_bools)]
 struct BenchOpts {
     model_path: PathBuf,
     tokenizer_dir: Option<PathBuf>,
@@ -43,6 +52,11 @@ struct BenchOpts {
     attention_mode: AttentionMode,
     kv_mode: KvMode,
     kv_precision: KvPrecision,
+    kv_profile: KvPrecisionSchedule,
+    adaptive: bool,
+    allow_lossy_kv: bool,
+    allow_eviction: bool,
+    allow_extreme_quant: bool,
     prefill_chunk: Option<usize>,
     snapkv_budget: Option<usize>,
     enable_profile: bool,
@@ -74,6 +88,11 @@ fn parse_args() -> Result<BenchOpts> {
     let mut attention_mode = AttentionMode::StandardSdpa;
     let mut kv_mode = KvMode::Contiguous;
     let mut kv_precision = KvPrecision::F32;
+    let mut kv_profile = KvPrecisionSchedule::Uniform;
+    let mut adaptive = false;
+    let mut allow_lossy_kv = false;
+    let mut allow_eviction = false;
+    let mut allow_extreme_quant = false;
     let mut prefill_chunk: Option<usize> = None;
     let mut snapkv_budget: Option<usize> = None;
     let mut enable_profile = false;
@@ -185,6 +204,13 @@ fn parse_args() -> Result<BenchOpts> {
             "--kv-dtype" => {
                 kv_precision = KvPrecision::parse(&next_val(&mut args, &arg)?)?;
             }
+            "--kv-profile" => {
+                kv_profile = KvPrecisionSchedule::parse(&next_val(&mut args, &arg)?)?;
+            }
+            "--adaptive" => adaptive = true,
+            "--allow-lossy-kv" => allow_lossy_kv = true,
+            "--allow-eviction" => allow_eviction = true,
+            "--allow-extreme-quant" => allow_extreme_quant = true,
             "--prefill-chunk" => {
                 let raw = next_val(&mut args, &arg)?;
                 prefill_chunk =
@@ -245,6 +271,11 @@ fn parse_args() -> Result<BenchOpts> {
         attention_mode,
         kv_mode,
         kv_precision,
+        kv_profile,
+        adaptive,
+        allow_lossy_kv,
+        allow_eviction,
+        allow_extreme_quant,
         prefill_chunk,
         snapkv_budget,
         enable_profile,
@@ -306,8 +337,185 @@ fn run_bench() -> Result<()> {
     let max_ctx = opts
         .max_context
         .unwrap_or_else(|| (opts.depth + opts.n_prompt + opts.n_gen + 16).max(512));
+    let vocab_limit = model.config.vocab_size.clamp(16, 30_000);
+    let depth_ids: Vec<i32> = (0..opts.depth)
+        .map(|i| i32::try_from(100 + (i % (vocab_limit - 100))).unwrap_or(10))
+        .collect();
+    let prompt_ids: Vec<i32> = (0..opts.n_prompt)
+        .map(|i| i32::try_from(200 + (i * 7) % (vocab_limit - 200)).unwrap_or(11))
+        .collect();
+
+    if opts.adaptive {
+        let cpu_info = CpuBackendInfo::probe();
+        let metal_caps = MetalCapabilities::probe();
+        let caps = KernelCapabilityMetadata {
+            cpu_tier: cpu_info.active_kernel_tier(),
+            logical_cores: cpu_info.features.logical_cores,
+            metal_available: metal_caps.available,
+            supports_tiled_attention: true,
+            supports_quantized_kv: true,
+        };
+        let mut ctrl_cfg = AdaptiveControllerConfig {
+            allow_extreme_quant: opts.allow_extreme_quant,
+            ..AdaptiveControllerConfig::default()
+        };
+        if let Some(c) = opts.prefill_chunk {
+            ctrl_cfg.max_prefill_chunk = c.max(1);
+            ctrl_cfg.min_prefill_chunk = ctrl_cfg.min_prefill_chunk.min(c.max(1));
+        }
+        let mut bench_rows = Vec::new();
+        for &t in &opts.threads {
+            set_execution_config(ExecutionConfig {
+                tier: opts.tier,
+                num_threads: Some(t),
+            });
+            for _ in 0..opts.warmup {
+                let mut ctrl = AdaptiveMemoryController::new(
+                    ctrl_cfg,
+                    QualityConstraints {
+                        allow_lossy_kv: opts.allow_lossy_kv,
+                        allow_eviction: opts.allow_eviction,
+                        max_relative_ppl_delta: None,
+                    },
+                );
+                let gcfg = GenerationConfig {
+                    max_new_tokens: opts.n_gen,
+                    temperature: 0.0,
+                    top_k: 0,
+                    top_p: 1.0,
+                    seed: 0,
+                    prefill_threads: Some(t),
+                    decode_threads: Some(t),
+                    ..GenerationConfig::default()
+                };
+                let _ = AdaptiveSession::run_token_loop(
+                    model,
+                    &prompt_ids,
+                    &gcfg,
+                    &mut ctrl,
+                    &caps,
+                    &ledger,
+                )?;
+            }
+
+            let mut pp_tok_s_samples = Vec::with_capacity(opts.reps);
+            let mut pp_ms_samples = Vec::with_capacity(opts.reps);
+            let mut tg_tok_s_samples = Vec::with_capacity(opts.reps);
+            let mut tg_ms_samples = Vec::with_capacity(opts.reps);
+            let mut last_report: Option<AdaptiveRunReport> = None;
+            let mut last_kv_bytes = 0_usize;
+            for _ in 0..opts.reps {
+                let mut ctrl = AdaptiveMemoryController::new(
+                    ctrl_cfg,
+                    QualityConstraints {
+                        allow_lossy_kv: opts.allow_lossy_kv,
+                        allow_eviction: opts.allow_eviction,
+                        max_relative_ppl_delta: None,
+                    },
+                );
+                let gcfg = GenerationConfig {
+                    max_new_tokens: opts.n_gen,
+                    temperature: 0.0,
+                    top_k: 0,
+                    top_p: 1.0,
+                    seed: 0,
+                    prefill_threads: Some(t),
+                    decode_threads: Some(t),
+                    enable_profile: opts.enable_profile,
+                    ..GenerationConfig::default()
+                };
+                let (_ids, m, rep) = AdaptiveSession::run_token_loop(
+                    model,
+                    &prompt_ids,
+                    &gcfg,
+                    &mut ctrl,
+                    &caps,
+                    &ledger,
+                )?;
+                pp_tok_s_samples.push(m.prefill_tok_per_sec);
+                pp_ms_samples.push(m.ttft_ms);
+                if opts.n_gen > 1 {
+                    tg_tok_s_samples.push(m.decode_tok_per_sec);
+                    tg_ms_samples.push(m.decode_ms);
+                }
+                last_kv_bytes = rep.kv_bytes_per_logical_token.round() as usize;
+                last_report = Some(rep);
+            }
+            let (pp_med, pp_mean, pp_std, pp_p95, pp_min, pp_max) = stats(&pp_tok_s_samples);
+            let (pp_ms_med, _, _, pp_ms_p95, _, _) = stats(&pp_ms_samples);
+            let (tg_med, tg_mean, tg_std, tg_p95, tg_min, tg_max) = if tg_tok_s_samples.is_empty() {
+                (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+            } else {
+                stats(&tg_tok_s_samples)
+            };
+            let (tg_ms_med, _, _, _, _, _) = if tg_ms_samples.is_empty() {
+                (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+            } else {
+                stats(&tg_ms_samples)
+            };
+            let snap = ledger.snapshot()?;
+            let rep = last_report.as_ref();
+            bench_rows.push(json!({
+                "threads": t,
+                "tier": active_kernel_tier().to_string(),
+                "kv_mode": "adaptive",
+                "kv_dtype": rep.map_or("f32", |r| r.final_kv_precision.as_str()),
+                "attention_mode": "tiled",
+                "logical_tokens": opts.n_prompt + opts.n_gen,
+                "physical_tokens": opts.n_prompt + opts.n_gen,
+                "evicted_tokens": rep.map_or(0, |r| r.evicted_tokens),
+                "kv_bytes_per_logical_token": rep.map_or(last_kv_bytes as f64, |r| r.kv_bytes_per_logical_token),
+                "depth": opts.depth,
+                "n_prompt": opts.n_prompt,
+                "n_gen": opts.n_gen,
+                "reps": opts.reps,
+                "pp_tok_s_median": pp_med,
+                "pp_tok_s_mean": pp_mean,
+                "pp_tok_s_stddev": pp_std,
+                "pp_tok_s_p95": pp_p95,
+                "pp_tok_s_min": pp_min,
+                "pp_tok_s_max": pp_max,
+                "ttft_ms_median": pp_ms_med,
+                "ttft_ms_p95": pp_ms_p95,
+                "tg_tok_s_median": tg_med,
+                "tg_tok_s_mean": tg_mean,
+                "tg_tok_s_stddev": tg_std,
+                "tg_tok_s_p95": tg_p95,
+                "tg_tok_s_min": tg_min,
+                "tg_tok_s_max": tg_max,
+                "decode_ms_median": tg_ms_med,
+                "tpot_ms_median": if opts.n_gen > 0 { tg_ms_med / (opts.n_gen as f64) } else { 0.0 },
+                "weights_bytes": snap.weights_bytes,
+                "kv_cache_bytes": snap.kv_cache_bytes,
+                "peak_tracked_bytes": snap.peak_bytes,
+                "adaptive": rep.and_then(|r| serde_json::to_value(r).ok()),
+            }));
+        }
+        let snap = ledger.snapshot()?;
+        if opts.output_json {
+            println!(
+                "{}",
+                json!({
+                    "model": opts.model_path.display().to_string(),
+                    "weights_dtype": model.embed_tokens.weight.dtype_label(),
+                    "architecture": format!("{:?}", model.config.architecture),
+                    "layers": model.config.num_hidden_layers,
+                    "hidden_size": model.config.hidden_size,
+                    "vocab_size": model.config.vocab_size,
+                    "load_ms": load_ms,
+                    "weights_bytes": snap.weights_bytes,
+                    "peak_tracked_bytes": snap.peak_bytes,
+                    "benchmarks": bench_rows,
+                })
+            );
+        }
+        return Ok(());
+    }
+
     let mut effective_mode = opts.kv_mode;
-    if opts.kv_precision != KvPrecision::F32 && effective_mode == KvMode::Contiguous {
+    if (opts.kv_precision != KvPrecision::F32 || opts.kv_profile != KvPrecisionSchedule::Uniform)
+        && effective_mode == KvMode::Contiguous
+    {
         effective_mode = KvMode::Quantized;
     }
     let snapkv = if effective_mode == KvMode::SnapKv || opts.snapkv_budget.is_some() {
@@ -330,6 +538,7 @@ fn run_bench() -> Result<()> {
         KvCacheConfig {
             mode: effective_mode,
             precision: opts.kv_precision,
+            precision_schedule: opts.kv_profile,
             attention_mode: opts.attention_mode,
             max_seq_len: max_ctx,
             page_block_size: 16,
@@ -338,14 +547,6 @@ fn run_bench() -> Result<()> {
         },
         &ledger,
     )?;
-
-    let vocab_limit = model.config.vocab_size.clamp(16, 30_000);
-    let depth_ids: Vec<i32> = (0..opts.depth)
-        .map(|i| i32::try_from(100 + (i % (vocab_limit - 100))).unwrap_or(10))
-        .collect();
-    let prompt_ids: Vec<i32> = (0..opts.n_prompt)
-        .map(|i| i32::try_from(200 + (i * 7) % (vocab_limit - 200)).unwrap_or(11))
-        .collect();
 
     let mut bench_rows = Vec::new();
     for &t in &opts.threads {
