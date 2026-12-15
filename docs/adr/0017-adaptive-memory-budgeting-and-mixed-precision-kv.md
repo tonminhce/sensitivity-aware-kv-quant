@@ -1,0 +1,48 @@
+# ADR-0017: Closed-Loop Adaptive Memory Budgeting, Mixed-Precision `Int8KInt4V` + Pyramid KV, and SIMD KV Attention
+
+- **Status:** Accepted (Windows x86-64 Verification in Progress; Apple Silicon ARM64/Metal Pending Mac mini M4)
+- **Date:** 2026-12-14
+- **Phase:** Phase 12 — Adaptive Memory Budgeting (Milestone 4 Research Core)
+
+## Context
+
+Empirical evaluation in Milestone 3 (`benchmarks/baselines/m3_long_context_eval_windows_x86_64.json`) established three structural facts on consumer 16 GB hardware:
+
+1. **Quantized KV Speed Bottleneck:** On `Qwen2.5-1.5B-Q4_0` at `ctx=4096`, `F16` KV (`26.07 pp / 8.08 tg tok/s`) and `Int4` (`43.41 pp / 13.69 tg tok/s`) were slower than `F32` (`67.97 pp / 17.41 tg tok/s`) despite moving 2x–8x fewer DRAM bytes because `QuantizedLayerKvCache::sdpa` dequantized and accumulated elements one scalar at a time while `F32` used `dot_f32_with_tier` / `axpy_f32_with_tier` (`AVX2+FMA`).
+2. **Key vs. Value Asymmetry (`Int8` vs. `Int4` / `Kivi2Bit`):** On small GQA models (`Qwen2.5-0.5B-Q4_0` and `1.5B-Q4_0` with `H_kv = 2`), `Int8` stayed near-lossless across multi-passage perplexity and achieved `100%` (`4/4`) passkey needle retrieval, whereas uniform `Int4` and uncalibrated `Kivi2Bit` suffered sharp perplexity jumps and `0/3` passkey failures at `ctx~512`. Key vectors drive exponential softmax logits $q \cdot k / \sqrt{d}$ (magnifying outlier errors nonlinearly), whereas Value vectors undergo a convex probability-weighted average $\sum_t P_t v_t$ (suppressing zero-mean quantization noise).
+3. **Static vs. Closed-Loop Fixed-Budget Execution:** Milestone 3's `StaticPolicyAdvisor` only selected an initial configuration and could neither live-downgrade KV precision mid-generation nor dynamically shrink `prefill_chunk` or tighten `SnapKV` retention as context grew toward a hard `MemoryBudget` ceiling.
+
+## Decision
+
+We introduce Milestone 4 (Phase 12) across three coordinated layers:
+
+1. **New Crate `mnemosyne-engine` (`controller.rs`, `session.rs`):**
+   - Owns `AdaptiveMemoryController` (implementing `mnemosyne_nn::MemoryPolicyAdvisor` plus live closed-loop `evaluate_live`), `AdaptiveControllerConfig`, `PressureLevel::{Normal, Elevated, High, Critical}`, `AdaptationAction`, `AdaptationEvent`, `AdaptiveSession`, and `AdaptiveRunReport`.
+   - Monitors `MemoryBudgetSnapshot` (`MemoryLedger` live occupancy + projected chunk/KV delta) before every prefill chunk and every `check_interval_tokens` (default `16`) during decode, applying cooldown hysteresis (`cooldown_tokens = 32`, bypassed on `Critical`).
+   - Enforces **strict opt-in quality guardrails**:
+     - `constraints.allow_lossy_kv == false` -> NEVER selects or transcodes to `F16`/`Bf16`/`Int8`/`Int8KInt4V`/`Int4`/`Kivi2Bit` (only shrinks prefill chunk, switches to tiled online-softmax attention, or reclaims free paged blocks; hits explicit `MemoryBudgetExceeded` if lossless KV genuinely overflows).
+     - `constraints.allow_eviction == false` -> NEVER activates or tightens `SnapKV` eviction.
+     - `cfg.allow_extreme_quant == false` -> avoids uncalibrated `Int4` / `Kivi2Bit` unless explicitly opted in or under unrecoverable critical pressure (`None` relative PPL limit).
+
+2. **Mixed-Precision `Int8KInt4V`, `Pyramid` Schedule, & Live Layer-by-Layer Transcoding (`mnemosyne-nn/src/kv/`):**
+   - `KvPrecision::Int8KInt4V` stores symmetric per-token per-head `Int8` Keys and packed symmetric per-token per-head `Int4` Values (`~4.9x` smaller than `F32` on `H_kv=2, D=64`), preserving accurate softmax scores while saving Value bandwidth and capacity.
+   - `KvPrecisionSchedule::Pyramid { edge, interior }` protects sensitive Layer `0` and Layer `L - 1` at higher precision (e.g., `Int8`) while compressing interior layers (`Int8KInt4V`, `Int4`, or `Kivi2Bit`).
+   - `QuantizedLayerKvCache::transcode_to` performs live layer-by-layer in-place compression using only `O(head_dim)` stack/head scratch (never materializing a full `[seq_len, head_dim]` FP32 matrix), bounding transient swap headroom to `O(1/L)` of the KV pool and keeping `MemoryReservation` strictly reconciled with `MemoryLedger`.
+   - `SnapKvLayerKvCache::tighten_budget` lowers `max_cache_tokens` mid-run while strictly preserving `sink_tokens`, `window_size`, exact `original_positions`, and monotonic `next_rope_position`.
+
+3. **SIMD Quantized KV Dot & Axpy Kernels (`mnemosyne-cpu`):**
+   - Portable scalar references (`dot_f32_{i8,f16,bf16,i4_packed}_scalar`, `axpy_f32_{...}_scalar`) verified identically against isolated `x86_64` AVX2+FMA (+ runtime-checked F16C `_mm256_cvtph_ps` for `F16` and `_mm_unpacklo_epi8` sequential nibble unpack for `Int4`) and `aarch64` NEON (`cfg`-gated, pending physical Apple Silicon execution).
+
+## Literature Grounding
+
+This architecture adapts established findings from public ML systems literature without claiming unverified novelty:
+- **KIVI** (Liu et al., 2024) & **KVQuant** (Hooper et al., 2024) for Key/Value outlier asymmetry and channel-wise sensitivity motivating `Int8KInt4V`.
+- **PyramidKV** (Cai et al., 2024) & **AdaKV** (Feng et al., 2024) for edge-vs-interior Transformer layer sensitivity motivating `KvPrecisionSchedule::Pyramid`.
+- **SnapKV** (Li et al., 2024) & **StreamingLLM** (Xiao et al., 2023) for sink + observation-window protection during live budget tightening.
+- **FlexLLMGen** (Sheng et al., 2023) & **vLLM** (Kwon et al., 2023) for memory-budgeted scheduling under hardware ceilings.
+
+## Consequences & Known Scope Limitations
+
+- Enables real GGUF models (`0.5B`, `1.5B`, `7B`) to complete execution inside tight `--budget-mb` ceilings where static `F32` KV triggers `MemoryBudgetExceeded`.
+- **`MemoryLedger` vs. OS RSS:** `AdaptiveMemoryController` enforces managed `MemoryLedger` byte ceilings (`Weights`, `KvCache`, `Activations`, `Scratch`, `Other`), not total OS process Resident Set Size (`PeakWorkingSetSize`); OS RSS is measured externally in benchmark harnesses (`psapi`).
+- **Platform Status:** Windows 11 x86-64 (`i5-14600K`) CPU kernels and closed-loop execution are verified cleanly; `aarch64` NEON paths and Metal GPU residency remain `Pending (macOS ARM64 / Mac mini M4)`.

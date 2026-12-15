@@ -32,5 +32,5 @@ document in this directory must explain:
 - [07b — Quantized GEMM, 64-Byte `Q8ActBlock` Activations, and AVX2/NEON `Q6_K` Kernels](07b-quantized-gemm-and-q6k-kernels.md) *(Milestone 3 P0 — Active)*
 - [08 — IO-Aware Tiled Online-Softmax Attention (`FlashAttention-2` Style)](08-io-aware-tiled-online-softmax-attention.md) *(Phase 8 — Active)*
 - [09 — Paged, Prefix-Cached, Quantized/KIVI, & SnapKV Caches + Policy Interfaces](09-paged-prefix-quantized-and-snapkv-caches.md) *(Phase 9A–9D — Active)*
-- `10 — Closed-Loop Adaptive Memory Budgeting` *(Phase 12 — Planned)*
+- [10 — Closed-Loop Adaptive Memory Budgeting, `Int8KInt4V`, Pyramid KV, & SIMD KV Attention](10-adaptive-memory-budgeting-and-mixed-kv.md) *(Phase 12 — Active)*
 - `11 — Graph Fusion, Speculative Decoding, & Continuous Batching` *(Phases 13–15 — Planned)*
