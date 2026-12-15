@@ -15,9 +15,11 @@ use mnemosyne_cpu::{
     dot_f32_i8_with_tier, dot_f32_with_tier, get_execution_config, with_execution_pool,
 };
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 
 /// Storage precision for [`QuantizedLayerKvCache`] and unified [`super::ManagedKvCache`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum KvPrecision {
     /// Full 32-bit IEEE float KV storage (`4.0 B/elem`).
     #[default]
@@ -31,11 +33,13 @@ pub enum KvPrecision {
     /// Mixed-precision per-token per-head KV: symmetric 8-bit integer Keys
     /// (`1.0 B/elem` + `f32` scale/head-token) and symmetric packed 4-bit integer Values
     /// (`0.5 B/elem` + `f32` scale/head-token).
+    #[serde(rename = "int8k4v")]
     Int8KInt4V,
     /// Per-token per-head symmetric packed 4-bit integer (`0.5 B/elem` + `f32` scale/head-token).
     Int4,
     /// `KIVI`-style asymmetric 2-bit KV cache: per-channel Keys (`G`-token groups),
     /// per-token Values, and an FP32 residual tail of length `< kivi_residual_len`.
+    #[serde(rename = "kivi2")]
     Kivi2Bit,
 }
 

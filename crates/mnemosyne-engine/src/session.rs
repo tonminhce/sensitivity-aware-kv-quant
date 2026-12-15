@@ -107,6 +107,10 @@ fn apply_action(
         AdaptationAction::TightenSnapKv { max_cache_tokens } => {
             let _ = kv.tighten_snapkv_budget(max_cache_tokens, ledger)?;
         }
+        AdaptationAction::RefuseQualityDegradation { .. } => {
+            // No mutation: the controller declined to degrade quality further.
+            // The event is still recorded so the refusal is visible in the report.
+        }
     }
 
     let snap_after = ledger.snapshot()?;

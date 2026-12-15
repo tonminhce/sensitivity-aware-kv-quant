@@ -25,10 +25,10 @@ use mnemosyne_engine::{
 use mnemosyne_models::generate::GenerationConfig;
 use mnemosyne_nn::{
     DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata, KvCacheConfig,
-    KvMode, KvPrecision, KvPrecisionSchedule, Linear, ManagedKvCache, MemoryBudgetSnapshot,
-    MemoryPolicyAdvisor, ModelArchitecture, QualityConstraints, QuantizedLayerKvCache, RmsNorm,
-    SnapKvConfig, SnapKvLayerKvCache, SwiGluMlp, TransformerConfig, TransformerModel,
-    WorkloadCharacteristics,
+    KvMode, KvPrecision, KvPrecisionSchedule, KvQualityCalibration, Linear, ManagedKvCache,
+    MemoryBudgetSnapshot, MemoryPolicyAdvisor, ModelArchitecture, QualityCalibration,
+    QualityConstraints, QuantizedLayerKvCache, RmsNorm, SnapKvConfig, SnapKvLayerKvCache,
+    SwiGluMlp, TransformerConfig, TransformerModel, WorkloadCharacteristics,
 };
 
 #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
@@ -495,6 +495,7 @@ fn headroom_relative_pressure_ignores_fixed_weight_footprint() {
         allow_lossy_kv: false,
         allow_eviction: false,
         max_relative_ppl_delta: None,
+        require_retrieval_safe: false,
     };
     let total = AdaptiveMemoryController::new(
         AdaptiveControllerConfig {
@@ -592,6 +593,7 @@ fn quality_ordered_ladder_prefers_kivi2bit_over_dominated_uniform_int4() {
         allow_lossy_kv: true,
         allow_eviction: false,
         max_relative_ppl_delta: None,
+        require_retrieval_safe: false,
     };
 
     let compression = AdaptiveMemoryController::new(
@@ -670,6 +672,7 @@ fn adaptive_controller_lossless_mode_never_enables_lossy_and_enforces_budget() {
             allow_lossy_kv: false,
             allow_eviction: false,
             max_relative_ppl_delta: None,
+            require_retrieval_safe: false,
         },
     );
     let (plan, schedule) = ctrl_lossless.plan_initial(&budget_snap, &workload, &caps);
@@ -764,6 +767,7 @@ fn adaptive_session_survives_tight_fixed_budget_with_live_transcoding() {
             allow_lossy_kv: true,
             allow_eviction: false,
             max_relative_ppl_delta: None,
+            require_retrieval_safe: false,
         },
     );
     let prompt: Vec<i32> = (0..72_i32).map(|i| 1 + (i % 40)).collect();
@@ -858,4 +862,144 @@ fn adaptive_session_snapkv_tightening_preserves_rope_under_budget() {
         );
     }
     assert_eq!(ledger.snapshot().expect("snap").total_bytes, 0);
+}
+
+#[test]
+fn quality_guardrail_blocks_retrieval_unsafe_rungs_and_refuses_when_nothing_fits() {
+    // `research/RESULTS.md` Section 2.7: on `Qwen2.5-1.5B-Q4_0` BOTH 2-bit rungs
+    // fail exact needle retrieval, so a retrieval-safe guardrail must exclude
+    // `kivi2` and `int4` even though they fit the memory budget.
+    let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+    let (m_cfg, _model) = build_synthetic_transformer(4, 32, 64, 4, 2, 256, &ledger);
+    drop(ledger);
+
+    let calibration = QualityCalibration {
+        model_id: "synthetic-test".to_string(),
+        entries: vec![
+            KvQualityCalibration {
+                precision: KvPrecision::F32,
+                relative_ppl_delta: 0.0,
+                worst_relative_ppl_delta: 0.0,
+                retrieval_safe: true,
+            },
+            KvQualityCalibration {
+                precision: KvPrecision::Int8,
+                relative_ppl_delta: 0.027,
+                worst_relative_ppl_delta: 0.054,
+                retrieval_safe: true,
+            },
+            KvQualityCalibration {
+                precision: KvPrecision::Int8KInt4V,
+                relative_ppl_delta: 0.045,
+                worst_relative_ppl_delta: 0.101,
+                retrieval_safe: true,
+            },
+            KvQualityCalibration {
+                precision: KvPrecision::Kivi2Bit,
+                relative_ppl_delta: 1.470,
+                worst_relative_ppl_delta: 1.654,
+                retrieval_safe: false,
+            },
+        ],
+    };
+
+    let constraints = QualityConstraints {
+        allow_lossy_kv: true,
+        allow_eviction: false,
+        max_relative_ppl_delta: Some(0.20),
+        require_retrieval_safe: true,
+    };
+
+    let workload = WorkloadCharacteristics {
+        target_context_len: 512,
+        prompt_len: 480,
+        max_new_tokens: 32,
+        batch_size: 1,
+        num_layers: m_cfg.num_hidden_layers,
+        n_kv_heads: m_cfg.num_key_value_heads,
+        head_dim: m_cfg.head_dim,
+    };
+    let caps = default_test_caps();
+
+    // Budget so that only the 2-bit rungs fit: the guardrail must then REFUSE
+    // instead of silently degrading to a retrieval-unsafe configuration.
+    let tight = MemoryBudgetSnapshot {
+        hard_limit_bytes: 1_000_000,
+        total_bytes: 765_000,
+        weights_bytes: 530_000,
+        kv_cache_bytes: 235_000,
+        available_bytes: 235_000,
+    };
+
+    let guarded = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            ladder_ordering: LadderOrdering::QualityPerByte,
+            quality_calibration: Some(calibration.clone()),
+            allow_extreme_quant: true,
+            ..AdaptiveControllerConfig::default()
+        },
+        constraints,
+    );
+    let (plan, _) = guarded.plan_initial(&tight, &workload, &caps);
+    assert_eq!(
+        plan.quality_refusal,
+        Some(KvPrecision::Kivi2Bit),
+        "the only fitting rung is retrieval-unsafe, so the controller must refuse"
+    );
+
+    // Without the guardrail the same budget selects the 2-bit rung silently.
+    let unguarded = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            ladder_ordering: LadderOrdering::QualityPerByte,
+            allow_extreme_quant: true,
+            ..AdaptiveControllerConfig::default()
+        },
+        constraints,
+    );
+    let (plan_free, _) = unguarded.plan_initial(&tight, &workload, &caps);
+    assert_eq!(plan_free.quality_refusal, None);
+    assert!(plan_free.kv_precision.is_lossy());
+
+    // A generous budget lets the guarded controller pick a permitted rung.
+    let generous = MemoryBudgetSnapshot {
+        hard_limit_bytes: 4_000_000,
+        total_bytes: 765_000,
+        weights_bytes: 530_000,
+        kv_cache_bytes: 235_000,
+        available_bytes: 3_470_000,
+    };
+    let (plan_ok, _) = guarded.plan_initial(&generous, &workload, &caps);
+    assert_eq!(plan_ok.quality_refusal, None);
+    assert_eq!(plan_ok.kv_precision, KvPrecision::F32);
+}
+
+#[test]
+fn quality_guardrail_uses_worst_passage_ppl_delta_not_the_mean() {
+    // Uniform `int4` measured +2.17 on one passage and +11.49 on another
+    // (research/RESULTS.md Section 3.3). A threshold of 5.0 must reject it
+    // even though its *mean* relative PPL delta is only 5.28 on the boundary;
+    // a threshold of 12.0 must accept it.
+    let calibration = QualityCalibration {
+        model_id: "synthetic-test".to_string(),
+        entries: vec![KvQualityCalibration {
+            precision: KvPrecision::Int4,
+            relative_ppl_delta: 5.28397,
+            worst_relative_ppl_delta: 11.48620,
+            retrieval_safe: false,
+        }],
+    };
+    let strict = QualityConstraints {
+        allow_lossy_kv: true,
+        allow_eviction: false,
+        max_relative_ppl_delta: Some(5.0),
+        require_retrieval_safe: false,
+    };
+    let lenient = QualityConstraints {
+        max_relative_ppl_delta: Some(12.0),
+        ..strict
+    };
+    assert!(!calibration.permits(KvPrecision::Int4, &strict));
+    assert!(calibration.permits(KvPrecision::Int4, &lenient));
+    // An unmeasured rung is never permitted.
+    assert!(!calibration.permits(KvPrecision::Int8, &lenient));
 }

@@ -1,0 +1,58 @@
+{
+  "model_id": "Qwen2.5-1.5B-Q4_0",
+  "notes": [
+    "Offline quality calibration for the Mnemosyne KV precision ladder.",
+    "",
+    "relative_ppl_delta: mean over 3 passages of (ppl_variant - ppl_f32) / ppl_f32,",
+    "measured on Qwen2.5-0.5B-Q4_0 (reference PPL 177.73 / 44.80 / 245.21).",
+    "worst_relative_ppl_delta: the same ratio for the single worst passage.",
+    "The guardrail compares against worst_relative_ppl_delta because the",
+    "per-passage spread is large (uniform int4: +2.17 on one passage, +11.49 on another).",
+    "",
+    "retrieval_safe: true only if the precision passed every exact needle-retrieval",
+    "probe on Qwen2.5-1.5B-Q4_0 (ctx~512 depths 0.15/0.50/0.85, ctx~1024 depth 0.50).",
+    "Both 2-bit rungs FAIL all probes, so 2-bit KV is not retrieval-safe on small GQA models.",
+    "",
+    "Source: benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json (commit cc85af5).",
+    "These values are MODEL-SPECIFIC. Re-measure before reusing for another model.",
+    "A precision absent from `entries` is treated as NOT permitted by the guardrail."
+  ],
+  "entries": [
+    {
+      "precision": "f32",
+      "relative_ppl_delta": 0,
+      "worst_relative_ppl_delta": 0,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "f16",
+      "relative_ppl_delta": -0.00222,
+      "worst_relative_ppl_delta": 0.0054,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "int8",
+      "relative_ppl_delta": 0.0273,
+      "worst_relative_ppl_delta": 0.05356,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "int8k4v",
+      "relative_ppl_delta": 0.0446,
+      "worst_relative_ppl_delta": 0.10149,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "kivi2",
+      "relative_ppl_delta": 1.46989,
+      "worst_relative_ppl_delta": 1.6544,
+      "retrieval_safe": false
+    },
+    {
+      "precision": "int4",
+      "relative_ppl_delta": 5.28397,
+      "worst_relative_ppl_delta": 11.4862,
+      "retrieval_safe": false
+    }
+  ]
+}

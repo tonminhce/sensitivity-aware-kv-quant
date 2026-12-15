@@ -19,7 +19,7 @@ pub use modules::{
     SwiGluMlp, TransformerModel, WeightMatrix,
 };
 pub use policy::{
-    ExecutionPlanRecommendation, KernelCapabilityMetadata, MemoryBudgetSnapshot,
-    MemoryPolicyAdvisor, PolicyTelemetry, QualityConstraints, StaticPolicyAdvisor,
-    WorkloadCharacteristics,
+    ExecutionPlanRecommendation, KernelCapabilityMetadata, KvQualityCalibration,
+    MemoryBudgetSnapshot, MemoryPolicyAdvisor, PolicyTelemetry, QualityCalibration,
+    QualityConstraints, StaticPolicyAdvisor, WorkloadCharacteristics,
 };

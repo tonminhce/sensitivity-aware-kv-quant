@@ -13,6 +13,7 @@ mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
 mnemosyne-quant = { path = "../mnemosyne-quant" }
 rayon = "1"
+serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

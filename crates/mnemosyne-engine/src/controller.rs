@@ -5,7 +5,8 @@ use mnemosyne_core::{MnemosyneError, Result};
 use mnemosyne_nn::{
     AttentionMode, ExecutionPlanRecommendation, KernelCapabilityMetadata, KvMode, KvPrecision,
     KvPrecisionSchedule, KvRuntimeStats, MemoryBudgetSnapshot, MemoryPolicyAdvisor,
-    QualityConstraints, SnapKvConfig, TransformerConfig, WorkloadCharacteristics,
+    QualityCalibration, QualityConstraints, SnapKvConfig, TransformerConfig,
+    WorkloadCharacteristics,
 };
 use serde::Serialize;
 
@@ -73,7 +74,7 @@ impl PressureMetric {
 }
 
 /// Configuration thresholds and hysteresis parameters for [`AdaptiveMemoryController`].
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AdaptiveControllerConfig {
     /// Fraction of hard budget at which zero-loss mitigations activate (`default = 0.70`).
     pub soft_watermark: f64,
@@ -97,6 +98,15 @@ pub struct AdaptiveControllerConfig {
     pub pressure_metric: PressureMetric,
     /// Ordering of the KV precision ladder (`default = CompressionRank`).
     pub ladder_ordering: LadderOrdering,
+    /// Offline-measured per-model quality calibration.
+    ///
+    /// When `Some`, the controller refuses to select any KV precision that the
+    /// calibration marks as violating
+    /// [`QualityConstraints::max_relative_ppl_delta`] or
+    /// [`QualityConstraints::require_retrieval_safe`]. When `None`, those two
+    /// constraints are **inactive** (there is no measured quality to compare
+    /// against) and the controller behaves exactly as before.
+    pub quality_calibration: Option<QualityCalibration>,
 }
 
 impl Default for AdaptiveControllerConfig {
@@ -113,6 +123,7 @@ impl Default for AdaptiveControllerConfig {
             check_interval_tokens: 16,
             pressure_metric: PressureMetric::default(),
             ladder_ordering: LadderOrdering::default(),
+            quality_calibration: None,
         }
     }
 }
@@ -145,6 +156,17 @@ pub enum AdaptationAction {
         /// New physical slot ceiling per layer.
         max_cache_tokens: usize,
     },
+    /// The memory budget cannot be met without violating the configured quality
+    /// guardrails, so **no** further compression was applied.
+    ///
+    /// This is the runtime counterpart of
+    /// [`ExecutionPlanRecommendation::quality_refusal`]: the controller refuses
+    /// to silently degrade quality, and the operator sees an explicit event
+    /// instead of a degraded model.
+    RefuseQualityDegradation {
+        /// The rung that would have been selected without the guardrail.
+        blocked: KvPrecision,
+    },
 }
 
 impl AdaptationAction {
@@ -161,6 +183,9 @@ impl AdaptationAction {
             } => format!("transcode_kv:{}:{}", precision.as_str(), schedule.as_str()),
             Self::TightenSnapKv { max_cache_tokens } => {
                 format!("tighten_snapkv:{max_cache_tokens}")
+            }
+            Self::RefuseQualityDegradation { blocked } => {
+                format!("refuse_quality_degradation:{}", blocked.as_str())
             }
         }
     }
@@ -392,6 +417,31 @@ impl AdaptiveMemoryController {
         }
     }
 
+    /// Returns `true` when `precision` is allowed by the configured quality
+    /// guardrails.
+    ///
+    /// Without a calibration the guardrails are **inactive** (there is no
+    /// measured quality to compare against) and every precision is permitted.
+    /// With a calibration, a precision that is absent from the calibration is
+    /// **not** permitted, because an unmeasured rung cannot be shown to satisfy
+    /// a quality constraint.
+    pub fn precision_permitted(&self, precision: KvPrecision) -> bool {
+        match &self.cfg.quality_calibration {
+            Some(cal) => cal.permits(precision, &self.constraints),
+            None => true,
+        }
+    }
+
+    /// Returns the precision the quality guardrails would reject, if any.
+    pub fn quality_blocked_precision(&self) -> Option<KvPrecision> {
+        self.cfg.quality_calibration.as_ref().and_then(|cal| {
+            cal.entries
+                .iter()
+                .find(|e| !cal.permits(e.precision, &self.constraints))
+                .map(|e| e.precision)
+        })
+    }
+
     /// Chronological audit trail of triggered [`AdaptationEvent`]s.
     pub fn events(&self) -> &[AdaptationEvent] {
         &self.events
@@ -520,6 +570,7 @@ impl AdaptiveMemoryController {
         let mut kv_precision = KvPrecision::F32;
         let mut schedule = KvPrecisionSchedule::Uniform;
         let mut snapkv = None;
+        let mut quality_refusal = None;
 
         let fp32_kv = estimate_schedule_kv_bytes(
             KvPrecision::F32,
@@ -535,6 +586,7 @@ impl AdaptiveMemoryController {
             && fp32_kv.saturating_add(chunk_act) > bounded_avail
         {
             let mut picked = None;
+            let mut blocked_by_quality = None;
             for &(prec, sched, is_extreme) in self.ladder() {
                 if is_extreme && !self.cfg.allow_extreme_quant {
                     continue;
@@ -547,10 +599,25 @@ impl AdaptiveMemoryController {
                     workload.n_kv_heads,
                     workload.head_dim,
                 );
-                if est.saturating_add(chunk_act) <= bounded_avail {
-                    picked = Some((prec, sched));
-                    break;
+                if est.saturating_add(chunk_act) > bounded_avail {
+                    continue;
                 }
+                // Quality guardrail: a rung that the offline calibration marks as
+                // violating the configured perplexity / retrieval constraints is
+                // **not** eligible, even though it fits the memory budget.
+                if let Some(cal) = &self.cfg.quality_calibration {
+                    if !cal.permits(prec, &self.constraints) {
+                        // Remember the **first** rung that fits but is blocked: that
+                        // is the one the controller would have used without the
+                        // guardrail, and therefore the one worth reporting.
+                        if blocked_by_quality.is_none() {
+                            blocked_by_quality = Some(prec);
+                        }
+                        continue;
+                    }
+                }
+                picked = Some((prec, sched));
+                break;
             }
             if let Some((prec, sched)) = picked {
                 kv_mode = KvMode::Quantized;
@@ -558,7 +625,7 @@ impl AdaptiveMemoryController {
                 schedule = sched;
             } else {
                 // Emergency fallback along allowed steps (up to extreme if enabled, else Int8KInt4V)
-                let (prec, sched) = if self.cfg.allow_extreme_quant {
+                let fallback = if self.cfg.allow_extreme_quant {
                     (
                         KvPrecision::Kivi2Bit,
                         KvPrecisionSchedule::Pyramid {
@@ -575,9 +642,18 @@ impl AdaptiveMemoryController {
                         },
                     )
                 };
-                kv_mode = KvMode::Quantized;
-                kv_precision = prec;
-                schedule = sched;
+                // The emergency fallback is still subject to the quality
+                // guardrails. If it is not permitted, the honest outcome is a
+                // **refusal**, not a silent degradation.
+                if self.precision_permitted(fallback.0) {
+                    kv_mode = KvMode::Quantized;
+                    kv_precision = fallback.0;
+                    schedule = fallback.1;
+                } else {
+                    // Name the best rung the guardrails rejected, so the caller
+                    // can report *what* would have been used without the guardrail.
+                    quality_refusal = Some(blocked_by_quality.unwrap_or(fallback.0));
+                }
             }
         } else if self.constraints.allow_eviction
             && !self.constraints.allow_lossy_kv
@@ -612,6 +688,7 @@ impl AdaptiveMemoryController {
             snapkv,
             prefill_threads: Some(caps.logical_cores),
             decode_threads: Some(caps.logical_cores.clamp(1, 6)),
+            quality_refusal,
         };
         (plan, schedule)
     }
@@ -723,6 +800,7 @@ impl AdaptiveMemoryController {
                     DEFAULT_KIVI_RESIDUAL_LEN,
                 )
                 .saturating_mul(model_cfg.num_hidden_layers);
+            let mut blocked_by_quality = None;
             for &(prec, sched, is_extreme) in self.ladder() {
                 if is_extreme
                     && !self.cfg.allow_extreme_quant
@@ -741,21 +819,42 @@ impl AdaptiveMemoryController {
                 if target_bytes_per_token > cur_bytes_per_token {
                     continue;
                 }
-                if prec.compression_rank() > cur_rank {
-                    return (
-                        pressure,
-                        AdaptationAction::TranscodeKv {
-                            precision: prec,
-                            schedule: sched,
-                        },
-                        format!(
-                            "transcoding KV {} -> {} ({}) under {pressure:?} pressure",
-                            kv_stats.precision.as_str(),
-                            prec.as_str(),
-                            sched.as_str()
-                        ),
-                    );
+                if prec.compression_rank() <= cur_rank {
+                    continue;
                 }
+                // Quality guardrail: refuse to transcode into a rung that the
+                // offline calibration marks as violating the configured
+                // perplexity / retrieval constraints.
+                if !self.precision_permitted(prec) {
+                    if blocked_by_quality.is_none() {
+                        blocked_by_quality = Some(prec);
+                    }
+                    continue;
+                }
+                return (
+                    pressure,
+                    AdaptationAction::TranscodeKv {
+                        precision: prec,
+                        schedule: sched,
+                    },
+                    format!(
+                        "transcoding KV {} -> {} ({}) under {pressure:?} pressure",
+                        kv_stats.precision.as_str(),
+                        prec.as_str(),
+                        sched.as_str()
+                    ),
+                );
+            }
+            if let Some(blocked) = blocked_by_quality {
+                return (
+                    pressure,
+                    AdaptationAction::RefuseQualityDegradation { blocked },
+                    format!(
+                        "refusing to degrade KV below the configured quality guardrail; \
+                         {} was the next rung but is not permitted",
+                        blocked.as_str()
+                    ),
+                );
             }
         }
 

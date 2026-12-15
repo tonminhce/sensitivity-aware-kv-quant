@@ -391,11 +391,12 @@ fn run_bench() -> Result<()> {
             });
             for _ in 0..opts.warmup {
                 let mut ctrl = AdaptiveMemoryController::new(
-                    ctrl_cfg,
+                    ctrl_cfg.clone(),
                     QualityConstraints {
                         allow_lossy_kv: opts.allow_lossy_kv,
                         allow_eviction: opts.allow_eviction,
                         max_relative_ppl_delta: None,
+                        require_retrieval_safe: false,
                     },
                 );
                 let gcfg = GenerationConfig {
@@ -426,11 +427,12 @@ fn run_bench() -> Result<()> {
             let mut last_kv_bytes = 0_usize;
             for _ in 0..opts.reps {
                 let mut ctrl = AdaptiveMemoryController::new(
-                    ctrl_cfg,
+                    ctrl_cfg.clone(),
                     QualityConstraints {
                         allow_lossy_kv: opts.allow_lossy_kv,
                         allow_eviction: opts.allow_eviction,
                         max_relative_ppl_delta: None,
+                        require_retrieval_safe: false,
                     },
                 );
                 let gcfg = GenerationConfig {

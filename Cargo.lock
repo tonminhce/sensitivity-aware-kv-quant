@@ -477,6 +477,7 @@ dependencies = [
  "mnemosyne-cpu",
  "mnemosyne-quant",
  "rayon",
+ "serde",
 ]
 
 [[package]]
