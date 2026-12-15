@@ -199,19 +199,25 @@ const DEFAULT_KIVI_RESIDUAL_LEN: usize = 32;
 /// ratio**. Measured on `Qwen2.5-0.5B-Q4_0` (3 passages, `research/RESULTS.md`
 /// Section 3.3): `int8` mean KL 0.0158, `int8k4v` 0.0281, `kivi2` 0.4779,
 /// `int4` 1.0984 — while `int4` (3,456 B/token) occupies *more* memory than
-/// `kivi2` (2,688 B/token) and is the only tested format that fails the needle
-/// retrieval test (0/3). A byte-ordered ladder therefore walks through the
-/// worst-quality rung before reaching a better one.
+/// `kivi2` (2,688 B/token). A byte-ordered ladder therefore walks through the
+/// worst-KL rung before reaching a better one.
+///
+/// **Caveat measured in the same session:** on `Qwen2.5-1.5B-Q4_0` *both* 2-bit
+/// rungs (`kivi2` and `int4`) fail exact needle retrieval (0/4 each), so this
+/// ordering improves logit-level fidelity but does **not** restore retrieval
+/// at 2 bits on this model. See `research/RESULTS.md` Section 2.7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
 pub enum LadderOrdering {
     /// Order rungs by `KvPrecision::compression_rank` (least compressed first).
     /// This is the historical behaviour and the default.
     #[default]
     CompressionRank,
-    /// Order rungs by measured quality per byte: `F32 -> F16 -> Int8 ->
-    /// Int8KInt4V -> Kivi2Bit -> Int4`. `Int4` is Pareto-dominated by
-    /// `Kivi2Bit` on the tested models (more bytes *and* worse quality), so it is
-    /// only reachable when nothing else fits.
+    /// Order rungs by measured logit-level quality per byte: `F32 -> F16 ->
+    /// Int8 -> Int8KInt4V -> Kivi2Bit -> Int4`. `Int4` is Pareto-dominated by
+    /// `Kivi2Bit` on the tested models (more bytes *and* 2.3x worse mean KL), so
+    /// it is only reachable when nothing else fits. This ordering is derived
+    /// from logit divergence only: both 2-bit rungs still fail exact needle
+    /// retrieval on `Qwen2.5-1.5B-Q4_0` (0/4 each).
     QualityPerByte,
 }
 
@@ -243,15 +249,19 @@ impl LadderOrdering {
 
 /// Rungs of the KV precision ladder, ordered by **quality** (best first).
 ///
-/// Ordering rationale (measured, `research/RESULTS.md` Section 3.3):
+/// Ordering rationale (measured, `research/RESULTS.md` Sections 3.3 and 2.7):
 /// `int8` mean KL 0.0158 > `int8k4v` 0.0281 > `kivi2` 0.4779 > `int4` 1.0984,
-/// while `int4` occupies *more* bytes than `kivi2` and is the only tested format
-/// that fails needle retrieval (0/3). `Kivi2Bit` therefore precedes `Int4` even
-/// though it compresses less, and `Int4` is retained only as a last-resort
-/// fallback. `Kivi2Bit` is listed with the uniform schedule because the
-/// pyramid variant protects the edge layers at `Int8` and therefore costs
-/// *more* bytes than uniform `Kivi2Bit`; the pyramid `Int4` variant is kept
-/// after uniform `Kivi2Bit` for the same reason.
+/// while `int4` occupies *more* bytes than `kivi2`. `Kivi2Bit` therefore
+/// precedes `Int4` even though it compresses less, and `Int4` is retained only
+/// as a last-resort fallback. `Kivi2Bit` is listed with the uniform schedule
+/// because the pyramid variant protects the edge layers at `Int8` and therefore
+/// costs *more* bytes than uniform `Kivi2Bit`; the pyramid `Int4` variant is
+/// kept after uniform `Kivi2Bit` for the same reason.
+///
+/// **Scope limit:** this ordering is derived from logit divergence and
+/// perplexity only. On `Qwen2.5-1.5B-Q4_0` *both* 2-bit rungs fail exact needle
+/// retrieval (0/4 each), so preferring `Kivi2Bit` over `Int4` improves
+/// logit-level fidelity without restoring retrieval at 2 bits.
 const LADDER_QUALITY: &[(KvPrecision, KvPrecisionSchedule, bool)] = &[
     (KvPrecision::F32, KvPrecisionSchedule::Uniform, false),
     (KvPrecision::F16, KvPrecisionSchedule::Uniform, false),

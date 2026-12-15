@@ -460,6 +460,10 @@ def main() -> None:
         ("int8", "quantized", "int8", "uniform"),
         ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
         ("int8k4v", "quantized", "int8k4v", "uniform"),
+        # `kivi2` is the rung the quality-ordered ladder selects for the 1.5B
+        # survival scenario, so it MUST have needle coverage for the ladder
+        # argument to hold (see research/RESULTS.md Sections 2.5-2.6).
+        ("kivi2", "quantized", "kivi2", "uniform"),
         ("int4", "quantized", "int4", "uniform"),
     ]
     for depth in ([0.15, 0.50, 0.85] if run_exp2b else []):
@@ -483,6 +487,7 @@ def main() -> None:
             ("int8", "quantized", "int8", "uniform"),
             ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
             ("int8k4v", "quantized", "int8k4v", "uniform"),
+            ("kivi2", "quantized", "kivi2", "uniform"),
         ]
         if run_exp2b
         else []
