@@ -65,6 +65,56 @@ Given token sequence $\mathbf{t} = (t_0, \dots, t_{S-1}) \in \mathbb{Z}^{1 \time
 
 ---
 
+
+---
+
+## 4b. Measured Confirmation: Quantized KV Trades Prefill Speed for Decode Speed
+
+Section 4 argues from the roofline that prefill is compute-bound and decode is bandwidth-bound. That argument predicts a specific, testable asymmetry: **shrinking the KV cache should speed up decode (less DRAM traffic per generated token) and slow down prefill (more dequantization work per prompt token)**. The Milestone 4 evaluation measured exactly that, and the asymmetry is visible in both directions.
+
+### Measurement design (`Qwen2.5-1.5B-Q4_0`, t=14, Windows x86-64 AVX2+FMA+F16C)
+
+- 5 repetitions per variant (warm-up 1), **64** generated tokens per repetition.
+- The bench binary records the **raw per-repetition samples**, so the analysis can compute intervals rather than quote a median.
+- The system-wide CPU busy fraction is sampled over every measurement window as a control.
+
+### Decode throughput (median of 5 repetitions)
+
+| ctx | `f32` | `f16` | `bf16` | `int8` | `int8k4v` | `pyramid_int8_4v` | `int4` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2048 | 17.12 | 19.22 | 18.60 | 18.09 | 17.79 | 18.78 | 18.44 |
+| 4096 | **15.84** | 16.23 | 16.69 | 16.77 | 17.05 | 17.37 | **18.35** |
+
+### Prefill throughput (median of 5 repetitions)
+
+| ctx | `f32` | `f16` | `bf16` | `int8` | `int8k4v` | `pyramid_int8_4v` | `int4` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2048 | **66.42** | 66.02 | 64.95 | 62.89 | 61.98 | 63.04 | 63.10 |
+| 4096 | **62.29** | 59.10 | 61.77 | 60.12 | 58.26 | 60.32 | 60.24 |
+
+### The two orderings, as rank correlations
+
+Spearman correlation between managed KV bytes per token and the throughput median (bootstrapped over the per-repetition samples, 95% percentile interval):
+
+| ctx | metric | rho | 95% CI | reading |
+| :--- | :--- | ---: | :--- | :--- |
+| 2048 | decode | -0.036 | [-0.523, +0.595] | **no relationship** |
+| 2048 | prefill | +0.739 | [+0.559, +0.955] | prefill falls as the cache shrinks |
+| 4096 | decode | -0.955 | [-0.955, -0.342] | decode rises as the cache shrinks |
+| 4096 | prefill | +0.505 | [+0.198, +0.847] | prefill falls as the cache shrinks |
+
+### What the numbers say
+
+1. **At ctx 4096 the decode benefit is real and monotone.** `f32` is the slowest decoder and `int4` the fastest, a 15.9% spread that is *ordered* by cache size across all seven variants.
+2. **At ctx 2048 the decode benefit is absent.** The correlation is essentially zero. At that length the F32 KV cache is 58 KB/token against ~1.06 GiB of weights, so the cache is not yet the bottleneck the decode phase is stalling on.
+3. **Prefill always pays for the compression.** At both contexts, and with the sign consistent across every variant, prefill is *slower* with a compressed cache. This is the dequantization cost: during prefill every prompt token pays it, per layer.
+
+### Why this matters for a systems design
+
+The two phases pull in opposite directions, and a serving system that reports one aggregate "tokens/s" number hides the trade. A **prefill-heavy** workload (long prompts, few generated tokens) should prefer the *least* compression that fits. A **decode-heavy** workload (long contexts, many generated tokens) should prefer the *most* compression that fits — but, if the task needs retrieval, not `int4`: in this measurement the fastest rung is the one that fails exact needle retrieval 0/3, while the retrieval-safe `int8` and `int8k4v` give up roughly half the decode gain.
+
+*Caveats:* one host, one model, one thread count; n = 5 per variant; the comparison is unpaired (all repetitions of a variant run consecutively); the host-load control measures total system utilization and therefore mostly reflects the benchmark itself. Full detail and the raw artifacts are in [`research/RESULTS.md`](../../research/RESULTS.md) §4.3.
+
 ## 5. Verification Results (`tests/phase4_transformer_parity.rs`)
 
 - Verified **both** synthetic 2-layer Llama (tied, no bias, $\theta = 100{,}000$) and Qwen2 (untied, QKV bias, $\theta = 1{,}000{,}000$) against PyTorch:
