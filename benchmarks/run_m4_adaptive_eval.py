@@ -35,6 +35,9 @@ TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
 MODEL_15B = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
 MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
 OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_adaptive_memory_windows_x86_64.json"
+# Partial runs (--only) must never overwrite a recorded full baseline; they are
+# written to a separate, explicitly named artifact instead.
+OUT_JSON_PARTIAL_PREFIX = "m4_adaptive_memory_"
 # Raw per-run artifacts (dumped logits) are written INSIDE the workspace so the
 # harness can always read them back regardless of host temp-directory policy.
 # The directory is gitignored; paths are recorded in the results JSON.
@@ -108,6 +111,7 @@ def run_bench_variant(
     allow_lossy: bool = False,
     allow_eviction: bool = False,
     allow_extreme: bool = False,
+    pressure_metric: str = "total",
     allow_fail: bool = False,
 ) -> dict:
     cmd = [
@@ -149,6 +153,7 @@ def run_bench_variant(
         cmd.append("--allow-eviction")
     if allow_extreme:
         cmd.append("--allow-extreme-quant")
+    cmd.extend(["--pressure-metric", pressure_metric])
 
     rc, stdout_data, stderr_data, peak_rss = run_process_allow_fail(cmd)
     if rc != 0:
@@ -161,6 +166,7 @@ def run_bench_variant(
             "budget_mb": budget_mb,
             "adaptive": adaptive,
             "allow_lossy_kv": allow_lossy,
+            "pressure_metric": pressure_metric,
             "os_peak_rss_mib": round(peak_rss / (1024**2), 2) if peak_rss else None,
         }
     payload = json.loads(stdout_data)
@@ -168,6 +174,7 @@ def run_bench_variant(
     row["succeeded"] = True
     row["kv_profile"] = kv_profile
     row["budget_mb"] = budget_mb
+    row["pressure_metric"] = pressure_metric
     row["os_peak_rss_bytes"] = peak_rss
     row["os_peak_rss_mib"] = round(peak_rss / (1024**2), 2) if peak_rss else None
     return row
@@ -304,6 +311,15 @@ def main() -> None:
     run_exp2a = selected == {"all"} or "exp2a" in selected
     run_exp2b = selected == {"all"} or "exp2b" in selected
     run_exp3 = selected == {"all"} or "exp3" in selected
+    global OUT_JSON
+    if selected != {"all"}:
+        OUT_JSON = (
+            ROOT
+            / "benchmarks"
+            / "baselines"
+            / f"{OUT_JSON_PARTIAL_PREFIX}{'_'.join(sorted(selected))}_windows_x86_64.json"
+        )
+        print(f"Partial run: writing to {OUT_JSON.name} (full baseline is not overwritten)")
 
     git_rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
     rustc_ver = subprocess.check_output(["rustc", "--version"], cwd=ROOT, text=True).strip()
@@ -499,10 +515,14 @@ def main() -> None:
         survival_scenarios.append(("7B_ctx1024_4288mb", MODEL_7B, 1024, 4288, 8))
 
     for name, model_path, ctx, budget_mb, n_gen in (survival_scenarios if run_exp3 else []):
-        for mode_label, adaptive, allow_lossy, allow_extreme in [
-            ("static_f32", False, False, False),
-            ("adaptive_lossless_only", True, False, False),
-            ("adaptive_lossy", True, True, False),
+        for mode_label, adaptive, allow_lossy, allow_extreme, metric in [
+            ("static_f32", False, False, False, "total"),
+            ("adaptive_lossless_only", True, False, False, "total"),
+            ("adaptive_lossy", True, True, False, "total"),
+            # Ablation A8: identical policy, but pressure is measured against the
+            # growable headroom (hard limit minus fixed weight bytes) instead of the
+            # total ceiling. Tests hypothesis H7.
+            ("adaptive_lossy_headroom", True, True, False, "headroom"),
         ]:
             row = run_bench_variant(
                 model_path,
@@ -517,6 +537,7 @@ def main() -> None:
                 adaptive=adaptive,
                 allow_lossy=allow_lossy,
                 allow_extreme=allow_extreme,
+                pressure_metric=metric,
                 allow_fail=not allow_lossy,
             )
             row["scenario"] = name
