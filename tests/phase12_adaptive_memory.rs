@@ -18,7 +18,10 @@ use mnemosyne_cpu::{
     dot_f32_bf16_with_tier, dot_f32_f16_with_tier, dot_f32_i4_packed_with_tier,
     dot_f32_i8_with_tier,
 };
-use mnemosyne_engine::{AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession};
+use mnemosyne_engine::{
+    AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveSession, PressureLevel,
+    PressureMetric,
+};
 use mnemosyne_models::generate::GenerationConfig;
 use mnemosyne_nn::{
     DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata, KvCacheConfig,
@@ -472,6 +475,89 @@ fn live_layer_by_layer_transcoding_preserves_rope_and_shrinks_ledger() {
     assert_eq!(ledger.snapshot().expect("snap").total_bytes, 0);
 }
 
+#[test]
+fn headroom_relative_pressure_ignores_fixed_weight_footprint() {
+    // Mirrors the observed 7B-Q4_0 survival scenario: weights occupy ~98% of the
+    // hard ceiling, so the total-budget metric classifies the very first boundary
+    // as Critical while the headroom-relative metric correctly reports Normal.
+    let hard_limit = 4_496_293_888_usize; // 4288 MiB
+    let weights = 4_425_437_184_usize; // 4220.43 MiB of Q4_0 weights
+    let kv_bytes = 30_277_632_usize; // 1024 tokens x 29,568 B/token (Int8)
+    let snap = MemoryBudgetSnapshot {
+        hard_limit_bytes: hard_limit,
+        total_bytes: weights + kv_bytes,
+        weights_bytes: weights,
+        kv_cache_bytes: kv_bytes,
+        available_bytes: hard_limit - weights - kv_bytes,
+    };
+
+    let lossless = QualityConstraints {
+        allow_lossy_kv: false,
+        allow_eviction: false,
+        max_relative_ppl_delta: None,
+    };
+    let total = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            pressure_metric: PressureMetric::TotalBudgetFraction,
+            ..AdaptiveControllerConfig::default()
+        },
+        lossless,
+    );
+    let headroom = AdaptiveMemoryController::new(
+        AdaptiveControllerConfig {
+            pressure_metric: PressureMetric::HeadroomRelative,
+            ..AdaptiveControllerConfig::default()
+        },
+        lossless,
+    );
+
+    assert_eq!(
+        total.classify_pressure(&snap, 0),
+        PressureLevel::Critical,
+        "total-budget metric must stay Critical when weights dominate the ceiling"
+    );
+    assert_eq!(
+        headroom.classify_pressure(&snap, 0),
+        PressureLevel::Normal,
+        "headroom-relative metric must not compress while growable headroom is ample"
+    );
+
+    // The headroom metric must still escalate as the growable budget is consumed.
+    let mut almost_full = snap;
+    almost_full.kv_cache_bytes = hard_limit - weights - 4 * 1024 * 1024;
+    almost_full.total_bytes = weights + almost_full.kv_cache_bytes;
+    assert_eq!(
+        headroom.classify_pressure(&almost_full, 0),
+        PressureLevel::Critical
+    );
+
+    // A workload with no room beyond the weights is Critical under both metrics.
+    let no_headroom = MemoryBudgetSnapshot {
+        hard_limit_bytes: weights,
+        total_bytes: weights,
+        weights_bytes: weights,
+        kv_cache_bytes: 0,
+        available_bytes: 0,
+    };
+    assert_eq!(
+        headroom.classify_pressure(&no_headroom, 0),
+        PressureLevel::Critical
+    );
+}
+
+#[test]
+fn pressure_metric_parses_cli_identifiers() {
+    assert_eq!(
+        PressureMetric::parse("total").expect("total"),
+        PressureMetric::TotalBudgetFraction,
+    );
+    assert_eq!(
+        PressureMetric::parse("HEADROOM").expect("headroom"),
+        PressureMetric::HeadroomRelative,
+    );
+    assert_eq!(PressureMetric::HeadroomRelative.as_str(), "headroom");
+    assert!(PressureMetric::parse("nope").is_err());
+}
 #[test]
 fn adaptive_controller_lossless_mode_never_enables_lossy_and_enforces_budget() {
     let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());

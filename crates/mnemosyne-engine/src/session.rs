@@ -54,6 +54,8 @@ pub struct AdaptiveRunReport {
     pub kv_bytes_per_logical_token: f64,
     /// Cumulative tokens evicted (`SnapKV`, `0` otherwise).
     pub evicted_tokens: usize,
+    /// Pressure metric used by the controller (`"total"` or `"headroom"`).
+    pub pressure_metric: String,
 }
 
 fn to_budget_snapshot(snap: &MemorySnapshot) -> MemoryBudgetSnapshot {
@@ -479,6 +481,7 @@ impl AdaptiveSession {
             budget_compliant: snap_end.peak_bytes <= snap_end.hard_limit_bytes,
             kv_bytes_per_logical_token: final_kv.kv_bytes_per_logical_token,
             evicted_tokens: final_kv.evicted_tokens,
+            pressure_metric: controller.config().pressure_metric.as_str().to_string(),
         };
         let metrics = GenerationMetrics {
             prompt_tokens: prompt_tokens.len(),

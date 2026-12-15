@@ -1,6 +1,7 @@
 //! Closed-loop memory pressure classification, initial planning, and live
 //! policy evaluation for Phase 12 adaptive memory budgeting.
 
+use mnemosyne_core::{MnemosyneError, Result};
 use mnemosyne_nn::{
     AttentionMode, ExecutionPlanRecommendation, KernelCapabilityMetadata, KvMode, KvPrecision,
     KvPrecisionSchedule, KvRuntimeStats, MemoryBudgetSnapshot, MemoryPolicyAdvisor,
@@ -19,6 +20,56 @@ pub enum PressureLevel {
     High,
     /// Utilization reached `critical_watermark`: bypass cooldown to avert OOM failure.
     Critical,
+}
+
+/// Selects how live memory pressure is computed from a [`MemoryBudgetSnapshot`].
+///
+/// The two metrics differ fundamentally when model weights already occupy most of
+/// the hard ceiling, which is the common case for commodity 16 GB machines
+/// running `Q4_0` weights (for example `Qwen2.5-7B-Q4_0` weights are ~98% of a
+/// 4288 MiB ceiling). See `docs/learning/10-adaptive-memory-budgeting-and-mixed-kv.md`
+/// and `research/RESULTS.md` for the measured motivation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize)]
+pub enum PressureMetric {
+    /// `(total_bytes + projected_delta) / hard_limit_bytes`.
+    ///
+    /// Simple and conservative, but it cannot distinguish "the budget is nearly
+    /// full" from "the budget is nearly full **with respect to the part that can
+    /// still grow**", so it reaches the critical watermark at token 0 whenever
+    /// weights dominate the ceiling and triggers compression that the workload
+    /// does not require.
+    #[default]
+    TotalBudgetFraction,
+    /// `(total_bytes - weights_bytes + projected_delta) / (hard_limit_bytes - weights_bytes)`.
+    ///
+    /// Measures pressure against the *growable* headroom only. Fixed weight bytes
+    /// are excluded from both numerator and denominator, so the metric reflects
+    /// the resource that KV cache, activations, and scratch can actually compete
+    /// for. When `hard_limit_bytes - weights_bytes == 0` the state is `Critical`
+    /// because nothing else can be allocated.
+    HeadroomRelative,
+}
+
+impl PressureMetric {
+    /// Parses a CLI/config pressure metric identifier.
+    pub fn parse(raw: &str) -> Result<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "total" | "total-budget" | "total_budget_fraction" => Ok(Self::TotalBudgetFraction),
+            "headroom" | "headroom-relative" | "headroom_relative" => Ok(Self::HeadroomRelative),
+            _ => Err(MnemosyneError::InvalidParameter {
+                name: "pressure_metric",
+                reason: format!("unknown pressure metric '{raw}' (expected total or headroom)"),
+            }),
+        }
+    }
+
+    /// Canonical lowercase label.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::TotalBudgetFraction => "total",
+            Self::HeadroomRelative => "headroom",
+        }
+    }
 }
 
 /// Configuration thresholds and hysteresis parameters for [`AdaptiveMemoryController`].
@@ -42,6 +93,8 @@ pub struct AdaptiveControllerConfig {
     pub allow_extreme_quant: bool,
     /// Decode token polling interval for `evaluate_live` (`default = 16`).
     pub check_interval_tokens: usize,
+    /// Formula used to classify live memory pressure (`default = TotalBudgetFraction`).
+    pub pressure_metric: PressureMetric,
 }
 
 impl Default for AdaptiveControllerConfig {
@@ -56,6 +109,7 @@ impl Default for AdaptiveControllerConfig {
             cooldown_tokens: 32,
             allow_extreme_quant: false,
             check_interval_tokens: 16,
+            pressure_metric: PressureMetric::default(),
         }
     }
 }
@@ -249,6 +303,13 @@ impl AdaptiveMemoryController {
     }
 
     /// Classifies [`PressureLevel`] after factoring in `projected_delta_bytes`.
+    ///
+    /// The utilization fraction is computed with the formula selected by
+    /// [`AdaptiveControllerConfig::pressure_metric`]:
+    /// - [`PressureMetric::TotalBudgetFraction`]: `(total + projected) / hard_limit`.
+    /// - [`PressureMetric::HeadroomRelative`]: `(total - weights + projected) / (hard_limit - weights)`,
+    ///   i.e. pressure against the bytes that KV cache, activations, and scratch can
+    ///   still compete for.
     #[allow(clippy::cast_precision_loss)]
     pub fn classify_pressure(
         &self,
@@ -258,8 +319,28 @@ impl AdaptiveMemoryController {
         if snap.hard_limit_bytes == usize::MAX || snap.hard_limit_bytes == 0 {
             return PressureLevel::Normal;
         }
-        let projected_total = snap.total_bytes.saturating_add(projected_delta_bytes);
-        let util = (projected_total as f64) / (snap.hard_limit_bytes as f64);
+        let (util, projected_total) = match self.cfg.pressure_metric {
+            PressureMetric::TotalBudgetFraction => {
+                let projected_total = snap.total_bytes.saturating_add(projected_delta_bytes);
+                (
+                    (projected_total as f64) / (snap.hard_limit_bytes as f64),
+                    projected_total,
+                )
+            }
+            PressureMetric::HeadroomRelative => {
+                let growable_limit = snap.hard_limit_bytes.saturating_sub(snap.weights_bytes);
+                if growable_limit == 0 {
+                    // No room for anything beyond the already-committed weights.
+                    return PressureLevel::Critical;
+                }
+                let growable_used = snap.total_bytes.saturating_sub(snap.weights_bytes);
+                let projected_growable = growable_used.saturating_add(projected_delta_bytes);
+                (
+                    (projected_growable as f64) / (growable_limit as f64),
+                    snap.total_bytes.saturating_add(projected_delta_bytes),
+                )
+            }
+        };
         if util >= self.cfg.critical_watermark || projected_total > snap.hard_limit_bytes {
             PressureLevel::Critical
         } else if util >= self.cfg.high_watermark {

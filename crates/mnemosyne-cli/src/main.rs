@@ -15,6 +15,7 @@ use mnemosyne_cpu::{
 };
 use mnemosyne_engine::{
     AdaptiveControllerConfig, AdaptiveMemoryController, AdaptiveRunReport, AdaptiveSession,
+    PressureMetric,
 };
 use mnemosyne_metal::MetalCapabilities;
 use mnemosyne_models::{
@@ -510,6 +511,7 @@ struct RunCliOptions {
     allow_extreme_quant: bool,
     adaptive_soft_pct: Option<usize>,
     adaptive_high_pct: Option<usize>,
+    adaptive_pressure_metric: PressureMetric,
     prefill_chunk: Option<usize>,
     snapkv_budget: Option<usize>,
     snapkv_window: Option<usize>,
@@ -565,6 +567,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut allow_extreme_quant = false;
     let mut adaptive_soft_pct: Option<usize> = None;
     let mut adaptive_high_pct: Option<usize> = None;
+    let mut adaptive_pressure_metric: PressureMetric = PressureMetric::default();
     let mut prefill_chunk: Option<usize> = None;
     let mut snapkv_budget: Option<usize> = None;
     let mut snapkv_window: Option<usize> = None;
@@ -705,6 +708,10 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                         reason: format!("invalid usize '{raw}': {e}"),
                     })?);
             }
+            "--adaptive-pressure-metric" => {
+                let raw = next_arg_value(&mut args, "--adaptive-pressure-metric")?;
+                adaptive_pressure_metric = PressureMetric::parse(&raw)?;
+            }
             "--prefill-chunk" => {
                 let raw = next_arg_value(&mut args, "--prefill-chunk")?;
                 prefill_chunk =
@@ -803,6 +810,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         allow_extreme_quant,
         adaptive_soft_pct,
         adaptive_high_pct,
+        adaptive_pressure_metric,
         prefill_chunk,
         snapkv_budget,
         snapkv_window,
@@ -1425,6 +1433,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         };
         let mut ctrl_cfg = AdaptiveControllerConfig {
             allow_extreme_quant: opts.allow_extreme_quant,
+            pressure_metric: opts.adaptive_pressure_metric,
             ..AdaptiveControllerConfig::default()
         };
         if let Some(c) = opts.prefill_chunk {

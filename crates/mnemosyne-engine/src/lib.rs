@@ -12,6 +12,6 @@ pub mod session;
 
 pub use controller::{
     AdaptationAction, AdaptationEvent, AdaptiveControllerConfig, AdaptiveMemoryController,
-    PressureLevel,
+    PressureLevel, PressureMetric,
 };
 pub use session::{AdaptiveRunReport, AdaptiveSession};
