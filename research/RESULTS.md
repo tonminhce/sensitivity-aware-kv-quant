@@ -472,22 +472,22 @@ A pass/fail grid cannot answer RQ3 when *every* static configuration fails, beca
 
 | Scenario | configuration | survives at target? | floor (MiB) | chunk at floor | peak B | KV B/token |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| 0.5B / 432 MiB | `int8` | yes | **432** | 32 | 451,732,992 | 6,528 |
-| 0.5B / 432 MiB | `int8k4v` | yes | **432** | 128 | 452,077,056 | 4,992 |
-| 0.5B / 432 MiB | `pyramid_int8_4v` | yes | **432** | 128 | 452,601,344 | 5,120 |
-| 0.5B / 432 MiB | `int4` | yes | **432** | 128 | 445,785,600 | 3,456 |
-| 0.5B / 432 MiB | `kivi2` | yes | **432** | 256 | 451,487,232 | 2,773 |
-| 0.5B / 432 MiB | `f16` | no | 497 | 256 | 490,808,832 | 12,288 |
-| 0.5B / 432 MiB | `f32` | no | 583 | 256 | 542,328,320 | 24,769 |
-| 0.5B / 432 MiB | **`adaptive_lossy`** | yes | **432** | 256 | 452,273,664 | 5,120 |
-| 1.5B / 1056 MiB | `f32` | no | 1,426 | 256 | 1,330,162,176 | 57,792 |
-| 1.5B / 1056 MiB | `f16` | no | 1,214 | 256 | 1,209,960,960 | 28,672 |
-| 1.5B / 1056 MiB | `int8` | no | 1,214 | 256 | — | 14,784 |
-| 1.5B / 1056 MiB | `int8k4v` | no | 1,214 | 256 | — | 11,200 |
-| 1.5B / 1056 MiB | `pyramid_int8_4v` | no | 1,214 | 256 | — | 11,456 |
-| 1.5B / 1056 MiB | `int4` | yes | **1056** | 64 | 1,099,532,800 | 7,616 |
-| 1.5B / 1056 MiB | `kivi2` | yes | **1056** | 128 | 1,100,253,696 | 8,128 |
-| 1.5B / 1056 MiB | **`adaptive_lossy`** | yes | **1056** | 256 | 1,104,265,728 | 8,128 |
+| 0.5B / 432 MiB | `int8` | yes | **432** | 32 | 451,732,992 | 6,528.0 |
+| 0.5B / 432 MiB | `int8k4v` | yes | **432** | 128 | 452,077,056 | 4,992.0 |
+| 0.5B / 432 MiB | `pyramid_int8_4v` | yes | **432** | 128 | 452,601,344 | 5,120.0 |
+| 0.5B / 432 MiB | `int4` | yes | **432** | 128 | 445,785,600 | 3,456.0 |
+| 0.5B / 432 MiB | `kivi2` | yes | **432** | 256 | 451,487,232 | 2,773.2 |
+| 0.5B / 432 MiB | `f16` | no | 497 | 256 | 490,808,832 | 12,288.0 |
+| 0.5B / 432 MiB | `f32` | no | 583 | 256 | 542,328,320 | 24,769.2 |
+| 0.5B / 432 MiB | **`adaptive_lossy`** | yes | **432** | 256 | 437,315,072 | 3,081.2 |
+| 1.5B / 1056 MiB | `f32` | no | 1,426 | 256 | 1,330,162,176 | 57,792.2 |
+| 1.5B / 1056 MiB | `f16` | no | 1,214 | 256 | 1,209,960,960 | 28,672.0 |
+| 1.5B / 1056 MiB | `int8` | no | 1,214 | 256 | 1,153,075,712 | 14,784.0 |
+| 1.5B / 1056 MiB | `int8k4v` | no | 1,214 | 256 | 1,138,395,648 | 11,200.0 |
+| 1.5B / 1056 MiB | `pyramid_int8_4v` | no | 1,214 | 256 | 1,139,444,224 | 11,456.0 |
+| 1.5B / 1056 MiB | `int4` | yes | **1056** | 64 | 1,099,532,800 | 7,616.0 |
+| 1.5B / 1056 MiB | `kivi2` | yes | **1056** | 128 | 1,100,253,696 | 6,024.5 |
+| 1.5B / 1056 MiB | **`adaptive_lossy`** | yes | **1056** | 256 | 1,090,783,744 | 6,638.6 |
 
 #### 2.11.4 The verdict
 
@@ -495,7 +495,7 @@ A pass/fail grid cannot answer RQ3 when *every* static configuration fails, beca
 
 This is a **negative result for the adaptive controller on this workload class**, and it is reported as one. H8's prediction — "static oracle wins on latency; adaptive wins or ties on unknown/mid-run-changing workloads; in some known-workload regimes, adaptive's conservative heuristics over-compress and lose on quality" — is **supported on the over-compression clause** (0.5B) and **not supported on the survival clause**: the closed loop did not win anywhere in these two scenarios.
 
-**The mechanism, measured rather than guessed.** The adaptive run at 1.5B ends on `kivi2` with 8,128 B/token and a peak of 1,104,265,728 B against a 1,107,296,256 B ceiling — only 3,030,528 B of headroom, 0.27% of the limit. Its *initial* plan (`int8k4v:pyramid-int8-4v`, 11,456 B/token) is a configuration that **cannot survive at 1056 MiB at all**, whether run statically or adaptively. The adaptive run survives because it transcodes down to `kivi2` part-way through the prompt, releasing ~13 MB of KV bytes before the activation buffers are needed. The static `kivi2` plan reaches the same end state by choosing the right rung in advance. **The adaptive controller performs the same search the static oracle performs, but pays for it with adaptation events, chunk shrinking and transcoding cost, and it does not always find the better answer.**
+**The mechanism, measured rather than guessed.** The adaptive run at 1.5B ends on `kivi2` (pyramid-int8-kivi2, 6,638.6 B/token) with a peak of 1,090,783,744 B against a 1,107,296,256 B ceiling — 16,512,512 B of headroom, 1.49% of the limit. Its *initial* plan (`int8k4v:pyramid-int8-4v`, 11,456 B/token) is a configuration that **cannot survive at 1056 MiB at all**, whether run statically or adaptively: the static `pyramid_int8_4v` floor is 1,214 MiB. The adaptive run survives because it transcodes *down* during the prefill — the Exp 3 event log shows `int8k4v -> int4 -> kivi2` — releasing KV bytes before the activation buffers are needed. The static `kivi2` plan reaches the same end state by choosing the right rung in advance, and in fact with a *lower* per-token cost (6,024.5 vs 6,638.6 B/token). **The adaptive controller performs, at runtime and at a cost, the same search the static oracle performs offline — and at 0.5B it does not even find the better answer.**
 
 #### 2.11.5 What this does and does not establish
 
@@ -504,6 +504,7 @@ This is a **negative result for the adaptive controller on this workload class**
 - **The 7B scenario was not probed** (`benchmarks/baselines/m4_static_oracle_windows_x86_64.json` records the skip: the model file was absent at the recorded path). The 0.5B and 1.5B results stand alone.
 - **One host, one thread count, one prompt per scenario.** The floors are properties of this host and this model pair.
 - **The throughput dimension is not part of the verdict.** Section 4.1-4.3 shows the throughput ordering is not resolvable at this sample size, so the oracle comparison is restricted to survival and quality. The adaptive controller's *latency* overhead (adaptation events, transcoding cost) is therefore **not quantified** here, which means the verdict above is, if anything, **generous to the adaptive controller**: its known overheads are excluded.
+- **Cross-validation.** The adaptive configuration in the probe is byte-for-byte the Exp 3 `adaptive_lossy` row, and the probe reproduced its tracked peak exactly in both scenarios (437,315,072 B at 0.5B and 1,090,783,744 B at 1.5B). The static floors were also reproduced exactly on a second full execution of the probe. Survival measurements are therefore repeatable here, even though the throughput measurements were not (§4.3).
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)

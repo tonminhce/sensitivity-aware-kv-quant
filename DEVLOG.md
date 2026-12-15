@@ -795,6 +795,31 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Host-load control:** 16 windows measured, median system-wide busy fraction 0.421, range 0.00-0.75. **Limitation recorded honestly:** this figure includes the benchmark's own 14 threads, so it mostly measures *this* workload rather than external contention. It is a record of scheduling interference, not proof that the windows were uncontended.
 - **H4 verdict changed** from *inconclusive* to *supported at ctx 4096, not supported at ctx 2048*. This is **not** a reversal of the earlier conclusion: the earlier conclusion was about the data that existed; the new one is about better data. The earlier sections are retained because the sequence is the lesson — a single-repetition protocol produced three different rankings.
 
+
+#### 4.12 The static-oracle and budget-probe result — a negative result for the closed loop (RQ3 / H8)
+
+- **Why:** the central thesis question — *does closed-loop adaptive control earn its complexity?* — was unmeasured. Section 2.11 reports the outcome; this entry records the process.
+- **New tooling:**
+  - `benchmarks/run_m4_static_oracle.py` — the static grid, with a **prefill-chunk sweep** so the static baseline is not denied the mitigation the adaptive controller uses.
+  - `benchmarks/run_m4_budget_probe.py` — the **minimum-viable-budget probe**: for each configuration, the smallest memory ceiling at which the run survives, found by scanning a geometric ladder of budgets around the target.
+  - `research/analyze_static_oracle.py`, `research/analyze_budget_probe.py` — the analyses.
+- **Two protocol amendments, both logged in `research/EXPERIMENT_PROTOCOL.md` §8 before the corresponding runs:** the prefill-chunk sweep, and the budget probe.
+- **Artifacts:** `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`, `benchmarks/baselines/m4_budget_probe_windows_x86_64.json`, plus the raw logs `m4_static_oracle_run.log`, `m4_budget_probe_windows_x86_64_run.log`, `m4_budget_probe_static_run.log` and `m4_budget_probe_adaptive_run.log`.
+- **The result (full tables in `research/RESULTS.md` §2.11):**
+
+| Scenario | adaptive floor | best static floor | quality at that budget |
+| :--- | ---: | ---: | :--- |
+| 0.5B / 432 MiB | **432 MiB** | **432 MiB** | static `int8` (KL 0.0158, needle 4/4) **beats** the adaptive controller's best `int8k4v` (0.0281, 4/4) |
+| 1.5B / 1056 MiB | **1056 MiB** | **1056 MiB** | equal — both end on `kivi2` (KL 0.4779) |
+
+  - **The closed loop buys no survival** over an oracle static plan, and at 0.5B it buys **worse quality at the same budget**. H8 is **supported** on its over-compression clause and **not supported** on its survival clause.
+  - **The mechanism was measured, not guessed.** The adaptive run at 1.5B ends on `kivi2` with a peak of 1,104,265,728 B against a 1,107,296,256 B ceiling — 0.27% of headroom. Its *initial* plan (`int8k4v:pyramid-int8-4v`, 11,456 B/token) **cannot survive at that budget at all**, whether adaptive or static. The run survives because it transcodes to `kivi2` mid-prompt, releasing ~13 MB of KV bytes; the static `kivi2` plan reaches the same state by choosing the rung in advance.
+  - **The verdict is conservative in the closed loop's favour:** it is restricted to survival and quality, because the throughput ordering is not resolvable at this sample size, so the adaptation events, chunk shrinking and transcoding cost are **not** counted against it.
+  - **Scope limit, stated in the results:** the static baseline is an *oracle* — given the model, context, budget and workload up front, with a full chunk sweep. This bounds what closed-loop control is worth against a perfectly informed static plan, and says nothing about its value on workloads that vary across requests.
+- **A reproducibility note:** the static probe was run twice and reproduced every floor exactly (583 / 497 / 432 MiB at 0.5B; 1426 / 1214 / 1056 MiB at 1.5B), so the survival measurement is stable even though the throughput measurement was not (§4.3).
+- **Also this session:** the A15b guard-interaction matrix was executed (`research/RESULTS.md` §2.10). The perplexity-only guardrail (threshold 2.00) **admitted `kivi2`** — the rung that fails every exact needle probe — while the retrieval-only guardrail rejected the same scenario. A perplexity floor alone cannot enforce a retrieval requirement.
+- **Also this session:** a dedicated `MnemosyneError::QualityBudgetRefused` variant was added, and the session now attributes a live mid-run budget failure to the quality policy when the controller has already refused to degrade further. The refusal still surfaces as a budget error in artifacts produced *before* this change.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
