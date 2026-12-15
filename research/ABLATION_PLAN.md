@@ -37,7 +37,15 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 - Build pairs of configurations with actual managed bytes matched within ±2% (compute per-token bytes from `estimated_bytes_per_token_per_layer` plus metadata, then verify from the run’s JSON `kv_bytes_per_logical_token`). Do not compare by nominal bit-width alone.
 - For quality, use at least three passages with per-passage PPL/logit divergence and one needle test; report per-passage effect sizes. For performance, use the E2 sweep at ctx=2048/4096 with repetitions.
 - **What would refute the design:** if `Int8KInt4V`/Pyramid fail to improve quality over uniform at matched bytes, or if compressed formats fail to improve decode throughput at long context despite SIMD (H2/H4).
-- **Status:** M4 provides an initial non-matched sweep; matched-byte and repeated quality tests are pending.
+- **Iso-byte grid implemented (2026-12-15).** A new `KvPrecisionSchedule::Interleaved { even, odd }` assigns one precision to even-indexed layers and another to odd-indexed layers. On an **even-layer** model this makes the interleaved schedule cost exactly the mean of the two per-layer costs, which for `Int8` + `Int4` is **byte-identical** to uniform `Int8KInt4V`:
+
+| Model | layers | uniform `int8` | uniform `int4` | uniform `int8k4v` | interleaved `int8`/`int4` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5-0.5B | 24 | 6,528 B/token | 3,456 B/token | **4,992 B/token** | **4,992 B/token** |
+| Qwen2.5-1.5B | 28 | 14,784 B/token | 7,616 B/token | **11,200 B/token** | **11,200 B/token** |
+
+  The comparison this enables is the one H2 has been waiting for: **uniform `Int8KInt4V` (Int8 keys + Int4 values in every layer) versus interleaved `Int8`/`Int4` (full Int8 in half the layers, full Int4 in the other half) at identical managed bytes.** The two spread the same error budget in completely different ways — per-tensor within a layer versus per-layer within a model — so the result speaks directly to whether asymmetric *intra-layer* quantization is the right axis on small GQA models. A unit test asserts the byte identity for both model shapes.
+- **Status:** the schedule is implemented and unit-tested; the measurement is pending. The throughput side of H4 is now **resolved** (`research/RESULTS.md` §4.3): decode throughput rises monotonically as the KV cache shrinks at ctx 4096 and not at all at ctx 2048, while prefill regresses at both.
 
 ### A3 — Layer/head/channel allocation
 **Question:** Is the fixed edge-interior Pyramid schedule doing useful work, or would a different allocation be better?

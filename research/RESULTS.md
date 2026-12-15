@@ -7,7 +7,18 @@
 
 ## 0. How to Read This Document
 
-Every measurement here is **exploratory**. The run used one repetition per configuration for Exp 2 and Exp 3 and 1-2 repetitions for Exp 1, on one machine, with one model family, and with a harness that was modified while it was running. The protocol requires >=3 repetitions and a matched-byte grid before any confirmatory claim; that work has not been done yet. Section 6 lists what would change the conclusions.
+Every measurement here is **exploratory**. The measurements were made on one machine, with one model family, and mostly with one repetition per configuration. Two protocol upgrades have since been applied and are reported separately:
+
+- **Exp 1 was re-measured with the protocol-compliant design** (5 repetitions, 64 generated tokens per repetition, host-load control) — see **Section 4.3**. This is the only part of the study with a repeated-trial statistical treatment, and it resolved H4 at ctx 4096 while leaving it unresolved at ctx 2048. The Exp 1 rows embedded in the main baseline artifact still use the superseded single-repetition protocol and are labelled as such.
+- **Exp 2 and Exp 3 remain single-repetition**, on one model family, with a harness that was modified while it was running. Their results are deterministic *policy outcomes* (which precision is selected, whether the run completes) rather than timing measurements, so the single repetition is far less damaging there — but the throughput numbers quoted alongside them are **not** statistically supported and must be read as anecdotes.
+
+The protocol requires a matched-byte grid before any confirmatory claim. The grid is now **implemented** (an interleaved per-layer schedule that is byte-identical to the asymmetric rung, see [`ABLATION_PLAN.md`](ABLATION_PLAN.md) A1/A2) but not yet measured. Section 6 lists what would change the conclusions, and Section 8 lists the work still outstanding.
+
+A machine check that the document has not drifted from the artifact is available:
+
+```powershell
+python research/verify_results_consistency.py
+```
 
 ## 1. Provenance
 
