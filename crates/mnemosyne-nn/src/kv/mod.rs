@@ -75,6 +75,20 @@ pub enum KvPrecisionSchedule {
         /// Precision assigned to intermediate Transformer layers.
         interior: KvPrecision,
     },
+    /// Balanced interleaved allocation: `even` precision for even-indexed layers
+    /// and `odd` precision for odd-indexed layers.
+    ///
+    /// This schedule exists to make an **iso-byte** comparison possible. Mixing
+    /// a full-precision format on half the layers with a cheaper format on the
+    /// other half gives a per-token byte cost that no uniform format has, so it
+    /// can be compared against the asymmetric single-format rungs at identical
+    /// managed bytes. It is a *measurement* schedule, not a tuned policy.
+    Interleaved {
+        /// Precision assigned to even-indexed layers (0, 2, 4, ...).
+        even: KvPrecision,
+        /// Precision assigned to odd-indexed layers (1, 3, 5, ...).
+        odd: KvPrecision,
+    },
 }
 
 impl KvPrecisionSchedule {
@@ -94,10 +108,18 @@ impl KvPrecisionSchedule {
                 edge: KvPrecision::Int8,
                 interior: KvPrecision::Kivi2Bit,
             }),
+            "interleaved-int8-int4" => Ok(Self::Interleaved {
+                even: KvPrecision::Int8,
+                odd: KvPrecision::Int4,
+            }),
+            "interleaved-int4-int8" => Ok(Self::Interleaved {
+                even: KvPrecision::Int4,
+                odd: KvPrecision::Int8,
+            }),
             _ => Err(MnemosyneError::InvalidParameter {
                 name: "kv_precision_schedule",
                 reason: format!(
-                    "unknown KV precision schedule '{raw}' (expected uniform, pyramid-int8-4v, pyramid-int8-4, or pyramid-int8-kivi2)"
+                    "unknown KV precision schedule '{raw}' (expected uniform, pyramid-int8-4v, pyramid-int8-4, pyramid-int8-kivi2, interleaved-int8-int4, or interleaved-int4-int8)"
                 ),
             }),
         }
@@ -120,6 +142,11 @@ impl KvPrecisionSchedule {
                 interior: KvPrecision::Kivi2Bit,
             } => "pyramid-int8-kivi2",
             Self::Pyramid { .. } => "pyramid-custom",
+            Self::Interleaved { even, odd } => match (even, odd) {
+                (KvPrecision::Int8, KvPrecision::Int4) => "interleaved-int8-int4",
+                (KvPrecision::Int4, KvPrecision::Int8) => "interleaved-int4-int8",
+                _ => "interleaved-custom",
+            },
         }
     }
 
@@ -137,6 +164,13 @@ impl KvPrecisionSchedule {
                     edge
                 } else {
                     interior
+                }
+            }
+            Self::Interleaved { even, odd } => {
+                if layer_idx % 2 == 0 {
+                    even
+                } else {
+                    odd
                 }
             }
         }

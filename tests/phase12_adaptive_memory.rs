@@ -1082,3 +1082,72 @@ fn quality_guardrail_refusal_is_reported_once_per_episode() {
         "the repeat evaluation should say the refusal was already reported"
     );
 }
+
+#[test]
+fn interleaved_int8_int4_is_byte_identical_to_uniform_int8kint4v() {
+    // The iso-byte grid (H2/A2) needs a configuration whose managed KV bytes
+    // match the asymmetric single-format rung exactly. On an even-layer model,
+    // alternating full-precision Int8 and full-precision Int4 layers costs
+    // exactly the mean of the two, which is the cost of uniform Int8KInt4V.
+    for (num_layers, n_kv_heads, head_dim) in [
+        (24_usize, 2_usize, 64_usize),  // Qwen2.5-0.5B
+        (28_usize, 2_usize, 128_usize), // Qwen2.5-1.5B
+    ] {
+        let per_layer =
+            |p: KvPrecision| p.estimated_bytes_per_token_per_layer(n_kv_heads, head_dim, 32);
+        let bytes_of = |sched: KvPrecisionSchedule, base: KvPrecision| {
+            (0..num_layers)
+                .map(|l| per_layer(sched.precision_for_layer(base, l, num_layers)))
+                .sum::<usize>()
+        };
+
+        let uniform_int8k4v = bytes_of(KvPrecisionSchedule::Uniform, KvPrecision::Int8KInt4V);
+        let interleaved = bytes_of(
+            KvPrecisionSchedule::Interleaved {
+                even: KvPrecision::Int8,
+                odd: KvPrecision::Int4,
+            },
+            KvPrecision::Int8,
+        );
+        assert_eq!(
+            interleaved, uniform_int8k4v,
+            "interleaved Int8/Int4 must match uniform Int8KInt4V byte-for-byte",
+        );
+
+        // The interleaved schedule must also land strictly between the two
+        // uniform rungs it mixes.
+        let uniform_int8 = bytes_of(KvPrecisionSchedule::Uniform, KvPrecision::Int8);
+        let uniform_int4 = bytes_of(KvPrecisionSchedule::Uniform, KvPrecision::Int4);
+        assert!(uniform_int8 > interleaved);
+        assert!(interleaved > uniform_int4);
+    }
+}
+
+#[test]
+fn interleaved_schedule_resolves_even_and_odd_layers() {
+    let sched = KvPrecisionSchedule::Interleaved {
+        even: KvPrecision::Int8,
+        odd: KvPrecision::Int4,
+    };
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::F32, 0, 8),
+        KvPrecision::Int8
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::F32, 1, 8),
+        KvPrecision::Int4
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::F32, 2, 8),
+        KvPrecision::Int8
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::F32, 7, 8),
+        KvPrecision::Int4
+    );
+    assert_eq!(sched.as_str(), "interleaved-int8-int4");
+    assert_eq!(
+        KvPrecisionSchedule::parse("interleaved-int8-int4").expect("parse"),
+        sched,
+    );
+}

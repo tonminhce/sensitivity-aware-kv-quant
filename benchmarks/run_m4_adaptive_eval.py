@@ -447,6 +447,10 @@ def main() -> None:
         ("int8", "quantized", "int8", "uniform"),
         ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
         ("int8k4v", "quantized", "int8k4v", "uniform"),
+        # Iso-byte partner of `int8k4v` (identical managed KV bytes on an
+        # even-layer model): half the layers are full Int8, half are full Int4,
+        # instead of every layer being Int8-keys + Int4-values.
+        ("interleaved_int8_int4", "quantized", "int8", "interleaved-int8-int4"),
         ("pyramid_int8_4", "quantized", "int4", "pyramid-int8-4"),
         ("int4", "quantized", "int4", "uniform"),
         ("kivi2", "quantized", "kivi2", "uniform"),
