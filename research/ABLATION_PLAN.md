@@ -27,7 +27,8 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 | A12 | Online adaptation vs static/oracle | Adaptive closed-loop vs static F32 vs static best-fit (oracle) vs static conservative | Same budget and workload | Quality vs peak vs latency, over-compression, event overhead | H8; E6 | Needs static oracle grid + event timing/transient instrumentation |
 | A13 | Hardware path | x86-64 AVX2 vs ARM64 NEON vs Metal GPU (if implemented) | Same model/prompts/context, comparable thread settings | Kernel parity, throughput, peak memory, quality | H4; E7 | ARM64/Metal pending physical hardware and GPU runtime |
 | A14 | Unified precision+eviction (future) | Quantization-only, eviction-only, SnapKV+quantization, joint allocation | Same total managed budget | Quality at matched bytes, latency, memory | H9; E9 | Not implemented — future work only |
-| A15 | Online quality constraint enforcement (future) | No online quality guard vs enforced max_relative_ppl_delta using an online/low-cost proxy | Same budget/scenario | False positives/negatives, quality, completion | H1/H7; E8 | Interface exists but unused; requires design and implementation |
+| A15 | Quality constraint enforcement | No quality guard vs enforced `max_relative_ppl_delta` + `require_retrieval_safe` against an **offline per-model calibration** | Same budget/scenario | Explicit rejection vs silent lossy, completion, peak, final precision | H1/H7; E8 | **Implemented and measured** (`QualityCalibration`, `quality_refusal`, `RefuseQualityDegradation`; CLI `--quality-calibration` / `--require-retrieval-safe` / `--max-relative-ppl-delta`). See `research/RESULTS.md` §2.8-2.9. **Protocol amendment:** the plan specified an *online/low-cost proxy*; an **offline calibration** was implemented instead, because the measurements showed logit-fidelity proxies do not predict retrieval success (both 2-bit rungs fail retrieval while differing 2.3x in KL) |
+| A16 | KV ladder ordering | Byte-ordered (`compression_rank`) vs quality-ordered (measured quality per byte) | Same budgets/models/pressure metric | Over-compression, final rung, quality of the selected rung, throughput | H7; E8 | **Implemented and measured** (`mnemosyne_engine::LadderOrdering`, CLI `--ladder-ordering`). See `research/RESULTS.md` §2.5-2.6 |
 
 ## 3. Detailed Ablation Designs
 
@@ -78,6 +79,19 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 - Implement optional low-precision retention of evicted tokens (MiKV-like) or prefill-time bit allocation (RDKV-like) only after comparing against simpler baselines; start with a minimal factor: SnapKV eviction rate × KV precision, measuring quality at fixed total budget.
 - **Status:** not implemented; not claimed.
 
+### A15 — Quality constraint enforcement (implemented)
+**Question:** Can the controller refuse to degrade quality rather than silently returning a model that cannot perform the task?
+- Levels: (i) no quality guard (baseline); (ii) `max_relative_ppl_delta` only; (iii) `require_retrieval_safe` only; (iv) both.
+- **Primary metric:** explicit rejection vs silent lossy degradation — does the run *fail loudly* instead of returning a retrieval-unsafe model?
+- **Protocol amendment (2026-12-15):** the original design specified an *online/low-cost quality proxy* evaluated at runtime. It was replaced by an **offline per-model calibration** (`research/kv_quality_calibration.json`) because the measurements showed that logit-fidelity proxies do not predict retrieval success: `kivi2` and `int4` differ 2.3x in mean KL yet **both** fail every needle probe, so a perplexity proxy would have accepted both. The offline calibration also makes the guardrail compare against the **worst** measured passage rather than the mean, because the per-passage spread is large (uniform `int4`: +2.17 best, +11.49 worst).
+- **Status:** implemented, unit-tested, and measured on real models (`research/RESULTS.md` §2.8-2.9). The 0.5B scenario completes with a retrieval-safe rung and **zero** transcodes; the 1.5B scenario now **fails explicitly** instead of silently returning a retrieval-unsafe `kivi2` cache; the 7B scenario is unchanged.
+
+### A16 — KV ladder ordering (implemented)
+**Question:** Does the order in which the controller walks its precision rungs determine whether it lands on a rung that is worse on every measured axis?
+- Levels: byte-ordered (`compression_rank`, the historical order) vs quality-ordered (measured quality per byte).
+- **Motivation (measured):** quality is **not monotone in compression ratio** — uniform `int4` (3,456 B/token) is 2.3x worse in mean KL than `kivi2` (2,688 B/token) while occupying *more* memory, so a byte-ordered ladder walks through the worst rung on its way to a better one.
+- **Status:** implemented (`mnemosyne_engine::LadderOrdering`, CLI `--ladder-ordering compression|quality`) and measured (`research/RESULTS.md` §2.5-2.6). A byte-monotonic guard prevents the quality ordering from ever growing the KV footprint.
+
 ## 4. Statistical and Practical Design Notes
 
 - **Sample size:** with 3 passages or 3 repeats, inferential tests have low power; report descriptive statistics and per-unit values. Treat confirmatory claims as requiring larger, prespecified samples where feasible (e.g., more passages, models, tasks).
@@ -100,4 +114,6 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 8. **A10 broader model/context sweep** (external validity).
 9. **A13 ARM64/Metal** (blocked hardware; high value for portability claim).
 10. **A14 joint precision+eviction** (future research direction; do not claim yet).
+11. **A15 guardrail interaction matrix** — measure levels (ii)/(iii) separately to attribute the refusal behaviour, and produce a dedicated quality-refusal error type instead of surfacing it as an activation budget error.
+12. **A16 per-model ladder calibration** — the current quality ordering is derived from two models on one host; re-derive it for additional models before treating it as a general rule.
 

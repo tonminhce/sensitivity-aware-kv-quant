@@ -645,7 +645,7 @@ Full tables and provenance: [`research/RESULTS.md`](research/RESULTS.md). Raw ar
 - **Artifacts:** `benchmarks/baselines/m4_adaptive_memory_exp3_windows_x86_64.json` (+ `_run.log`, `_tables.md`). The recorded full baseline was **not** overwritten: the harness now writes partial runs to a separate artifact and prints `Partial run: writing to ... (full baseline is not overwritten)`.
 
 
-#### 4.5 Ablation A14 — quality-ordered ladder — the 1.5B quality regression is fixed (at a throughput cost)
+#### 4.5 Ablation A16 — quality-ordered ladder — the 1.5B quality regression is fixed (at a throughput cost)
 
 - **Implementation:** new `mnemosyne_engine::LadderOrdering` enum with `CompressionRank` (default, unchanged) and `QualityPerByte`. The quality ladder is `F32 -> F16 -> Int8 -> Int8KInt4V(Pyramid) -> Int8KInt4V(Uniform) -> Kivi2Bit(Uniform) -> Int4(Pyramid) -> Int4(Uniform)`; `Int4` is last because the measurements show it is Pareto-dominated by `Kivi2Bit` (more bytes, 2.3x worse mean KL, and the only tested format that fails needle retrieval 0/3). Wired through `AdaptiveControllerConfig::ladder_ordering`, the CLI (`--ladder-ordering compression|quality`) and `mnemosyne-bench` (`--ladder-ordering compression|quality`).
 - **Safety guard added:** `evaluate_live` now refuses any ladder step whose estimated bytes-per-token exceed the current rung, so a quality-ordered ladder can never *grow* the KV footprint.
@@ -699,7 +699,7 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 | Refreshed baseline (`cc85af5`) | `int8` 21.16 | `int4` 18.68 | `int4` 18.32 | `bf16` 16.11 |
 
   The **capacity** numbers did not move (F32 tracked peak 1,212,721,664 B; OS RSS 1,197.5 MiB at ctx 2048 and 1,309.7 MiB at ctx 4096 versus 1,146.7 MiB for compressed variants). Only the *speed* numbers moved. **H4 is therefore reported as inconclusive, not supported and not refuted** — the earlier "not supported" reading was an artifact of trusting a single run, and this document does not repeat that mistake in the opposite direction.
-- **Finding 2 — the A8/A14 *policy* outcomes reproduced exactly, the throughput outcomes did not.**
+- **Finding 2 — the A8/A16 *policy* outcomes reproduced exactly, the throughput outcomes did not.**
 
 | Scenario | Configuration | Run 1 tg | Run 2 tg | Run 3 tg |
 | :--- | :--- | ---: | ---: | ---: |
@@ -712,7 +712,7 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 
   The deterministic controller decisions (final precision `kivi2` -> `int8k4v`/`int4`/`int8`; events 6 -> 3/4/1) held in **all three runs**. The throughput deltas held only for the 0.5B scenario (+44% / +36% / +47%); for 1.5B and 7B the sign flipped between runs. The absolute throughput of the *unchanged* 7B `kivi2` configuration fell by 34% across runs, which is a host-state effect, not a policy effect.
   **Consequence:** only the 0.5B throughput delta is quoted as a finding, and the H7 verdict was rewritten from "throughput improved" to "precision, compliance, and adaptation count improved; throughput improved only for 0.5B; the quality half was refuted".
-- **Finding 3 — the A14 rung selection and its ~20% throughput cost replicated.**
+- **Finding 3 — the A16 rung selection and its ~20% throughput cost replicated.**
 
 | Scenario | Ladder | Final KV | Run 2 tg | Run 3 tg |
 | :--- | :--- | :--- | ---: | ---: |
@@ -745,6 +745,28 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
   - `quality_guardrail_uses_worst_passage_ppl_delta_not_the_mean` — a threshold of 5.0 rejects uniform `int4`, 12.0 accepts it, and an unmeasured precision is never permitted.
 - **End-to-end check:** the CLI loads the calibration and honours the flags on the real 0.5B and 1.5B GGUF models without error. **Not yet measured:** a recorded M4 row for the refusal behaviour (ablation A15 is outstanding).
 - **Honest limits:** the guardrail is offline and model-specific; the runtime cannot measure the retrieval quality of its own KV cache. It makes an unsatisfiable budget *visible and refusable*, not satisfiable.
+
+
+#### 4.10 Final full baseline (`a389ae1`) — the A15 guardrail row joins the protocol, and every qualitative result reproduces a fourth time
+
+- **Why:** the A15 guardrail row had been measured in a partial Exp 3 run, and the harness writes every partial Exp 3 execution to the *same* path — so the A16 partial JSON was silently replaced by the A15 one. The full protocol was therefore re-run so that the A15 row lives in the same artifact as everything else, and the superseded baselines were copied aside rather than deleted.
+- **Artifacts:**
+  - `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json` — **final** full baseline (commit `a389ae1`, dirty tree, timestamp `2026-12-15T06:47:45.594832+00:00`), now with 18 Exp 3 rows (6 modes x 3 scenarios).
+  - `benchmarks/baselines/m4_adaptive_memory_run2_windows_x86_64.json` — the previous full baseline (`cc85af5`), preserved.
+  - `benchmarks/baselines/m4_adaptive_memory_exp3_guard_windows_x86_64.json` — the standalone A15 Exp 3 execution, preserved.
+  - `benchmarks/baselines/m4_adaptive_memory_run3_windows_x86_64_run.log` — the raw log for the final run.
+- **Every qualitative result reproduced exactly:**
+
+| Scenario | `adaptive_lossy` | `+ headroom` | `+ quality ladder` | `+ quality guard (A15)` |
+| :--- | :--- | :--- | :--- | :--- |
+| `0.5B_ctx4096_432mb` | `kivi2`, 6 ev | `int8k4v`, 3 ev | `int8k4v`, 3 ev | **`int8k4v`, 3 ev, PASS** |
+| `1.5B_ctx4096_1056mb` | `kivi2`, 5 ev | `int4`, 4 ev | `kivi2`, 4 ev | **REJECTED (activation budget)** |
+| `7B_ctx1024_4288mb` | `kivi2`, 6 ev | `int8`, 1 ev | `int8`, 1 ev | **`int8`, 1 ev, PASS** |
+
+- **Exp 1 (fourth execution) — the spread collapsed.** The ctx-2048 decode spread across the four executions was 47%, 24%, 15% and now **3.6%** (`int8` 20.82, `f32` 20.78, `int4` 20.76, `f16` 20.64, `int8k4v` 20.48, `bf16` 20.45, `pyramid_int8_4v` 20.07). At ctx 4096 it was 7.8% (`int4` 17.88 … `pyramid_int8_4v` 16.58). **H4 remains inconclusive** and the final run is the cleanest demonstration of why: at n=1 the whole field fits inside a band too narrow to resolve the hypothesis.
+- **Exp 2 reproduced exactly.** Mean KL: `f16` 0.001064, `int8` 0.015800, `pyramid_int8_4v` 0.024776, `int8k4v` 0.028132, `kivi2` 0.477898, `pyramid_int8_4` 0.587703, `int4` 1.098353. Needle: `f32` 4/4, `int8` 4/4, `int8k4v` 4/4, `pyramid_int8_4v` 4/4, **`kivi2` 0/4**, **`int4` 0/3**. The quality metrics are **deterministic**, unlike the throughput metrics.
+- **A15 reproduced.** 0.5B PASS with `int8k4v` and zero transcodes; 1.5B REJECTED with `memory budget exceeded for activations`; 7B PASS with `int8` and one event.
+- **Documentation updated to the final numbers**: `research/RESULTS.md` §1.0 (baseline history), §1 (provenance), §2.4 (four-run reproduction table), §2.6 (A16 replication), §2.9 (A15), §3.6 and §4.1-4.2 (four-run H4 verdict). The H4 verdict table now carries the spread for each run.
 
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 

@@ -42,6 +42,9 @@ OUT_JSON_PARTIAL_PREFIX = "m4_adaptive_memory_"
 # harness can always read them back regardless of host temp-directory policy.
 # The directory is gitignored; paths are recorded in the results JSON.
 WORK_DIR = ROOT / "benchmarks" / ".m4_work"
+# Offline per-model KV quality calibration (research/kv_quality_calibration.json).
+# Derived from the recorded M4 baseline; see research/RESULTS.md Section 2.8.
+CALIBRATION_PATH = ROOT / "research" / "kv_quality_calibration.json"
 RSS_LIMIT_BYTES = 11 * 1024**3
 
 from run_m3_long_context_eval import (  # noqa: E402
@@ -113,6 +116,9 @@ def run_bench_variant(
     allow_extreme: bool = False,
     pressure_metric: str = "total",
     ladder_ordering: str = "compression",
+    quality_calibration: str | None = None,
+    require_retrieval_safe: bool = False,
+    max_relative_ppl_delta: float | None = None,
     allow_fail: bool = False,
 ) -> dict:
     cmd = [
@@ -156,6 +162,12 @@ def run_bench_variant(
         cmd.append("--allow-extreme-quant")
     cmd.extend(["--pressure-metric", pressure_metric])
     cmd.extend(["--ladder-ordering", ladder_ordering])
+    if quality_calibration is not None:
+        cmd.extend(["--quality-calibration", quality_calibration])
+    if require_retrieval_safe:
+        cmd.append("--require-retrieval-safe")
+    if max_relative_ppl_delta is not None:
+        cmd.extend(["--max-relative-ppl-delta", str(max_relative_ppl_delta)])
 
     rc, stdout_data, stderr_data, peak_rss = run_process_allow_fail(cmd)
     if rc != 0:
@@ -170,6 +182,9 @@ def run_bench_variant(
             "allow_lossy_kv": allow_lossy,
             "pressure_metric": pressure_metric,
             "ladder_ordering": ladder_ordering,
+            "quality_calibration": quality_calibration,
+            "require_retrieval_safe": require_retrieval_safe,
+            "max_relative_ppl_delta": max_relative_ppl_delta,
             "os_peak_rss_mib": round(peak_rss / (1024**2), 2) if peak_rss else None,
         }
     payload = json.loads(stdout_data)
@@ -179,6 +194,9 @@ def run_bench_variant(
     row["budget_mb"] = budget_mb
     row["pressure_metric"] = pressure_metric
     row["ladder_ordering"] = ladder_ordering
+    row["quality_calibration"] = quality_calibration
+    row["require_retrieval_safe"] = require_retrieval_safe
+    row["max_relative_ppl_delta"] = max_relative_ppl_delta
     row["os_peak_rss_bytes"] = peak_rss
     row["os_peak_rss_mib"] = round(peak_rss / (1024**2), 2) if peak_rss else None
     return row
@@ -524,14 +542,14 @@ def main() -> None:
         survival_scenarios.append(("7B_ctx1024_4288mb", MODEL_7B, 1024, 4288, 8))
 
     for name, model_path, ctx, budget_mb, n_gen in (survival_scenarios if run_exp3 else []):
-        for mode_label, adaptive, allow_lossy, allow_extreme, metric, ladder in [
-            ("static_f32", False, False, False, "total", "compression"),
-            ("adaptive_lossless_only", True, False, False, "total", "compression"),
-            ("adaptive_lossy", True, True, False, "total", "compression"),
+        for mode_label, adaptive, allow_lossy, allow_extreme, metric, ladder, cal, retrieval_safe, ppl_delta, may_fail in [
+            ("static_f32", False, False, False, "total", "compression", None, False, None, True),
+            ("adaptive_lossless_only", True, False, False, "total", "compression", None, False, None, True),
+            ("adaptive_lossy", True, True, False, "total", "compression", None, False, None, False),
             # Ablation A8: identical policy, but pressure is measured against the
             # growable headroom (hard limit minus fixed weight bytes) instead of the
             # total ceiling. Tests hypothesis H7.
-            ("adaptive_lossy_headroom", True, True, False, "headroom", "compression"),
+            ("adaptive_lossy_headroom", True, True, False, "headroom", "compression", None, False, None, False),
             # Ablation A14: quality-ordered ladder (Kivi2Bit before the Pareto-
             # dominated uniform Int4 rung). See research/RESULTS.md Section 2.5.
             (
@@ -541,6 +559,28 @@ def main() -> None:
                 False,
                 "headroom",
                 "quality",
+                None,
+                False,
+                None,
+                False,
+            ),
+            # Ablation A15: the quality guardrail. The offline calibration marks both
+            # 2-bit rungs as retrieval-unsafe, so the controller must REFUSE to
+            # transcode into them instead of silently degrading quality. A refusal
+            # can surface as an explicit budget failure, so this row is allowed to
+            # fail and the failure is recorded rather than raised.
+            # See research/RESULTS.md Section 2.8.
+            (
+                "adaptive_lossy_quality_guard",
+                True,
+                True,
+                False,
+                "headroom",
+                "quality",
+                str(CALIBRATION_PATH),
+                True,
+                0.20,
+                True,
             ),
         ]:
             row = run_bench_variant(
@@ -558,7 +598,10 @@ def main() -> None:
                 allow_extreme=allow_extreme,
                 pressure_metric=metric,
                 ladder_ordering=ladder,
-                allow_fail=not allow_lossy,
+                quality_calibration=cal,
+                require_retrieval_safe=retrieval_safe,
+                max_relative_ppl_delta=ppl_delta,
+                allow_fail=may_fail,
             )
             row["scenario"] = name
             row["mode_label"] = mode_label

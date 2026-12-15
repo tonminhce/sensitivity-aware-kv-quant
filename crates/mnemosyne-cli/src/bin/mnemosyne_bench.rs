@@ -32,7 +32,7 @@ use mnemosyne_models::{
 };
 use mnemosyne_nn::{
     AttentionMode, ForwardProfile, KernelCapabilityMetadata, KvCacheConfig, KvMode, KvPrecision,
-    KvPrecisionSchedule, ManagedKvCache, QualityConstraints, SnapKvConfig,
+    KvPrecisionSchedule, ManagedKvCache, QualityCalibration, QualityConstraints, SnapKvConfig,
 };
 use serde_json::json;
 
@@ -60,6 +60,9 @@ struct BenchOpts {
     allow_extreme_quant: bool,
     pressure_metric: PressureMetric,
     ladder_ordering: LadderOrdering,
+    quality_calibration: Option<QualityCalibration>,
+    require_retrieval_safe: bool,
+    max_relative_ppl_delta: Option<f64>,
     prefill_chunk: Option<usize>,
     snapkv_budget: Option<usize>,
     enable_profile: bool,
@@ -97,6 +100,9 @@ fn parse_args() -> Result<BenchOpts> {
     let mut allow_eviction = false;
     let mut allow_extreme_quant = false;
     let mut pressure_metric = PressureMetric::default();
+    let mut quality_calibration: Option<QualityCalibration> = None;
+    let mut require_retrieval_safe = false;
+    let mut max_relative_ppl_delta: Option<f64> = None;
     let mut ladder_ordering = LadderOrdering::default();
     let mut prefill_chunk: Option<usize> = None;
     let mut snapkv_budget: Option<usize> = None;
@@ -222,6 +228,30 @@ fn parse_args() -> Result<BenchOpts> {
             "--ladder-ordering" => {
                 ladder_ordering = LadderOrdering::parse(&next_val(&mut args, &arg)?)?;
             }
+            "--quality-calibration" => {
+                let path = next_val(&mut args, &arg)?;
+                let text = std::fs::read_to_string(&path).map_err(|e| {
+                    MnemosyneError::InvalidParameter {
+                        name: "quality_calibration",
+                        reason: format!("failed to read {path}: {e}"),
+                    }
+                })?;
+                quality_calibration = Some(serde_json::from_str(&text).map_err(|e| {
+                    MnemosyneError::InvalidParameter {
+                        name: "quality_calibration",
+                        reason: format!("invalid quality calibration JSON in {path}: {e}"),
+                    }
+                })?);
+            }
+            "--require-retrieval-safe" => require_retrieval_safe = true,
+            "--max-relative-ppl-delta" => {
+                let raw = next_val(&mut args, &arg)?;
+                max_relative_ppl_delta =
+                    Some(raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "max_relative_ppl_delta",
+                        reason: format!("invalid f64 '{raw}': {e}"),
+                    })?);
+            }
             "--prefill-chunk" => {
                 let raw = next_val(&mut args, &arg)?;
                 prefill_chunk =
@@ -294,6 +324,9 @@ fn parse_args() -> Result<BenchOpts> {
         allow_extreme_quant,
         pressure_metric,
         ladder_ordering,
+        quality_calibration,
+        require_retrieval_safe,
+        max_relative_ppl_delta,
         prefill_chunk,
         snapkv_budget,
         enable_profile,
@@ -377,6 +410,7 @@ fn run_bench() -> Result<()> {
             allow_extreme_quant: opts.allow_extreme_quant,
             pressure_metric: opts.pressure_metric,
             ladder_ordering: opts.ladder_ordering,
+            quality_calibration: opts.quality_calibration.clone(),
             ..AdaptiveControllerConfig::default()
         };
         if let Some(c) = opts.prefill_chunk {
@@ -395,8 +429,8 @@ fn run_bench() -> Result<()> {
                     QualityConstraints {
                         allow_lossy_kv: opts.allow_lossy_kv,
                         allow_eviction: opts.allow_eviction,
-                        max_relative_ppl_delta: None,
-                        require_retrieval_safe: false,
+                        max_relative_ppl_delta: opts.max_relative_ppl_delta,
+                        require_retrieval_safe: opts.require_retrieval_safe,
                     },
                 );
                 let gcfg = GenerationConfig {
@@ -431,8 +465,8 @@ fn run_bench() -> Result<()> {
                     QualityConstraints {
                         allow_lossy_kv: opts.allow_lossy_kv,
                         allow_eviction: opts.allow_eviction,
-                        max_relative_ppl_delta: None,
-                        require_retrieval_safe: false,
+                        max_relative_ppl_delta: opts.max_relative_ppl_delta,
+                        require_retrieval_safe: opts.require_retrieval_safe,
                     },
                 );
                 let gcfg = GenerationConfig {
