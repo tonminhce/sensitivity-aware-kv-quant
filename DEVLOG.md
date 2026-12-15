@@ -820,6 +820,26 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Also this session:** the A15b guard-interaction matrix was executed (`research/RESULTS.md` §2.10). The perplexity-only guardrail (threshold 2.00) **admitted `kivi2`** — the rung that fails every exact needle probe — while the retrieval-only guardrail rejected the same scenario. A perplexity floor alone cannot enforce a retrieval requirement.
 - **Also this session:** a dedicated `MnemosyneError::QualityBudgetRefused` variant was added, and the session now attributes a live mid-run budget failure to the quality policy when the controller has already refused to degrade further. The refusal still surfaces as a budget error in artifacts produced *before* this change.
 
+
+#### 4.13 The iso-byte grid on two model sizes — and what it says about where the bytes should go
+
+- **Why:** H2 had been recorded as "not tested as specified" because the available grid compared configurations 24% apart in bytes. A new per-layer schedule (`KvPrecisionSchedule::Interleaved { even, odd }`) makes an exactly byte-identical comparison possible, and the grid was then executed on **two** model sizes.
+- **New code:** `crates/mnemosyne-nn/src/kv/mod.rs` gains the `Interleaved { even, odd }` schedule (parsed as `interleaved-int8-int4` / `interleaved-int4-int8`); `tests/phase12_adaptive_memory.rs` gains two tests, one of which asserts the **byte identity** with uniform `int8k4v` for the 0.5B and 1.5B model shapes (15 tests total, all passing). `benchmarks/run_m4_adaptive_eval.py` was parameterised so Exp 2A runs on both the 0.5B and the 3B.
+- **Artifacts:** `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`), raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`.
+- **The result (full tables in `research/RESULTS.md` §3.5):**
+
+| Model | equal-byte pair | bytes | mean KL | ratio | worst rel. PPL | ratio |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5-0.5B | `int8k4v` vs `interleaved_int8_int4` | 4,992 | 0.028132 vs 0.170702 | **6.07x** | 0.10149 vs 0.12439 | 1.23x |
+| Qwen2.5-3B | `int8k4v` vs `interleaved_int8_int4` | 14,400 | 0.006933 vs 0.028491 | **4.11x** | 0.01613 vs 0.18759 | **11.63x** |
+
+  - **The axis of heterogeneity matters more than heterogeneity itself, and the effect replicates on two model sizes.** At *identical* managed bytes, spending them on **intra-layer** asymmetry (Int8 keys + Int4 values) beats spending them on **inter-layer** heterogeneity (full Int8 on half the layers, full Int4 on the rest) by 6.07x and 4.11x in mean logit divergence.
+  - **But inter-layer heterogeneity does beat uniform 4-bit** at near-matched bytes, and on the 3B the margin is enormous: `pyramid_int8_4` (10,304 B/token, +5.2%) has mean KL **0.0947** against uniform `int4` (9,792 B/token) at **7.5583**, and a worst-passage relative perplexity of **0.250** against **38,216%**. On one 3B passage the uniform-4-bit logits had a **negative** cosine similarity (-0.304) to the reference — the quantized model points the wrong way. A blanket "use 4-bit KV" policy would be catastrophic on this model; a two-layer edge-protected schedule at nearly the same cost is not.
+  - **Edge protection is a cheap win:** `pyramid_int8_4v` is 1.14x (0.5B) and 1.31x (3B) better in mean KL than `int8k4v` for 2.6% and 1.8% more bytes.
+  - **Retrieval does not discriminate** between the two equal-byte rungs (both 4/4), so a retrieval-only guardrail cannot detect the difference; a fidelity floor is needed as well.
+  - **Caveats:** the retrieval axis was measured only on the 1.5B; 3 passages; 4 needle probes; no repetitions; one byte-identical pair per model; the byte identity relies on an even layer count (24 / 28 / 36 here).
+- **H2 status: supported, with a refinement** — the hypothesis is confirmed in the sense that heterogeneous schedules do beat uniform precisions at matched bytes, but the winning axis is *intra-layer* rather than *layer* heterogeneity, and that refinement is now measured rather than asserted.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
