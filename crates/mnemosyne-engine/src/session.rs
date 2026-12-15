@@ -70,6 +70,40 @@ fn to_budget_snapshot(snap: &MemorySnapshot) -> MemoryBudgetSnapshot {
 
 type TokenizerStream<'a> = (&'a TextTokenizer, &'a mut dyn FnMut(&str));
 
+/// Re-attributes a memory-budget failure to the quality policy when the
+/// controller has already refused to degrade KV quality further.
+///
+/// Without this, a run that refuses to select a rung below the configured
+/// quality floor dies with a bare `MemoryBudgetExceeded` on activations, which
+/// points the operator at the wrong cause: the budget was not missed because
+/// too much was allocated, but because the only remaining rung was refused.
+fn attribute_quality_refusal(
+    err: MnemosyneError,
+    quality_refused: Option<KvPrecision>,
+) -> MnemosyneError {
+    match (err, quality_refused) {
+        (
+            MnemosyneError::MemoryBudgetExceeded {
+                category,
+                requested_bytes,
+                available_bytes,
+                limit_bytes,
+            },
+            Some(blocked),
+        ) => MnemosyneError::QualityBudgetRefused {
+            blocked_precision: blocked.as_str(),
+            reason: format!(
+                "the memory ceiling ({limit_bytes} bytes) could not be met without selecting \
+                 {} or a more aggressive KV precision; {category} needed \
+                 {requested_bytes} bytes but only {available_bytes} were available, and the \
+                 quality guardrails forbid that rung",
+                blocked.as_str()
+            ),
+        },
+        (err, _) => err,
+    }
+}
+
 #[allow(clippy::cast_precision_loss, clippy::too_many_arguments)]
 fn apply_action(
     action: AdaptationAction,
@@ -80,6 +114,7 @@ fn apply_action(
     kv: &mut ManagedKvCache,
     controller: &mut AdaptiveMemoryController,
     ledger: &Arc<MemoryLedger>,
+    quality_refused: &mut Option<KvPrecision>,
 ) -> Result<bool> {
     if action == AdaptationAction::None {
         return Ok(false);
@@ -107,9 +142,13 @@ fn apply_action(
         AdaptationAction::TightenSnapKv { max_cache_tokens } => {
             let _ = kv.tighten_snapkv_budget(max_cache_tokens, ledger)?;
         }
-        AdaptationAction::RefuseQualityDegradation { .. } => {
+        AdaptationAction::RefuseQualityDegradation { blocked } => {
             // No mutation: the controller declined to degrade quality further.
             // The event is still recorded so the refusal is visible in the report.
+            // Remember the blocked rung: if the run subsequently cannot fit in
+            // the budget, the failure must be attributed to the quality policy
+            // rather than reported as a bare memory-budget error.
+            *quality_refused = Some(blocked);
         }
     }
 
@@ -320,6 +359,10 @@ impl AdaptiveSession {
         let prefill_start = Instant::now();
         let mut pos = 0_usize;
         let mut first_logits_opt = None;
+        // Set when the controller refuses to degrade KV quality further. A
+        // later budget failure is then reported as a quality refusal instead
+        // of a bare memory-budget error.
+        let mut quality_refused: Option<KvPrecision> = None;
 
         while pos < prompt_tokens.len() {
             let remaining = prompt_tokens.len() - pos;
@@ -344,18 +387,21 @@ impl AdaptiveSession {
                     &mut kv,
                     controller,
                     ledger,
+                    &mut quality_refused,
                 )? {
                     break;
                 }
             }
 
             let end = (pos + chunk_size).min(prompt_tokens.len());
-            let logits_t = model.forward_next_token_logits_with_cache(
-                &prompt_tokens[pos..end],
-                &mut kv,
-                ledger,
-                prefill_profile.as_mut(),
-            )?;
+            let logits_t = model
+                .forward_next_token_logits_with_cache(
+                    &prompt_tokens[pos..end],
+                    &mut kv,
+                    ledger,
+                    prefill_profile.as_mut(),
+                )
+                .map_err(|err| attribute_quality_refusal(err, quality_refused))?;
             if end == prompt_tokens.len() {
                 first_logits_opt = Some(logits_t.to_vec_f32()?);
             }
@@ -422,6 +468,7 @@ impl AdaptiveSession {
                         &mut kv,
                         controller,
                         ledger,
+                        &mut quality_refused,
                     )?;
                 }
 
@@ -431,7 +478,8 @@ impl AdaptiveSession {
                         &mut kv,
                         ledger,
                         decode_profile.as_mut(),
-                    )?
+                    )
+                    .map_err(|err| attribute_quality_refusal(err, quality_refused))?
                     .to_vec_f32()?;
                 let next_tok = select_next_token(&logits, gen_cfg, &mut rng_state)?;
                 if stop_set.contains(&next_tok) {

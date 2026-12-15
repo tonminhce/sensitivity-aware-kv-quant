@@ -18,9 +18,27 @@ the Exp 2A suite (research/RESULTS.md Section 3.3).
 The adaptive controller's own outcome is read from the main Milestone 4
 baseline artifact, so the comparison uses one measurement source per side.
 
-The comparison is deliberately conservative: the oracle is allowed to be a
-static plan that *fits* but does not have to survive the whole workload, and
-the adaptive side is scored on the precision it actually ended at.
+Static chunk-size sweep (important for fairness)
+-------------------------------------------------
+A static plan is a *choice of chunk size* as well as a choice of KV precision.
+The first execution of this grid used a fixed prefill chunk of 256 and every
+configuration failed on the activation budget - not on the KV budget. The
+adaptive controller survives those same scenarios because it *shrinks the
+prefill chunk* under pressure (128 -> 64 -> 32). Comparing the adaptive
+controller against a static plan that was denied the only mitigation it used
+would rig the comparison against the static side.
+
+So each configuration is run at several prefill chunk sizes and the
+**largest chunk at which it completes** is recorded as that configuration's
+surviving static plan. A larger chunk means fewer, bigger prefill batches,
+which is the faster setting, so preferring the largest surviving chunk is
+the conservative choice for the static baseline. Every attempt (including
+the failures) is retained in the artifact.
+
+The comparison is deliberately conservative in the other direction too: the
+oracle is allowed to be a static plan that fits but does not have to survive
+the whole workload, and the adaptive side is scored on the precision it
+actually ended at.
 
 Outputs
 -------
@@ -85,6 +103,18 @@ STATIC_CONFIGS = [
     ("kivi2", "quantized", "kivi2", "uniform"),
 ]
 
+# Prefill chunk sizes to try for each static configuration, largest first.
+# A static plan picks its chunk size in advance; the oracle keeps the largest
+# chunk at which the configuration still completes, because a larger chunk is
+# the faster setting and therefore the conservative choice for the static side.
+PREFILL_CHUNKS = [256, 128, 64, 32]
+
+# Prefill chunk sizes to try for each static configuration, largest first.
+# A static plan picks its chunk size in advance; the oracle keeps the largest
+# chunk at which the configuration still completes, because a larger chunk is
+# the faster setting and therefore the conservative choice for the static side.
+PREFILL_CHUNKS = [256, 128, 64, 32]
+
 SCENARIOS = [
     # name, model path, ctx, budget_mb, n_gen
     ("0.5B_ctx4096_432mb", MODEL_05B, 4096, 432, 16),
@@ -106,7 +136,7 @@ def peak_rss_bytes() -> int | None:
         return None
 
 
-def run_static(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg) -> dict:
+def run_static(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg, chunk: int) -> dict:
     label, kv_mode, kv_dtype, kv_profile = cfg
     cmd = [
         str(BENCH),
@@ -131,7 +161,7 @@ def run_static(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg) -> dict:
         "--kv-profile",
         kv_profile,
         "--prefill-chunk",
-        "256",
+        str(chunk),
         "--max-context",
         str(ctx + n_gen + 32),
         "--budget-mb",
@@ -144,6 +174,7 @@ def run_static(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg) -> dict:
     elapsed = time.time() - started
     row: dict = {
         "label": label,
+        "prefill_chunk": chunk,
         "kv_mode": kv_mode,
         "kv_dtype": kv_dtype,
         "kv_profile": kv_profile,
@@ -166,12 +197,22 @@ def run_static(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg) -> dict:
         row["succeeded"] = False
         row["error"] = "unparseable bench output"
         return row
+    # The bench nests its measurement rows under a top-level "benchmarks" key.
+    bench_rows = payload.get("benchmarks") or []
+    if not bench_rows:
+        row["succeeded"] = False
+        row["error"] = "bench produced no measurement rows"
+        return row
+    payload = bench_rows[0]
     row["succeeded"] = True
     row["pp_tok_s_median"] = payload.get("pp_tok_s_median")
     row["tg_tok_s_median"] = payload.get("tg_tok_s_median")
     row["peak_tracked_bytes"] = payload.get("peak_tracked_bytes")
     row["kv_bytes_per_logical_token"] = payload.get("kv_bytes_per_logical_token")
     row["weights_bytes"] = payload.get("weights_bytes")
+    row["kv_cache_bytes"] = payload.get("kv_cache_bytes")
+    row["ttft_ms_median"] = payload.get("ttft_ms_median")
+    row["tpot_ms_median"] = payload.get("tpot_ms_median")
     return row
 
 
@@ -204,6 +245,7 @@ def main() -> None:
         "needle_passes_1p5b": NEEDLE_PASSES,
         "static_runs": [],
         "oracle": [],
+        "prefill_chunks_tried": PREFILL_CHUNKS,
     }
 
     for name, model, ctx, budget_mb, n_gen in SCENARIOS:
@@ -214,18 +256,30 @@ def main() -> None:
             continue
         print(f"=== static oracle grid: {name} (ctx {ctx}, budget {budget_mb} MiB) ===")
         for cfg in STATIC_CONFIGS:
-            row = run_static(model, ctx, budget_mb, n_gen, cfg)
-            row["scenario"] = name
-            doc["static_runs"].append(row)
-            if row["succeeded"]:
-                fits = row.get("peak_tracked_bytes") is not None
+            attempts = []
+            for chunk in PREFILL_CHUNKS:
+                row = run_static(model, ctx, budget_mb, n_gen, cfg, chunk)
+                row["scenario"] = name
+                doc["static_runs"].append(row)
+                attempts.append(row)
+                if row["succeeded"]:
+                    # Largest surviving chunk wins: stop the sweep here.
+                    break
+            survivor = next((a for a in attempts if a["succeeded"]), None)
+            if survivor is not None:
                 print(
-                    f"  {row['label']:18s} | PASS | peak={row.get('peak_tracked_bytes')} "
-                    f"| pp={row.get('pp_tok_s_median', 0):.2f} tg={row.get('tg_tok_s_median', 0):.2f} "
-                    f"| kv/tok={row.get('kv_bytes_per_logical_token', 0):.1f} B"
+                    f"  {survivor['label']:18s} | PASS | chunk={survivor['prefill_chunk']} "
+                    f"| peak={survivor.get('peak_tracked_bytes')} "
+                    f"| pp={survivor.get('pp_tok_s_median') or 0:.2f} "
+                    f"tg={survivor.get('tg_tok_s_median') or 0:.2f} "
+                    f"| kv/tok={survivor.get('kv_bytes_per_logical_token') or 0:.1f} B"
                 )
             else:
-                print(f"  {row['label']:18s} | REJECTED | {str(row.get('error'))[:90]}")
+                last = attempts[-1] if attempts else {}
+                print(
+                    f"  {cfg[0]:18s} | REJECTED at every chunk | "
+                    f"{str(last.get('error'))[:80]}"
+                )
             OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
             OUT_JSON.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 

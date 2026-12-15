@@ -1,0 +1,146 @@
+{
+  "timestamp_utc": "2026-12-15T10:19:31.435364+00:00",
+  "git_commit": "6a2e622",
+  "git_status_porcelain": "M AGENTS.md\n M benchmarks/baselines/m4_adaptive_memory_run4_windows_x86_64_run.log\n M benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json\n M benchmarks/baselines/m4_adaptive_memory_windows_x86_64_tables.md\n M benchmarks/run_m4_static_oracle.py\n M crates/mnemosyne-engine/src/session.rs\n M research/RESULTS.md\n?? .dsh_tmp_inspect.py\n?? .dsh_tmp_sec310.md\n?? benchmarks/baselines/m4_budget_probe_windows_x86_64_run.log\n?? benchmarks/baselines/m4_static_oracle_run.log\n?? benchmarks/baselines/m4_static_oracle_windows_x86_64.json\n?? benchmarks/run_m4_budget_probe.py",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "ladder_up": [
+    1.0,
+    1.15,
+    1.35,
+    1.6,
+    2.0
+  ],
+  "ladder_down": [
+    1.0,
+    0.85,
+    0.7,
+    0.55,
+    0.4
+  ],
+  "prefill_chunks": [
+    256,
+    128,
+    64,
+    32
+  ],
+  "probes": [
+    {
+      "label": "f32",
+      "adaptive": false,
+      "target_budget_mb": 432,
+      "survived_at_target": false,
+      "floor_budget_mb": 583,
+      "floor_prefill_chunk": 256,
+      "floor_peak_tracked_bytes": 542328320,
+      "floor_kv_bytes_per_token": 24769.24513618677,
+      "target_runs": [
+        {
+          "label": "f32",
+          "budget_mb": 432,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.92,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 498176 bytes (hard limit 452984832 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 432,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.59,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 498176 bytes (hard limit 452984832 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 432,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.66,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 498176 bytes (hard limit 452984832 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 432,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.58,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 498176 bytes (hard limit 452984832 bytes)",
+          "scenario_budget_mb": 432
+        }
+      ],
+      "probes": [
+        {
+          "label": "f32",
+          "budget_mb": 497,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.55,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 760320 bytes (hard limit 521142272 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 497,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.55,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 760320 bytes (hard limit 521142272 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 497,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.7,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 760320 bytes (hard limit 521142272 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 497,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.57,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, available 760320 bytes (hard limit 521142272 bytes)",
+          "scenario_budget_mb": 432
+        },
+        {
+          "label": "f32",
+          "budget_mb": 583,
+          "prefill_chunk": 256,
+          "exit_code": 0,
+          "wall_s": 25.63,
+          "succeeded": true,
+          "peak_tracked_bytes": 542328320,
+          "kv_cache_bytes": 101842944,
+          "weights_bytes": 422782464,
+          "kv_bytes_per_logical_token": 24769.24513618677,
+          "pp_tok_s_median": 166.53550166297043,
+          "tg_tok_s_median": 35.70493707785886,
+          "final_kv": "f32",
+          "scenario_budget_mb": 432
+        }
+      ],
+      "scenario": "0.5B_ctx4096_432mb",
+      "n_prompt": 4096
+    }
+  ],
+  "verdicts": []
+}

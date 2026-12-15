@@ -123,23 +123,36 @@ def analyse(oracle_doc: dict, baseline_doc: dict) -> str:
 
     for scenario in scenarios:
         rows = [r for r in static_runs if r.get("scenario") == scenario]
-        survivors = [r for r in rows if r.get("succeeded")]
-        rejected = [r for r in rows if not r.get("succeeded")]
+        # The grid sweeps the prefill chunk for every configuration, so each
+        # label produces several attempts. Collapse to one row per label: the
+        # surviving attempt if there is one, otherwise the last attempt (which
+        # carries the most informative error).
+        by_label: dict = {}
+        for r in rows:
+            label = r.get("label", "?")
+            current = by_label.get(label)
+            if current is None or (r.get("succeeded") and not current.get("succeeded")):
+                by_label[label] = r
+        collapsed = list(by_label.values())
+        survivors = [r for r in collapsed if r.get("succeeded")]
+        rejected = [r for r in collapsed if not r.get("succeeded")]
         out.append(f"### {scenario}")
         out.append("")
         out.append(
-            f"Static configurations run: **{len(rows)}**; completed inside the ceiling: "
+            f"Static configurations attempted: **{len(rows)}** runs over "
+            f"**{len(collapsed)}** distinct configurations; completed inside the ceiling: "
             f"**{len(survivors)}**; rejected: **{len(rejected)}**."
         )
         out.append("")
         static_table = []
-        for r in sorted(rows, key=lambda x: _quality_rank(x.get("label", "?"))):
+        for r in sorted(collapsed, key=lambda x: _quality_rank(x.get("label", "?"))):
             label = r.get("label", "?")
             if r.get("succeeded"):
                 static_table.append(
                     [
                         "'" + label + "'",
                         "completes",
+                        str(r.get("prefill_chunk", "-")),
                         _fmt(r.get("peak_tracked_bytes")),
                         _fmt(_quality_rank(label), 4),
                         _needle_text(label),
@@ -152,6 +165,7 @@ def analyse(oracle_doc: dict, baseline_doc: dict) -> str:
                         "'" + label + "'",
                         "REJECTED",
                         "-",
+                        "-",
                         _fmt(_quality_rank(label), 4),
                         _needle_text(label),
                         "-",
@@ -162,6 +176,7 @@ def analyse(oracle_doc: dict, baseline_doc: dict) -> str:
                 [
                     "Static config",
                     "outcome",
+                    "prefill chunk",
                     "tracked peak B",
                     "mean KL (0.5B)",
                     "needle (1.5B)",
