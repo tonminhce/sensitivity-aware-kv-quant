@@ -142,8 +142,11 @@ Background processes; CPU frequency/thermal throttling; allocator page-cache sta
 
 ### E6 — Online transcoding/adaptation vs static oracle
 - **Purpose / hypotheses:** H3, H8, RQ3; quantify event overhead and over-compression.
-- **Status:** Planned; requires an oracle static grid and instrumentation of event timing/transient ledger peaks.
+- **Status:** **Implemented and executed** (2026-12-15). Script `benchmarks/run_m4_static_oracle.py`; artifact `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`; analysis `research/analyze_static_oracle.py`.
 - **Procedure:** for each model/context/budget, run static configurations from the grid; choose oracle by quality under ceiling; run adaptive; compare completion, peak, quality, TTFT, decode tok/s, total runtime, number/type of events, final precision.
+- **Static grid:** `f32` (contiguous), `f16`, `int8`, `int8k4v` (uniform), `pyramid_int8_4v`, `int4`, `kivi2` — each run **without** `--adaptive`, at the scenario's hard ceiling, 1 repetition, warm-up 0.
+- **Oracle definitions (fixed before the runs):** the *quality oracle* is the surviving static configuration with the lowest measured mean KL from the Exp 2A suite; the *memory oracle* is the surviving configuration with the smallest tracked peak. Both are reported, and the **quality axis and the retrieval axis are reported separately** because the Exp 2B measurement shows they do not agree (Section 2.7 of `RESULTS.md`).
+- **Comparison rule:** an adaptive mode *beats* the oracle when its final rung has a strictly lower measured mean KL; *matches* when it is equal; and is *below* the oracle when a static plan would have produced a better model at the same ceiling. Only the **policy outcomes** (which rung is selected, and whether the run completes) are compared against the oracle; **throughput is not used for the oracle comparison**, because Section 4.1 of `RESULTS.md` shows the throughput ordering is not resolvable at this sample size.
 - **Falsification:** see H8.
 
 ### E7 — Cross-platform verification (macOS ARM64 / Metal / Linux)

@@ -105,8 +105,9 @@
 - **Prediction:** Static oracle wins on latency; adaptive wins or ties on unknown/mid-run-changing workloads; in some known-workload regimes, adaptive’s conservative heuristics over-compress and lose on quality.
 - **Falsification:** If adaptive matches static oracle quality, peak, and latency across all tested known workloads without over-compression, the distinction is negligible for those regimes; if static oracle is never feasible or always worse even with known workloads, the hypothesis is falsified in the other direction.
 - **Confounds:** grid coverage and cost; adaptive watermarks; hardware variance; definition of “static oracle” using knowledge of future tokens/context (unfair advantage) must be clearly scoped.
-- **Current evidence:** Not yet measured.
-- **Status:** Planned.
+- **Measurement design fixed before the runs (2026-12-15):** the static grid is `f32`, `f16`, `int8`, `int8k4v` (uniform and pyramid), `int4`, `kivi2`, each run **without** adaptive control at the scenario's hard ceiling. Two oracles are defined: the **quality oracle** (lowest measured mean KL among survivors, using the Exp 2A measurement) and the **memory oracle** (smallest tracked peak among survivors). The **quality axis and the retrieval axis are reported separately**, because the Exp 2B measurement shows they do not agree (both 2-bit rungs fail retrieval while differing 2.3x in KL). **Throughput is not used to pick or judge the oracle**, because Section 4.1 of `RESULTS.md` shows the throughput ordering is not resolvable at this sample size; the comparison is restricted to *which rung is selected* and *whether the run completes*.
+- **Current evidence:** The grid was executed on 2026-12-15 (`benchmarks/run_m4_static_oracle.py`); the comparison is recorded in `research/RESULTS.md`.
+- **Status:** **Executed — see `research/RESULTS.md` for the outcome.** The hypothesis was designed to be falsifiable in either direction and the result is reported whichever way it came out.
 
 ## H9 — Joint Precision–Eviction Allocation Beats Separate Policies (Future)
 

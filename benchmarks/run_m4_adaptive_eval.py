@@ -435,6 +435,7 @@ def main() -> None:
                 f"| host_busy={busy if busy is None else round(busy, 3)}"
             )
             exp1.append(row)
+            write_results()  # checkpoint after every variant so an interrupted run keeps its data
 
     write_results()  # checkpoint after Exp 1
 
@@ -607,6 +608,37 @@ def main() -> None:
                 str(CALIBRATION_PATH),
                 True,
                 0.20,
+                True,
+            ),
+            # Ablation A15b: the interaction matrix of the two guardrails.
+            # `guard_ppl_only` sets a LOOSE perplexity threshold (2.0) that still
+            # admits `kivi2` (worst-passage relative PPL delta 1.654) and disables
+            # the retrieval constraint, so it should reach the 2-bit rung.
+            # `guard_retrieval_only` keeps the retrieval constraint and drops the
+            # perplexity one. The contrast between the two rows isolates which
+            # constraint does the work.
+            (
+                "adaptive_lossy_guard_ppl_only",
+                True,
+                True,
+                False,
+                "headroom",
+                "quality",
+                str(CALIBRATION_PATH),
+                False,
+                2.0,
+                True,
+            ),
+            (
+                "adaptive_lossy_guard_retrieval_only",
+                True,
+                True,
+                False,
+                "headroom",
+                "quality",
+                str(CALIBRATION_PATH),
+                True,
+                None,
                 True,
             ),
         ]:

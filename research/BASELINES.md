@@ -83,16 +83,17 @@ From `m2_engine_comparison_windows_x86_64.json` and `m3_engine_bench_windows_x86
 ## 5. M4 Baselines and Current Status
 
 The M4 evaluation script defines these baselines/variables (see EXPERIMENT_PROTOCOL.md):
-- **Exp 1 (throughput):** F32 contiguous; F16, BF16, Int8, Int8KInt4V, Int4, and Pyramid(Int8, Int8KInt4V) quantized; Qwen2.5-1.5B-Q4_0 at ctx=2048/4096, n_gen=16, t=14.
+- **Exp 1 (throughput):** F32 contiguous; F16, BF16, Int8, Int8KInt4V, Int4, and Pyramid(Int8, Int8KInt4V) quantized; Qwen2.5-1.5B-Q4_0 at ctx=2048/4096, t=14. **Protocol-upgraded 2026-12-15:** 5 repetitions per variant (warm-up 1) and 64 generated tokens per repetition, with the system-wide host-load fraction recorded for every measurement window (`benchmarks/host_load.py`).
 - **Exp 2A (quality):** Qwen2.5-0.5B-Q4_0, 3 passages, prefix 128, variants F32/F16/Int8/Int8KInt4V/Pyramid Int8-Int8KInt4V/Pyramid Int8-Int4/Int4/Kivi2Bit.
-- **Exp 2B (needle):** Qwen2.5-1.5B-Q4_0 at ctx~512 (depths 0.15/0.50/0.85) and ctx~1024 (depth 0.50), variants F32/Int8/Pyramid Int8-Int8KInt4V/Int8KInt4V and (at 512) Int4.
-- **Exp 3 (budget survival):** scenarios defined in EXPERIMENT_PROTOCOL.md (amended budgets 432/1056/4288 MiB); modes static F32, adaptive lossless-only, adaptive lossy.
+- **Exp 2B (needle):** Qwen2.5-1.5B-Q4_0 at ctx~512 (depths 0.15/0.50/0.85) and ctx~1024 (depth 0.50), variants F32/Int8/Pyramid Int8-Int8KInt4V/Int8KInt4V/Kivi2Bit and (at 512) Int4. **Kivi2Bit was added 2026-12-15** — its absence was the reason the ladder argument in `RESULTS.md` §2.5 had to be withdrawn in §2.7.
+- **Exp 3 (budget survival):** scenarios defined in EXPERIMENT_PROTOCOL.md (amended budgets 432/1056/4288 MiB); modes static F32, adaptive lossless-only, adaptive lossy, plus the A8 headroom-pressure, A16 quality-ladder and A15 quality-guard rows.
+- **Static-oracle grid (E6/A12, new 2026-12-15):** the same seven KV configurations run **without** adaptive control at each survival ceiling, recorded in `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`. This is the baseline the adaptive controller must be measured against; the definitions of the quality and memory oracles are fixed in `EXPERIMENT_PROTOCOL.md` E6.
 
-The initial M4 JSON output is located at `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json` once the evaluation completes. At the time this baseline document was written, the evaluation was still running; complete results and any failures will be recorded in RESULTS.md and the JSON, not inferred here.
+The M4 JSON output is located at `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`; the baseline history (four full-protocol executions) is in `RESULTS.md` §1.0. Superseded baselines are retained, never overwritten.
 
 ### Candidate future baselines
-1. Static oracle (offline-selected configuration per model/context/budget) — needed for H8.
-2. Headroom-relative/rate-based controller variants — needed for H7.
+1. ~~Static oracle (offline-selected configuration per model/context/budget) — needed for H8.~~ **Executed 2026-12-15**; see the static-oracle grid above and `RESULTS.md`.
+2. Headroom-relative/rate-based controller variants — needed for H7. **Headroom-relative implemented and measured**; growth-rate and hybrid variants still to implement.
 3. Sensitivity-aware schedules (per-layer search) — needed for H6.
 4. Reproduced published methods under our protocol (KIVI-like, SnapKV-like, KVTuner-like search, RDKV-style post-prefill allocation, TierKV-style predictive tiers if feasible) — only if implementation is faithful and clearly documented; otherwise cite published numbers as context only.
 5. External engines (llama.cpp, HF Transformers, MLX-LM on macOS) with matched prompts/threads — future formal comparison.
