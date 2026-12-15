@@ -390,25 +390,25 @@ The guardrail blocked the planner from selecting a rung below `int8k4v`, so the 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `f32` | 512 | 528 | 0.15 | true | 7913.8 | 19.41 | 1146.86 | `ALPHA-7492-MNEMO.` |
 | `int8` | 512 | 528 | 0.15 | true | 7715.2 | 21.45 | 1146.87 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7372.8 | 22.93 | 1146.84 | `ALPHA-7492-MNEMO. 
+| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7372.8 | 22.93 | 1146.84 | `ALPHA-7492-MNEMO. This answer is derived from the informatio` |
 | `int8k4v` | 512 | 528 | 0.15 | true | 7245.9 | 18.85 | 1146.86 | `ALPHA-7492-MNEMO.` |
-| `kivi2` | 512 | 528 | 0.15 | false | 8072.1 | 20.61 | 1146.88 | `791.
+| `kivi2` | 512 | 528 | 0.15 | false | 8072.1 | 20.61 | 1146.88 | `791. Answer provided: The secret vault passkey is 791. You` |
 | `int4` | 512 | 528 | 0.15 | false | 7392.2 | 22.38 | 1146.91 | `` |
 | `f32` | 512 | 528 | 0.50 | true | 7767.6 | 16.60 | 1146.92 | `ALPHA-7492-MNEMO.` |
 | `int8` | 512 | 528 | 0.50 | true | 7660.6 | 19.32 | 1146.86 | `ALPHA-7492-MNEMO.` |
 | `pyramid_int8_4v` | 512 | 528 | 0.50 | true | 7539.1 | 20.11 | 1146.84 | `ALPHA-7492-MNEMO.` |
 | `int8k4v` | 512 | 528 | 0.50 | true | 7590.1 | 19.98 | 1147.03 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `kivi2` | 512 | 528 | 0.50 | false | 8235.8 | 20.15 | 1146.78 | `707-288-168-288.
-| `int4` | 512 | 528 | 0.50 | false | 7546.1 | 21.80 | 1146.90 | `4   4   to4` |
+| `kivi2` | 512 | 528 | 0.50 | false | 8235.8 | 20.15 | 1146.78 | `707-288-168-288. Answer: The` |
+| `int4` | 512 | 528 | 0.50 | false | 7546.1 | 21.80 | 1146.90 | `4 4 to4` |
 | `f32` | 512 | 528 | 0.85 | true | 7333.1 | 20.26 | 1147.08 | `ALPHA-7492-MNEMO.` |
 | `int8` | 512 | 528 | 0.85 | true | 7382.0 | 22.31 | 1146.77 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
 | `pyramid_int8_4v` | 512 | 528 | 0.85 | true | 7502.0 | 20.82 | 1146.88 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
 | `int8k4v` | 512 | 528 | 0.85 | true | 7770.1 | 21.87 | 1146.86 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `kivi2` | 512 | 528 | 0.85 | false | 8054.2 | 18.96 | 1146.81 | `ALPHA-789-234-678-900.
-| `int4` | 512 | 528 | 0.85 | false | 7494.6 | 22.37 | 1146.88 | `background
-| `f32` | 1,024 | 1,068 | 0.50 | true | 15056.0 | 20.95 | 1154.23 | `ALPHA-7492-MNEMO. 
-| `int8` | 1,024 | 1,068 | 0.50 | true | 16566.8 | 21.49 | 1146.93 | `ALPHA-7492-MNEMO. 
-| `pyramid_int8_4v` | 1,024 | 1,068 | 0.50 | true | 16409.3 | 20.68 | 1146.89 | `ALPHA-7492-MNEMO. 
+| `kivi2` | 512 | 528 | 0.85 | false | 8054.2 | 18.96 | 1146.81 | `ALPHA-789-234-678-900. The secret` |
+| `int4` | 512 | 528 | 0.85 | false | 7494.6 | 22.37 | 1146.88 | `background background background background background backg` |
+| `f32` | 1,024 | 1,068 | 0.50 | true | 15056.0 | 20.95 | 1154.23 | `ALPHA-7492-MNEMO. This answer is derived from the informatio` |
+| `int8` | 1,024 | 1,068 | 0.50 | true | 16566.8 | 21.49 | 1146.93 | `ALPHA-7492-MNEMO. This answer is derived from the informatio` |
+| `pyramid_int8_4v` | 1,024 | 1,068 | 0.50 | true | 16409.3 | 20.68 | 1146.89 | `ALPHA-7492-MNEMO. This answer is derived from the informatio` |
 | `int8k4v` | 1,024 | 1,068 | 0.50 | true | 16679.0 | 20.03 | 1146.80 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
 | `kivi2` | 1,024 | 1,068 | 0.50 | false | 18471.3 | 18.01 | 1146.82 | `stated above is the ALPHA-7-89-200-1234-M` |
 

@@ -115,6 +115,16 @@ cargo test --workspace --release
 # M4 evaluation (only after building release binaries)
 cargo build --release -p mnemosyne-cli --bin mnemosyne --bin mnemosyne-bench
 python -u benchmarks/run_m4_adaptive_eval.py
+
+# Static-oracle grid (E6 / H8 / A12)
+python -u benchmarks/run_m4_static_oracle.py
+
+# Analysis: regenerate the tables, the bootstrap intervals, the oracle comparison,
+# and verify that research/RESULTS.md still matches the artifact
+python research/analyze_m4_results.py
+python research/analyze_exp1_significance.py
+python research/analyze_static_oracle.py
+python research/verify_results_consistency.py
 ```
 
 Use `git rev-parse HEAD` to record the commit. Do not publish a baseline table without checking that it was generated from the committed code/script at that commit (or disclose the dirty-tree diff).

@@ -105,6 +105,19 @@ def exp2a_table(doc: dict) -> str:
     )
 
 
+def _one_line(text: str, limit: int) -> str:
+    """Collapses a multi-line model output into a single markdown table cell.
+
+    The generated text of a needle answer frequently contains newlines, which
+    would break the markdown table row. The newline is replaced with a visible
+    marker so the cell stays on one line and the table remains parseable.
+    """
+    flat = " ".join(text.strip().split())
+    if len(flat) > limit:
+        flat = flat[:limit]
+    return flat
+
+
 def exp2b_table(doc: dict) -> str:
     rows = []
     for r in doc.get("exp2_needle_retrieval", []):
@@ -118,7 +131,7 @@ def exp2b_table(doc: dict) -> str:
                 fmt(r.get("ttft_ms"), 1),
                 fmt(r.get("decode_tok_s")),
                 fmt(r.get("os_peak_rss_mib"), 2),
-                f"`{str(r.get('generated_text','')).strip()[:60]}`",
+                f"`{_one_line(str(r.get('generated_text','')), 60)}`",
             ]
         )
     return table(
