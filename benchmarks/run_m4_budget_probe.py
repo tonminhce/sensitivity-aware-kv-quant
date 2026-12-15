@@ -76,9 +76,10 @@ STATIC_CONFIGS = [
     {"label": "kivi2", "kv_mode": "quantized", "kv_dtype": "kivi2", "kv_profile": "uniform"},
 ]
 
-# The adaptive mode under test: the compression-ordered ladder with lossy KV
-# allowed, which is the configuration that decides the survival outcomes in the
-# Exp 3 grid.
+# The adaptive mode under test: exactly the Exp 3 `adaptive_lossy` row, which is
+# the configuration that decides the survival outcomes in the Exp 3 grid.
+# `pressure_metric` must match, or the comparison is against a different
+# controller than the one the grid measured.
 ADAPTIVE = {
     "label": "adaptive_lossy",
     "kv_mode": "quantized",
@@ -87,6 +88,7 @@ ADAPTIVE = {
     "adaptive": True,
     "allow_lossy": True,
     "ladder_ordering": "compression",
+    "pressure_metric": "total",
 }
 
 # Budget ladder as multipliers of the target budget. Upward probes are tried
@@ -142,7 +144,7 @@ def run_once(model: Path, ctx: int, budget_mb: int, n_gen: int, cfg: dict, chunk
         cmd.append("--adaptive")
     if cfg.get("allow_lossy"):
         cmd.append("--allow-lossy-kv")
-    cmd.extend(["--pressure-metric", "headroom"])
+    cmd.extend(["--pressure-metric", cfg.get("pressure_metric", "total")])
     cmd.extend(["--ladder-ordering", cfg.get("ladder_ordering", "compression")])
 
     started = time.time()
@@ -232,6 +234,16 @@ def probe(model: Path, ctx: int, n_gen: int, cfg: dict, target_budget: int) -> d
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default=None, help="comma-separated scenario names")
+    parser.add_argument(
+        "--adaptive-only",
+        action="store_true",
+        help="probe only the adaptive configuration (for re-running it alone)",
+    )
+    parser.add_argument(
+        "--static-only",
+        action="store_true",
+        help="probe only the static configurations (for re-running them alone)",
+    )
     args = parser.parse_args()
 
     git_rev = subprocess.check_output(
@@ -242,6 +254,15 @@ def main() -> None:
     ).stdout.strip()
 
     selected = set(args.only.split(",")) if args.only else None
+    # Merge into an existing artifact rather than overwriting it, so a partial
+    # re-run (for example `--adaptive-only` to correct one configuration) does
+    # not destroy the other measurements.
+    existing: dict = {}
+    if OUT_JSON.exists():
+        try:
+            existing = json.loads(OUT_JSON.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            existing = {}
     doc = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_rev,
@@ -260,6 +281,17 @@ def main() -> None:
         "probes": [],
         "verdicts": [],
     }
+    # Carry over any previously recorded probes for configurations that this
+    # invocation is not re-measuring.
+    if args.adaptive_only:
+        doc["probes"] = [p for p in existing.get("probes", []) if not p.get("adaptive")]
+    elif args.static_only:
+        doc["probes"] = [p for p in existing.get("probes", []) if p.get("adaptive")]
+    else:
+        doc["probes"] = list(existing.get("probes", []))
+    for key in ("timestamp_utc_first_run", "ladder_up", "ladder_down", "prefill_chunks"):
+        if key in existing:
+            doc.setdefault(key, existing[key])
 
     for name, model, ctx, budget_mb, n_gen in SCENARIOS:
         if selected and name not in selected:
@@ -269,11 +301,24 @@ def main() -> None:
             continue
         print(f"=== budget probe: {name} (ctx {ctx}, target budget {budget_mb} MiB) ===", flush=True)
         results = []
-        for cfg in [*STATIC_CONFIGS, ADAPTIVE]:
+        if args.adaptive_only:
+            configs = [ADAPTIVE]
+        elif args.static_only:
+            configs = list(STATIC_CONFIGS)
+        else:
+            configs = [*STATIC_CONFIGS, ADAPTIVE]
+        for cfg in configs:
             res = probe(model, ctx, n_gen, cfg, budget_mb)
             res["scenario"] = name
             res["n_prompt"] = ctx
             results.append(res)
+            # Replace any previous measurement of the same configuration in the
+            # same scenario rather than appending a duplicate.
+            doc["probes"] = [
+                p
+                for p in doc["probes"]
+                if not (p.get("scenario") == name and p.get("label") == res["label"])
+            ]
             doc["probes"].append(res)
             floor = res["floor_budget_mb"]
             print(

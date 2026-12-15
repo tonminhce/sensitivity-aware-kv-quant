@@ -434,6 +434,76 @@ This is now a known, partially-fixed defect:
 - **The PPL-only row is not a strawman.** It uses a *loose* threshold (2.00) that still admits `kivi2`; with a tight threshold it behaves like the combined row. The point of the row is not that perplexity thresholds are useless but that **a perplexity threshold alone cannot enforce a retrieval requirement** — no value of the threshold makes the guardrail retrieval-safe, because the two properties are independent.
 - **The 0.5B and 7B scenarios do not discriminate.** At 0.5B the ladder never reaches a 2-bit rung (`int8k4v` is the cheapest that fits), and at 7B it stops at `int8`. Only the 1.5B scenario pressures the guardrail at all, so the matrix currently rests on **one** discriminating case.
 - **Retrieval safety is a binary, four-probe measure.** `kivi2` failing 4/4 and `int4` failing 0/3 is a small sample. The finding "2-bit KV is not retrieval-safe on small GQA models" should be re-measured with more needles and more contexts before it is stated as a general property.
+### 2.11 The static oracle and the adaptive controller: what the closed loop actually buys (RQ3 / H8)
+
+This is the central thesis question — *does closed-loop adaptive control earn its complexity, or would a well-chosen static plan have done at least as well?* — and it was previously unmeasured. Three measurements answer it.
+
+#### 2.11.1 The static grid (E6)
+
+Artifact: `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`; script `benchmarks/run_m4_static_oracle.py`; analysis `research/analyze_static_oracle.py`.
+
+**Fairness note, logged before the re-run:** the first execution used a fixed prefill chunk of 256 and every configuration failed on the *activation* budget. The adaptive controller survives those same scenarios precisely because it *shrinks the prefill chunk* under pressure. Comparing the adaptive controller against a static plan denied the only mitigation it used would rig the comparison against the static side, so the grid now sweeps the chunk (`256, 128, 64, 32`) and keeps the largest chunk at which each configuration completes.
+
+| Scenario | static configurations that complete | rejected |
+| :--- | :--- | :--- |
+| `0.5B_ctx4096_432mb` | `int8` (chunk 32), `int8k4v` (128), `pyramid_int8_4v` (128), `int4` (128), `kivi2` (256) | `f32`, `f16` |
+| `1.5B_ctx4096_1056mb` | `int4` (chunk 64), `kivi2` (chunk 128) | `f32`, `f16`, `int8`, `int8k4v`, `pyramid_int8_4v` |
+
+**The oracles.** At 0.5B/432 MiB the **quality oracle** is `int8` (mean KL 0.0158, needle 4/4, peak 451,732,992 B) and the **memory oracle** is `int4` (peak 445,785,600 B, mean KL 1.0984). At 1.5B/1056 MiB the only survivors are `int4` and `kivi2`, so the quality oracle is `kivi2` (mean KL 0.4779, needle 0/4) and the memory oracle is `int4`.
+
+#### 2.11.2 The adaptive controller vs. those oracles
+
+| Scenario | adaptive mode | outcome | final KV | mean KL (0.5B) | needle (1.5B) | verdict vs quality oracle |
+| :--- | :--- | :--- | :--- | ---: | :--- | :--- |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy` (total pressure, byte ladder) | completes | `kivi2` | 0.4779 | 0/4 | **below the quality oracle** |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_headroom` | completes | `int8k4v` | 0.0281 | 4/4 | **below the quality oracle** |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_quality_ladder` | completes | `int8k4v` | 0.0281 | 4/4 | **below the quality oracle** |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_quality_guard` | completes | `int8k4v` | 0.0281 | 4/4 | **below the quality oracle** |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy` | completes | `kivi2` | 0.4779 | 0/4 | **matches the quality oracle** |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_headroom` | completes | `int4` | 1.0984 | 0/3 | **below the quality oracle** |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_quality_ladder` | completes | `kivi2` | 0.4779 | 0/4 | **matches the quality oracle** |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_quality_guard` | REJECTED (refused) | — | — | — | cannot select a rung |
+
+**At 0.5B every adaptive mode is Pareto-dominated by a static plan.** The static `int8` configuration completes inside the same 432 MiB ceiling, and it has *lower* mean KL (0.0158 vs 0.0281) and the same retrieval result (4/4). The adaptive controller ends on a strictly worse rung that costs the same memory budget. That is the **over-compression** failure mode H8 predicted, measured.
+
+#### 2.11.3 The minimum-viable-budget probe — the decisive comparison
+
+A pass/fail grid cannot answer RQ3 when *every* static configuration fails, because it cannot distinguish "the adaptive controller won because of its policy" from "the two code paths allocate differently". The **minimum-viable-budget probe** (`benchmarks/run_m4_budget_probe.py`, artifact `benchmarks/baselines/m4_budget_probe_windows_x86_64.json`, analysis `research/analyze_budget_probe.py`) finds, for each configuration, the **smallest memory ceiling at which the run survives**, by scanning a geometric ladder of budgets around the target (upward for a configuration that failed at the target, downward for one that survived). The ladder is coarse, so a floor is *the smallest probed budget that survived*, not the true minimum.
+
+| Scenario | configuration | survives at target? | floor (MiB) | chunk at floor | peak B | KV B/token |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| 0.5B / 432 MiB | `int8` | yes | **432** | 32 | 451,732,992 | 6,528 |
+| 0.5B / 432 MiB | `int8k4v` | yes | **432** | 128 | 452,077,056 | 4,992 |
+| 0.5B / 432 MiB | `pyramid_int8_4v` | yes | **432** | 128 | 452,601,344 | 5,120 |
+| 0.5B / 432 MiB | `int4` | yes | **432** | 128 | 445,785,600 | 3,456 |
+| 0.5B / 432 MiB | `kivi2` | yes | **432** | 256 | 451,487,232 | 2,773 |
+| 0.5B / 432 MiB | `f16` | no | 497 | 256 | 490,808,832 | 12,288 |
+| 0.5B / 432 MiB | `f32` | no | 583 | 256 | 542,328,320 | 24,769 |
+| 0.5B / 432 MiB | **`adaptive_lossy`** | yes | **432** | 256 | 452,273,664 | 5,120 |
+| 1.5B / 1056 MiB | `f32` | no | 1,426 | 256 | 1,330,162,176 | 57,792 |
+| 1.5B / 1056 MiB | `f16` | no | 1,214 | 256 | 1,209,960,960 | 28,672 |
+| 1.5B / 1056 MiB | `int8` | no | 1,214 | 256 | — | 14,784 |
+| 1.5B / 1056 MiB | `int8k4v` | no | 1,214 | 256 | — | 11,200 |
+| 1.5B / 1056 MiB | `pyramid_int8_4v` | no | 1,214 | 256 | — | 11,456 |
+| 1.5B / 1056 MiB | `int4` | yes | **1056** | 64 | 1,099,532,800 | 7,616 |
+| 1.5B / 1056 MiB | `kivi2` | yes | **1056** | 128 | 1,100,253,696 | 8,128 |
+| 1.5B / 1056 MiB | **`adaptive_lossy`** | yes | **1056** | 256 | 1,104,265,728 | 8,128 |
+
+#### 2.11.4 The verdict
+
+> **The closed-loop controller buys no survival that a static plan cannot buy, and at 0.5B it buys worse quality at the same budget.** The adaptive controller's minimum viable budget equals the best static configuration's in both scenarios (432 MiB and 1056 MiB). A static configuration chosen by offline search — the strongest possible static baseline, one that is allowed to sweep the prefill chunk as well as the KV precision — survives in exactly the regimes where the adaptive controller survives, and on quality the static oracle is *better* at 0.5B and *equal* at 1.5B.
+
+This is a **negative result for the adaptive controller on this workload class**, and it is reported as one. H8's prediction — "static oracle wins on latency; adaptive wins or ties on unknown/mid-run-changing workloads; in some known-workload regimes, adaptive's conservative heuristics over-compress and lose on quality" — is **supported on the over-compression clause** (0.5B) and **not supported on the survival clause**: the closed loop did not win anywhere in these two scenarios.
+
+**The mechanism, measured rather than guessed.** The adaptive run at 1.5B ends on `kivi2` with 8,128 B/token and a peak of 1,104,265,728 B against a 1,107,296,256 B ceiling — only 3,030,528 B of headroom, 0.27% of the limit. Its *initial* plan (`int8k4v:pyramid-int8-4v`, 11,456 B/token) is a configuration that **cannot survive at 1056 MiB at all**, whether run statically or adaptively. The adaptive run survives because it transcodes down to `kivi2` part-way through the prompt, releasing ~13 MB of KV bytes before the activation buffers are needed. The static `kivi2` plan reaches the same end state by choosing the right rung in advance. **The adaptive controller performs the same search the static oracle performs, but pays for it with adaptation events, chunk shrinking and transcoding cost, and it does not always find the better answer.**
+
+#### 2.11.5 What this does and does not establish
+
+- **It does not show that closed-loop control is useless.** The comparison here is against an *oracle* static baseline that is given the model, the context length, the budget and the workload up front, and that is allowed a full chunk sweep. That is an upper bound on any realistic static deployment. Against a *realistic* static baseline — one that must pick a single conservative configuration for an unknown workload — the adaptive controller would look better, and that comparison has not been run.
+- **It does not cover workloads that deviate from the static assumptions.** Every scenario here is static in nature: one model, one context length, one prompt. The adaptive controller's raison d'etre is variation across requests, and this study deliberately holds that fixed because it is the regime where the closed loop is *least* needed.
+- **The 7B scenario was not probed** (`benchmarks/baselines/m4_static_oracle_windows_x86_64.json` records the skip: the model file was absent at the recorded path). The 0.5B and 1.5B results stand alone.
+- **One host, one thread count, one prompt per scenario.** The floors are properties of this host and this model pair.
+- **The throughput dimension is not part of the verdict.** Section 4.1-4.3 shows the throughput ordering is not resolvable at this sample size, so the oracle comparison is restricted to survival and quality. The adaptive controller's *latency* overhead (adaptation events, transcoding cost) is therefore **not quantified** here, which means the verdict above is, if anything, **generous to the adaptive controller**: its known overheads are excluded.
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
@@ -838,7 +908,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
 | H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
 | H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for retained precision, compliance, and adaptation count; throughput gain only for the 0.5B scenario; quality half refuted** | Ablation A8, run 3x: the final rung moved from `kivi2` to `int8k4v`/`int4`/`int8` and events from 6/5/6 to 3/4/1 in every run, with compliance preserved. Decode gain replicated only for 0.5B (+44%/+36%/+47%); for 1.5B and 7B the sign flipped between runs. The higher retained precision did not imply better task quality (Sections 2.5-2.7). |
-| H8 static oracle can match adaptive control | **Not tested** | No static-oracle grid was run. |
+| H8 static oracle can match adaptive control | **Supported** | Measured two ways. The static grid and the minimum-viable-budget probe both show the adaptive controller's survival floor **equals** the best static configuration's floor (432 MiB at 0.5B, 1056 MiB at 1.5B). On quality the static oracle is **better** at 0.5B (static `int8` mean KL 0.0158, needle 4/4 vs the adaptive controller's best `int8k4v` 0.0281, 4/4) and **equal** at 1.5B (both `kivi2`, 0.4779). The closed loop buys no survival and, at 0.5B, worse quality at the same budget — a **negative result for adaptive control on this workload class**. Caveat: the baseline is an *oracle* static plan given the workload up front, with a full prefill-chunk sweep. See §2.11. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |
 | H10 managed vs OS memory changes conclusions | **Partially observed** | Tracked peak and OS RSS agreed in ordering here (F32 highest in both), but the ~180 MiB magnitude difference at ctx 4096 shows they are not interchangeable quantities. |
 
