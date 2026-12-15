@@ -220,6 +220,19 @@ impl AdaptiveSession {
         };
         let (plan, init_schedule) = controller.plan_initial(&snap_init, &workload, caps);
 
+        // The controller reports a refusal when the only budget-fitting KV
+        // precision violates the configured quality guardrails. Surface that as
+        // an explicit error instead of proceeding with a plan that is known to
+        // be infeasible under the guardrails.
+        if let Some(blocked) = plan.quality_refusal {
+            return Err(MnemosyneError::QualityBudgetRefused {
+                blocked_precision: blocked.as_str(),
+                reason: "offline quality calibration and the configured constraints \
+                     exclude the precision that the memory ceiling requires"
+                    .to_string(),
+            });
+        }
+
         // When lossy compression is authorized, back F32 with QuantizedLayerKvCache::new(F32)
         // so live layer-by-layer transcoding works smoothly from token 1 without an upfront spike.
         let effective_mode =

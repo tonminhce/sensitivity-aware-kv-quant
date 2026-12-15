@@ -25,6 +25,23 @@ The bootstrap needs the raw per-repetition samples, which the bench binary now
 emits in "pp_tok_s_samples" / "tg_tok_s_samples". Older artifacts do not have
 them; in that case the function returns a table saying so rather than
 inventing numbers.
+
+Caveats (stated so the numbers are not over-read)
+-----------------------------------------------
+* **n = 5 per variant.** A bootstrap of a *median* at n = 5 has coarse
+  resolution: the resampled median can only take a limited set of values, so
+  the interval is wide and lumpy. It is a descriptive device, not a
+  hypothesis test with calibrated error rates.
+* **The comparison is unpaired.** All repetitions of one variant run
+  consecutively, then the next variant starts. A slow drift in host state
+  (thermal, frequency, background load) therefore biases the comparison in
+  proportion to the *order* of the variants, not only in proportion to their
+  true difference. The host-load control recorded per window is the only
+  mitigation available at this design; a fully paired, interleaved design
+  would be stronger and is listed as future work.
+* **The reference is one particular run of F32**, not a population of F32
+  runs. A difference is therefore relative to "the F32 measurements that
+  happened to be recorded", not to a stable F32 baseline.
 """
 
 from __future__ import annotations

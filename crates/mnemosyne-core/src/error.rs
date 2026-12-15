@@ -129,6 +129,15 @@ pub enum MnemosyneError {
         /// Configured hard limit in bytes.
         limit_bytes: usize,
     },
+    /// The memory budget cannot be satisfied without violating the configured
+    /// quality guardrails, so the operation was refused instead of degrading
+    /// quality silently.
+    QualityBudgetRefused {
+        /// The KV precision that would have been used without the guardrail.
+        blocked_precision: &'static str,
+        /// Explanation of which guardrail blocked the configuration.
+        reason: String,
+    },
     /// Attempted to release more bytes than currently recorded for a category.
     MemoryUnderflow {
         /// Category being released.
@@ -223,6 +232,15 @@ impl fmt::Display for MnemosyneError {
                 f,
                 "memory budget exceeded for {category}: requested {requested_bytes} bytes, \
                  available {available_bytes} bytes (hard limit {limit_bytes} bytes)"
+            ),
+            Self::QualityBudgetRefused {
+                blocked_precision,
+                reason,
+            } => write!(
+                f,
+                "quality budget refused: the memory ceiling could only be met by degrading \
+                 KV to {blocked_precision}, which the configured quality guardrails do not \
+                 permit ({reason})"
             ),
             Self::MemoryUnderflow {
                 category,
