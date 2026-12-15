@@ -10,6 +10,17 @@ This review was compiled by searching arXiv, conference proceedings, and ACM met
 
 The review deliberately separates (a) mechanisms reported by prior work, (b) mechanisms implemented in Project Mnemosyne, and (c) scientific claims that remain to be tested locally. Project Mnemosyne does not claim novelty for individual mechanisms such as asymmetric KV quantization, token eviction, or paged memory management; several already have substantial prior art.
 
+### 1.1 Citation verification status (2026-12-15, second pass)
+
+All 24 bibliography entries were re-verified against primary sources after the first compilation:
+
+- **19 arXiv entries**: each identifier was checked against the live arXiv abstract page *and* the arXiv API. Title, first author and total author count matched the BibTeX in every case.
+- **Venues**: confirmed from the arXiv `comment` field (KIVI → ICML 2024; KVTuner → ICML 2025; Ada-KV → NeurIPS 2025; KVQuant → NeurIPS 2024; StreamingLLM → ICLR 2024; LLM-in-a-flash → ACL 2024; mzCache → MobiCom 2026) and from the NeurIPS proceedings site for H2O (NeurIPS 2023) and SnapKV (NeurIPS 2024). The mzCache DOI was confirmed through the Crossref API, which resolves `10.1145/3795866.3844495` to the mzCache paper in the proceedings of the 32nd Annual MobiCom (2026-10-26).
+- **Two entries have no venue by nature**: the llama.cpp software entry and the Qwen2.5 technical report.
+- **Still outstanding**: full-text reading of every paper. The tables in this review summarize **abstracts**; method details such as the exact quantization groups, the calibration procedure, and the reported baselines have not been read from the PDFs. The prior-art search gaps in [`NOVELTY_ANALYSIS.md`](NOVELTY_ANALYSIS.md) §6 remain open for exactly this reason.
+
+A cautionary note on numbering: the *Advances in Neural Information Processing Systems* volume number is one below the conference ordinal (NeurIPS 2023 = volume 36, 2024 = 37, 2025 = 38). Several venues are cited by both numbers, which makes it easy to introduce a one-year error; the entries in `references.bib` use the volume number with the year in parentheses, and both were checked.
+
 ## 2. Why the KV Cache Becomes the Budget Bottleneck
 
 A decoder LLM caches key and value tensors for every processed token and every layer. For a model with $L$ layers, $H_{kv}$ KV heads, head dimension $D$, sequence length $S$, batch size $B$, and $b$ bytes per element, the KV cache occupies $2 L H_{kv} D S B b$ bytes (ignoring metadata). At decode time each new token must read this growing cache once per layer. The operation has low arithmetic intensity: a single-token query multiplies against all cached keys/values, so inference becomes memory-bandwidth-bound as $S$ grows. KIVI attributes the problem to both growing memory demands and the loading of KV cache causing computational cores to idle [liu2024kivi]; the KVQuant authors report that with large context windows the KV cache can become the dominant memory consumer and make sub-4-bit precision necessary [hooper2024kvquant].

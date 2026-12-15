@@ -42,9 +42,17 @@ OUT_JSON_PARTIAL_PREFIX = "m4_adaptive_memory_"
 # harness can always read them back regardless of host temp-directory policy.
 # The directory is gitignored; paths are recorded in the results JSON.
 WORK_DIR = ROOT / "benchmarks" / ".m4_work"
+sys.path.insert(0, str(ROOT / "benchmarks"))
+from host_load import HostLoadMonitor  # noqa: E402
 # Offline per-model KV quality calibration (research/kv_quality_calibration.json).
 # Derived from the recorded M4 baseline; see research/RESULTS.md Section 2.8.
 CALIBRATION_PATH = ROOT / "research" / "kv_quality_calibration.json"
+# Repetitions per throughput variant (protocol target >= 5, see A11).
+EXP1_REPS = 5
+# Generated tokens per repetition. 64 (not 16) so that the decode measurement
+# spans a window long enough to average out per-token jitter; see the protocol
+# amendment log in research/EXPERIMENT_PROTOCOL.md.
+EXP1_N_GEN = 64
 RSS_LIMIT_BYTES = 11 * 1024**3
 
 from run_m3_long_context_eval import (  # noqa: E402
@@ -120,6 +128,8 @@ def run_bench_variant(
     require_retrieval_safe: bool = False,
     max_relative_ppl_delta: float | None = None,
     allow_fail: bool = False,
+    host_load: HostLoadMonitor | None = None,
+    host_load_label: str | None = None,
 ) -> dict:
     cmd = [
         str(MNEMOSYNE_BENCH_EXE),
@@ -169,7 +179,12 @@ def run_bench_variant(
     if max_relative_ppl_delta is not None:
         cmd.extend(["--max-relative-ppl-delta", str(max_relative_ppl_delta)])
 
+    if host_load is not None:
+        host_load.measure(f"pre:{host_load_label}")
     rc, stdout_data, stderr_data, peak_rss = run_process_allow_fail(cmd)
+    load_rec = (
+        host_load.measure(f"post:{host_load_label}") if host_load is not None else None
+    )
     if rc != 0:
         if not allow_fail:
             raise RuntimeError(f"Benchmark failed ({rc}): {' '.join(cmd)}\n{stderr_data}")
@@ -197,6 +212,8 @@ def run_bench_variant(
     row["quality_calibration"] = quality_calibration
     row["require_retrieval_safe"] = require_retrieval_safe
     row["max_relative_ppl_delta"] = max_relative_ppl_delta
+    row["host_busy_fraction"] = (load_rec or {}).get("busy_fraction")
+    row["host_load_window_s"] = (load_rec or {}).get("window_s")
     row["os_peak_rss_bytes"] = peak_rss
     row["os_peak_rss_mib"] = round(peak_rss / (1024**2), 2) if peak_rss else None
     return row
@@ -353,6 +370,7 @@ def main() -> None:
     exp2_ppl: list[dict] = []
     exp2_needle: list[dict] = []
     exp3: list[dict] = []
+    host_load = HostLoadMonitor()
 
     def write_results() -> None:
         """Checkpoints the aggregated result document so a later failure keeps earlier data."""
@@ -367,6 +385,7 @@ def main() -> None:
                 "python": sys.version.split()[0],
             },
             "raw_artifact_dir": str(WORK_DIR.relative_to(ROOT)),
+            "host_load_summary": host_load.summary() if host_load is not None else {"samples": 0},
             "exp1_simd_kv_throughput": exp1,
             "exp2_ppl_and_logit_divergence": exp2_ppl,
             "exp2_needle_retrieval": exp2_needle,
@@ -386,26 +405,34 @@ def main() -> None:
         ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
         ("int4", "quantized", "int4", "uniform"),
     ]
+    # Protocol target (EXPERIMENT_PROTOCOL.md section 5, A11): >=5 repetitions per
+    # variant for throughput, with the host-load control recorded per window.
     for ctx in ([2048, 4096] if run_exp1 else []):
-        reps = 2 if ctx == 2048 else 1
-        warmup = 1 if ctx == 2048 else 0
+        reps = EXP1_REPS
+        warmup = 1
         for label, kv_mode, kv_dtype, kv_profile in throughput_variants:
             row = run_bench_variant(
                 MODEL_15B,
                 p_len=ctx,
-                n_gen=16,
+                n_gen=EXP1_N_GEN,
                 kv_mode=kv_mode,
                 kv_dtype=kv_dtype,
                 kv_profile=kv_profile,
                 prefill_chunk=256,
                 reps=reps,
                 warmup=warmup,
+                host_load=host_load,
+                host_load_label=f"exp1_ctx{ctx}_{label}",
             )
             row["label"] = label
+            busy = row.get("host_busy_fraction")
             print(
                 f"  1.5B ctx={ctx:4d} {label:16s} | pp={row['pp_tok_s_median']:6.2f} "
-                f"tg={row['tg_tok_s_median']:5.2f} tok/s | kv/tok={row['kv_bytes_per_logical_token']:8.1f} B "
-                f"| rss={row['os_peak_rss_mib']} MiB"
+                f"tg={row['tg_tok_s_median']:5.2f} tok/s "
+                f"[min {row.get('tg_tok_s_min', 0):5.2f} max {row.get('tg_tok_s_max', 0):5.2f}] "
+                f"| kv/tok={row['kv_bytes_per_logical_token']:8.1f} B "
+                f"| rss={row['os_peak_rss_mib']} MiB "
+                f"| host_busy={busy if busy is None else round(busy, 3)}"
             )
             exp1.append(row)
 
