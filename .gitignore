@@ -25,6 +25,9 @@ models/
 # Benchmark raw run outputs (schema & docs remain tracked)
 benchmarks/results/*.json
 
+# Milestone 4 raw per-run artifacts (dumped logits, work dir)
+benchmarks/.m4_work/
+
 # Downloaded external reference engines (e.g., llama.cpp binaries)
 tools/
 

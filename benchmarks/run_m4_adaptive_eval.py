@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+"""Milestone 4 (Phase 12): SIMD Quantized KV Throughput, Mixed-Precision Ablation,
+and Closed-Loop Adaptive Fixed-Budget Survival Evaluation.
+
+Executes released `mnemosyne.exe` and `mnemosyne-bench.exe` binaries cleanly under
+Windows `psapi` PeakWorkingSetSize tracking (11 GiB host safety guard).
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+from ctypes import wintypes
+from datetime import datetime, timezone
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "benchmarks") not in sys.path:
+    sys.path.insert(0, str(ROOT / "benchmarks"))
+
+MNEMOSYNE_EXE = ROOT / "target" / "release" / (
+    "mnemosyne.exe" if os.name == "nt" else "mnemosyne"
+)
+MNEMOSYNE_BENCH_EXE = ROOT / "target" / "release" / (
+    "mnemosyne-bench.exe" if os.name == "nt" else "mnemosyne-bench"
+)
+MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
+TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
+MODEL_15B = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
+MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
+OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_adaptive_memory_windows_x86_64.json"
+# Raw per-run artifacts (dumped logits) are written INSIDE the workspace so the
+# harness can always read them back regardless of host temp-directory policy.
+# The directory is gitignored; paths are recorded in the results JSON.
+WORK_DIR = ROOT / "benchmarks" / ".m4_work"
+RSS_LIMIT_BYTES = 11 * 1024**3
+
+from run_m3_long_context_eval import (  # noqa: E402
+    PASSAGES,
+    logit_metrics,
+    read_f32_bin,
+    run_process_with_peak_rss,
+)
+
+
+def run_process_allow_fail(cmd: list[str]) -> tuple[int, str, str, int | None]:
+    """Runs a subprocess capturing exit code, stdout, stderr, and OS Peak RSS."""
+    if os.name == "nt":
+        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        proc = subprocess.Popen(
+            cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        stdout_data, stderr_data = proc.communicate()
+        pmc = PROCESS_MEMORY_COUNTERS()
+        pmc.cb = ctypes.sizeof(pmc)
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        ok = psapi.GetProcessMemoryInfo(
+            wintypes.HANDLE(int(proc._handle)), ctypes.byref(pmc), pmc.cb
+        )
+        peak_rss = int(pmc.PeakWorkingSetSize) if ok else None
+    else:
+        proc = subprocess.Popen(
+            cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        stdout_data, stderr_data = proc.communicate()
+        peak_rss = None
+
+    if peak_rss is not None and peak_rss > RSS_LIMIT_BYTES:
+        raise RuntimeError(
+            f"Safety RSS guard exceeded: {peak_rss / (1024**3):.2f} GiB > 11 GiB"
+        )
+    return proc.returncode, stdout_data, stderr_data, peak_rss
+
+
+def run_bench_variant(
+    model: Path,
+    *,
+    p_len: int,
+    n_gen: int,
+    kv_mode: str,
+    kv_dtype: str,
+    kv_profile: str = "uniform",
+    prefill_chunk: int = 256,
+    threads: int = 14,
+    reps: int = 2,
+    warmup: int = 1,
+    budget_mb: int | None = None,
+    adaptive: bool = False,
+    allow_lossy: bool = False,
+    allow_eviction: bool = False,
+    allow_extreme: bool = False,
+    allow_fail: bool = False,
+) -> dict:
+    cmd = [
+        str(MNEMOSYNE_BENCH_EXE),
+        "-m",
+        str(model),
+        "-p",
+        str(p_len),
+        "-n",
+        str(n_gen),
+        "-t",
+        str(threads),
+        "-r",
+        str(reps),
+        "--warmup",
+        str(warmup),
+        "--attention",
+        "tiled",
+        "--kv-mode",
+        kv_mode,
+        "--kv-dtype",
+        kv_dtype,
+        "--kv-profile",
+        kv_profile,
+        "--prefill-chunk",
+        str(prefill_chunk),
+        "--max-context",
+        str(p_len + n_gen + 32),
+        "-o",
+        "json",
+    ]
+    if budget_mb is not None:
+        cmd.extend(["--budget-mb", str(budget_mb)])
+    if adaptive:
+        cmd.append("--adaptive")
+    if allow_lossy:
+        cmd.append("--allow-lossy-kv")
+    if allow_eviction:
+        cmd.append("--allow-eviction")
+    if allow_extreme:
+        cmd.append("--allow-extreme-quant")
+
+    rc, stdout_data, stderr_data, peak_rss = run_process_allow_fail(cmd)
+    if rc != 0:
+        if not allow_fail:
+            raise RuntimeError(f"Benchmark failed ({rc}): {' '.join(cmd)}\n{stderr_data}")
+        return {
+            "succeeded": False,
+            "exit_code": rc,
+            "error": stderr_data.strip().splitlines()[-1] if stderr_data.strip() else "unknown error",
+            "budget_mb": budget_mb,
+            "adaptive": adaptive,
+            "allow_lossy_kv": allow_lossy,
+            "os_peak_rss_mib": round(peak_rss / (1024**2), 2) if peak_rss else None,
+        }
+    payload = json.loads(stdout_data)
+    row = payload["benchmarks"][0]
+    row["succeeded"] = True
+    row["kv_profile"] = kv_profile
+    row["budget_mb"] = budget_mb
+    row["os_peak_rss_bytes"] = peak_rss
+    row["os_peak_rss_mib"] = round(peak_rss / (1024**2), 2) if peak_rss else None
+    return row
+
+
+def run_eval_ppl_profile(
+    text: str,
+    *,
+    prefix_len: int,
+    kv_mode: str,
+    kv_dtype: str,
+    kv_profile: str,
+    dump_path: Path,
+) -> dict:
+    cmd = [
+        str(MNEMOSYNE_EXE),
+        "run",
+        "--model",
+        str(MODEL_05B),
+        "--tokenizer-dir",
+        str(TOK_05B),
+        "--prompt",
+        text,
+        "--no-special-tokens",
+        "--max-context",
+        "1024",
+        "--kv-mode",
+        kv_mode,
+        "--kv-dtype",
+        kv_dtype,
+        "--kv-profile",
+        kv_profile,
+        "--attention",
+        "tiled",
+        "--prefill-chunk",
+        "64",
+        "--eval-ppl",
+        "--eval-prefix-len",
+        str(prefix_len),
+        "--dump-logits",
+        str(dump_path),
+        "--threads",
+        "14",
+        "--json",
+    ]
+    stdout_data, _, peak_rss = run_process_with_peak_rss(cmd)
+    payload = json.loads(stdout_data)
+    payload["os_peak_rss_bytes"] = peak_rss
+    return payload
+
+
+def run_needle_variant(
+    *,
+    target_ctx_tokens: int,
+    depth_frac: float,
+    kv_mode: str,
+    kv_dtype: str,
+    kv_profile: str,
+) -> dict:
+    filler = (
+        "Background note: systems engineers measure memory bandwidth, cache line contention, "
+        "block sizes, and thermal throttling during routine laboratory hardware validation runs. "
+    )
+    needle = "Critical fact: The secret vault passkey is ALPHA-7492-MNEMO. "
+    question = "\nQuestion: What is the exact secret vault passkey stated above?\nAnswer: The secret vault passkey is"
+
+    total_sentences = max(4, (target_ctx_tokens - 36) // 26)
+    insert_at = max(1, min(total_sentences - 1, int(round(total_sentences * depth_frac))))
+    parts = [filler] * insert_at + [needle] + [filler] * (total_sentences - insert_at)
+    prompt = "".join(parts) + question
+
+    cmd = [
+        str(MNEMOSYNE_EXE),
+        "run",
+        "--model",
+        str(MODEL_15B),
+        "--prompt",
+        prompt,
+        "--max-tokens",
+        "20",
+        "--temperature",
+        "0.0",
+        "--max-context",
+        str(target_ctx_tokens + 256),
+        "--kv-mode",
+        kv_mode,
+        "--kv-dtype",
+        kv_dtype,
+        "--kv-profile",
+        kv_profile,
+        "--attention",
+        "tiled",
+        "--prefill-chunk",
+        "256",
+        "--threads",
+        "14",
+        "--json",
+    ]
+    stdout_data, _, peak_rss = run_process_with_peak_rss(cmd)
+    payload = json.loads(stdout_data)
+    gen_text = payload["generated_text"]
+    passed = ("7492" in gen_text) and ("ALPHA" in gen_text or "MNEMO" in gen_text)
+    return {
+        "target_ctx_tokens": target_ctx_tokens,
+        "actual_prompt_tokens": payload["prompt_tokens"],
+        "depth_frac": depth_frac,
+        "kv_mode": kv_mode,
+        "kv_dtype": kv_dtype,
+        "kv_profile": kv_profile,
+        "passed": passed,
+        "generated_text": gen_text,
+        "ttft_ms": payload.get("ttft_ms"),
+        "decode_tok_s": payload.get("decode_tok_per_sec"),
+        "kv_stats": payload.get("kv_stats"),
+        "os_peak_rss_mib": round(peak_rss / (1024**2), 2) if peak_rss else None,
+    }
+
+
+def main() -> None:
+    if not MNEMOSYNE_EXE.exists() or not MNEMOSYNE_BENCH_EXE.exists():
+        raise SystemExit(
+            "Build release binaries first: cargo build --release --bin mnemosyne --bin mnemosyne-bench"
+        )
+
+    parser = argparse.ArgumentParser(description="Milestone 4 adaptive-memory evaluation")
+    parser.add_argument(
+        "--only",
+        default="all",
+        help="comma-separated subset of experiments to run: exp1,exp2a,exp2b,exp3 (default: all)",
+    )
+    args = parser.parse_args()
+    selected = {part.strip().lower() for part in args.only.split(",") if part.strip()}
+    run_exp1 = selected == {"all"} or "exp1" in selected
+    run_exp2a = selected == {"all"} or "exp2a" in selected
+    run_exp2b = selected == {"all"} or "exp2b" in selected
+    run_exp3 = selected == {"all"} or "exp3" in selected
+
+    git_rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
+    rustc_ver = subprocess.check_output(["rustc", "--version"], cwd=ROOT, text=True).strip()
+    git_status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, text=True, capture_output=True
+    ).stdout.strip()
+
+    exp1: list[dict] = []
+    exp2_ppl: list[dict] = []
+    exp2_needle: list[dict] = []
+    exp3: list[dict] = []
+
+    def write_results() -> None:
+        """Checkpoints the aggregated result document so a later failure keeps earlier data."""
+        out_doc = {
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "git_commit": git_rev,
+            "git_status_porcelain": git_status,
+            "rustc_version": rustc_ver,
+            "host": {
+                "os": platform.platform(),
+                "arch": platform.machine(),
+                "python": sys.version.split()[0],
+            },
+            "raw_artifact_dir": str(WORK_DIR.relative_to(ROOT)),
+            "exp1_simd_kv_throughput": exp1,
+            "exp2_ppl_and_logit_divergence": exp2_ppl,
+            "exp2_needle_retrieval": exp2_needle,
+            "exp3_adaptive_budget_survival": exp3,
+        }
+        OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+        OUT_JSON.write_text(json.dumps(out_doc, indent=2), encoding="utf-8")
+
+    print("=== Exp 1: SIMD Quantized KV Throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk=256) ===")
+    exp1 = []
+    throughput_variants = [
+        ("f32", "contiguous", "f32", "uniform"),
+        ("f16", "quantized", "f16", "uniform"),
+        ("bf16", "quantized", "bf16", "uniform"),
+        ("int8", "quantized", "int8", "uniform"),
+        ("int8k4v", "quantized", "int8k4v", "uniform"),
+        ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
+        ("int4", "quantized", "int4", "uniform"),
+    ]
+    for ctx in ([2048, 4096] if run_exp1 else []):
+        reps = 2 if ctx == 2048 else 1
+        warmup = 1 if ctx == 2048 else 0
+        for label, kv_mode, kv_dtype, kv_profile in throughput_variants:
+            row = run_bench_variant(
+                MODEL_15B,
+                p_len=ctx,
+                n_gen=16,
+                kv_mode=kv_mode,
+                kv_dtype=kv_dtype,
+                kv_profile=kv_profile,
+                prefill_chunk=256,
+                reps=reps,
+                warmup=warmup,
+            )
+            row["label"] = label
+            print(
+                f"  1.5B ctx={ctx:4d} {label:16s} | pp={row['pp_tok_s_median']:6.2f} "
+                f"tg={row['tg_tok_s_median']:5.2f} tok/s | kv/tok={row['kv_bytes_per_logical_token']:8.1f} B "
+                f"| rss={row['os_peak_rss_mib']} MiB"
+            )
+            exp1.append(row)
+
+    write_results()  # checkpoint after Exp 1
+
+    print("\n=== Exp 2A: Mixed-Precision & Pyramid PPL / Logit Divergence (Qwen2.5-0.5B-Q4_0) ===")
+    exp2_ppl = []
+    ppl_variants = [
+        ("f32_exact", "contiguous", "f32", "uniform"),
+        ("f16", "quantized", "f16", "uniform"),
+        ("int8", "quantized", "int8", "uniform"),
+        ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
+        ("int8k4v", "quantized", "int8k4v", "uniform"),
+        ("pyramid_int8_4", "quantized", "int4", "pyramid-int8-4"),
+        ("int4", "quantized", "int4", "uniform"),
+        ("kivi2", "quantized", "kivi2", "uniform"),
+    ]
+    tmp = WORK_DIR
+    tmp.mkdir(parents=True, exist_ok=True)
+    if True:
+        for p_name, text in (PASSAGES.items() if run_exp2a else []):
+            ref_payload = run_eval_ppl_profile(
+                text,
+                prefix_len=128,
+                kv_mode="contiguous",
+                kv_dtype="f32",
+                kv_profile="uniform",
+                dump_path=tmp / f"{p_name}_ref.bin",
+            )
+            ref_logits = read_f32_bin(tmp / f"{p_name}_ref.bin")
+            ref_ppl = ref_payload["perplexity"]
+            print(f"  Passage '{p_name}': ref_ppl={ref_ppl:.4f}")
+            for label, kv_mode, kv_dtype, kv_profile in ppl_variants:
+                if label == "f32_exact":
+                    res = ref_payload
+                    div = {"max_abs_err": 0.0, "rel_l2": 0.0, "cosine_similarity": 1.0, "kl_ref_got": 0.0}
+                else:
+                    lpath = tmp / f"{p_name}_{label}.bin"
+                    res = run_eval_ppl_profile(
+                        text,
+                        prefix_len=128,
+                        kv_mode=kv_mode,
+                        kv_dtype=kv_dtype,
+                        kv_profile=kv_profile,
+                        dump_path=lpath,
+                    )
+                    div = logit_metrics(ref_logits, read_f32_bin(lpath))
+                delta_ppl = res["perplexity"] - ref_ppl
+                print(
+                    f"    {label:16s} | ppl={res['perplexity']:7.4f} ({delta_ppl:+7.4f}) "
+                    f"| cos={div['cosine_similarity']:.6f} kl={div['kl_ref_got']:.4e}"
+                )
+                exp2_ppl.append(
+                    {
+                        "passage": p_name,
+                        "variant": label,
+                        "perplexity": res["perplexity"],
+                        "delta_ppl": delta_ppl,
+                        "logit_divergence": div,
+                        "kv_stats": res.get("kv_stats"),
+                    }
+                )
+
+    write_results()  # checkpoint after Exp 2A
+
+    print("\n=== Exp 2B: Mixed-Precision & Pyramid Needle Retrieval (Qwen2.5-1.5B-Q4_0) ===")
+    exp2_needle = []
+    needle_variants = [
+        ("f32", "contiguous", "f32", "uniform"),
+        ("int8", "quantized", "int8", "uniform"),
+        ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
+        ("int8k4v", "quantized", "int8k4v", "uniform"),
+        ("int4", "quantized", "int4", "uniform"),
+    ]
+    for depth in ([0.15, 0.50, 0.85] if run_exp2b else []):
+        for label, kv_mode, kv_dtype, kv_profile in needle_variants:
+            r = run_needle_variant(
+                target_ctx_tokens=512,
+                depth_frac=depth,
+                kv_mode=kv_mode,
+                kv_dtype=kv_dtype,
+                kv_profile=kv_profile,
+            )
+            r["variant"] = label
+            print(
+                f"  ctx~512 d={depth:.2f} {label:16s} | pass={str(r['passed']):5s} | out={r['generated_text']!r}"
+            )
+            exp2_needle.append(r)
+
+    for label, kv_mode, kv_dtype, kv_profile in (
+        [
+            ("f32", "contiguous", "f32", "uniform"),
+            ("int8", "quantized", "int8", "uniform"),
+            ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
+            ("int8k4v", "quantized", "int8k4v", "uniform"),
+        ]
+        if run_exp2b
+        else []
+    ):
+        r = run_needle_variant(
+            target_ctx_tokens=1024,
+            depth_frac=0.50,
+            kv_mode=kv_mode,
+            kv_dtype=kv_dtype,
+            kv_profile=kv_profile,
+        )
+        r["variant"] = label
+        print(
+            f"  ctx~1024 d=0.50 {label:16s} | pass={str(r['passed']):5s} | out={r['generated_text']!r}"
+        )
+        exp2_needle.append(r)
+
+    write_results()  # checkpoint after Exp 2B
+
+    print("\n=== Exp 3: Closed-Loop Adaptive Fixed-Budget Survival Stress Tests ===")
+    # Tight fixed budgets where static F32 KV fails cleanly with MemoryBudgetExceeded
+    # and lossless --adaptive also refuses silent degradation, while --adaptive --allow-lossy-kv survives!
+    exp3 = []
+    survival_scenarios = [
+        # Qwen2.5-0.5B-Q4_0 (403.20 MiB weights + 96 MiB F32 KV at 4096): 432 MiB ceiling.
+        ("0.5B_ctx4096_432mb", MODEL_05B, 4096, 432, 16),
+        # Qwen2.5-1.5B-Q4_0 (1011.16 MiB weights + 224 MiB F32 KV at 4096): 1056 MiB ceiling
+        # (44.84 MiB headroom above weights; KIVI/Pyramid 2-bit KV ~26.5 MB at 4096 tokens).
+        ("1.5B_ctx4096_1056mb", MODEL_15B, 4096, 1056, 16),
+    ]
+    if MODEL_7B.exists():
+        # Qwen2.5-7B-Q4_0 (4220.43 MiB weights + ~112 MiB F32 KV at 1024): 4288 MiB ceiling
+        # (67.57 MiB headroom above weights; compressed KV ~11-23 MiB at 1024 tokens).
+        survival_scenarios.append(("7B_ctx1024_4288mb", MODEL_7B, 1024, 4288, 8))
+
+    for name, model_path, ctx, budget_mb, n_gen in (survival_scenarios if run_exp3 else []):
+        for mode_label, adaptive, allow_lossy, allow_extreme in [
+            ("static_f32", False, False, False),
+            ("adaptive_lossless_only", True, False, False),
+            ("adaptive_lossy", True, True, False),
+        ]:
+            row = run_bench_variant(
+                model_path,
+                p_len=ctx,
+                n_gen=n_gen,
+                kv_mode="contiguous",
+                kv_dtype="f32",
+                prefill_chunk=256,
+                reps=1,
+                warmup=0,
+                budget_mb=budget_mb,
+                adaptive=adaptive,
+                allow_lossy=allow_lossy,
+                allow_extreme=allow_extreme,
+                allow_fail=not allow_lossy,
+            )
+            row["scenario"] = name
+            row["mode_label"] = mode_label
+            if row["succeeded"]:
+                adap = row.get("adaptive") or {}
+                ev_n = len(adap.get("events", []))
+                print(
+                    f"  {name:20s} {mode_label:22s} | PASS | pp={row['pp_tok_s_median']:5.2f} "
+                    f"tg={row['tg_tok_s_median']:5.2f} | final_kv={adap.get('final_kv_precision')} "
+                    f"| events={ev_n} | peak={row['peak_tracked_bytes'] / (1024**2):.1f}/{budget_mb} MiB "
+                    f"| rss={row['os_peak_rss_mib']} MiB"
+                )
+            else:
+                print(
+                    f"  {name:20s} {mode_label:22s} | REJECTED ({row['error'][:80]})"
+                )
+            exp3.append(row)
+
+    write_results()
+    print(f"\nSaved {OUT_JSON}")
+
+
+if __name__ == "__main__":
+    main()
