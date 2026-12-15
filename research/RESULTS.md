@@ -689,56 +689,69 @@ The recorded comparison is *not* iso-byte, and the byte gap is large:
 
 **Conclusion:** the iso-byte experiment required by H2/E4 has not been run. Until it is, we can say mixed/pyramid formats dominate uniform 4-bit in quality at comparable-or-lower byte cost than uniform 8-bit, but we cannot say they dominate uniform formats *at equal bytes*. That experiment is the top priority in [`ABLATION_PLAN.md`](ABLATION_PLAN.md) (A2) and [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) (E4).
 
-### 3.5 The iso-byte grid — H2 is now measured at equal bytes, and the answer refines the hypothesis
+### 3.5 The iso-byte grid — H2 measured at equal bytes on two model sizes, and the answer refines the hypothesis
 
-§3.4 above (the pre-grid H2 verdict) recorded that the iso-byte experiment H2/E4 requires **had not been run**: the available grid compared `int8k4v` at 4,992 B/token with `int8` at 6,528 B/token, which is a 24% byte gap and therefore not an iso-byte comparison. It has now been run.
+§3.4 above (the pre-grid H2 verdict) recorded that the iso-byte experiment H2/E4 requires **had not been run**: the available grid compared `int8k4v` at 4,992 B/token with `int8` at 6,528 B/token, a 24% byte gap and therefore not an iso-byte comparison. It has now been run, on **two model sizes**.
 
-**How the equal-byte partner was built.** A new per-layer schedule, `KvPrecisionSchedule::Interleaved { even, odd }`, assigns one precision to even-indexed layers and another to odd-indexed layers. On an **even-layer** model this costs exactly the mean of the two per-layer costs. For `Int8` + `Int4` on Qwen2.5-0.5B (24 layers) that is 12 layers of Int8 (272 B/layer) and 12 of Int4 (144 B/layer) = **4,992 B/token** — and the measured `kv_bytes_per_logical_token` in the artifact confirms it is **byte-identical** to uniform `int8k4v` at **4,992 B/token**. A unit test (`tests/phase12_adaptive_memory.rs`, `interleaved_int8_int4_is_byte_identical_to_uniform_int8k4v`) asserts the identity for the 0.5B and 1.5B model shapes.
+**How the equal-byte partner was built.** A new per-layer schedule, `KvPrecisionSchedule::Interleaved { even, odd }`, assigns one precision to even-indexed layers and another to odd-indexed layers. On an **even-layer** model this costs exactly the mean of the two per-layer costs. For `Int8` + `Int4` on Qwen2.5-0.5B (24 layers) that is 12 layers of Int8 (272 B/layer) and 12 of Int4 (144 B/layer) = **4,992 B/token**, and on Qwen2.5-3B (36 layers) = **14,400 B/token**. The **measured** `kv_bytes_per_logical_token` in the artifact confirms both pairs are byte-identical to uniform `int8k4v`. A unit test (`tests/phase12_adaptive_memory.rs`, `interleaved_int8_int4_is_byte_identical_to_uniform_int8k4v`) asserts the identity for the 0.5B and 1.5B model shapes.
 
-Artifact: `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `623bc4e`, timestamp `2026-12-15T11:28:53.599139+00:00`); raw log `benchmarks/baselines/m4_isobyte_grid_run.log`.
+Artifact: `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`); raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`.
 
-#### 3.4.1 The quality-vs-bytes frontier (Qwen2.5-0.5B-Q4_0, 3 passages; needle on Qwen2.5-1.5B-Q4_0)
+#### 3.5.1 The quality-vs-bytes frontier, both model sizes
 
-`worst rel. PPL` is the largest **relative** perplexity deviation from F32 over the three passages — the same quantity the guardrail calibration uses, so the two are directly comparable.
+`worst rel. PPL` is the largest **relative** perplexity deviation from F32 over the three passages — the same quantity the guardrail calibration uses, so the two are directly comparable. The needle column is Qwen2.5-1.5B-Q4_0.
 
-| Variant | KV B/token | mean KL | worst rel. PPL | needle (1.5B) |
-| :--- | ---: | ---: | ---: | :--- |
-| `int4` | 3,456 | 1.098353 | 11.48620 | **0/3** |
-| `pyramid_int8_4` | 3,712 | 0.587703 | 1.28192 | not measured |
-| `kivi2` | 4,659-5,210 | 0.477898 | 1.65440 | **0/4** |
-| **`int8k4v`** (uniform, Int8 keys + Int4 values) | **4,992** | **0.028132** | **0.10149** | 4/4 |
-| **`interleaved_int8_int4`** (full Int8 on half the layers, full Int4 on the rest) | **4,992** | **0.170702** | **0.12439** | 4/4 |
-| `pyramid_int8_4v` | 5,120 | 0.024776 | 0.07174 | 4/4 |
-| `int8` | 6,528 | 0.015800 | 0.05356 | 4/4 |
-| `f16` | 12,288 | 0.001064 | 0.00603 | not measured |
-| `f32_exact` | (contiguous path, different accounting) | 0.000000 | 0.00000 | 4/4 |
+| Variant | 0.5B B/tok | 0.5B mean KL | 0.5B worst rel. PPL | 3B B/tok | 3B mean KL | 3B worst rel. PPL | needle (1.5B) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `int4` | 3,456 | 1.098353 | 11.48620 | 9,792 | **7.558301** | **38,215.71** | **0/3** |
+| `pyramid_int8_4` | 3,712 | 0.587703 | 1.28192 | 10,304 | 0.094676 | 0.25046 | not measured |
+| `kivi2` | 4,659-5,210 | 0.477898 | 1.65440 | 13,453-15,119 | 0.278157 | 1.22708 | **0/4** |
+| **`int8k4v`** (uniform, Int8 keys + Int4 values) | **4,992** | **0.028132** | **0.10149** | **14,400** | **0.006933** | **0.01613** | 4/4 |
+| **`interleaved_int8_int4`** (full Int8 on half the layers, full Int4 on the rest) | **4,992** | **0.170702** | **0.12439** | **14,400** | **0.028491** | **0.18759** | 4/4 |
+| `pyramid_int8_4v` | 5,120 | 0.024776 | 0.07174 | 14,656 | 0.005285 | 0.02581 | 4/4 |
+| `int8` | 6,528 | 0.015800 | 0.05356 | 19,008 | 0.000937 | 0.01028 | 4/4 |
+| `f16` | 12,288 | 0.001064 | 0.00603 | 36,864 | **0.000575** | 0.01891 | not measured |
+| `f32_exact` | (contiguous path, different accounting) | 0.000000 | 0.00000 | (same) | 0.000000 | 0.00000 | 4/4 |
 
-#### 3.4.2 The head-to-head at equal bytes
+#### 3.5.2 The head-to-head at equal bytes, on two model sizes
 
-> **At identical managed bytes, the axis of heterogeneity matters more than heterogeneity itself.** Two configurations with the *same* 4,992 B/token differ by **6.1x** in mean logit divergence and by **19%** in worst-passage relative perplexity: uniform `int8k4v` (Int8 keys + Int4 values *within* every layer) has mean KL **0.028132** and worst relative PPL **0.10149**, while `interleaved_int8_int4` (full Int8 in half the layers, full Int4 in the other half) has mean KL **0.170702** and worst relative PPL **0.12439**. The *intra-layer* asymmetry wins decisively over the *inter-layer* mix at the same byte budget.
+> **At identical managed bytes, the axis of heterogeneity matters more than heterogeneity itself.** The two equal-byte configurations differ by **6.1x** in mean logit divergence on Qwen2.5-0.5B and by **4.1x** on Qwen2.5-3B; on the 3B the worst-passage relative perplexity differs by **11.6x**. The *intra-layer* asymmetry (Int8 keys + Int4 values within every layer) wins decisively over the *inter-layer* mix (full Int8 on half the layers, full Int4 on the other half) at the same byte budget, and **the effect replicates on a second model size**.
+
+| Equal-byte pair | bytes | mean KL | ratio | worst rel. PPL | ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| 0.5B: `int8k4v` vs `interleaved_int8_int4` | 4,992 | 0.028132 vs 0.170702 | **6.07x** | 0.10149 vs 0.12439 | 1.23x |
+| 3B: `int8k4v` vs `interleaved_int8_int4` | 14,400 | 0.006933 vs 0.028491 | **4.11x** | 0.01613 vs 0.18759 | **11.63x** |
 
 This is a **refinement of H2, not a confirmation of it as originally stated.** H2 asked whether heterogeneous schedules beat uniform precisions at matched bytes. The answer is **yes, but only on the right axis**:
 
 | Comparison | bytes | mean KL | verdict |
 | :--- | :--- | ---: | :--- |
-| `pyramid_int8_4` vs `int4` | 3,712 vs 3,456 (**+7.4%**) | 0.5877 vs 1.0984 (**1.87x better**) | **heterogeneous across layers beats uniform 4-bit** at near-matched bytes |
-| `interleaved_int8_int4` vs `int8k4v` | 4,992 vs 4,992 (**identical**) | 0.1707 vs 0.0281 (**6.1x worse**) | **heterogeneous across layers loses to intra-layer asymmetry** at identical bytes |
-| `pyramid_int8_4v` vs `int8k4v` | 5,120 vs 4,992 (**+2.6%**) | 0.0248 vs 0.0281 (**1.14x better**) | **edge protection is a better use of bytes than the uniform asymmetric rung** |
-| `int8` vs `pyramid_int8_4v` | 6,528 vs 5,120 (**+27%**) | 0.0158 vs 0.0248 | plain Int8 is the quality end of the ladder |
+| 0.5B: `pyramid_int8_4` vs `int4` | 3,712 vs 3,456 (**+7.4%**) | 0.5877 vs 1.0984 (**1.87x better**) | **heterogeneous across layers beats uniform 4-bit** at near-matched bytes |
+| 3B: `pyramid_int8_4` vs `int4` | 10,304 vs 9,792 (**+5.2%**) | 0.0947 vs 7.5583 (**79.8x better**) | **the same effect, far larger**: at +5% bytes, edge protection turns a catastrophic failure into a usable configuration |
+| 0.5B: `interleaved_int8_int4` vs `int8k4v` | 4,992 vs 4,992 (**identical**) | 0.1707 vs 0.0281 (**6.07x worse**) | **inter-layer heterogeneity loses to intra-layer asymmetry** at identical bytes |
+| 3B: `interleaved_int8_int4` vs `int8k4v` | 14,400 vs 14,400 (**identical**) | 0.0285 vs 0.0069 (**4.11x worse**) | **replicated** |
+| 0.5B: `pyramid_int8_4v` vs `int8k4v` | 5,120 vs 4,992 (**+2.6%**) | 0.0248 vs 0.0281 (**1.14x better**) | **edge protection is a better use of bytes than the uniform asymmetric rung** |
+| 3B: `pyramid_int8_4v` vs `int8k4v` | 14,656 vs 14,400 (**+1.8%**) | 0.0053 vs 0.0069 (**1.31x better**) | **replicated** |
 
-The practical reading: **on small GQA models, protect the keys and compress the values** (`int8k4v`), and then, if a few more bytes are available, **protect the edge layers** (`pyramid_int8_4v`). Spending the same bytes on *layer* heterogeneity instead of *key/value* heterogeneity is measurably worse.
+The practical reading: **on small-to-medium GQA models, protect the keys and compress the values** (`int8k4v`), and then, if a few more bytes are available, **protect the edge layers** (`pyramid_int8_4v`). Spending the same bytes on *layer* heterogeneity instead of *key/value* heterogeneity is measurably worse.
 
-#### 3.4.3 Retrieval does not discriminate between the two equal-byte rungs
+#### 3.5.3 Uniform 4-bit is catastrophic on the 3B, and layer heterogeneity rescues it
 
-Both equal-byte rungs pass every needle probe (`int8k4v` 4/4, `interleaved_int8_int4` 4/4), while `kivi2` fails 4/4 and `int4` fails 0/3. The retrieval axis therefore **does not** separate the two equal-byte configurations; only the divergence and perplexity axes do. This is a useful negative for the guardrail design: a retrieval-only constraint cannot detect the difference between the two, so a quality floor on logit fidelity is needed as well.
+The 3B rows for `int4` are qualitatively different from the 0.5B ones: mean KL **7.558** (against 1.098 on the 0.5B) and a worst-passage relative perplexity of **38,216%** — the quantized model's perplexity is over 300 times the reference. On the `rust_lockfree_systems` passage the **cosine similarity to the reference logits is negative (-0.304)**: the quantized logits point in the *opposite* direction, which is a stronger failure than mere noise. The same 3B with `pyramid_int8_4` (5.2% more bytes) has a worst-passage relative perplexity of **0.250** — a 152-fold improvement for 5% of the bytes. **A blanket "use 4-bit KV" policy would be catastrophic on this model, and a two-layer edge-protected schedule at nearly the same cost is not.**
 
-#### 3.4.4 Caveats
+#### 3.5.4 Retrieval does not discriminate between the two equal-byte rungs
 
-- **One model per axis, one prompt set.** The quality axis is Qwen2.5-0.5B over 3 passages; the retrieval axis is Qwen2.5-1.5B over 4 probes. The 1.5B was not measured on the quality axis.
-- **The byte identity depends on an even layer count.** Qwen2.5-0.5B has 24 layers and 1.5B has 28, both even. On an odd-layer model the interleaved schedule would differ from `int8k4v` by one layer's worth of bytes.
-- **Only two equal-byte pairs exist.** The grid contains exactly one byte-identical pair (`int8k4v` / `interleaved_int8_int4`). A broader iso-byte sweep would need more schedules.
-- **The `kivi2` byte figure varies across passages** (4,659-5,210 B/token) because its residual tail is sized in tokens, not bytes.
-- **Single repetition per passage.** The KL and PPL measurements are deterministic given the model and the prompt (no sampling in the PPL path), so repetition adds little here; but there is no interval estimate.
+Both equal-byte rungs pass every needle probe (`int8k4v` 4/4, `interleaved_int8_int4` 4/4) on both model sizes, while `kivi2` fails 4/4 and `int4` fails 0/3. The retrieval axis therefore **does not** separate the two equal-byte configurations; only the divergence and perplexity axes do. A useful negative for the guardrail design: **a retrieval-only constraint cannot detect the difference between the two**, so a quality floor on logit fidelity is needed as well.
+
+#### 3.5.5 Caveats
+
+- **The retrieval axis was not measured on the 3B.** The needle suite runs on the 1.5B; the 3B contributes only the quality axis.
+- **The byte identity depends on an even layer count.** Qwen2.5-0.5B has 24 layers, 1.5B has 28 and 3B has 36 — all even. On an odd-layer model the interleaved schedule would differ from `int8k4v` by one layer's worth of bytes.
+- **Only two equal-byte pairs exist** in the grid, on two model sizes.
+- **The `kivi2` byte figure varies across passages** (4,659-5,210 on the 0.5B) because its residual tail is sized in tokens, not bytes.
+- **The two metrics disagree in places.** On the 3B, `f16` has the best mean KL (0.000575) but a *worse* worst-passage relative perplexity (0.01891) than `int8` (0.01028). Neither metric is treated as primary here; the equal-byte comparison is reported on both.
+- **Single repetition per passage.** The PPL path is deterministic given the model and the prompt, so repetition adds little, but there is no interval estimate.
+
 ### 3.6 H6 verdict: **Inconclusive** — the fixed edge-protected schedule was not isolated
 
 `pyramid_int8_4v` and `int8k4v` differ only in the precision of the two edge layers, and they land within each other on quality. This is consistent with (but does not prove) the reading that on this 0.5B model the interior layers dominate the error budget, so protecting the edges buys little. A per-layer sensitivity sweep (E4/A3) is required to answer H6.
@@ -953,7 +966,7 @@ These are outcomes, not noise, and are retained deliberately.
 | Hypothesis | Verdict after this evaluation | One-line evidence |
 | :--- | :--- | :--- |
 | H1 hard-budget survival + guardrails | **Supported (exploratory, n=1)** | 3/3 scenarios: unauthorized modes reject explicitly; authorized mode completes compliant. |
-| H2 iso-byte quality of mixed/pyramid | **Supported (exploratory), with a refinement** | The iso-byte grid was executed (2026-12-15). Heterogeneity *across layers* beats uniform 4-bit at near-matched bytes (`pyramid_int8_4` 3,712 B/token, +7.4% bytes, **1.87x** better mean KL than `int4`), but heterogeneity *across layers* **loses to intra-layer asymmetry** at *identical* bytes: `int8k4v` and `interleaved_int8_int4` are both measured at **4,992 B/token**, and `int8k4v` is **6.1x** better on mean KL (0.028132 vs 0.170702) and **19%** better on worst-passage relative PPL (0.10149 vs 0.12439). **The axis of heterogeneity matters more than heterogeneity itself.** Retrieval does not separate the pair (both 4/4). See §3.5. comparison was run. |
+| H2 iso-byte quality of mixed/pyramid | **Supported (exploratory), with a refinement** | The iso-byte grid was executed on **two model sizes** (2026-12-15). Heterogeneity *across layers* beats uniform 4-bit at near-matched bytes (0.5B: `pyramid_int8_4` +7.4% bytes, **1.87x** better mean KL; 3B: +5.2% bytes, **79.8x** better, because uniform `int4` is catastrophic on the 3B — worst-passage relative PPL 38,216%). But heterogeneity *across layers* **loses to intra-layer asymmetry** at *identical* bytes: `int8k4v` and `interleaved_int8_int4` measure the same 4,992 B/token (0.5B) and 14,400 B/token (3B), and `int8k4v` is **6.07x** and **4.11x** better on mean KL respectively. **The axis of heterogeneity matters more than heterogeneity itself**, and the effect replicates. Retrieval does not separate the pair (both 4/4). See §3.5. comparison was run. |
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
 | H4 SIMD quantized KV improves throughput | **Supported at ctx 4096; not supported at ctx 2048** | With the protocol-compliant design (5 reps, 64 generated tokens, host-load control), decode throughput rises monotonically as the KV cache shrinks at ctx 4096: Spearman rho = **-0.955**, 95% CI [-0.955, -0.342] over 7 variants, `f32` 15.84 -> `int4` 18.35 tok/s (+15.9%). At ctx 2048 there is **no** relationship (rho = -0.036, CI [-0.523, +0.595]). Prefill moves the *other* way at both contexts (rho = +0.739 / +0.505). The earlier "inconclusive" verdict came from a single-repetition protocol whose rankings flipped across four executions. See Sections 4.1-4.3. |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |

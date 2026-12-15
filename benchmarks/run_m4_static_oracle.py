@@ -64,7 +64,10 @@ OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_static_oracle_windows_x86_64.
 
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
 MODEL_15B = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
-MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0.gguf"
+# The 7B GGUF is distributed as two shards; the loader reads shard 1 and
+# resolves shard 2 from the same directory. Pointing at a non-existent
+# single-file name made the whole 7B scenario skip silently.
+MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
 
 # Measured mean KL on Qwen2.5-0.5B-Q4_0 over 3 passages (research/RESULTS.md
 # Section 3.3). Lower is better; used to rank the static oracle candidates.

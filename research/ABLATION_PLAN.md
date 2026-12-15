@@ -45,7 +45,18 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 | Qwen2.5-1.5B | 28 | 14,784 B/token | 7,616 B/token | **11,200 B/token** | **11,200 B/token** |
 
   The comparison this enables is the one H2 has been waiting for: **uniform `Int8KInt4V` (Int8 keys + Int4 values in every layer) versus interleaved `Int8`/`Int4` (full Int8 in half the layers, full Int4 in the other half) at identical managed bytes.** The two spread the same error budget in completely different ways — per-tensor within a layer versus per-layer within a model — so the result speaks directly to whether asymmetric *intra-layer* quantization is the right axis on small GQA models. A unit test asserts the byte identity for both model shapes.
-- **Status:** the schedule is implemented and unit-tested; the measurement is pending. The throughput side of H4 is now **resolved** (`research/RESULTS.md` §4.3): decode throughput rises monotonically as the KV cache shrinks at ctx 4096 and not at all at ctx 2048, while prefill regresses at both.
+- **Status: MEASURED (2026-12-15), on two model sizes.** See `research/RESULTS.md` §3.5. Artifact `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`), raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`. The measured `kv_bytes_per_logical_token` confirms the pair is byte-identical at **4,992 B/token** on Qwen2.5-0.5B and **14,400 B/token** on Qwen2.5-3B.
+
+  | Equal-byte pair | bytes | mean KL | worst rel. PPL | needle (1.5B) |
+  | :--- | ---: | ---: | ---: | :--- |
+  | 0.5B `int8k4v` (intra-layer asymmetry) | 4,992 | **0.028132** | **0.10149** | 4/4 |
+  | 0.5B `interleaved_int8_int4` (inter-layer heterogeneity) | 4,992 | 0.170702 | 0.12439 | 4/4 |
+  | 3B `int8k4v` | 14,400 | **0.006933** | **0.01613** | 4/4 |
+  | 3B `interleaved_int8_int4` | 14,400 | 0.028491 | 0.18759 | 4/4 |
+
+  **Outcome: the iso-byte comparison is now decisive, it refines H2, and it replicates.** Intra-layer asymmetry beats inter-layer heterogeneity by **6.07x** in mean KL at identical bytes on the 0.5B and by **4.11x** on the 3B (worst-passage relative perplexity: 1.23x and **11.63x**). Separately, inter-layer heterogeneity *does* beat uniform 4-bit at near-matched bytes (`pyramid_int8_4` 3,712 B/token, +7.4%, **1.87x** better mean KL than `int4` on the 0.5B; 10,304 B/token, +5.2%, **79.8x** better on the 3B, where uniform `int4` is catastrophic). **The axis of heterogeneity matters more than heterogeneity itself.** Retrieval does not separate the equal-byte pair (both 4/4), so a retrieval-only guardrail cannot detect the difference.
+
+  The throughput side of H4 is **resolved** (`research/RESULTS.md` §4.3): decode throughput rises monotonically as the KV cache shrinks at ctx 4096 and not at all at ctx 2048, while prefill regresses at both.
 
 ### A3 — Layer/head/channel allocation
 **Question:** Is the fixed edge-interior Pyramid schedule doing useful work, or would a different allocation be better?

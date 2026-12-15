@@ -31,22 +31,23 @@
 - **Prediction:** Heterogeneous formats sit on or improve the iso-byte quality–memory frontier relative to uniform Int8/Int4, especially when Int4 value quantization is the dominant error.
 - **Falsification:** If no heterogeneous schedule beats uniform baselines at matched bytes on the primary metric across the majority of pairs, or if the effect is consistently worse, H2 is not supported. A null/negative result is acceptable and should be reported.
 - **Confounds:** comparing nominal bit-widths instead of actual bytes; activation quantization in weight pipelines interacts with KV error; different attention tiles can change quantized activation boundary steps; passages differ in difficulty; tiny model capacity.
-- **Current evidence (the iso-byte grid was executed 2026-12-15).** Artifact `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `623bc4e`, timestamp `2026-12-15T11:28:53.599139+00:00`), raw log `benchmarks/baselines/m4_isobyte_grid_run.log`. The equal-byte partner was built with the new `KvPrecisionSchedule::Interleaved { even, odd }`: on an even-layer model, full Int8 on half the layers plus full Int4 on the other half costs **exactly** the same as uniform `Int8KInt4V`, and the measured `kv_bytes_per_logical_token` confirms **4,992 B/token for both** (a unit test asserts the identity for the 0.5B and 1.5B shapes). Results on Qwen2.5-0.5B over 3 passages (mean KL / worst relative PPL vs F32):
+- **Current evidence (the iso-byte grid was executed 2026-12-15, on two model sizes).** Artifact `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`), raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`. The equal-byte partner was built with the new `KvPrecisionSchedule::Interleaved { even, odd }`: on an even-layer model, full Int8 on half the layers plus full Int4 on the other half costs **exactly** the same as uniform `Int8KInt4V`, and the measured `kv_bytes_per_logical_token` confirms **4,992 B/token (0.5B)** and **14,400 B/token (3B)** for both members of each pair (a unit test asserts the identity for the 0.5B and 1.5B shapes). Results (mean KL / worst relative PPL vs F32, over 3 passages):
 
-| Variant | KV B/token | mean KL | worst rel. PPL | needle (1.5B) |
-| :--- | ---: | ---: | ---: | :--- |
-| `int4` | 3,456 | 1.098353 | 11.48620 | 0/3 |
-| `pyramid_int8_4` | 3,712 | 0.587703 | 1.28192 | not measured |
-| `kivi2` | 4,659-5,210 | 0.477898 | 1.65440 | 0/4 |
-| **`int8k4v`** | **4,992** | **0.028132** | **0.10149** | 4/4 |
-| **`interleaved_int8_int4`** | **4,992** | **0.170702** | **0.12439** | 4/4 |
-| `pyramid_int8_4v` | 5,120 | 0.024776 | 0.07174 | 4/4 |
-| `int8` | 6,528 | 0.015800 | 0.05356 | 4/4 |
+| Variant | 0.5B B/tok | 0.5B mean KL | 0.5B worst rel. PPL | 3B B/tok | 3B mean KL | 3B worst rel. PPL | needle (1.5B) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `int4` | 3,456 | 1.098353 | 11.48620 | 9,792 | 7.558301 | 38,215.71 | 0/3 |
+| `pyramid_int8_4` | 3,712 | 0.587703 | 1.28192 | 10,304 | 0.094676 | 0.25046 | not measured |
+| `kivi2` | 4,659-5,210 | 0.477898 | 1.65440 | 13,453-15,119 | 0.278157 | 1.22708 | 0/4 |
+| **`int8k4v`** | **4,992** | **0.028132** | **0.10149** | **14,400** | **0.006933** | **0.01613** | 4/4 |
+| **`interleaved_int8_int4`** | **4,992** | **0.170702** | **0.12439** | **14,400** | **0.028491** | **0.18759** | 4/4 |
+| `pyramid_int8_4v` | 5,120 | 0.024776 | 0.07174 | 14,656 | 0.005285 | 0.02581 | 4/4 |
+| `int8` | 6,528 | 0.015800 | 0.05356 | 19,008 | 0.000937 | 0.01028 | 4/4 |
+| `f16` | 12,288 | 0.001064 | 0.00603 | 36,864 | 0.000575 | 0.01891 | not measured |
 
-  - **H2 is supported, but the axis of heterogeneity is the finding.** Heterogeneity *across layers* beats uniform 4-bit at near-matched bytes (`pyramid_int8_4` at 3,712 B/token, +7.4% bytes, **1.87x** better mean KL than `int4`), but heterogeneity *across layers* **loses to intra-layer asymmetry** at *identical* bytes: `int8k4v` is **6.1x** better on mean KL (0.028132 vs 0.170702) and **19%** better on worst-passage relative PPL (0.10149 vs 0.12439) than the interleaved layer mix at the same 4,992 B/token. **Spend the bytes on protecting the keys and compressing the values, not on making some layers cheap and others expensive.**
-  - A second, smaller effect: `pyramid_int8_4v` (5,120 B/token, +2.6%) is **1.14x** better in mean KL than `int8k4v` (4,992 B/token), so *edge protection* is a better use of bytes than the uniform asymmetric rung.
+  - **H2 is supported, but the axis of heterogeneity is the finding, and it replicates on two model sizes.** Heterogeneity *across layers* beats uniform 4-bit at near-matched bytes (0.5B: `pyramid_int8_4` +7.4% bytes, **1.87x** better mean KL; 3B: +5.2% bytes, **79.8x** better mean KL, because uniform `int4` is catastrophic on the 3B). But heterogeneity *across layers* **loses to intra-layer asymmetry** at *identical* bytes: `int8k4v` is **6.07x** better on mean KL on the 0.5B and **4.11x** better on the 3B (worst-passage relative PPL: 1.23x and **11.63x** better). **Spend the bytes on protecting the keys and compressing the values, not on making some layers cheap and others expensive.**
+  - A second, smaller effect, also replicated: `pyramid_int8_4v` is **1.14x** (0.5B) and **1.31x** (3B) better in mean KL than `int8k4v` for only 2.6% and 1.8% more bytes, so *edge protection* is a better use of bytes than the uniform asymmetric rung.
   - **Retrieval does not discriminate** between the two equal-byte rungs (both 4/4), while `kivi2` fails 4/4 and `int4` fails 0/3. A retrieval-only constraint therefore cannot detect the difference between them; a fidelity floor is needed as well.
-  - **Caveats:** one model per axis (0.5B for quality, 1.5B for retrieval), 3 passages, 4 needle probes, no repetitions, and exactly one byte-identical pair in the grid. See `research/RESULTS.md` §3.5.
+  - **Caveats:** the retrieval axis was measured only on the 1.5B; 3 passages; 4 needle probes; no repetitions; exactly one byte-identical pair per model; the two quality metrics disagree in places (on the 3B, `f16` has the best mean KL but a worse worst-passage relative PPL than `int8`). See `research/RESULTS.md` §3.5.
 - **Status:** **Supported (exploratory) with a refinement** — the iso-byte grid now exists and the result refines the hypothesis to *intra-layer* asymmetry rather than layer heterogeneity.
 
 ## H3 — Layer-by-Layer Live Transcoding Has Bounded Transient Memory

@@ -31,6 +31,7 @@ MNEMOSYNE_BENCH_EXE = ROOT / "target" / "release" / (
     "mnemosyne-bench.exe" if os.name == "nt" else "mnemosyne-bench"
 )
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
+MODEL_3B = ROOT / "models/Qwen2.5-3B-Instruct-GGUF/qwen2.5-3b-instruct-q4_0.gguf"
 TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
 MODEL_15B = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
 MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
@@ -227,12 +228,13 @@ def run_eval_ppl_profile(
     kv_dtype: str,
     kv_profile: str,
     dump_path: Path,
+    model: Path | None = None,
 ) -> dict:
     cmd = [
         str(MNEMOSYNE_EXE),
         "run",
         "--model",
-        str(MODEL_05B),
+        str(model or MODEL_05B),
         "--tokenizer-dir",
         str(TOK_05B),
         "--prompt",
@@ -457,7 +459,14 @@ def main() -> None:
     ]
     tmp = WORK_DIR
     tmp.mkdir(parents=True, exist_ok=True)
-    if True:
+    # The quality axis is measured on **two** model sizes. The 0.5B is the
+    # original reference; the 3B (36 layers, also even, so the interleaved
+    # schedule is byte-identical to `int8k4v` there too) tests whether the
+    # iso-byte conclusion depends on the model size.
+    quality_models = [("0.5B", MODEL_05B)]
+    if MODEL_3B.exists():
+        quality_models.append(("3B", MODEL_3B))
+    for model_tag, model_path in quality_models:
         for p_name, text in (PASSAGES.items() if run_exp2a else []):
             ref_payload = run_eval_ppl_profile(
                 text,
@@ -465,17 +474,18 @@ def main() -> None:
                 kv_mode="contiguous",
                 kv_dtype="f32",
                 kv_profile="uniform",
-                dump_path=tmp / f"{p_name}_ref.bin",
+                dump_path=tmp / f"{model_tag}_{p_name}_ref.bin",
+                model=model_path,
             )
-            ref_logits = read_f32_bin(tmp / f"{p_name}_ref.bin")
+            ref_logits = read_f32_bin(tmp / f"{model_tag}_{p_name}_ref.bin")
             ref_ppl = ref_payload["perplexity"]
-            print(f"  Passage '{p_name}': ref_ppl={ref_ppl:.4f}")
+            print(f"  [{model_tag}] Passage '{p_name}': ref_ppl={ref_ppl:.4f}")
             for label, kv_mode, kv_dtype, kv_profile in ppl_variants:
                 if label == "f32_exact":
                     res = ref_payload
                     div = {"max_abs_err": 0.0, "rel_l2": 0.0, "cosine_similarity": 1.0, "kl_ref_got": 0.0}
                 else:
-                    lpath = tmp / f"{p_name}_{label}.bin"
+                    lpath = tmp / f"{model_tag}_{p_name}_{label}.bin"
                     res = run_eval_ppl_profile(
                         text,
                         prefix_len=128,
@@ -483,6 +493,7 @@ def main() -> None:
                         kv_dtype=kv_dtype,
                         kv_profile=kv_profile,
                         dump_path=lpath,
+                        model=model_path,
                     )
                     div = logit_metrics(ref_logits, read_f32_bin(lpath))
                 delta_ppl = res["perplexity"] - ref_ppl
@@ -492,6 +503,7 @@ def main() -> None:
                 )
                 exp2_ppl.append(
                     {
+                        "model": model_tag,
                         "passage": p_name,
                         "variant": label,
                         "perplexity": res["perplexity"],

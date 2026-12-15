@@ -1,7 +1,7 @@
 {
-  "timestamp_utc": "2026-12-15T11:28:53.599139+00:00",
-  "git_commit": "623bc4e",
-  "git_status_porcelain": "M benchmarks/run_m4_adaptive_eval.py\n M research/BASELINES.md\n?? benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json\n?? benchmarks/baselines/m4_isobyte_grid_run.log",
+  "timestamp_utc": "2026-12-15T11:44:51.041267+00:00",
+  "git_commit": "20928b8",
+  "git_status_porcelain": "M benchmarks/run_m4_adaptive_eval.py\n?? benchmarks/baselines/m4_isobyte_grid_2models_run.log",
   "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
   "host": {
     "os": "Windows-11-10.0.26300-SP0",
@@ -15,6 +15,7 @@
   "exp1_simd_kv_throughput": [],
   "exp2_ppl_and_logit_divergence": [
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "f32_exact",
       "perplexity": 177.73468751258082,
@@ -38,6 +39,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "f16",
       "perplexity": 178.69396844165192,
@@ -61,6 +63,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "int8",
       "perplexity": 175.5482431307787,
@@ -84,6 +87,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "pyramid_int8_4v",
       "perplexity": 173.66133499480173,
@@ -107,6 +111,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "int8k4v",
       "perplexity": 166.95739304668936,
@@ -130,6 +135,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "interleaved_int8_int4",
       "perplexity": 181.6733820512138,
@@ -153,6 +159,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "pyramid_int8_4",
       "perplexity": 272.09719614581456,
@@ -176,6 +183,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "int4",
       "perplexity": 563.460611650255,
@@ -199,6 +207,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "ml_systems_kv_cache",
       "variant": "kivi2",
       "perplexity": 380.4195817977064,
@@ -222,6 +231,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "f32_exact",
       "perplexity": 44.80086070048872,
@@ -245,6 +255,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "f16",
       "perplexity": 44.53057793170459,
@@ -268,6 +279,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "int8",
       "perplexity": 46.62102197427237,
@@ -291,6 +303,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "pyramid_int8_4v",
       "perplexity": 48.01506298903593,
@@ -314,6 +327,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "int8k4v",
       "perplexity": 49.34765375792342,
@@ -337,6 +351,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "interleaved_int8_int4",
       "perplexity": 50.373445657372024,
@@ -360,6 +375,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "pyramid_int8_4",
       "perplexity": 93.26211367484653,
@@ -383,6 +399,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "int4",
       "perplexity": 559.3925623464997,
@@ -406,6 +423,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "astrophysics_observational",
       "variant": "kivi2",
       "perplexity": 117.15003242765992,
@@ -429,6 +447,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "f32_exact",
       "perplexity": 245.21431243003886,
@@ -452,6 +471,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "f16",
       "perplexity": 243.7389690815628,
@@ -475,6 +495,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "int8",
       "perplexity": 258.34849393721686,
@@ -498,6 +519,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "pyramid_int8_4v",
       "perplexity": 258.9877323538424,
@@ -521,6 +543,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "int8k4v",
       "perplexity": 268.00413487278377,
@@ -544,6 +567,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "interleaved_int8_int4",
       "perplexity": 261.0596889648476,
@@ -567,6 +591,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "pyramid_int8_4",
       "perplexity": 559.5584368739992,
@@ -590,6 +615,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "int4",
       "perplexity": 783.5739210369843,
@@ -613,6 +639,7 @@
       }
     },
     {
+      "model": "0.5B",
       "passage": "rust_lockfree_systems",
       "variant": "kivi2",
       "perplexity": 650.8957501432931,
@@ -634,6 +661,654 @@
         "precision": "kivi2",
         "residual_bytes": 491520
       }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "f32_exact",
+      "perplexity": 105.1850208559096,
+      "delta_ppl": 0.0,
+      "logit_divergence": {
+        "max_abs_err": 0.0,
+        "rel_l2": 0.0,
+        "cosine_similarity": 1.0,
+        "kl_ref_got": 0.0
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 347952.3686635945,
+        "logical_tokens": 217,
+        "metadata_bytes": 0,
+        "mode": "contiguous",
+        "payload_bytes": 75505664,
+        "physical_tokens": 217,
+        "precision": "f32",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "f16",
+      "perplexity": 105.34464760912697,
+      "delta_ppl": 0.15962675321736697,
+      "logit_divergence": {
+        "max_abs_err": 0.31613922119140625,
+        "rel_l2": 0.01765155565744721,
+        "cosine_similarity": 0.9998450367533801,
+        "kl_ref_got": 0.0011457653084474084
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 36864.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 0,
+        "mode": "quantized",
+        "payload_bytes": 7999488,
+        "physical_tokens": 217,
+        "precision": "f16",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "int8",
+      "perplexity": 106.26597464736636,
+      "delta_ppl": 1.0809537914567642,
+      "logit_divergence": {
+        "max_abs_err": 0.4431537985801697,
+        "rel_l2": 0.027136907807866335,
+        "cosine_similarity": 0.9996441439312937,
+        "kl_ref_got": 0.0007615587031737162
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 19008.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 3999744,
+        "physical_tokens": 217,
+        "precision": "int8",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "pyramid_int8_4v",
+      "perplexity": 107.3183724609031,
+      "delta_ppl": 2.133351604993507,
+      "logit_divergence": {
+        "max_abs_err": 1.0556644052267075,
+        "rel_l2": 0.06099674397130058,
+        "cosine_similarity": 0.9981472807411068,
+        "kl_ref_got": 0.008799764368400426
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14656.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 3055360,
+        "physical_tokens": 217,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "int8k4v",
+      "perplexity": 103.48829389642937,
+      "delta_ppl": -1.6967269594802303,
+      "logit_divergence": {
+        "max_abs_err": 1.2419047355651855,
+        "rel_l2": 0.06704588236075903,
+        "cosine_similarity": 0.9977919266234428,
+        "kl_ref_got": 0.010023752035418915
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 2999808,
+        "physical_tokens": 217,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "interleaved_int8_int4",
+      "perplexity": 120.11666916782514,
+      "delta_ppl": 14.931648311915538,
+      "logit_divergence": {
+        "max_abs_err": 2.3938214778900146,
+        "rel_l2": 0.13041274293481708,
+        "cosine_similarity": 0.9915283306984487,
+        "kl_ref_got": 0.03464475709864413
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 2999808,
+        "physical_tokens": 217,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "pyramid_int8_4",
+      "perplexity": 131.52972374788106,
+      "delta_ppl": 26.344702891971465,
+      "logit_divergence": {
+        "max_abs_err": 3.601401388645172,
+        "rel_l2": 0.19747401384522342,
+        "cosine_similarity": 0.9809076217991222,
+        "kl_ref_got": 0.10051240001988125
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 10304.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 2110976,
+        "physical_tokens": 217,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "int4",
+      "perplexity": 328867.0704042347,
+      "delta_ppl": 328761.8853833788,
+      "logit_divergence": {
+        "max_abs_err": 19.9546537399292,
+        "rel_l2": 1.0341251595701804,
+        "cosine_similarity": 0.3129246638273174,
+        "kl_ref_got": 6.266877204290164
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 9792.0,
+        "logical_tokens": 217,
+        "metadata_bytes": 124992,
+        "mode": "quantized",
+        "payload_bytes": 1999872,
+        "physical_tokens": 217,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "ml_systems_kv_cache",
+      "variant": "kivi2",
+      "perplexity": 154.7423166810405,
+      "delta_ppl": 49.55729582513091,
+      "logit_divergence": {
+        "max_abs_err": 5.875936269760132,
+        "rel_l2": 0.37286476076841113,
+        "cosine_similarity": 0.932225464640044,
+        "kl_ref_got": 0.44648815099011874
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 15119.336405529953,
+        "logical_tokens": 217,
+        "metadata_bytes": 552960,
+        "mode": "quantized",
+        "payload_bytes": 884736,
+        "physical_tokens": 217,
+        "precision": "kivi2",
+        "residual_bytes": 1843200
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "f32_exact",
+      "perplexity": 15.076442255551747,
+      "delta_ppl": 0.0,
+      "logit_divergence": {
+        "max_abs_err": 0.0,
+        "rel_l2": 0.0,
+        "cosine_similarity": 1.0,
+        "kl_ref_got": 0.0
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 357846.7488151659,
+        "logical_tokens": 211,
+        "metadata_bytes": 0,
+        "mode": "contiguous",
+        "payload_bytes": 75505664,
+        "physical_tokens": 211,
+        "precision": "f32",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "f16",
+      "perplexity": 15.110125633687124,
+      "delta_ppl": 0.03368337813537714,
+      "logit_divergence": {
+        "max_abs_err": 0.30332374572753906,
+        "rel_l2": 0.017296872435354254,
+        "cosine_similarity": 0.9998507891870253,
+        "kl_ref_got": 0.0002578461232578712
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 36864.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 0,
+        "mode": "quantized",
+        "payload_bytes": 7778304,
+        "physical_tokens": 211,
+        "precision": "f16",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "int8",
+      "perplexity": 15.044715212399119,
+      "delta_ppl": -0.0317270431526282,
+      "logit_divergence": {
+        "max_abs_err": 0.4876375198364258,
+        "rel_l2": 0.026477554007309004,
+        "cosine_similarity": 0.999649428260173,
+        "kl_ref_got": 0.0004475648690951729
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 19008.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 3889152,
+        "physical_tokens": 211,
+        "precision": "int8",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "pyramid_int8_4v",
+      "perplexity": 15.36617186512377,
+      "delta_ppl": 0.28972960957202254,
+      "logit_divergence": {
+        "max_abs_err": 1.61776602268219,
+        "rel_l2": 0.0915138161873599,
+        "cosine_similarity": 0.9958584611405313,
+        "kl_ref_got": 0.003165131239756707
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14656.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 2970880,
+        "physical_tokens": 211,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "int8k4v",
+      "perplexity": 15.059343195614378,
+      "delta_ppl": -0.01709905993736882,
+      "logit_divergence": {
+        "max_abs_err": 1.503101110458374,
+        "rel_l2": 0.06505696243499544,
+        "cosine_similarity": 0.9978821165563704,
+        "kl_ref_got": 0.0023640847578317633
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 2916864,
+        "physical_tokens": 211,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "interleaved_int8_int4",
+      "perplexity": 17.904591656713276,
+      "delta_ppl": 2.8281494011615287,
+      "logit_divergence": {
+        "max_abs_err": 5.682468891143799,
+        "rel_l2": 0.25878220713078903,
+        "cosine_similarity": 0.9686739705641696,
+        "kl_ref_got": 0.02870798468172355
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 2916864,
+        "physical_tokens": 211,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "pyramid_int8_4",
+      "perplexity": 18.431139597535257,
+      "delta_ppl": 3.3546973419835098,
+      "logit_divergence": {
+        "max_abs_err": 6.856724739074707,
+        "rel_l2": 0.3023052242602524,
+        "cosine_similarity": 0.955407669863766,
+        "kl_ref_got": 0.06633272268779182
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 10304.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 2052608,
+        "physical_tokens": 211,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "int4",
+      "perplexity": 576172.0335828864,
+      "delta_ppl": 576156.9571406309,
+      "logit_divergence": {
+        "max_abs_err": 19.74145221710205,
+        "rel_l2": 0.9621779838416311,
+        "cosine_similarity": 0.40183535363293604,
+        "kl_ref_got": 9.820476496289219
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 9792.0,
+        "logical_tokens": 211,
+        "metadata_bytes": 121536,
+        "mode": "quantized",
+        "payload_bytes": 1944576,
+        "physical_tokens": 211,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "astrophysics_observational",
+      "variant": "kivi2",
+      "perplexity": 25.06029014649895,
+      "delta_ppl": 9.983847890947203,
+      "logit_divergence": {
+        "max_abs_err": 8.81454348564148,
+        "rel_l2": 0.4552171237363922,
+        "cosine_similarity": 0.89424835428027,
+        "kl_ref_got": 0.21200605877881326
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 13452.73933649289,
+        "logical_tokens": 211,
+        "metadata_bytes": 552960,
+        "mode": "quantized",
+        "payload_bytes": 884736,
+        "physical_tokens": 211,
+        "precision": "kivi2",
+        "residual_bytes": 1400832
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "f32_exact",
+      "perplexity": 109.60832803235587,
+      "delta_ppl": 0.0,
+      "logit_divergence": {
+        "max_abs_err": 0.0,
+        "rel_l2": 0.0,
+        "cosine_similarity": 1.0,
+        "kl_ref_got": 0.0
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 419475.9111111111,
+        "logical_tokens": 180,
+        "metadata_bytes": 0,
+        "mode": "contiguous",
+        "payload_bytes": 75505664,
+        "physical_tokens": 180,
+        "precision": "f32",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "f16",
+      "perplexity": 107.53559955109255,
+      "delta_ppl": -2.0727284812633258,
+      "logit_divergence": {
+        "max_abs_err": 0.32808542251586914,
+        "rel_l2": 0.01792462231233325,
+        "cosine_similarity": 0.9998395707005404,
+        "kl_ref_got": 0.00032125693279161653
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 36864.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 0,
+        "mode": "quantized",
+        "payload_bytes": 6635520,
+        "physical_tokens": 180,
+        "precision": "f16",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "int8",
+      "perplexity": 109.40647375360584,
+      "delta_ppl": -0.2018542787500337,
+      "logit_divergence": {
+        "max_abs_err": 0.4105043411254883,
+        "rel_l2": 0.021453216410673746,
+        "cosine_similarity": 0.9997742356680832,
+        "kl_ref_got": 0.0016007817218907038
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 19008.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 3317760,
+        "physical_tokens": 180,
+        "precision": "int8",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "pyramid_int8_4v",
+      "perplexity": 106.7787908948884,
+      "delta_ppl": -2.8295371374674687,
+      "logit_divergence": {
+        "max_abs_err": 1.0334482192993164,
+        "rel_l2": 0.056578591158204156,
+        "cosine_similarity": 0.9983996648616497,
+        "kl_ref_got": 0.003889570486201468
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14656.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 2534400,
+        "physical_tokens": 180,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "int8k4v",
+      "perplexity": 108.90491931272787,
+      "delta_ppl": -0.7034087196280012,
+      "logit_divergence": {
+        "max_abs_err": 1.2496348172426224,
+        "rel_l2": 0.07274515564693299,
+        "cosine_similarity": 0.9974413080784539,
+        "kl_ref_got": 0.008411464839929867
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 2488320,
+        "physical_tokens": 180,
+        "precision": "int8k4v",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "interleaved_int8_int4",
+      "perplexity": 129.75923031073597,
+      "delta_ppl": 20.1509022783801,
+      "logit_divergence": {
+        "max_abs_err": 4.71085512638092,
+        "rel_l2": 0.1271271247309514,
+        "cosine_similarity": 0.9920895581173095,
+        "kl_ref_got": 0.022120775316491616
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14400.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 2488320,
+        "physical_tokens": 180,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "pyramid_int8_4",
+      "perplexity": 117.06596101187623,
+      "delta_ppl": 7.457632979520355,
+      "logit_divergence": {
+        "max_abs_err": 4.303996682167053,
+        "rel_l2": 0.18253316701087144,
+        "cosine_similarity": 0.9832128442139427,
+        "kl_ref_got": 0.117182927164261
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 10304.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 1751040,
+        "physical_tokens": 180,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "int4",
+      "perplexity": 374108.6965991969,
+      "delta_ppl": 373999.0882711645,
+      "logit_divergence": {
+        "max_abs_err": 20.880658388137817,
+        "rel_l2": 1.6914422469876111,
+        "cosine_similarity": -0.304381430963975,
+        "kl_ref_got": 6.58754916366805
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 9792.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 103680,
+        "mode": "quantized",
+        "payload_bytes": 1658880,
+        "physical_tokens": 180,
+        "precision": "int4",
+        "residual_bytes": 0
+      }
+    },
+    {
+      "model": "3B",
+      "passage": "rust_lockfree_systems",
+      "variant": "kivi2",
+      "perplexity": 244.1069612647172,
+      "delta_ppl": 134.49863323236133,
+      "logit_divergence": {
+        "max_abs_err": 5.935621738433838,
+        "rel_l2": 0.32365927203897876,
+        "cosine_similarity": 0.9476764568051573,
+        "kl_ref_got": 0.17597543009650402
+      },
+      "kv_stats": {
+        "evicted_tokens": 0,
+        "kv_bytes_per_logical_token": 14848.0,
+        "logical_tokens": 180,
+        "metadata_bytes": 460800,
+        "mode": "quantized",
+        "payload_bytes": 737280,
+        "physical_tokens": 180,
+        "precision": "kivi2",
+        "residual_bytes": 1474560
+      }
     }
   ],
   "exp2_needle_retrieval": [
@@ -646,8 +1321,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 6971.5747,
-      "decode_tok_s": 21.442377256327752,
+      "ttft_ms": 7034.0491,
+      "decode_tok_s": 21.05423613336427,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -660,7 +1335,7 @@
         "precision": "f32",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.79,
+      "os_peak_rss_mib": 1146.87,
       "variant": "f32"
     },
     {
@@ -672,8 +1347,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 6938.7354,
-      "decode_tok_s": 23.50892770089121,
+      "ttft_ms": 7260.332899999999,
+      "decode_tok_s": 23.107588811889265,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -686,7 +1361,7 @@
         "precision": "int8",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.82,
+      "os_peak_rss_mib": 1146.84,
       "variant": "int8"
     },
     {
@@ -698,8 +1373,8 @@
       "kv_profile": "pyramid-int8-4v",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided",
-      "ttft_ms": 7112.2587,
-      "decode_tok_s": 23.493448604557162,
+      "ttft_ms": 7294.127600000001,
+      "decode_tok_s": 23.173176194805915,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -712,7 +1387,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.83,
+      "os_peak_rss_mib": 1146.85,
       "variant": "pyramid_int8_4v"
     },
     {
@@ -724,8 +1399,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 7081.6462,
-      "decode_tok_s": 21.3553606760253,
+      "ttft_ms": 7197.308,
+      "decode_tok_s": 21.11632285421734,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -738,7 +1413,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.83,
+      "os_peak_rss_mib": 1146.84,
       "variant": "int8k4v"
     },
     {
@@ -750,8 +1425,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": " 791.\nAnswer provided: The secret vault passkey is 791.\nYou",
-      "ttft_ms": 7549.2228,
-      "decode_tok_s": 21.073948373928598,
+      "ttft_ms": 7686.709000000001,
+      "decode_tok_s": 21.98006616231284,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -764,7 +1439,7 @@
         "precision": "kivi2",
         "residual_bytes": 172032
       },
-      "os_peak_rss_mib": 1146.82,
+      "os_peak_rss_mib": 1146.88,
       "variant": "kivi2"
     },
     {
@@ -776,8 +1451,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": "   \n\n  \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
-      "ttft_ms": 7122.137900000001,
-      "decode_tok_s": 22.4429373552652,
+      "ttft_ms": 7161.3979,
+      "decode_tok_s": 23.225092585609218,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -790,7 +1465,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.82,
+      "os_peak_rss_mib": 1146.78,
       "variant": "int4"
     },
     {
@@ -802,8 +1477,8 @@
       "kv_profile": "interleaved-int8-int4",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 7100.6488,
-      "decode_tok_s": 23.468217117075277,
+      "ttft_ms": 7173.2015,
+      "decode_tok_s": 23.292203388500713,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -816,7 +1491,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.78,
+      "os_peak_rss_mib": 1146.89,
       "variant": "interleaved_int8_int4"
     },
     {
@@ -828,8 +1503,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 6997.4876,
-      "decode_tok_s": 21.179454150399962,
+      "ttft_ms": 7047.597,
+      "decode_tok_s": 21.315248907753357,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -842,7 +1517,7 @@
         "precision": "f32",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.79,
+      "os_peak_rss_mib": 1146.87,
       "variant": "f32"
     },
     {
@@ -854,8 +1529,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 7064.7607,
-      "decode_tok_s": 21.264031868829843,
+      "ttft_ms": 7093.8579,
+      "decode_tok_s": 21.15898778787861,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -868,7 +1543,7 @@
         "precision": "int8",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.86,
+      "os_peak_rss_mib": 1146.8,
       "variant": "int8"
     },
     {
@@ -880,8 +1555,8 @@
       "kv_profile": "pyramid-int8-4v",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 7112.5688,
-      "decode_tok_s": 21.201384959271078,
+      "ttft_ms": 7294.5766,
+      "decode_tok_s": 20.23267577137076,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -894,7 +1569,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.81,
+      "os_peak_rss_mib": 1146.84,
       "variant": "pyramid_int8_4v"
     },
     {
@@ -906,8 +1581,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 7189.9362,
-      "decode_tok_s": 22.791238136410836,
+      "ttft_ms": 7322.842299999999,
+      "decode_tok_s": 23.35857452700731,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -920,7 +1595,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.87,
+      "os_peak_rss_mib": 1146.91,
       "variant": "int8k4v"
     },
     {
@@ -932,8 +1607,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": " 707-288-168-288.\nAnswer: The",
-      "ttft_ms": 7672.3099,
-      "decode_tok_s": 21.029821504409234,
+      "ttft_ms": 7713.326300000001,
+      "decode_tok_s": 21.76378526749811,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -946,7 +1621,7 @@
         "precision": "kivi2",
         "residual_bytes": 172032
       },
-      "os_peak_rss_mib": 1146.91,
+      "os_peak_rss_mib": 1147.0,
       "variant": "kivi2"
     },
     {
@@ -958,8 +1633,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": " 4   4   to4\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
-      "ttft_ms": 7200.0075,
-      "decode_tok_s": 23.19438149068825,
+      "ttft_ms": 7177.4743,
+      "decode_tok_s": 23.251661667763372,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -972,7 +1647,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.87,
+      "os_peak_rss_mib": 1146.85,
       "variant": "int4"
     },
     {
@@ -984,8 +1659,8 @@
       "kv_profile": "interleaved-int8-int4",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThe secret vault passkey is a combination",
-      "ttft_ms": 7138.5689,
-      "decode_tok_s": 23.179093141159946,
+      "ttft_ms": 7184.1623,
+      "decode_tok_s": 22.87507416339834,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -998,7 +1673,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.97,
+      "os_peak_rss_mib": 1146.9,
       "variant": "interleaved_int8_int4"
     },
     {
@@ -1010,8 +1685,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO.",
-      "ttft_ms": 7024.191400000001,
-      "decode_tok_s": 21.033192481054353,
+      "ttft_ms": 7103.9616,
+      "decode_tok_s": 21.088579838094535,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1024,7 +1699,7 @@
         "precision": "f32",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.86,
+      "os_peak_rss_mib": 1146.8,
       "variant": "f32"
     },
     {
@@ -1036,8 +1711,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 7170.9541,
-      "decode_tok_s": 23.244712256153793,
+      "ttft_ms": 7117.4855,
+      "decode_tok_s": 23.552739915026674,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1050,7 +1725,7 @@
         "precision": "int8",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.85,
+      "os_peak_rss_mib": 1146.9,
       "variant": "int8"
     },
     {
@@ -1062,8 +1737,8 @@
       "kv_profile": "pyramid-int8-4v",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 7092.0186,
-      "decode_tok_s": 22.95635851259229,
+      "ttft_ms": 7135.5561,
+      "decode_tok_s": 23.116000347956636,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1088,8 +1763,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 7276.8787,
-      "decode_tok_s": 22.344615835488117,
+      "ttft_ms": 7249.432699999999,
+      "decode_tok_s": 22.500904477147078,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1102,7 +1777,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.77,
+      "os_peak_rss_mib": 1146.82,
       "variant": "int8k4v"
     },
     {
@@ -1114,8 +1789,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": " ALPHA-789-234-678-900.\nThe secret",
-      "ttft_ms": 7748.0662,
-      "decode_tok_s": 21.61864482955974,
+      "ttft_ms": 7653.2387,
+      "decode_tok_s": 21.785330790182613,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1128,7 +1803,7 @@
         "precision": "kivi2",
         "residual_bytes": 172032
       },
-      "os_peak_rss_mib": 1146.88,
+      "os_peak_rss_mib": 1146.81,
       "variant": "kivi2"
     },
     {
@@ -1140,8 +1815,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": "\n\n\n\n\n\n background\n\n\n\n background\n\n background\n\n\n\n background\n\n background\n\n background background\n\n background\n\n",
-      "ttft_ms": 7241.618100000001,
-      "decode_tok_s": 23.18176566236344,
+      "ttft_ms": 7268.6678999999995,
+      "decode_tok_s": 22.84502022445593,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1154,7 +1829,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.89,
+      "os_peak_rss_mib": 1146.77,
       "variant": "int4"
     },
     {
@@ -1166,8 +1841,8 @@
       "kv_profile": "interleaved-int8-int4",
       "passed": true,
       "generated_text": " stated as ALPHA-7492-MNEMO. \n\nThe secret vault passkey is",
-      "ttft_ms": 7151.0596,
-      "decode_tok_s": 23.151010998557936,
+      "ttft_ms": 7160.0015,
+      "decode_tok_s": 23.52909415835749,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1180,7 +1855,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.91,
+      "os_peak_rss_mib": 1146.9,
       "variant": "interleaved_int8_int4"
     },
     {
@@ -1192,8 +1867,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided",
-      "ttft_ms": 14657.9611,
-      "decode_tok_s": 21.075542620348834,
+      "ttft_ms": 14582.3989,
+      "decode_tok_s": 21.520107935800308,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1206,7 +1881,7 @@
         "precision": "f32",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1154.83,
+      "os_peak_rss_mib": 1154.08,
       "variant": "f32"
     },
     {
@@ -1218,8 +1893,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided",
-      "ttft_ms": 15017.3863,
-      "decode_tok_s": 22.104157582633487,
+      "ttft_ms": 14989.379299999999,
+      "decode_tok_s": 21.48161648485682,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1232,7 +1907,7 @@
         "precision": "int8",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.82,
+      "os_peak_rss_mib": 1146.87,
       "variant": "int8"
     },
     {
@@ -1244,8 +1919,8 @@
       "kv_profile": "pyramid-int8-4v",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided",
-      "ttft_ms": 15349.1356,
-      "decode_tok_s": 21.132266858265886,
+      "ttft_ms": 14996.1196,
+      "decode_tok_s": 22.229556675951212,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1258,7 +1933,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.88,
+      "os_peak_rss_mib": 1146.84,
       "variant": "pyramid_int8_4v"
     },
     {
@@ -1270,8 +1945,8 @@
       "kv_profile": "uniform",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7",
-      "ttft_ms": 15023.3269,
-      "decode_tok_s": 21.97314696403967,
+      "ttft_ms": 15036.597199999998,
+      "decode_tok_s": 21.39424974363496,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1284,7 +1959,7 @@
         "precision": "int8k4v",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.87,
+      "os_peak_rss_mib": 1146.89,
       "variant": "int8k4v"
     },
     {
@@ -1296,8 +1971,8 @@
       "kv_profile": "uniform",
       "passed": false,
       "generated_text": " stated above is the ALPHA-7-89-200-1234-M",
-      "ttft_ms": 17303.681,
-      "decode_tok_s": 19.3537103456481,
+      "ttft_ms": 17270.5192,
+      "decode_tok_s": 19.720919920713598,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1310,7 +1985,7 @@
         "precision": "kivi2",
         "residual_bytes": 1777664
       },
-      "os_peak_rss_mib": 1146.85,
+      "os_peak_rss_mib": 1146.93,
       "variant": "kivi2"
     },
     {
@@ -1322,8 +1997,8 @@
       "kv_profile": "interleaved-int8-int4",
       "passed": true,
       "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided",
-      "ttft_ms": 15171.028400000001,
-      "decode_tok_s": 22.27082210512719,
+      "ttft_ms": 15035.507300000001,
+      "decode_tok_s": 21.5488105510235,
       "kv_stats": {
         "attention_mode": "tiled",
         "evicted_tokens": 0,
@@ -1336,7 +2011,7 @@
         "precision": "int4",
         "residual_bytes": 0
       },
-      "os_peak_rss_mib": 1146.85,
+      "os_peak_rss_mib": 1146.78,
       "variant": "interleaved_int8_int4"
     }
   ],

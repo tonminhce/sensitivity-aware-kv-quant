@@ -59,6 +59,9 @@ OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_budget_probe_windows_x86_64.j
 
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
 MODEL_15B = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
+# The 7B GGUF is distributed as two shards; the loader reads shard 1 and
+# resolves shard 2 from the same directory.
+MODEL_7B = ROOT / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
 
 # Static configurations: no adaptive control.
 STATIC_CONFIGS = [
@@ -101,6 +104,7 @@ SCENARIOS = [
     # name, model path, ctx, budget_mb, n_gen
     ("0.5B_ctx4096_432mb", MODEL_05B, 4096, 432, 16),
     ("1.5B_ctx4096_1056mb", MODEL_15B, 4096, 1056, 16),
+    ("7B_ctx1024_4288mb", MODEL_7B, 1024, 4288, 8),
 ]
 
 # Prefill chunk sizes to try for a static configuration; the largest chunk at
