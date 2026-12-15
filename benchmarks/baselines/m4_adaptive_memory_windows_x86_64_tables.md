@@ -1,31 +1,31 @@
 ## Provenance
 
 - source JSON: `benchmarks\baselines\m4_adaptive_memory_windows_x86_64.json`
-- git commit: `ac913ef`
+- git commit: `cc85af5`
 - rustc: `rustc 1.100.1 (20ddd0171 2026-11-25)`
 - host: `Windows-11-10.0.26300-SP0` / `AMD64`
 - python: `3.14.8`
-- timestamp (UTC): `2026-12-15T04:10:12.324623+00:00`
+- timestamp (UTC): `2026-12-15T05:28:11.398682+00:00`
 - working tree at run time: DIRTY (see JSON field git_status_porcelain)
 
 ## Exp 1 — SIMD quantized KV throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk 256)
 
 | Variant | ctx | pp tok/s | tg tok/s | TTFT ms | TPOT ms | KV B/token | tracked peak B | OS RSS MiB | reps | pp stddev |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `f32` | 2,048 | 79.66 | 21.42 | 25881.8 | 47.47 | 58237.0 | 1,212,721,664 | 1197.64 | 2 | 0.27 |
-| `f16` | 2,048 | 73.10 | 20.89 | 30298.5 | 48.62 | 28672.0 | 1,151,240,704 | 1146.83 | 2 | 2.75 |
-| `bf16` | 2,048 | 68.61 | 21.31 | 30722.0 | 49.83 | 28672.0 | 1,151,240,704 | 1146.85 | 2 | 0.98 |
-| `int8` | 2,048 | 61.10 | 17.22 | 33619.8 | 58.84 | 14784.0 | 1,122,798,080 | 1146.88 | 2 | 0.09 |
-| `int8k4v` | 2,048 | 65.90 | 20.66 | 34388.6 | 51.13 | 11200.0 | 1,115,458,048 | 1146.84 | 2 | 3.17 |
-| `pyramid_int8_4v` | 2,048 | 66.21 | 19.98 | 33227.9 | 56.45 | 11456.0 | 1,115,982,336 | 1146.76 | 2 | 2.29 |
-| `int4` | 2,048 | 64.80 | 20.51 | 32861.4 | 55.99 | 7616.0 | 1,108,118,016 | 1146.93 | 2 | 1.24 |
-| `f32` | 4,096 | 62.46 | 16.03 | 65573.4 | 62.37 | 57792.2 | 1,330,162,176 | 1309.68 | 1 | 0.00 |
-| `f16` | 4,096 | 59.17 | 16.05 | 69227.2 | 62.29 | 28672.0 | 1,209,960,960 | 1193.43 | 1 | 0.00 |
-| `bf16` | 4,096 | 59.59 | 16.28 | 68738.1 | 61.42 | 28672.0 | 1,209,960,960 | 1193.40 | 1 | 0.00 |
-| `int8` | 4,096 | 60.30 | 16.22 | 67932.4 | 61.64 | 14784.0 | 1,153,075,712 | 1146.88 | 1 | 0.00 |
-| `int8k4v` | 4,096 | 56.82 | 15.73 | 72090.0 | 63.58 | 11200.0 | 1,138,395,648 | 1146.82 | 1 | 0.00 |
-| `pyramid_int8_4v` | 4,096 | 58.33 | 16.18 | 70221.6 | 61.80 | 11456.0 | 1,139,444,224 | 1146.89 | 1 | 0.00 |
-| `int4` | 4,096 | 56.32 | 16.82 | 72732.1 | 59.47 | 7616.0 | 1,123,715,584 | 1146.74 | 1 | 0.00 |
+| `f32` | 2,048 | 69.20 | 20.33 | 29773.0 | 50.52 | 58237.0 | 1,212,721,664 | 1197.45 | 2 | 0.21 |
+| `f16` | 2,048 | 69.09 | 20.93 | 30481.3 | 48.90 | 28672.0 | 1,151,240,704 | 1146.85 | 2 | 0.95 |
+| `bf16` | 2,048 | 69.12 | 20.21 | 29759.0 | 53.40 | 28672.0 | 1,151,240,704 | 1146.82 | 2 | 0.15 |
+| `int8` | 2,048 | 69.67 | 21.16 | 29805.9 | 51.44 | 14784.0 | 1,122,798,080 | 1146.78 | 2 | 0.48 |
+| `int8k4v` | 2,048 | 70.49 | 20.04 | 29297.6 | 50.58 | 11200.0 | 1,115,458,048 | 1146.79 | 2 | 0.29 |
+| `pyramid_int8_4v` | 2,048 | 66.93 | 19.94 | 30695.1 | 50.32 | 11456.0 | 1,115,982,336 | 1146.79 | 2 | 0.11 |
+| `int4` | 2,048 | 65.98 | 18.68 | 31260.4 | 55.33 | 7616.0 | 1,108,118,016 | 1146.73 | 2 | 0.23 |
+| `f32` | 4,096 | 63.27 | 16.63 | 64740.7 | 60.15 | 57792.2 | 1,330,162,176 | 1309.74 | 1 | 0.00 |
+| `f16` | 4,096 | 58.08 | 16.96 | 70521.4 | 58.97 | 28672.0 | 1,209,960,960 | 1192.18 | 1 | 0.00 |
+| `bf16` | 4,096 | 60.60 | 16.11 | 67586.7 | 62.06 | 28672.0 | 1,209,960,960 | 1193.37 | 1 | 0.00 |
+| `int8` | 4,096 | 59.33 | 17.09 | 69039.3 | 58.53 | 14784.0 | 1,153,075,712 | 1146.90 | 1 | 0.00 |
+| `int8k4v` | 4,096 | 58.28 | 17.19 | 70286.6 | 58.16 | 11200.0 | 1,138,395,648 | 1146.74 | 1 | 0.00 |
+| `pyramid_int8_4v` | 4,096 | 60.42 | 17.23 | 67791.7 | 58.05 | 11456.0 | 1,139,444,224 | 1146.88 | 1 | 0.00 |
+| `int4` | 4,096 | 58.77 | 18.32 | 69690.8 | 54.59 | 7616.0 | 1,123,715,584 | 1146.90 | 1 | 0.00 |
 
 ## Exp 2A — perplexity and logit divergence (Qwen2.5-0.5B-Q4_0)
 
@@ -73,23 +73,30 @@
 
 | Variant | target ctx | actual tokens | depth | pass | TTFT ms | decode tok/s | OS RSS MiB | generated (truncated) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `f32` | 512 | 528 | 0.15 | true | 7343.5 | 19.44 | 1146.86 | `ALPHA-7492-MNEMO.` |
-| `int8` | 512 | 528 | 0.15 | true | 7529.1 | 21.10 | 1146.82 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7512.1 | 21.70 | 1146.82 | `ALPHA-7492-MNEMO. 
+| `f32` | 512 | 528 | 0.15 | true | 7415.1 | 19.98 | 1146.88 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.15 | true | 7368.7 | 22.25 | 1146.82 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `pyramid_int8_4v` | 512 | 528 | 0.15 | true | 7558.7 | 20.89 | 1146.84 | `ALPHA-7492-MNEMO. 
 
 This answer is derived from the informat` |
-| `int8k4v` | 512 | 528 | 0.15 | true | 7384.8 | 19.53 | 1146.86 | `ALPHA-7492-MNEMO.` |
-| `int4` | 512 | 528 | 0.15 | false | 7640.8 | 21.67 | 1146.88 | `` |
-| `f32` | 512 | 528 | 0.50 | true | 7412.2 | 19.81 | 1146.88 | `ALPHA-7492-MNEMO.` |
-| `int8` | 512 | 528 | 0.50 | true | 7432.6 | 20.29 | 1146.93 | `ALPHA-7492-MNEMO.` |
-| `pyramid_int8_4v` | 512 | 528 | 0.50 | true | 7335.9 | 20.35 | 1146.95 | `ALPHA-7492-MNEMO.` |
-| `int8k4v` | 512 | 528 | 0.50 | true | 7468.7 | 22.26 | 1146.90 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `int4` | 512 | 528 | 0.50 | false | 7535.4 | 21.44 | 1146.86 | `4   4   to4` |
-| `f32` | 512 | 528 | 0.85 | true | 7371.8 | 19.74 | 1146.91 | `ALPHA-7492-MNEMO.` |
-| `int8` | 512 | 528 | 0.85 | true | 7572.5 | 21.32 | 1146.82 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `pyramid_int8_4v` | 512 | 528 | 0.85 | true | 7528.2 | 21.83 | 1146.89 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `int8k4v` | 512 | 528 | 0.85 | true | 7457.3 | 22.01 | 1146.83 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
-| `int4` | 512 | 528 | 0.85 | false | 7497.6 | 22.03 | 1146.80 | `background
+| `int8k4v` | 512 | 528 | 0.15 | true | 7760.0 | 19.55 | 1146.89 | `ALPHA-7492-MNEMO.` |
+| `kivi2` | 512 | 528 | 0.15 | false | 8778.7 | 18.72 | 1146.86 | `791.
+Answer provided: The secret vault passkey is 791.
+You` |
+| `int4` | 512 | 528 | 0.15 | false | 7595.8 | 22.04 | 1146.86 | `` |
+| `f32` | 512 | 528 | 0.50 | true | 7408.5 | 19.35 | 1146.80 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.50 | true | 7399.1 | 20.01 | 1146.91 | `ALPHA-7492-MNEMO.` |
+| `pyramid_int8_4v` | 512 | 528 | 0.50 | true | 7593.0 | 18.35 | 1146.88 | `ALPHA-7492-MNEMO.` |
+| `int8k4v` | 512 | 528 | 0.50 | true | 7550.7 | 19.97 | 1146.85 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 512 | 528 | 0.50 | false | 8058.3 | 19.48 | 1146.95 | `707-288-168-288.
+Answer: The` |
+| `int4` | 512 | 528 | 0.50 | false | 7852.1 | 20.14 | 1146.82 | `4   4   to4` |
+| `f32` | 512 | 528 | 0.85 | true | 7681.9 | 18.77 | 1146.89 | `ALPHA-7492-MNEMO.` |
+| `int8` | 512 | 528 | 0.85 | true | 7618.3 | 19.53 | 1146.90 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `pyramid_int8_4v` | 512 | 528 | 0.85 | true | 8108.0 | 21.83 | 1146.96 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `int8k4v` | 512 | 528 | 0.85 | true | 7648.3 | 20.60 | 1146.88 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 512 | 528 | 0.85 | false | 8319.6 | 19.82 | 1146.89 | `ALPHA-789-234-678-900.
+The secret` |
+| `int4` | 512 | 528 | 0.85 | false | 7609.9 | 21.61 | 1146.92 | `background
 
 
 
@@ -102,28 +109,35 @@ This answer is derived from the informat` |
  background
 
  back` |
-| `f32` | 1,024 | 1,068 | 0.50 | true | 15255.5 | 20.68 | 1152.79 | `ALPHA-7492-MNEMO. 
+| `f32` | 1,024 | 1,068 | 0.50 | true | 15336.9 | 18.56 | 1154.57 | `ALPHA-7492-MNEMO. 
 
 This answer is derived from the informat` |
-| `int8` | 1,024 | 1,068 | 0.50 | true | 15193.2 | 21.11 | 1146.82 | `ALPHA-7492-MNEMO. 
+| `int8` | 1,024 | 1,068 | 0.50 | true | 16024.9 | 19.87 | 1146.82 | `ALPHA-7492-MNEMO. 
 
 This answer is derived from the informat` |
-| `pyramid_int8_4v` | 1,024 | 1,068 | 0.50 | true | 15527.0 | 20.52 | 1146.83 | `ALPHA-7492-MNEMO. 
+| `pyramid_int8_4v` | 1,024 | 1,068 | 0.50 | true | 15991.5 | 20.47 | 1146.92 | `ALPHA-7492-MNEMO. 
 
 This answer is derived from the informat` |
-| `int8k4v` | 1,024 | 1,068 | 0.50 | true | 15508.9 | 17.80 | 1146.89 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `int8k4v` | 1,024 | 1,068 | 0.50 | true | 15622.1 | 20.99 | 1146.92 | `ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7` |
+| `kivi2` | 1,024 | 1,068 | 0.50 | false | 17971.8 | 18.79 | 1146.85 | `stated above is the ALPHA-7-89-200-1234-M` |
 
 ## Exp 3 — hard-budget survival
 
-| Scenario | Mode | succeeded | exit | pp tok/s | tg tok/s | final KV | events | tracked peak B | compliant | OS RSS MiB | error |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `0.5B_ctx4096_432mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.38 | `FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, av` |
-| `0.5B_ctx4096_432mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.36 | `FAIL: memory budget exceeded for kv_cache: requested 4227072 bytes, av` |
-| `0.5B_ctx4096_432mb` | `adaptive_lossy` | true | n/a | 84.00 | 23.08 | kivi2 | 6 | 437,315,072 | true | 538.30 | `` |
-| `1.5B_ctx4096_1056mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.80 | `FAIL: memory budget exceeded for kv_cache: requested 8486912 bytes, av` |
-| `1.5B_ctx4096_1056mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.86 | `FAIL: memory budget exceeded for kv_cache: requested 8454144 bytes, av` |
-| `1.5B_ctx4096_1056mb` | `adaptive_lossy` | true | n/a | 39.36 | 13.36 | kivi2 | 5 | 1,090,783,744 | true | 1146.79 | `` |
-| `7B_ctx1024_4288mb` | `static_f32` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4356.15 | `FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, av` |
-| `7B_ctx1024_4288mb` | `adaptive_lossless_only` | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4356.26 | `FAIL: memory budget exceeded for kv_cache: requested 4292608 bytes, av` |
-| `7B_ctx1024_4288mb` | `adaptive_lossy` | true | n/a | 18.52 | 6.68 | kivi2 | 6 | 4,447,326,208 | true | 4355.09 | `` |
+| Scenario | Mode | metric | succeeded | exit | pp tok/s | tg tok/s | final KV | events | tracked peak B | compliant | OS RSS MiB | error |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `0.5B_ctx4096_432mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.43 | `FAIL: memory budget exceeded for kv_cache: requested 4243456 bytes, av` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 538.36 | `FAIL: memory budget exceeded for kv_cache: requested 4227072 bytes, av` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy` | total | true | n/a | 91.40 | 21.36 | kivi2 | 6 | 437,315,072 | true | 538.41 | `` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 137.05 | 31.37 | int8k4v | 3 | 452,273,664 | true | 538.40 | `` |
+| `0.5B_ctx4096_432mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 133.67 | 29.64 | int8k4v | 3 | 452,273,664 | true | 538.39 | `` |
+| `1.5B_ctx4096_1056mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.83 | `FAIL: memory budget exceeded for kv_cache: requested 8486912 bytes, av` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 1146.81 | `FAIL: memory budget exceeded for kv_cache: requested 8454144 bytes, av` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy` | total | true | n/a | 40.08 | 13.71 | kivi2 | 5 | 1,090,783,744 | true | 1146.86 | `` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 53.33 | 12.88 | int4 | 4 | 1,104,265,728 | true | 1146.85 | `` |
+| `1.5B_ctx4096_1056mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 43.41 | 10.11 | kivi2 | 4 | 1,104,265,728 | true | 1146.80 | `` |
+| `7B_ctx1024_4288mb` | `static_f32` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 3720.46 | `FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, av` |
+| `7B_ctx1024_4288mb` | `adaptive_lossless_only` | total | false | 1 | n/a | n/a | n/a | 0 | n/a | n/a | 4270.73 | `FAIL: memory budget exceeded for kv_cache: requested 4292608 bytes, av` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy` | total | true | n/a | 15.62 | 4.54 | kivi2 | 6 | 4,447,326,208 | true | 4356.15 | `` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy_headroom` | headroom | true | n/a | 15.18 | 4.08 | int8 | 1 | 4,490,317,824 | true | 4356.27 | `` |
+| `7B_ctx1024_4288mb` | `adaptive_lossy_quality_ladder` | headroom | true | n/a | 15.23 | 4.95 | int8 | 1 | 4,490,317,824 | true | 4356.22 | `` |
 
