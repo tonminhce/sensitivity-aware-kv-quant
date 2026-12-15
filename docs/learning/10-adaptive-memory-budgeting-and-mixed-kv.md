@@ -235,3 +235,37 @@ The *failure modes* differ, and the difference matters:
 1. **Math Check:** Why does `_mm_unpacklo_epi8(lo_nibbles, hi_nibbles)` preserve exact query element order `q[0..8]` when each byte stores `even | (odd << 4)`? What would happen if you instead processed all low nibbles followed by all high nibbles without deinterleaving `q`?
 2. **Transcoding Peak Calculation:** Compute the transient extra memory (in MiB) during `transcode_to(Int8KInt4V)` for `Qwen2.5-7B` (`L = 28`, `H_kv = 4`, `D = 128`) at `S = 4096` starting from `F16`. Why is layer-by-layer transcoding safe at `82%` utilization when full-cache replacement would OOM?
 3. **CLI Exercise (Lossless vs Opt-In Guardrail):** Run `mnemosyne run` on `Qwen2.5-0.5B-Q4_0` with `--max-context 4096 --budget-mb 380` first with `--adaptive` alone, then with `--adaptive --allow-lossy-kv`. Inspect the JSON `"adaptive"` event log and verify zero silent lossy downgrades occur without `--allow-lossy-kv`.
+
+### 8.7 Making the quality guardrail real — refusing instead of degrading
+
+The `QualityConstraints::max_relative_ppl_delta` field existed in the interface but nothing consumed it. Sections 8.5 and 8.6 explain why that mattered: the ladder could pick a rung that was worse on every measured axis, and **both** 2-bit rungs failed exact retrieval even though one of them had a much better perplexity score.
+
+The guardrail is now implemented around what the measurements actually support:
+
+$$Q(\text{precision}) = \Big[ \text{worst-passage relative PPL delta},\; \text{retrieval verdict} \Big]$$
+
+| Piece | What it does |
+| :--- | :--- |
+| `QualityCalibration` (offline, per model) | One measured record per KV precision: mean relative PPL delta, **worst-passage** relative PPL delta, needle-retrieval verdict |
+| `max_relative_ppl_delta` | Rejects any rung whose **worst-passage** relative PPL delta exceeds the threshold |
+| `require_retrieval_safe` | Rejects any rung that failed the exact needle probe |
+| `quality_refusal` / `RefuseQualityDegradation` | When every fitting rung is rejected, the controller **refuses** and says so, instead of degrading silently |
+
+Two design choices are worth dwelling on, because both came from data rather than taste.
+
+**Why the worst passage and not the mean.** Measured relative PPL deltas on the 0.5B model over three passages:
+
+| Format | mean | worst passage | best passage |
+| :--- | ---: | ---: | ---: |
+| `int8` | +0.027 | +0.054 | -0.012 |
+| `int8k4v` | +0.045 | +0.101 | -0.061 |
+| `kivi2` | +1.470 | +1.654 | +1.140 |
+| `int4` | +5.284 | **+11.486** | +2.170 |
+
+Uniform `int4` is **5.3x worse on the worst passage than on the best one**. A mean-based threshold would have admitted it at a threshold that the worst passage clearly violates. Guardrails must be evaluated against the tail, not the centre — the same principle that makes perplexity an inadequate proxy in the first place.
+
+**Why retrieval is a separate constraint from perplexity.** `kivi2` and `int4` are separated by a factor of 2.3 in mean KL, but by **nothing at all** in retrieval: both fail every probe. If the guardrail had only a perplexity knob, setting it to "allow up to 1.5x PPL" would permit `kivi2` and silently produce a model that cannot retrieve the needle. A separate boolean constraint is the minimum needed to express what was measured.
+
+*Pedagogical takeaway.* The interesting lesson is not about quantization — it is about **how a system should behave when it cannot satisfy all of its constraints at once**. A memory budget and a quality floor can be jointly unsatisfiable (the 1.5B scenario: weights leave 44.8 MiB, `Int8` KV at 4096 tokens needs 57.8 MiB, and every 2-bit rung fails retrieval). There are exactly three honest behaviours: silently degrade (what the runtime did before), fail the request (what a strict system does), or **degrade and report it loudly**. The guardrail implements the third: the controller keeps the quality floor, the budget may be exceeded or the request refused, and the operator gets an explicit event saying which rung was blocked and why.
+
+There is a cost, and it should be stated: the calibration is **offline and model-specific**. The runtime cannot cheaply measure the retrieval quality of its own KV cache, so the guardrail consumes numbers measured offline and must be re-measured for every new model. A precision missing from the calibration is rejected, because an unmeasured rung cannot be shown to satisfy a constraint. This is a real engineering cost, and it is the price of making the constraint enforceable at all.

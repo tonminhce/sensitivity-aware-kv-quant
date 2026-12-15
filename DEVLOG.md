@@ -726,6 +726,26 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
   The quality ladder selected `kivi2` (not the Pareto-dominated `int4`) in the 1.5B scenario in both runs, at an identical tracked peak and identical event count, and it was ~20-22% slower than the `int4` rung in both runs. This is the most stable throughput effect measured in the project, because both ladders are measured **within the same run**.
 - **An AI reasoning error was caught by a test, not by the benchmark.** The first `LadderOrdering` implementation placed the *pyramid* `Kivi2Bit` rung ahead of uniform `Kivi2Bit`; because the pyramid variant protects edge layers at `Int8`, it costs **more** bytes than uniform `Kivi2Bit`, so the "quality-ordered" ladder could select the more expensive rung. The new unit test `quality_ordered_ladder_prefers_kivi2bit_over_dominated_uniform_int4` failed, the ladder was reordered, and the test then passed. Recorded here rather than silently fixed.
 
+
+#### 4.9 Implementing the quality guardrail — the `max_relative_ppl_delta` field is no longer inert
+
+- **Problem:** `QualityConstraints::max_relative_ppl_delta` was an interface field the controller never consumed. The measured evidence made that untenable: the 1.5B tight-budget scenario has **no** configuration that is both budget-compliant and retrieval-safe, and the controller had no way to know or to say so.
+- **Implemented:**
+  - `mnemosyne_nn::QualityCalibration` / `KvQualityCalibration` — per-model, offline-measured quality per KV precision: mean relative PPL delta, **worst-passage** relative PPL delta, and the exact needle-retrieval verdict.
+  - `mnemosyne_nn::QualityConstraints::require_retrieval_safe` — new constraint. **Rationale:** a perplexity-only guardrail is insufficient; `kivi2` (mean KL 0.4779) and `int4` (1.0984) are 2.3x apart in logit fidelity but **equally broken** at retrieval (0/4 and 0/3).
+  - `mnemosyne_engine::AdaptiveControllerConfig::quality_calibration` — supplies the calibration. `None` leaves both constraints inactive, documented rather than silently ignored.
+  - `mnemosyne_nn::ExecutionPlanRecommendation::quality_refusal` — `Some(precision)` means the only budget-fitting rung violated the guardrail: the plan is a **refusal**, not a degraded plan.
+  - `mnemosyne_engine::AdaptationAction::RefuseQualityDegradation { blocked }` — runtime counterpart; the session records the event and performs no mutation.
+  - CLI: `--quality-calibration <PATH>`, `--require-retrieval-safe`, `--max-relative-ppl-delta <F64>`.
+- **Worst-passage, not mean:** the guardrail compares against the worst measured passage. Measured relative PPL deltas over 3 passages: `int8` +0.027 mean / +0.054 worst; `int8k4v` +0.045 / +0.101; `kivi2` +1.470 / +1.654; `int4` +5.284 / **+11.486** (best passage +2.170). The 5.3x spread makes a mean-based threshold unsound.
+- **Unmeasured rungs are rejected:** a precision absent from the calibration cannot be shown to satisfy a constraint, so it is not permitted. The calibration must therefore cover every rung the ladder may reach.
+- **Measured calibration committed:** `research/kv_quality_calibration.json` (PPL measured on `Qwen2.5-0.5B-Q4_0`, retrieval on `Qwen2.5-1.5B-Q4_0`, both from the recorded baseline at commit `cc85af5`).
+- **Tests:** 2 new unit tests; `tests/phase12_adaptive_memory.rs` now has **12 tests**, all passing in debug and release.
+  - `quality_guardrail_blocks_retrieval_unsafe_rungs_and_refuses_when_nothing_fits` — a budget where only the 2-bit rungs fit must yield `quality_refusal == Some(Kivi2Bit)`, while the unguarded controller silently selects a 2-bit rung.
+  - `quality_guardrail_uses_worst_passage_ppl_delta_not_the_mean` — a threshold of 5.0 rejects uniform `int4`, 12.0 accepts it, and an unmeasured precision is never permitted.
+- **End-to-end check:** the CLI loads the calibration and honours the flags on the real 0.5B and 1.5B GGUF models without error. **Not yet measured:** a recorded M4 row for the refusal behaviour (ablation A15 is outstanding).
+- **Honest limits:** the guardrail is offline and model-specific; the runtime cannot measure the retrieval quality of its own KV cache. It makes an unsatisfiable budget *visible and refusable*, not satisfiable.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

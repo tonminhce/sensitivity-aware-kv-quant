@@ -249,6 +249,61 @@ From a deployment standpoint the `kivi2` failure is the **more dangerous** of th
 
 > The byte-ordered ladder can select a rung that is worse on *every* measured axis. The quality-ordered ladder prevents that. Neither ladder can make a 2-bit KV cache retrieval-safe on a small GQA model, and the controller currently has no mechanism to detect and refuse that situation.
 
+### 2.8 Implementing the quality guardrail — the `max_relative_ppl_delta` field is no longer inert
+
+Until now `QualityConstraints::max_relative_ppl_delta` was an **interface field the controller never consumed**: it was documented, type-checked, and ignored. Section 2.7 made that untenable, because it showed that a *perplexity-only* guardrail is not sufficient (a 2-bit KV cache can score acceptably on perplexity and still be unable to retrieve). The guardrail is now implemented, and it is implemented around the two constraints the measurements actually support.
+
+**What was built.**
+
+| Component | Location | Purpose |
+| :--- | :--- | :--- |
+| `QualityCalibration` / `KvQualityCalibration` | `crates/mnemosyne-nn/src/policy.rs` | Per-model, offline-measured quality per KV precision: mean relative PPL delta, **worst-passage** relative PPL delta, and the needle-retrieval verdict |
+| `QualityConstraints::require_retrieval_safe` | `crates/mnemosyne-nn/src/policy.rs` | New constraint: only precisions whose calibration entry passed the exact needle probe may be selected |
+| `AdaptiveControllerConfig::quality_calibration` | `crates/mnemosyne-engine/src/controller.rs` | Supplies the calibration to the controller; `None` leaves both constraints inactive (documented, not silently ignored) |
+| `ExecutionPlanRecommendation::quality_refusal` | `crates/mnemosyne-nn/src/policy.rs` | `Some(precision)` means the only budget-fitting rung violated the guardrail — the caller must treat the plan as a **refusal** |
+| `AdaptationAction::RefuseQualityDegradation` | `crates/mnemosyne-engine/src/controller.rs` | Runtime counterpart: the controller declines to transcode further and emits an explicit event |
+| `--quality-calibration`, `--require-retrieval-safe`, `--max-relative-ppl-delta` | `crates/mnemosyne-cli/src/main.rs` | Operator-facing wiring |
+| `research/kv_quality_calibration.json` | repository | The **measured** calibration for `Qwen2.5-1.5B-Q4_0` (PPL from the 0.5B model, retrieval from the 1.5B model) |
+
+**Three design decisions that the measurements forced.**
+
+1. **The guardrail compares against the *worst* passage, not the mean.** Measured relative PPL deltas over the 3 evaluation passages (0.5B model):
+
+| Format | mean | worst passage | best passage |
+| :--- | ---: | ---: | ---: |
+| `f16` | -0.00222 | +0.00540 | -0.00603 |
+| `int8` | +0.02730 | +0.05356 | -0.01230 |
+| `int8k4v` | +0.04460 | +0.10149 | -0.06064 |
+| `kivi2` | +1.46989 | +1.65440 | +1.14038 |
+| `int4` | +5.28397 | **+11.48620** | +2.17023 |
+
+  The spread is large and asymmetric — uniform `int4` is +2.17 on one passage and +11.49 on another, a 5.3x difference. A threshold applied to the mean would admit a configuration that degrades badly on some inputs, so the guardrail uses the worst measured passage.
+2. **The guardrail is a *retrieval* constraint, not only a perplexity constraint.** `require_retrieval_safe` excludes `kivi2` and `int4` outright on the calibrated model, because both fail every needle probe. This is the direct consequence of Section 2.7.
+3. **An unmeasured precision is not permitted.** A precision absent from the calibration cannot be shown to satisfy a quality constraint, so it is rejected. The trade-off is explicit: the calibration must cover every rung the ladder may reach (a missing `bf16` entry, for example, blocks `bf16` when a calibration is loaded).
+
+**Measured calibration** (`research/kv_quality_calibration.json`, derived from the recorded baseline at commit `cc85af5`):
+
+| Format | mean rel. PPL delta | worst rel. PPL delta | retrieval-safe |
+| :--- | ---: | ---: | :--- |
+| `f32` | 0.00000 | 0.00000 | yes |
+| `f16` | -0.00222 | +0.00540 | yes |
+| `int8` | +0.02730 | +0.05356 | yes |
+| `int8k4v` | +0.04460 | +0.10149 | yes |
+| `kivi2` | +1.46989 | +1.65440 | **no** |
+| `int4` | +5.28397 | +11.48620 | **no** |
+
+**What this does and does not solve.**
+
+- **It solves:** the controller can now *refuse* to degrade quality instead of silently doing so. Under a budget where only a 2-bit rung fits and a retrieval-safe calibration is loaded, the plan carries `quality_refusal: Some(kivi2)` and the runtime emits `refuse_quality_degradation:kivi2` instead of transcoding. The operator sees an explicit, actionable event.
+- **It does not solve:** the 1.5B tight-budget scenario still has **no** compliant *and* retrieval-safe configuration. The guardrail makes that failure **visible and refusable** instead of silent, which is the honest outcome — the alternative would be to claim the system can meet the budget without degrading a task it cannot perform.
+- **It is offline, not online.** The runtime cannot cheaply measure the retrieval quality of its own KV cache, so the guardrail consumes measured per-model numbers. This is a real limitation, not a shortcut: the calibration is model-specific and must be re-measured for a new model. Section 2.7 is the reason an online perplexity proxy was not considered sufficient.
+
+**Verification.** Two new unit tests in `tests/phase12_adaptive_memory.rs` (the suite is now **12 tests**, passing in debug and release):
+
+- `quality_guardrail_blocks_retrieval_unsafe_rungs_and_refuses_when_nothing_fits` — builds a budget where only the 2-bit rungs fit, asserts the guarded controller returns `quality_refusal == Some(Kivi2Bit)` while the unguarded controller silently selects a 2-bit rung, and asserts a generous budget yields a permitted `F32` plan.
+- `quality_guardrail_uses_worst_passage_ppl_delta_not_the_mean` — asserts a threshold of 5.0 rejects uniform `int4` (worst passage +11.49) and 12.0 accepts it, and that an unmeasured precision is never permitted.
+
+**Status:** implemented, unit-tested, and exercised end-to-end through the CLI (`--quality-calibration` + `--require-retrieval-safe` + `--max-relative-ppl-delta`). The guardrail has **not** been used to produce a new M4 measurement row; the 1.5B refusal scenario in Section 2.7 is a *prediction* of the guardrail behaviour that a dedicated experiment (A15) should confirm on the real 1.5B model.
 ## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
@@ -527,6 +582,8 @@ These are outcomes, not noise, and are retained deliberately.
 2. Build the matched-byte quality grid (H2/A2) for the 0.5B model, adding a uniform `Int8` variant at the same bytes as `int8k4v` (6,528 vs 4,992 B/token).
 3. Add >=5 repetitions with a recorded host-load check to Exp 1, and add the isolated KV-kernel benchmark (E1).
 4. Build the static-oracle grid (E6) so adaptive control can be compared against the best static plan.
-5. Extend quality evaluation beyond three passages and one needle prompt; add a task where compression is expected to fail so the evaluation is shown to be sensitive. ~~Evaluate `kivi2` in the needle suite~~ **Done - Section 2.7 (`kivi2` fails 0/4).** Still missing: a 7B quality configuration so the 7B survival row has model-matched quality data, and a **retrieval-sensitive guardrail** - a `max_relative_ppl_delta`-style check is insufficient because it would not flag a configuration that scores fine on perplexity while failing exact retrieval.
+5. Extend quality evaluation beyond three passages and one needle prompt; add a task where compression is expected to fail so the evaluation is shown to be sensitive. ~~Evaluate `kivi2` in the needle suite~~ **Done - Section 2.7 (`kivi2` fails 0/4).** ~~Implement a retrieval-sensitive guardrail~~ **Done - Section 2.8** (`QualityCalibration` + `require_retrieval_safe` + explicit refusal). Still missing: a 7B quality configuration so the 7B survival row has model-matched quality data; a **real-model experiment (A15)** that runs the guardrail against the 1.5B budget and records the refusal event; and more passages, because the worst-passage PPL spread is large (Section 2.8).
 6. Keep the ARM64/Metal measurement as a hard blocker for any cross-platform claim.
 7. **Optimize the KIVI dequantization path.** Section 2.6 shows `kivi2` costs ~20% throughput relative to `int4` in the 1.5B scenario even though it uses fewer bytes; the per-channel key groups and per-token scale/zero metadata are the suspected cause. This is a performance task, not a correctness one, and it would remove the throughput penalty of the better-quality rung.
+8. **Run A15: the guardrail refusal experiment.** Configure the 1.5B scenario with `research/kv_quality_calibration.json` and `--require-retrieval-safe`, and record whether the runtime emits `refuse_quality_degradation` instead of transcoding to a 2-bit rung. This is the measurement that closes the loop between Section 2.7's prediction and Section 2.8's implementation.
+9. **Decide the defaults.** `HeadroomRelative` and `QualityPerByte` are both implemented and measured but neither is the default; `TotalBudgetFraction` and `CompressionRank` remain the defaults so existing behaviour is unchanged. The decision should be made on the evidence, and the evidence now includes the throughput instability of Section 4.1.
