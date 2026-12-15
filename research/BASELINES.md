@@ -84,10 +84,11 @@ From `m2_engine_comparison_windows_x86_64.json` and `m3_engine_bench_windows_x86
 
 The M4 evaluation script defines these baselines/variables (see EXPERIMENT_PROTOCOL.md):
 - **Exp 1 (throughput):** F32 contiguous; F16, BF16, Int8, Int8KInt4V, Int4, and Pyramid(Int8, Int8KInt4V) quantized; Qwen2.5-1.5B-Q4_0 at ctx=2048/4096, t=14. **Protocol-upgraded 2026-12-15:** 5 repetitions per variant (warm-up 1) and 64 generated tokens per repetition, with the system-wide host-load fraction recorded for every measurement window (`benchmarks/host_load.py`).
-- **Exp 2A (quality):** Qwen2.5-0.5B-Q4_0, 3 passages, prefix 128, variants F32/F16/Int8/Int8KInt4V/Pyramid Int8-Int8KInt4V/Pyramid Int8-Int4/Int4/Kivi2Bit.
-- **Exp 2B (needle):** Qwen2.5-1.5B-Q4_0 at ctx~512 (depths 0.15/0.50/0.85) and ctx~1024 (depth 0.50), variants F32/Int8/Pyramid Int8-Int8KInt4V/Int8KInt4V/Kivi2Bit and (at 512) Int4. **Kivi2Bit was added 2026-12-15** — its absence was the reason the ladder argument in `RESULTS.md` §2.5 had to be withdrawn in §2.7.
-- **Exp 3 (budget survival):** scenarios defined in EXPERIMENT_PROTOCOL.md (amended budgets 432/1056/4288 MiB); modes static F32, adaptive lossless-only, adaptive lossy, plus the A8 headroom-pressure, A16 quality-ladder and A15 quality-guard rows.
-- **Static-oracle grid (E6/A12, new 2026-12-15):** the same seven KV configurations run **without** adaptive control at each survival ceiling, recorded in `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`. This is the baseline the adaptive controller must be measured against; the definitions of the quality and memory oracles are fixed in `EXPERIMENT_PROTOCOL.md` E6.
+- **Exp 2A (quality):** Qwen2.5-0.5B-Q4_0, 3 passages, prefix 128, variants F32/F16/Int8/Int8KInt4V/Pyramid Int8-Int8KInt4V/**Interleaved Int8-Int4**/Pyramid Int8-Int4/Int4/Kivi2Bit. **The interleaved variant was added 2026-12-15**: it is byte-identical to uniform `Int8KInt4V` on an even-layer model, so it isolates the question of whether the asymmetry should be spread *within* a layer (Int8 keys + Int4 values) or *across* layers (full Int8 on half the layers, full Int4 on the rest). See `ABLATION_PLAN.md` A1/A2.
+- **Exp 2B (needle):** Qwen2.5-1.5B-Q4_0 at ctx~512 (depths 0.15/0.50/0.85) and ctx~1024 (depth 0.50), variants F32/Int8/Pyramid Int8-Int8KInt4V/Int8KInt4V/Kivi2Bit/**Interleaved Int8-Int4** and (at 512) Int4. **Kivi2Bit was added 2026-12-15** — its absence was the reason the ladder argument in `RESULTS.md` §2.5 had to be withdrawn in §2.7.
+- **Exp 3 (budget survival):** scenarios defined in EXPERIMENT_PROTOCOL.md (amended budgets 432/1056/4288 MiB); modes static F32, adaptive lossless-only, adaptive lossy, plus the A8 headroom-pressure, A16 quality-ladder and A15 quality-guard rows, plus the **A15b guard-interaction matrix** (perplexity-only and retrieval-only guardrails).
+- **Static-oracle grid (E6/A12, new 2026-12-15):** the same seven KV configurations run **without** adaptive control at each survival ceiling, recorded in `benchmarks/baselines/m4_static_oracle_windows_x86_64.json`. This is the baseline the adaptive controller must be measured against; the definitions of the quality and memory oracles are fixed in `EXPERIMENT_PROTOCOL.md` E6. **The grid sweeps the prefill chunk** so the static side is not denied the mitigation the adaptive controller uses.
+- **Minimum-viable-budget probe (new 2026-12-15):** for each configuration and each scenario, the **smallest memory ceiling at which the run survives**, found by scanning a geometric ladder of budgets around the target. Recorded in `benchmarks/baselines/m4_budget_probe_windows_x86_64.json`. This is the baseline that decides RQ3, because a pass/fail grid cannot separate a policy win from an allocation difference.
 
 The M4 JSON output is located at `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`; the baseline history (four full-protocol executions) is in `RESULTS.md` §1.0. Superseded baselines are retained, never overwritten.
 
@@ -119,11 +120,19 @@ python -u benchmarks/run_m4_adaptive_eval.py
 # Static-oracle grid (E6 / H8 / A12)
 python -u benchmarks/run_m4_static_oracle.py
 
+# Minimum-viable-budget probe (RQ3 / H8) - the decision comparison
+python -u benchmarks/run_m4_budget_probe.py
+
+# Iso-byte quality grid (H2 / A2) - Exp 2A + Exp 2B only, with the interleaved variant
+python -u benchmarks/run_m4_adaptive_eval.py --only exp2a,exp2b
+
 # Analysis: regenerate the tables, the bootstrap intervals, the oracle comparison,
 # and verify that research/RESULTS.md still matches the artifact
 python research/analyze_m4_results.py
 python research/analyze_exp1_significance.py
 python research/analyze_static_oracle.py
+python research/analyze_budget_probe.py
+python research/analyze_exp1_context.py
 python research/verify_results_consistency.py
 ```
 

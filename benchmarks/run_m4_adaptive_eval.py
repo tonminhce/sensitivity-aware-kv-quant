@@ -515,6 +515,10 @@ def main() -> None:
         # argument to hold (see research/RESULTS.md Sections 2.5-2.6).
         ("kivi2", "quantized", "kivi2", "uniform"),
         ("int4", "quantized", "int4", "uniform"),
+        # Iso-byte partner of `int8k4v`: identical managed KV bytes on an
+        # even-layer model, but the asymmetry is spread across *layers* rather
+        # than across key/value within each layer.
+        ("interleaved_int8_int4", "quantized", "int8", "interleaved-int8-int4"),
     ]
     for depth in ([0.15, 0.50, 0.85] if run_exp2b else []):
         for label, kv_mode, kv_dtype, kv_profile in needle_variants:
@@ -538,6 +542,7 @@ def main() -> None:
             ("pyramid_int8_4v", "quantized", "int8k4v", "pyramid-int8-4v"),
             ("int8k4v", "quantized", "int8k4v", "uniform"),
             ("kivi2", "quantized", "kivi2", "uniform"),
+            ("interleaved_int8_int4", "quantized", "int8", "interleaved-int8-int4"),
         ]
         if run_exp2b
         else []

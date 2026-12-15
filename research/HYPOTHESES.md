@@ -31,8 +31,23 @@
 - **Prediction:** Heterogeneous formats sit on or improve the iso-byte quality–memory frontier relative to uniform Int8/Int4, especially when Int4 value quantization is the dominant error.
 - **Falsification:** If no heterogeneous schedule beats uniform baselines at matched bytes on the primary metric across the majority of pairs, or if the effect is consistently worse, H2 is not supported. A null/negative result is acceptable and should be reported.
 - **Confounds:** comparing nominal bit-widths instead of actual bytes; activation quantization in weight pipelines interacts with KV error; different attention tiles can change quantized activation boundary steps; passages differ in difficulty; tiny model capacity.
-- **Current evidence:** M4 evaluation records PPL/KL and needle results for several uniform and heterogeneous variants, but does not yet contain an exact iso-byte grid or repetitions. Pilot synthetic-model tests measured max logit errors of 0.0040 (Int8), 0.0905 (Int8KInt4V), 0.0148 (pyramid Int8/Int8KInt4V), 0.0884 (Int4) on one fixed random-weight 4-layer tiny model; Int4 value quantization dominated the error. These are unit-test diagnostics, not evidence about real models.
-- **Status:** Planned; partial exploratory measurements exist.
+- **Current evidence (the iso-byte grid was executed 2026-12-15).** Artifact `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `623bc4e`, timestamp `2026-12-15T11:28:53.599139+00:00`), raw log `benchmarks/baselines/m4_isobyte_grid_run.log`. The equal-byte partner was built with the new `KvPrecisionSchedule::Interleaved { even, odd }`: on an even-layer model, full Int8 on half the layers plus full Int4 on the other half costs **exactly** the same as uniform `Int8KInt4V`, and the measured `kv_bytes_per_logical_token` confirms **4,992 B/token for both** (a unit test asserts the identity for the 0.5B and 1.5B shapes). Results on Qwen2.5-0.5B over 3 passages (mean KL / worst relative PPL vs F32):
+
+| Variant | KV B/token | mean KL | worst rel. PPL | needle (1.5B) |
+| :--- | ---: | ---: | ---: | :--- |
+| `int4` | 3,456 | 1.098353 | 11.48620 | 0/3 |
+| `pyramid_int8_4` | 3,712 | 0.587703 | 1.28192 | not measured |
+| `kivi2` | 4,659-5,210 | 0.477898 | 1.65440 | 0/4 |
+| **`int8k4v`** | **4,992** | **0.028132** | **0.10149** | 4/4 |
+| **`interleaved_int8_int4`** | **4,992** | **0.170702** | **0.12439** | 4/4 |
+| `pyramid_int8_4v` | 5,120 | 0.024776 | 0.07174 | 4/4 |
+| `int8` | 6,528 | 0.015800 | 0.05356 | 4/4 |
+
+  - **H2 is supported, but the axis of heterogeneity is the finding.** Heterogeneity *across layers* beats uniform 4-bit at near-matched bytes (`pyramid_int8_4` at 3,712 B/token, +7.4% bytes, **1.87x** better mean KL than `int4`), but heterogeneity *across layers* **loses to intra-layer asymmetry** at *identical* bytes: `int8k4v` is **6.1x** better on mean KL (0.028132 vs 0.170702) and **19%** better on worst-passage relative PPL (0.10149 vs 0.12439) than the interleaved layer mix at the same 4,992 B/token. **Spend the bytes on protecting the keys and compressing the values, not on making some layers cheap and others expensive.**
+  - A second, smaller effect: `pyramid_int8_4v` (5,120 B/token, +2.6%) is **1.14x** better in mean KL than `int8k4v` (4,992 B/token), so *edge protection* is a better use of bytes than the uniform asymmetric rung.
+  - **Retrieval does not discriminate** between the two equal-byte rungs (both 4/4), while `kivi2` fails 4/4 and `int4` fails 0/3. A retrieval-only constraint therefore cannot detect the difference between them; a fidelity floor is needed as well.
+  - **Caveats:** one model per axis (0.5B for quality, 1.5B for retrieval), 3 passages, 4 needle probes, no repetitions, and exactly one byte-identical pair in the grid. See `research/RESULTS.md` §3.5.
+- **Status:** **Supported (exploratory) with a refinement** — the iso-byte grid now exists and the result refines the hypothesis to *intra-layer* asymmetry rather than layer heterogeneity.
 
 ## H3 — Layer-by-Layer Live Transcoding Has Bounded Transient Memory
 
