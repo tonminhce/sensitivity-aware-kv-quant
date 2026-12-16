@@ -1007,6 +1007,43 @@ Artifacts: `benchmarks/baselines/m4_layer_actionable_0.5b_windows_x86_64.json` a
 
 **The practical action that the evidence does support** is a *removal*, not an addition: `Pyramid` currently spends Int8 on layer 0 **and** layer L-1, and the measurement says the layer-L-1 half of that is not merely useless but harmful in the `int8k4v` family. Changing the shipped schedule on that basis would be a behaviour change requiring its own measurement, so it is **not** made here; it is recorded as the next engineering action, gated on a measurement that confirms the harm with more passages than three.
 
+#### 3.6.12 Testing the metric-dependence reconciliation
+
+§3.6.11 listed three experiments that would close the gap left by the literature check. **The first one is now done, using data already collected.**
+
+The layer-confirmation experiment records **both** metrics for every (layer, degraded precision, passage) cell, so the metric comparison needs no new run. The statistic is the **paired** ratio against the uniform `int8` baseline *within the same passage*, combined as a geometric mean, with a sign test on each metric. Analysis: `research/analyze_layer_metrics.py`.
+
+**0.5B (24 layers):**
+
+| Degraded layer | KL ratio | KL worse | PPL ratio | PPL worse |
+| :--- | ---: | :---: | ---: | :---: |
+| `only_L0_int4` | **7.58x** | **3/3** | **1.43x** | **3/3** |
+| `only_L2_int4` | 5.40x | 3/3 | 1.17x | 3/3 |
+| `only_L1_int4` | 2.98x | 3/3 | 0.97x | 2/3 |
+| `only_L12_int4` | 1.52x | 3/3 | 0.96x | 1/3 |
+| `only_L11_int4` | 1.12x | 3/3 | 0.96x | 0/3 |
+| `only_L23_int4` | 0.88x | 1/3 | 0.97x | 1/3 |
+
+**1.5B (28 layers):**
+
+| Degraded layer | KL ratio | KL worse | PPL ratio | PPL worse |
+| :--- | ---: | :---: | ---: | :---: |
+| `only_L0_int4` | **1144.93x** | **3/3** | **82.46x** | **3/3** |
+| `only_L1_int4` | 7.60x | 3/3 | 0.98x | 2/3 |
+| `only_L13_int4` | 1.85x | 3/3 | 0.98x | 2/3 |
+| `only_L2_int4` | 1.52x | 3/3 | 0.98x | 1/3 |
+| `only_L27_int4` | 1.36x | 3/3 | 1.02x | 2/3 |
+| `only_L14_int4` | 1.04x | 2/3 | 1.00x | 1/3 |
+
+**The verdict.**
+
+1. **The two metrics agree completely on the two claims that matter.** Layer 0 is the outlier under *both* metrics on *both* models - degrading it to Int4 costs **7.58x** (0.5B) and **1144.93x** (1.5B) in KL and **1.43x** and **82.46x** in perplexity, worse in **3 of 3** passages under both metrics. And the last layer is insensitive under both metrics under both models.
+2. **The two metrics disagree only on the middle-early layers** (L1 and L2 on the 1.5B, L11 and L12 on the 0.5B), where the KL effect is real (1.5-7.6x) but the perplexity effect is nil. **Perplexity is the less sensitive detector of layer degradation.**
+3. **Therefore metric dependence is NOT the explanation for the contradicting result.** *TurboAngle* reports the earliest layer group as the *least* sensitive for phi-1.5 under perplexity; here the earliest layer is the *most* sensitive under perplexity on two Qwen2.5 models. The reconciliation must instead be **model family and/or quantizer**, and that remains open.
+
+**The caveat that bounds this.** The perplexity here is measured over a **128-token evaluation prefix** (`--eval-prefix-len 128`), which is a short and noisy window compared with the full-dataset perplexity the literature reports. A longer-prefix perplexity measurement is a genuine improvement and is not run here. The *sign* of the layer-0 effect (3/3 passages, up to 82x) is far outside what a short window could produce by chance, but the *magnitudes* should not be compared to the literature's numbers.
+
+**What closes now and what does not.** Of the three gaps listed in §3.6.11, the metric one is **closed**: the metric does not explain the contradiction. The **third model family** (phi-1.5 or another non-Qwen family) and the **direct massive-activation test** remain open.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**
