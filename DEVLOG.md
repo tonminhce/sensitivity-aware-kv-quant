@@ -1001,6 +1001,25 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **The finding becomes actionable**, which is what §3.6.7-3.6.8 said it was not: the protected layer can now be chosen from **one forward pass, no labels, no evaluation set**, and it is **not** layer 0 in general - it is the layer with the largest Key dynamic range.
 - **Scope recorded honestly:** rho +0.55 to +0.70 is a moderate correlation. The predictor gets the **top** of the ranking right and the **middle** wrong (layer 8 of the 0.5B has the second-largest K scale but only 3.46x sensitivity, below layer 2's 5.40x). The claim is about ranking and top-1 identification, not about predicting sensitivity magnitude.
 
+
+#### 4.23 The payoff experiment - and a metric disagreement that re-opens the literature reconciliation
+
+- **The question.** §3.6.15-3.6.17 removed the *"not yet actionable"* objection: the sensitive layer can now be found from one forward pass with no labels. The remaining question is whether a schedule built from that free statistic **wins**.
+- **Design.** `benchmarks/run_m4_predicted_schedule.py` builds a schedule that protects the `k` layers with the largest measured K dynamic range at Int8 and leaves the rest at Int4 (k = 12 / 14 / 16 for the 0.5B / 1.5B / SmolLM2), at **exactly** the same byte budget as the §3.5 iso-byte arms. The arms are `predicted_topk`, the **inverted-ranking control** `predicted_bottomk`, the **byte-matched Pyramid** `pyramid_edgesk` (the first `k/2` and last `k/2` layers), `uniform_int8k4v`, `uniform_int8` and `uniform_int4`. Analyzer: `research/analyze_predicted_schedule.py`.
+- **Result 1 - the predictor carries information, unanimously.** The inverted control is worse in **3 of 3 passages on all three models**:
+
+| Model | inverted-control KL ratio | sign | inverted-control PPL ratio |
+| :--- | ---: | :---: | ---: |
+| `Qwen2.5-0.5B` | **14.12x worse** | 3/3 | 2.67x worse |
+| `Qwen2.5-1.5B` | **264.00x worse** | 3/3 | 787.54x worse |
+| `SmolLM2-360M` | **5.07x worse** | 3/3 | 1.10x worse |
+
+- **Result 2 - the predicted schedule beats the byte-matched Pyramid on logit divergence, on all three models:** 2.11x (2/3), 3.21x (3/3), 5.02x (3/3). The project own `Pyramid` schedule is **dominated** on logit divergence by a schedule that costs one forward pass and no labels.
+- **Result 3 - and the perplexity metric REVERSES that comparison on all three models.** At identical bytes, `pyramid_edgesk` has **lower perplexity** than `predicted_topk` (0.90x / 0.80x / 0.93x), while being 2.1-5.0x worse in KL. The sign test agrees (Pyramid worse on perplexity in only 2 of 3 passages).
+- **Consequence 1 - a caveat on §3.5.** The §3.5 headline (intra-layer asymmetry beats cross-layer allocation at identical bytes) is a **logit-divergence** result. At identical bytes, the Pyramid schedule has **lower perplexity than `uniform_int8k4v` on all three models** (0.5B 3.7911 vs 3.8988; 1.5B 2.0633 vs 2.6624; SmolLM2 1.8787 vs 2.2307). **A reviewer using perplexity as the primary metric would reach the opposite conclusion about the Pyramid schedule.** This is now recorded in `research/LIMITATIONS.md` and in §3.6.18.
+- **Consequence 2 - the literature reconciliation is re-opened.** §3.6.12 had concluded that metric dependence was *not* the explanation for the contradicting *TurboAngle* result, because both metrics agreed on which single layer was most fragile. **That conclusion was generalised one level too far**, and it has been **revised in place** with a `PARTIALLY REVISED` marker: the metrics agree about the *ranking of layers within a metric*, but they **disagree about the aggregate schedule**, and *TurboAngle* drew a **schedule** conclusion from a perplexity measurement. **The contradicting result may therefore be a metric difference after all.**
+- **Consequence 3 - a fifth AI-caused over-claim, recorded in `research/AI_USAGE_DISCLOSURE.md`.** The general lesson: **an agreement between metrics at one level of analysis does not license the same conclusion at another level.**
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

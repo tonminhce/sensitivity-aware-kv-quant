@@ -1039,7 +1039,9 @@ The layer-confirmation experiment records **both** metrics for every (layer, deg
 
 1. **The two metrics agree completely on the two claims that matter.** Layer 0 is the outlier under *both* metrics on *both* models - degrading it to Int4 costs **7.58x** (0.5B) and **1144.93x** (1.5B) in KL and **1.43x** and **82.46x** in perplexity, worse in **3 of 3** passages under both metrics. And the last layer is insensitive under both metrics under both models.
 2. **The two metrics disagree only on the middle-early layers** (L1 and L2 on the 1.5B, L11 and L12 on the 0.5B), where the KL effect is real (1.5-7.6x) but the perplexity effect is nil. **Perplexity is the less sensitive detector of layer degradation.**
-3. **Therefore metric dependence is NOT the explanation for the contradicting result.** *TurboAngle* reports the earliest layer group as the *least* sensitive for phi-1.5 under perplexity; here the earliest layer is the *most* sensitive under perplexity on two Qwen2.5 models. The reconciliation must instead be **model family and/or quantizer**, and that remains open.
+3. **Therefore metric dependence is NOT the explanation *within* this project's own per-layer sensitivity measurement.** *TurboAngle* reports the earliest layer group as the *least* sensitive for phi-1.5 under perplexity; here the earliest layer is the *most* sensitive under perplexity on two Qwen2.5 models. **The reconciliation must therefore be model family and/or quantizer.**
+
+> **PARTIALLY REVISED by §3.6.18 (later the same day).** The statement above is correct **for the per-layer degradation measurement**: both metrics agree on *which single layer* is most fragile. But §3.6.18 shows the two metrics **do** disagree about **which layers to protect in a schedule** - at identical bytes, the Pyramid edge-protection schedule has **lower perplexity** than the sensitivity-predicted schedule on all three models, while being 2.1-5.0x worse in logit divergence. **So the metric is not a red herring after all: it changes the practical recommendation.** The TurboAngle contradiction may therefore be a metric difference after all, not only a model-family difference. The two statements are reconciled as follows: *the metrics agree about the ranking of layers within the same metric; they disagree about the aggregate schedule*, and the difference between this project and TurboAngle is that TurboAngle drew a *schedule* conclusion from a perplexity measurement. **See §3.6.18 finding 3.**
 
 **The caveat that bounds this.** The perplexity here is measured over a **128-token evaluation prefix** (`--eval-prefix-len 128`), which is a short and noisy window compared with the full-dataset perplexity the literature reports. A longer-prefix perplexity measurement is a genuine improvement and is not run here. The *sign* of the layer-0 effect (3/3 passages, up to 82x) is far outside what a short window could produce by chance, but the *magnitudes* should not be compared to the literature's numbers.
 
@@ -1159,6 +1161,43 @@ Both are free. The correlation is computed over the **full per-layer profile** o
 - **§3.6.13's "layer 0 is Qwen-specific" statement stands** - on SmolLM2 the sensitive layer is 13, not 0, and layer 0 is the *least* sensitive layer of all 32. The *general* "early layers are sensitive" observation is therefore **also not general**, which strengthens the case against any fixed depth rule.
 - **The finding becomes actionable**, which is what §3.6.7-3.6.8 said it was not. The schedule can now be chosen from a single forward pass: measure the per-layer K scale, protect the top `k` layers, and do not protect the last layer. **No calibration sweep, no evaluation set, no labels.**
 - **The protected-layer rule is no longer "layer 0".** It is "the layer with the largest K dynamic range", and on two of the three models that is not layer 0. This makes the project's own `Pyramid` schedule wrong in *both* of its halves on SmolLM2.
+#### 3.6.18 The payoff experiment: does a schedule built from the free predictor actually work?
+
+§3.6.15-3.6.17 removed the *"not yet actionable"* objection. The remaining question is whether a schedule built from the free statistic **wins**. It was tested at an **identical byte budget** on all three model families.
+
+Design: the schedule protects the `k` layers with the largest measured K dynamic range at Int8 and leaves the rest at Int4, where `k` is half the layers (12 of 24, 14 of 28, 16 of 32) - the same budget as the iso-byte arms of §3.5. The arms are:
+
+- `predicted_topk` - the schedule built from the free statistic.
+- `predicted_bottomk` - the **inverted** ranking, which is the control.
+- `pyramid_edgesk` - the Pyramid heuristic at the **same budget**: the first `k/2` and the last `k/2` layers at Int8, the rest at Int4. (Mnemosyne's `Pyramid` schedule protects only the first and last layer, so a two-layer arm cannot reach the same byte count; scaling the edge rule to the same number of protected layers is the faithful byte-matched instantiation.)
+- `uniform_int8k4v` - the intra-layer key/value asymmetry, the winner of §3.5, at exactly the same bytes.
+- `uniform_int8` and `uniform_int4` - references outside the matched group.
+
+Benchmark: `benchmarks/run_m4_predicted_schedule.py`. Artifacts: `benchmarks/baselines/m4_predicted_schedule_0.5b_windows_x86_64.json`, `m4_predicted_schedule_1.5b_windows_x86_64.json`, `m4_predicted_schedule_smollm2_360m_windows_x86_64.json`. Analyzer: `research/analyze_predicted_schedule.py`.
+
+**Three findings. The first is clean, the second is clean, and the third is a serious caveat that affects §3.5.**
+
+**1. The predictor carries real information - unanimously.** The inverted control ranking is worse than the predicted ranking in **3 of 3 passages on all three models**:
+
+| Model | inverted-control KL ratio | sign | inverted-control PPL ratio |
+| :--- | ---: | :---: | ---: |
+| `Qwen2.5-0.5B` | **14.12x worse** | 3/3 | 2.67x worse |
+| `Qwen2.5-1.5B` | **264.00x worse** | 3/3 | 787.54x worse |
+| `SmolLM2-360M` | **5.07x worse** | 3/3 | 1.10x worse |
+
+**2. The predictor-derived schedule beats the byte-matched Pyramid heuristic on logit divergence, on all three models:** 2.11x (2/3 passages), 3.21x (3/3), 5.02x (3/3). **The finding is now actionable** - the schedule costs one forward pass and no labels - but it is still **not the best schedule**: the intra-layer key/value asymmetry `uniform_int8k4v` remains ahead on KL in all three models (0.52x, 0.75x and 0.30x the predicted schedule's KL), although on the 1.5B that comparison is weak (better in only **1 of 3** passages, and the aggregate mean favours the predicted schedule - the aggregate and the sign test disagree, and both are reported).
+
+**3. The perplexity metric REVERSES the Pyramid comparison on all three models.** At the same byte budget, the Pyramid schedule has **better perplexity** than the predicted schedule in every case (0.90x, 0.80x, 0.93x - i.e. 10-25% lower perplexity), while being 2.1-5.0x worse in KL. The sign test agrees: Pyramid is worse on perplexity in only 2 of 3 passages.
+
+> **This is a systematic metric disagreement and it is a caveat on §3.5, not just on this experiment.** The §3.5 headline - that splitting precision *within* the key/value pair beats splitting it *across* layers at identical bytes - is a **logit-divergence** result. At identical bytes, the Pyramid edge-protection schedule has **lower perplexity than `uniform_int8k4v` on all three models** (0.5B: 3.7911 vs 3.8988; 1.5B: 2.0633 vs 2.6624; SmolLM2: 1.8787 vs 2.2307). **A reviewer using perplexity as the primary metric would reach the opposite conclusion about the Pyramid schedule.**
+
+**The reconciliation is consistent with the literature, which is worth stating plainly.** *TurboAngle* [patel2026turboangle] measured per-layer sensitivity with a **perplexity** metric and concluded that for phi-1.5 the earliest layer group is the *least* sensitive - the opposite of this project's logit-divergence result. This experiment shows that the two metrics genuinely **disagree about which layers to protect**, which is a sufficient explanation for that contradiction without appealing to model family. **The metric-dependence reconciliation is therefore not ruled out after all - it is the *metric* that differs between the two studies, not the ranking within a single metric.**
+
+**What this does and does not settle.**
+
+- **Settled:** the free predictor works (3/3 unanimous on all three models, against its own control). The project's own `Pyramid` schedule is **dominated** by a schedule that costs one forward pass and no labels, **on logit divergence**.
+- **Not settled:** which schedule is better *overall*, because the two metrics disagree and this project has not established which one matters for the workloads it targets. The honest position is that **the choice of metric is itself a research question the project has not answered**, and that a submission must either justify the metric or report both.
+- **Not settled:** whether the predicted schedule beats `uniform_int8k4v` on perplexity as well as KL. It does not on KL (weakly), and the two metrics disagree again on the Pyramid comparison.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**
