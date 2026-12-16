@@ -274,12 +274,27 @@ def run_needle_variant(
     kv_mode: str,
     kv_dtype: str,
     kv_profile: str,
+    passkey: str = "ALPHA-7492-MNEMO",
 ) -> dict:
+    """Run one needle-retrieval trial.
+
+    `passkey` is a **backward-compatible** keyword parameter: the default keeps
+    the original `ALPHA-7492-MNEMO` needle and the original pass criterion
+    byte-for-byte, so the existing Exp 2B results are unchanged. The powered
+    payoff experiment (`benchmarks/run_m4_needle_payoff.py`, workshop plan W1)
+    uses several distinct passkeys so that a trial is not merely a different
+    insertion depth of the *same* string.
+
+    The pass criterion requires the **last** hyphen-separated component of the
+    passkey (for the default, `7492`) **and** at least one of the others (for
+    the default, `ALPHA` or `MNEMO`) to appear in the generated answer. That is
+    exactly the original criterion for the default passkey.
+    """
     filler = (
         "Background note: systems engineers measure memory bandwidth, cache line contention, "
         "block sizes, and thermal throttling during routine laboratory hardware validation runs. "
     )
-    needle = "Critical fact: The secret vault passkey is ALPHA-7492-MNEMO. "
+    needle = f"Critical fact: The secret vault passkey is {passkey}. "
     question = "\nQuestion: What is the exact secret vault passkey stated above?\nAnswer: The secret vault passkey is"
 
     total_sentences = max(4, (target_ctx_tokens - 36) // 26)
@@ -317,7 +332,12 @@ def run_needle_variant(
     stdout_data, _, peak_rss = run_process_with_peak_rss(cmd)
     payload = json.loads(stdout_data)
     gen_text = payload["generated_text"]
-    passed = ("7492" in gen_text) and ("ALPHA" in gen_text or "MNEMO" in gen_text)
+    key_parts = [p for p in passkey.split("-") if p]
+    key_token = key_parts[-1] if key_parts else passkey
+    alt_tokens = key_parts[:-1]
+    passed = (key_token in gen_text) and (
+        any(t in gen_text for t in alt_tokens) if alt_tokens else True
+    )
     return {
         "target_ctx_tokens": target_ctx_tokens,
         "actual_prompt_tokens": payload["prompt_tokens"],
@@ -325,6 +345,7 @@ def run_needle_variant(
         "kv_mode": kv_mode,
         "kv_dtype": kv_dtype,
         "kv_profile": kv_profile,
+        "passkey": passkey,
         "passed": passed,
         "generated_text": gen_text,
         "ttft_ms": payload.get("ttft_ms"),

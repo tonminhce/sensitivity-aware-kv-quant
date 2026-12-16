@@ -12,7 +12,7 @@ Before proposing or writing code in a new session:
 3. Check `docs/adr/` for architectural decisions that constrain your changes.
 4. Check `docs/methodology.md` for numerical tolerance and benchmarking requirements.
 5. Inspect the local host hardware/toolchain if switching machines.
-6. Read `research/RESEARCH_QUESTIONS.md`, `research/HYPOTHESES.md`, `research/EXPERIMENT_PROTOCOL.md`, `research/RESULTS.md`, `research/LIMITATIONS.md`, and `research/AI_USAGE_DISCLOSURE.md` before planning experiments or interpreting results.
+6. Read `research/WORKSHOP_PLAN.md` (active scope lock and DO-NOT-DO guardrails), `research/RESEARCH_QUESTIONS.md`, `research/HYPOTHESES.md`, `research/EXPERIMENT_PROTOCOL.md`, `research/RESULTS.md`, `research/LIMITATIONS.md`, and `research/AI_USAGE_DISCLOSURE.md` before planning experiments or interpreting results.
 
 ## 2. Environment & Build Commands
 

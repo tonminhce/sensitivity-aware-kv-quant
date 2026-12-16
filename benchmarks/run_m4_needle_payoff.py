@@ -109,12 +109,23 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=None)
     parser.add_argument("--depths", default="0.15,0.50,0.85")
     parser.add_argument("--ctx-tokens", type=int, default=4096)
+    parser.add_argument(
+        "--passkeys",
+        default="ALPHA-7492-MNEMO",
+        help="comma-separated distinct passkeys; each is run at every depth",
+    )
+    parser.add_argument(
+        "--arms",
+        default="",
+        help="comma-separated subset of arms to run (default: all)",
+    )
     args = parser.parse_args()
 
     model, tok_dir, num_layers = ps.MODELS[args.model_size]
     ev.MODEL_15B = model
     k = args.k if args.k is not None else max(1, num_layers // 2)
     depths = [float(d) for d in args.depths.split(",")]
+    passkeys = [p.strip() for p in args.passkeys.split(",") if p.strip()]
 
     scales = ps.load_scales(args.model_size)
     ranked = sorted(scales, key=lambda layer: -scales[layer])
@@ -137,6 +148,17 @@ def main() -> None:
         ("predicted_bottom" + str(k), "int4", layer_list(bottom_k)),
         ("pyramid_edges" + str(k), "int4", edge_list()),
     ]
+    if args.arms:
+        wanted = {a.strip() for a in args.arms.split(",") if a.strip()}
+        # The per-layer arm labels carry the `k` suffix (for example
+        # `predicted_top6`), so a requested name matches by **prefix**.
+        arms = [
+            a
+            for a in arms
+            if any(a[0] == w or a[0].startswith(w) for w in wanted)
+        ]
+        if not arms:
+            raise SystemExit(f"no arm matched --arms {sorted(wanted)}")
 
     doc = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -153,6 +175,7 @@ def main() -> None:
         "k": k,
         "ctx_tokens": args.ctx_tokens,
         "depths": depths,
+        "passkeys": passkeys,
         "predicted_top_layers": top_k,
         "predicted_bottom_layers": bottom_k,
         "arms": [],
@@ -161,21 +184,27 @@ def main() -> None:
     for label, kv_dtype, kv_profile in arms:
         budget = byte_budget(model, tok_dir, kv_dtype, kv_profile)
         results = []
-        for depth in depths:
-            r = ev.run_needle_variant(
-                target_ctx_tokens=args.ctx_tokens,
-                depth_frac=depth,
-                kv_mode="quantized",
-                kv_dtype=kv_dtype,
-                kv_profile=kv_profile,
-            )
-            results.append(r)
-            print(
-                "  {label:22s} depth={depth:.2f} bytes/token={budget:.0f} pass={passed}".format(
-                    label=label, depth=depth, budget=budget, passed=r["passed"]
-                ),
-                flush=True,
-            )
+        for passkey in passkeys:
+            for depth in depths:
+                r = ev.run_needle_variant(
+                    target_ctx_tokens=args.ctx_tokens,
+                    depth_frac=depth,
+                    kv_mode="quantized",
+                    kv_dtype=kv_dtype,
+                    kv_profile=kv_profile,
+                    passkey=passkey,
+                )
+                results.append(r)
+                print(
+                    "  {label:22s} key={key:18s} depth={depth:.2f} bytes/token={budget:.0f} pass={passed}".format(
+                        label=label,
+                        key=passkey,
+                        depth=depth,
+                        budget=budget,
+                        passed=r["passed"],
+                    ),
+                    flush=True,
+                )
         doc["arms"].append(
             {
                 "label": label,
@@ -186,6 +215,7 @@ def main() -> None:
                 "n_depths": len(results),
                 "results": [
                     {
+                        "passkey": r.get("passkey", ""),
                         "depth_frac": r["depth_frac"],
                         "passed": r["passed"],
                         "actual_prompt_tokens": r["actual_prompt_tokens"],
@@ -200,7 +230,10 @@ def main() -> None:
     # The `k` and the context length are part of the artifact name, because the
     # arms differ at different budgets and overwriting one with another would
     # destroy a measurement.
-    stem = "m4_needle_payoff_" + suffix + "_k" + str(k) + "_ctx" + str(args.ctx_tokens)
+    # The powered runs are written to a distinct, non-overwriting artifact name
+    # so that the earlier single-passkey artifacts are preserved.
+    prefix = "m4_needle_payoff_powered_" if len(passkeys) > 1 else "m4_needle_payoff_"
+    stem = prefix + suffix + "_k" + str(k) + "_ctx" + str(args.ctx_tokens)
     out = ROOT / "benchmarks" / "baselines" / (stem + "_windows_x86_64.json")
     out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print("Saved " + str(out))

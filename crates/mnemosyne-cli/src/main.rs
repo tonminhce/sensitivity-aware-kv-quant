@@ -30,9 +30,9 @@ use mnemosyne_nn::QualityCalibration;
 use mnemosyne_nn::{
     AttentionMode, DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention,
     KernelCapabilityMetadata, KvCache, KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule,
-    LayerKvRange, Linear, ManagedKvCache, ModelArchitecture, QualityConstraints, RmsNorm,
-    SnapKvConfig, SwiGluMlp, TransformerConfig, TransformerModel, schedule_from_dynamic_range,
-    selected_layers,
+    KvSelectionStatistic, LayerKvRange, Linear, ManagedKvCache, ModelArchitecture,
+    QualityConstraints, RmsNorm, SnapKvConfig, SwiGluMlp, TransformerConfig, TransformerModel,
+    schedule_from_statistic, selected_layers,
 };
 use serde::Deserialize;
 
@@ -51,6 +51,8 @@ struct AutoLayerOptions {
     base: KvPrecision,
     /// Fraction of layers that receive the protected precision.
     fraction: f64,
+    /// Which per-layer statistic decides which layers are protected.
+    statistic: KvSelectionStatistic,
     /// How many prompt tokens the calibration pass consumes.
     calib_tokens: usize,
 }
@@ -61,6 +63,7 @@ impl Default for AutoLayerOptions {
             protected: KvPrecision::Int8,
             base: KvPrecision::Int4,
             fraction: 0.5,
+            statistic: KvSelectionStatistic::Scale,
             calib_tokens: 128,
         }
     }
@@ -759,6 +762,18 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                     .get_or_insert_with(AutoLayerOptions::default)
                     .fraction = frac;
             }
+            "--kv-auto-statistic" => {
+                let raw = next_arg_value(&mut args, "--kv-auto-statistic")?;
+                let stat = KvSelectionStatistic::parse(&raw).map_err(|e| {
+                    MnemosyneError::InvalidParameter {
+                        name: "kv-auto-statistic",
+                        reason: e,
+                    }
+                })?;
+                auto_layer
+                    .get_or_insert_with(AutoLayerOptions::default)
+                    .statistic = stat;
+            }
             "--auto-layer-calib-tokens" => {
                 let raw = next_arg_value(&mut args, "--auto-layer-calib-tokens")?;
                 let n = raw
@@ -1363,11 +1378,17 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             None,
         )?;
         let ranges: Vec<LayerKvRange> = calib_cache.layer_kv_ranges();
-        let sched = schedule_from_dynamic_range(&ranges, auto.protected, auto.base, auto.fraction)
-            .map_err(|e| MnemosyneError::InvalidParameter {
-                name: "kv-profile auto",
-                reason: e,
-            })?;
+        let sched = schedule_from_statistic(
+            &ranges,
+            auto.statistic,
+            auto.protected,
+            auto.base,
+            auto.fraction,
+        )
+        .map_err(|e| MnemosyneError::InvalidParameter {
+            name: "kv-profile auto",
+            reason: e,
+        })?;
         let derived_layers = selected_layers(&sched, auto.protected);
         derived_schedule = Some(sched);
         if opts.json_output {

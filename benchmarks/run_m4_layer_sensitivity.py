@@ -72,6 +72,21 @@ TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
 # different tokenizer path and a different weight precision (bf16, not Q4_0).
 MODELS = {
     "0.5b": (MODEL_05B, TOK_05B, 24),
+    # **Weight-precision variants** for the 0.5B (workshop plan W2a). The
+    # claim in `research/RESULTS.md` §3.6.25 is about the *architecture*, not
+    # the weight format, so the same model must be measured at BF16, Q8_0 and
+    # Q4_0 before the claim can be separated from a weight-precision
+    # confounder.
+    "0.5b-q8_0": (
+        ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q8_0.gguf",
+        TOK_05B,
+        24,
+    ),
+    "0.5b-bf16": (
+        ROOT / "models/Qwen2.5-0.5B-Instruct",
+        TOK_05B,
+        24,
+    ),
     "1.5b": (
         ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf",
         TOK_05B,

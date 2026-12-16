@@ -1,0 +1,428 @@
+{
+  "timestamp_utc": "2026-12-16T09:36:57.343002+00:00",
+  "git_commit": "2af9470",
+  "rustc_version": "unknown (tool not found on PATH)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_size": "0.5b",
+  "num_layers": 24,
+  "k": 6,
+  "ctx_tokens": 4096,
+  "depths": [
+    0.05,
+    0.15,
+    0.25,
+    0.35,
+    0.5,
+    0.65,
+    0.75,
+    0.85,
+    0.95
+  ],
+  "predicted_top_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    8
+  ],
+  "predicted_bottom_layers": [
+    6,
+    12,
+    13,
+    16,
+    21,
+    22
+  ],
+  "arms": [
+    {
+      "label": "uniform_int8k4v",
+      "kv_dtype": "int8k4v",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 9,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is A. You can see the"
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is ALPHA-7492"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int8",
+      "kv_dtype": "int8",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 6528.0,
+      "passed_count": 9,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int4",
+      "kv_dtype": "int4",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 3456.0,
+      "passed_count": 0,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " cracked.\nQuestion: What is the secret vault the secret used to passkey is cracked?\nAnswer:"
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the CIAO. What is the CIAO is mentioned in the CIAO is the CIA"
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " stated above. The secret vault passkey is a passkey that is a secret key. The secret"
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " used to protect the vault. The secret vault passkey is used to protect the secret vault. The"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault."
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "Alpha-7492-EMO. The answer is: The secret vault is the memory"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the key to open the vault, which is the key to open the vault. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault passkey. The secret vault passkey is a secret vault key. The secret vault"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault passkey, the secret vault passkey, the secret vault passkey, the secret"
+        }
+      ]
+    },
+    {
+      "label": "predicted_top6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int4,int4,int4,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 9,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey stated above is"
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. This is the exact passkey stated above."
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is used to access the vault"
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is a unique code used to"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is a unique code used to"
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact passkey is ALPHA-74"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey stated above is"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is a combination of three numbers"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact passkey is ALPHA-74"
+        }
+      ]
+    },
+    {
+      "label": "predicted_bottom6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int4,int4,int4,int4,int8,int4,int4,int4,int4,int4,int8,int8,int4,int4,int8,int4,int4,int4,int4,int8,int8,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 1,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault passkey. The secret vault passkey is the secret vault key. The secret vault"
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault passkey is an extremely secret vault passkey is a very secret vault passkey is"
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the note above. The secret vault passkey is used to pass key. The secret vault"
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " above. The secret vault passkey is above. The secret vault passkey is above. The secret"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-EMO. The secret vault passkey is 12."
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " The exact note above. The secret vault passkey is the secret vault. The secret vault is the"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " al-74-9-2-3-5-6-7-8-1"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-74-9-2. The secret vault passkey is ALPHA749"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " above. Background note: The secret vault is passkey. Background note: The secret vault is pass"
+        }
+      ]
+    },
+    {
+      "label": "pyramid_edges6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8,int8,int8",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 3,
+      "n_depths": 9,
+      "results": [
+        {
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492 MNEMO. The secret vault passkey is ALPHA-74"
+        },
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-74992-MNEMO. The secret vault passkey is 7"
+        },
+        {
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPH-A7492-MNEMO. The secret vault passkey is AL-A"
+        },
+        {
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7499. The secret is a secret. The secret is a secret. The"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-74-65-3-2-1-2-1-1-"
+        },
+        {
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHAMNEMO. The answer is: The secret vault passkey is ALPHAM"
+        },
+        {
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492. The secret vault passkey is 7492. The"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-749. The secret vault passkey is ALP-749. The"
+        },
+        {
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 7492. The answer is 7492. The answer is 7"
+        }
+      ]
+    }
+  ]
+}

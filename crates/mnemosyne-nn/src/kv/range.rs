@@ -120,6 +120,69 @@ pub struct KvChannelProfile {
     pub v_channel_max: f64,
 }
 
+/// Which per-layer statistic decides which layers are protected.
+///
+/// The default is [`KvSelectionStatistic::Scale`]. The mechanism experiment
+/// (`research/RESULTS.md` §3.6.25) measured alternatives against the *measured*
+/// per-layer sensitivity and found that:
+///
+/// * `Scale` - the mean per-token quantization scale - identifies the single most
+///   sensitive layer in **4 of 4** models, because it is exactly the scale a
+///   real per-token symmetric quantizer would use;
+/// * `Rms` - the RMS of the Keys - contains **no maximum** and therefore no
+///   outlier information, and ranks the whole profile at least as well
+///   (**+0.490 to +0.547**), and is the best statistic on the 7B, but it picks
+///   the **second** most sensitive layer on the 7B;
+/// * `TrimmedMax` - the median of the per-channel maxima - discards the outlier
+///   channels entirely and is the weakest of the three.
+///
+/// The variants exist so the choice can be **measured** rather than assumed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum KvSelectionStatistic {
+    /// The mean per-token quantization scale (`max_abs / qmax`). The default:
+    /// it is the scale a real quantizer would use, so the layer it selects is
+    /// the layer the quantizer actually spends its bits on.
+    #[default]
+    Scale,
+    /// The RMS of the Keys. A pure magnitude measure with no maximum in it.
+    Rms,
+    /// The median of the per-channel maxima: magnitude with the outlier
+    /// channels discarded.
+    TrimmedMax,
+}
+
+impl KvSelectionStatistic {
+    /// The value of this statistic for one layer.
+    pub fn value(self, range: &LayerKvRange) -> f64 {
+        match self {
+            Self::Scale => range.k_scale_mean,
+            Self::Rms => range.k_rms,
+            Self::TrimmedMax => range.k_trimmed_max,
+        }
+    }
+
+    /// The command-line identifier for this statistic.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Scale => "scale",
+            Self::Rms => "rms",
+            Self::TrimmedMax => "trimmed-max",
+        }
+    }
+
+    /// Parses a command-line identifier for this statistic.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "scale" | "k-scale" => Ok(Self::Scale),
+            "rms" | "k-rms" => Ok(Self::Rms),
+            "trimmed-max" | "k-trimmed-max" | "trimmed" => Ok(Self::TrimmedMax),
+            other => Err(format!(
+                "unknown KV selection statistic `{other}`; expected scale, rms or trimmed-max"
+            )),
+        }
+    }
+}
+
 /// Builds a per-layer precision schedule from the measured Key dynamic range.
 ///
 /// The layers with the **largest Key dynamic range** are the ones that are
@@ -141,6 +204,26 @@ pub fn schedule_from_dynamic_range(
     base: KvPrecision,
     protected_fraction: f64,
 ) -> Result<KvPrecisionSchedule, String> {
+    schedule_from_statistic(
+        ranges,
+        KvSelectionStatistic::Scale,
+        protected,
+        base,
+        protected_fraction,
+    )
+}
+
+/// Builds a per-layer precision schedule using an explicit selection statistic.
+///
+/// See [`KvSelectionStatistic`] for what the alternatives measure and why the
+/// default is the scale.
+pub fn schedule_from_statistic(
+    ranges: &[LayerKvRange],
+    statistic: KvSelectionStatistic,
+    protected: KvPrecision,
+    base: KvPrecision,
+    protected_fraction: f64,
+) -> Result<KvPrecisionSchedule, String> {
     if ranges.is_empty() {
         return Err("no layer statistics were measured".to_string());
     }
@@ -157,11 +240,12 @@ pub fn schedule_from_dynamic_range(
     }
 
     let mut ordered: Vec<&LayerKvRange> = ranges.iter().collect();
-    // Descending by the Key dynamic range. Ties are broken by layer index so
+    // Descending by the selected statistic. Ties are broken by layer index so
     // the selection is deterministic.
     ordered.sort_by(|a, b| {
-        b.k_scale_mean
-            .partial_cmp(&a.k_scale_mean)
+        statistic
+            .value(b)
+            .partial_cmp(&statistic.value(a))
             .unwrap_or(std::cmp::Ordering::Equal)
             .then(a.layer.cmp(&b.layer))
     });
@@ -287,4 +371,103 @@ mod tests {
         assert_eq!(percentile(&mut a, 0.5), percentile(&mut b, 0.5));
         assert_eq!(percentile(&mut a, 0.5), 0.5);
     }
+}
+
+#[test]
+fn selection_statistic_parses_and_round_trips() {
+    for (raw, expected) in [
+        ("scale", KvSelectionStatistic::Scale),
+        ("k-scale", KvSelectionStatistic::Scale),
+        ("rms", KvSelectionStatistic::Rms),
+        ("k-rms", KvSelectionStatistic::Rms),
+        ("trimmed-max", KvSelectionStatistic::TrimmedMax),
+        ("TRIMMED", KvSelectionStatistic::TrimmedMax),
+    ] {
+        let parsed = KvSelectionStatistic::parse(raw).expect("parses");
+        assert_eq!(parsed, expected);
+        assert_eq!(KvSelectionStatistic::parse(parsed.as_str()), Ok(expected));
+    }
+    assert!(KvSelectionStatistic::parse("bogus").is_err());
+}
+
+#[test]
+fn selection_statistic_can_change_which_layers_are_protected() {
+    // Two layers where the ranking by scale and the ranking by RMS
+    // disagree: layer 0 has the largest scale but a smaller RMS than
+    // layer 1.
+    let ranges = vec![
+        LayerKvRange {
+            layer: 0,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 10.0,
+            k_rms: 1.0,
+            ..LayerKvRange::default()
+        },
+        LayerKvRange {
+            layer: 1,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 2.0,
+            k_rms: 5.0,
+            ..LayerKvRange::default()
+        },
+        LayerKvRange {
+            layer: 2,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 1.0,
+            k_rms: 1.0,
+            ..LayerKvRange::default()
+        },
+        LayerKvRange {
+            layer: 3,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 0.5,
+            k_rms: 0.5,
+            ..LayerKvRange::default()
+        },
+    ];
+    let by_scale = schedule_from_statistic(
+        &ranges,
+        KvSelectionStatistic::Scale,
+        KvPrecision::Int8,
+        KvPrecision::Int4,
+        0.25,
+    )
+    .expect("schedule");
+    let by_rms = schedule_from_statistic(
+        &ranges,
+        KvSelectionStatistic::Rms,
+        KvPrecision::Int8,
+        KvPrecision::Int4,
+        0.25,
+    )
+    .expect("schedule");
+    assert_eq!(selected_layers(&by_scale, KvPrecision::Int8), vec![0]);
+    assert_eq!(selected_layers(&by_rms, KvPrecision::Int8), vec![1]);
+}
+
+#[test]
+fn the_default_schedule_uses_the_scale_statistic() {
+    let ranges: Vec<LayerKvRange> = (0..8)
+        .map(|layer| LayerKvRange {
+            layer,
+            precision: KvPrecision::Int8,
+            k_scale_mean: f64::from(u32::try_from(layer).expect("fits u32")),
+            k_rms: 100.0 - f64::from(u32::try_from(layer).expect("fits u32")),
+            ..LayerKvRange::default()
+        })
+        .collect();
+    let default = schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, 0.25)
+        .expect("schedule");
+    let explicit = schedule_from_statistic(
+        &ranges,
+        KvSelectionStatistic::Scale,
+        KvPrecision::Int8,
+        KvPrecision::Int4,
+        0.25,
+    )
+    .expect("schedule");
+    assert_eq!(
+        selected_layers(&default, KvPrecision::Int8),
+        selected_layers(&explicit, KvPrecision::Int8)
+    );
 }

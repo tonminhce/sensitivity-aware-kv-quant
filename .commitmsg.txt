@@ -1,0 +1,31 @@
+feat(research): W1 groundwork - multi-passkey needle protocol, a selectable per-layer statistic, and weight-precision model variants
+
+Workshop plan W1 (power and de-saturate the task-level needle payoff) and W2a
+(control the weight-precision confounder).
+
+- run_m4_adaptive_eval.py: run_needle_variant() gains a BACKWARD-COMPATIBLE
+  passkey keyword parameter (default ALPHA-7492-MNEMO, byte-identical prompt
+  and pass criterion to the original), and the pass criterion is generalised to
+  the last hyphen-separated component plus any of the others. The existing
+  Exp 2B results are unchanged.
+- run_m4_needle_payoff.py: --passkeys (several distinct passkeys, each run at
+  every depth), --arms (subset filter, matched by prefix because the per-layer
+  labels carry the k suffix), and a distinct _powered_ artifact prefix so the
+  earlier single-passkey artifacts are preserved rather than overwritten.
+- crates/mnemosyne-nn/src/kv/range.rs: a new KvSelectionStatistic enum (scale |
+  rms | trimmed-max) and schedule_from_statistic(), so the choice of statistic
+  can be MEASURED rather than assumed. The default stays the scale, which the
+  mechanism experiment found identifies the most sensitive layer in 4 of 4
+  models. Three unit tests were added: parsing round-trip, the statistic
+  actually changing the selection, and the default matching the explicit
+  Scale selection.
+- crates/mnemosyne-cli: --kv-auto-statistic selects it for --kv-profile auto.
+- run_m4_layer_sensitivity.py and run_m4_mechanism_test.py: Qwen2.5-0.5B is now
+  measurable at Q4_0, Q8_0 and BF16 so the mechanism claim can be separated
+  from a weight-precision confounder (W2a).
+
+Measured cost, recorded so the experiment design is chosen on data rather
+than on hope: one needle trial at ctx 4096 takes ~31 s on the 0.5B and ~74 s
+on the 1.5B (14 threads, Windows x86-64). The prefill chunk size (256 / 1024 /
+4096) makes no measurable difference (32.1 / 33.2 / 33.1 s), so the cost is
+the prefill arithmetic itself.

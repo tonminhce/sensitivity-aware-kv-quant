@@ -17,7 +17,10 @@ pub use paged::{BlockPool, BlockPoolConfig, PagedKvSession, SequenceBlockTable};
 pub mod range;
 pub use prefix::{PrefixCache, PrefixCacheStats};
 pub use quantized::{KvPrecision, QuantizedKvBytes, QuantizedLayerKvCache};
-pub use range::{LayerKvRange, schedule_from_dynamic_range, selected_layers};
+pub use range::{
+    KvSelectionStatistic, LayerKvRange, schedule_from_dynamic_range, schedule_from_statistic,
+    selected_layers,
+};
 pub use snapkv::{CompressionTelemetry, SnapKvConfig, SnapKvLayerKvCache};
 
 /// Maximum number of layers a [`KvPrecisionSchedule::LayerList`] can describe.

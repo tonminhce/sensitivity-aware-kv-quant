@@ -1141,3 +1141,43 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 5. **Extend the quality suite** beyond 3 passages and 1 needle prompt, including a task where compression is expected to fail, to demonstrate evaluation sensitivity.
 6. **On the Mac mini M4 (macOS ARM64):** run `cargo test --workspace --release`, the NEON parity tests, `cargo check -p mnemosyne-metal --features metal`, and on-device Metal parity/benchmarks, then re-run the M4 protocol for the ARM64/NEON rows (A13/E7).
 7. **Research hygiene:** re-verify every BibTeX entry against the final published version; perform a full-text prior-art review of RDKV/TierKV/mzCache/KVTuner/Kitty before any novelty statement; obtain human review and an independent reproduction.
+
+---
+
+## Session 11 — 2026-12-16 (Work PC: Windows 11 x86-64) — Workshop Paper Scope Lock
+
+### 1. Session Context
+
+- Anchored at commit `be9b9d9` following Session 10's research review and bug fixes (`897ed89`: `percentile()` rank-vs-value fix in `crates/mnemosyne-nn/src/kv/range.rs`, `mnemosyne_kv_bench.rs` access pattern / `pack_f16` / `pack_i4` / break-even fixes, and `research/references.bib` comma fixes + `check_references_bib.py`).
+- User decision: focus the research effort exclusively on a **4-page (+ references & appendix) Workshop Paper** rather than expanding into multi-machine systems infrastructure or full-conference scope.
+
+### 2. Completed Work
+
+- Created `research/WORKSHOP_PLAN.md`:
+  - Locked the research scope to a 4-page Workshop Paper (*"Magnitude, Not Outliers: Free One-Pass Layer-Sensitivity Prediction and Iso-Byte Allocation for KV-Cache Quantization"*) targeting ES-FoMo (ICML), ENLSP (NeurIPS), ICBINB (ICLR/NeurIPS), or on-device/efficient inference workshops.
+  - Defined an explicit **DO-NOT-DO Cut List** pausing macOS/ARM64/Metal porting, closed-loop adaptive controller expansion (`H1`/`H7`/`H8`), TLB/LLC counter profiling for `E1`, non-essential engine features, and GPU-scale backward-pass sweeps while the workshop scope lock is active.
+  - Mapped the 4-page claim-to-evidence blueprint to verified `RESULTS.md` sections (`§§3.5`, `3.6.21`, `3.6.23`, `3.6.25`, `3.6.26`) and structured the remaining work into `W1`–`W4`.
+- Updated `AGENTS.md` §1 step 6 so all coding and research agents read `research/WORKSHOP_PLAN.md` first during mandatory session startup.
+
+### 3. Tests & Verification Commands Executed
+
+- Executed `python research/verify_results_consistency.py`: **PASS** (`research/RESULTS.md` consistent with `m4_adaptive_memory_windows_x86_64.json`, tables, quoted numbers, provenance).
+- Audited `research/analyze_mechanism_test.py` post-`897ed89`: confirmed corrected nearest-rank `percentile()` behavior (`k_scale_mean` `+0.657 / +0.699 / +0.551 / +0.418`, `k_rms` `+0.498 / +0.547 / +0.529 / +0.490`, `k_outlier_factor` `+0.139 / +0.337 / +0.077 / +0.018` and `0/4` top-1 hits).
+
+### 4. Known Technical & Research Debt (Deferred Inside Workshop Plan)
+
+- `research/RESEARCH_QUESTIONS.md` and `TASKS.md` still carry stale status entries from Session 10; `research/LIMITATIONS.md` retains minor internal tension across revised/unrevised notes — scheduled for unified cleanup in **`W4`**.
+- `§3.6.26` needle payoff (`n = 3` depths) is statistically underpowered (two-sided pooled `p = 0.062`) and saturated for `uniform_int8k4v` (`3/3`) — addressed immediately by **`W1`**.
+- Windows CPU-only (`i5-14600K`) remains the sole benchmark host; Mac mini M4 verification remains deferred under the Workshop scope lock.
+
+### 5. Research Updates
+
+- **Hypotheses tested/amended:** None newly executed in this planning/lock session; scope narrowed around `H2` (iso-byte K/V vs. layer axis) and `H6`/`H11` (one-pass `k_scale_mean` / `k_rms` magnitude predictor and mechanism separation).
+- **Raw artifacts:** No benchmark JSONs added or overwritten.
+- **AI usage:** Planning, repository audit, and scope-lock documentation authored by Antigravity.
+
+### 6. Next Recommended Task (Concrete)
+
+- Execute **`W1`** from `research/WORKSHOP_PLAN.md`:
+  1. Add an optional `passkey: str = "ALPHA-7492-MNEMO"` parameter to `run_needle_variant()` in `benchmarks/run_m4_adaptive_eval.py`.
+  2. Update `benchmarks/run_m4_needle_payoff.py` (or add a companion powered runner) to evaluate **10 depths × 3 passkeys = 30 paired trials per model** on `Qwen2.5-0.5B-Q4_0` and `Qwen2.5-1.5B-Q4_0` across both the `k = L/2` (`uniform_int8k4v`-matched) and a tighter non-saturated `k` (`Int8`/`Int4`) iso-byte budget, saving to new baseline JSONs and reporting paired exact tests.
