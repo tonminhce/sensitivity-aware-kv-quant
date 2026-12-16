@@ -107,8 +107,10 @@ def analyse(model_key: str, path: Path) -> tuple[str, dict]:
             f"- **The predicted schedule beats the byte-matched Pyramid heuristic** by "
             f"**{_geo(kl_ratios):.2f}x** in mean KL, worse for Pyramid in **{worse} of {len(passages)}** passages. "
             f"**On perplexity the ordering reverses**: Pyramid is **{_geo(ppl_ratios):.2f}x** better in "
-            f"perplexity (Pyramid worse in {ppl_worse} of {len(passages)} passages). **The two metrics disagree**, "
-            f"which is recorded rather than resolved."
+            f"perplexity (Pyramid worse in {ppl_worse} of {len(passages)} passages). **NOTE: this perplexity "
+            f"is a ONE-token estimate** (the passages are ~80 tokens and `--eval-prefix-len 128` exceeds "
+            f"them). **RESULTS.md §3.6.19 withdraws this reversal**: at a window of 144-429 tokens the "
+            f"perplexity ordering matches the logit-divergence ordering."
         )
     if top in cell and reference in cell:
         kl_ratios = [cell[reference][p][0] / cell[top][p][0] for p in passages]
