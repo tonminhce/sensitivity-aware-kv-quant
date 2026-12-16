@@ -745,8 +745,8 @@ This is a **refinement of H2, not a confirmation of it as originally stated.** H
 | 3B: `pyramid_int8_4` vs `int4` | 10,304 vs 9,792 (**+5.2%**) | 0.0947 vs 7.5583 (**79.8x better**) | **the same effect, far larger**: at +5% bytes, edge protection turns a catastrophic failure into a usable configuration |
 | 0.5B: `interleaved_int8_int4` vs `int8k4v` | 4,992 vs 4,992 (**identical**) | 0.1707 vs 0.0281 (**6.07x worse**) | **inter-layer heterogeneity loses to intra-layer asymmetry** at identical bytes |
 | 3B: `interleaved_int8_int4` vs `int8k4v` | 14,400 vs 14,400 (**identical**) | 0.0285 vs 0.0069 (**4.11x worse**) | **replicated** |
-| 0.5B: `pyramid_int8_4v` vs `int8k4v` | 5,120 vs 4,992 (**+2.6%**) | 0.0248 vs 0.0281 (**1.14x better**) | **edge protection is a better use of bytes than the uniform asymmetric rung** |
-| 3B: `pyramid_int8_4v` vs `int8k4v` | 14,656 vs 14,400 (**+1.8%**) | 0.0053 vs 0.0069 (**1.31x better**) | **replicated** |
+| 0.5B: `pyramid_int8_4v` vs `int8k4v` | 5,120 vs 4,992 (**+2.6%**) | 0.0248 vs 0.0281 (**1.14x better**) | **edge protection is a better use of bytes on average, but not uniformly** (paired sign test 1/3; see §3.5.6) |
+| 3B: `pyramid_int8_4v` vs `int8k4v` | 14,656 vs 14,400 (**+1.8%**) | 0.0053 vs 0.0069 (**1.31x better**) | **replicated in the mean, but not uniformly** (paired sign test 1/3; see §3.5.6) |
 
 The practical reading: **on small-to-medium GQA models, protect the keys and compress the values** (`int8k4v`), and then, if a few more bytes are available, **protect the edge layers** (`pyramid_int8_4v`). Spending the same bytes on *layer* heterogeneity instead of *key/value* heterogeneity is measurably worse.
 
@@ -758,6 +758,22 @@ The 3B rows for `int4` are qualitatively different from the 0.5B ones: mean KL *
 
 Both equal-byte rungs pass every needle probe (`int8k4v` 4/4, `interleaved_int8_int4` 4/4) on both model sizes, while `kivi2` fails 4/4 and `int4` fails 0/3. The retrieval axis therefore **does not** separate the two equal-byte configurations; only the divergence and perplexity axes do. A useful negative for the guardrail design: **a retrieval-only constraint cannot detect the difference between the two**, so a quality floor on logit fidelity is needed as well.
 
+#### 3.5.6 Paired cross-check of these claims
+
+These numbers are ratios of arithmetic means over the three passages. Because §3.6.8 showed that such an aggregate can be misleading when the passages differ in magnitude, the headline claims were re-checked with the paired statistic (geometric mean of the per-passage ratios) and a sign test (`research/analyze_isobyte_paired.py`).
+
+| Model | comparison (A/B) | ratio-of-means | geo (paired) | sign test (B better) | per-passage ratios |
+| :--- | :--- | ---: | ---: | :---: | :--- |
+| 0.5B | `interleaved_int8_int4` / `int8k4v` | 6.068x | **6.013x** | **3/3** | 5.22, 4.74, 8.78 |
+| 0.5B | `pyramid_int8_4` / `int4` | 0.535x | **0.528x** | **0/3** | 0.37, 0.88, 0.45 |
+| 0.5B | `pyramid_int8_4v` / `int8k4v` | 0.881x | 0.840x | 1/3 | 0.49, 0.84, 1.42 |
+| 3B | `interleaved_int8_int4` / `int8k4v` | 4.109x | **4.797x** | **3/3** | 12.14, 3.46, 2.63 |
+| 3B | `pyramid_int8_4` / `int4` | 0.013x | **0.012x** | **0/3** | 0.01, 0.02, 0.02 |
+| 3B | `pyramid_int8_4v` / `int8k4v` | 0.762x | 0.816x | 1/3 | 1.34, 0.88, 0.46 |
+
+**The two headline claims survive the paired statistic with a unanimous sign test:** `int8k4v` beats `interleaved_int8_int4` on **every passage of both models**, and `pyramid_int8_4` beats uniform `int4` on **every passage of both models**. The aggregate was not carrying the result.
+
+**One claim does not survive as strongly as it was stated.** The `pyramid_int8_4v` vs `int8k4v` comparison (edge protection for +2.6% / +1.8% bytes) is 0.840x and 0.816x by the paired statistic - better on average - but the sign test is only **1/3**: on the `rust_lockfree_systems` passage `pyramid_int8_4v` is **1.42x worse** on the 0.5B. The claim is therefore narrowed here from "edge protection is a cheap win" to **"edge protection is better on average across passages, but it is not uniformly better, and it loses on the highest-divergence passage."**
 #### 3.5.5 Caveats
 
 - **The retrieval axis was not measured on the 3B.** The needle suite runs on the 1.5B; the 3B contributes only the quality axis.
