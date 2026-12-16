@@ -47,14 +47,33 @@ def sign_test(wins: int, losses: int) -> tuple[float, float]:
     return (0.5**n if wins == n else 0.0), two
 
 
+def _by_trial(arm: dict) -> dict:
+    """Index one arm's results by the pair (passkey, depth).
+
+    A trial is identified by the passkey **and** the insertion depth, never by
+    its position in the list: the powered runs vary the passkey as well as the
+    depth, so positional pairing would silently compare different needles.
+    """
+    out = {}
+    for r in arm["results"]:
+        key = (r.get("passkey", ""), round(float(r["depth_frac"]), 6))
+        out[key] = bool(r["passed"])
+    return out
+
+
 def _pair_analysis(top: dict, other: dict) -> dict:
+    top_idx = _by_trial(top)
+    other_idx = _by_trial(other)
+    shared = sorted(set(top_idx) & set(other_idx))
     wins = losses = ties = 0
     details = []
-    for a, b in zip(top["results"], other["results"]):
-        if a["passed"] and not b["passed"]:
+    for key in shared:
+        a = top_idx[key]
+        b = other_idx[key]
+        if a and not b:
             wins += 1
             verdict = "predicted wins"
-        elif b["passed"] and not a["passed"]:
+        elif b and not a:
             losses += 1
             verdict = "other wins"
         else:
@@ -62,9 +81,10 @@ def _pair_analysis(top: dict, other: dict) -> dict:
             verdict = "tie"
         details.append(
             {
-                "depth_frac": a["depth_frac"],
-                "predicted": a["passed"],
-                "other": b["passed"],
+                "passkey": key[0],
+                "depth_frac": key[1],
+                "predicted": a,
+                "other": b,
                 "verdict": verdict,
             }
         )
@@ -73,6 +93,9 @@ def _pair_analysis(top: dict, other: dict) -> dict:
         "wins": wins,
         "losses": losses,
         "ties": ties,
+        "n_paired_trials": len(shared),
+        "n_predicted_trials": len(top_idx),
+        "n_other_trials": len(other_idx),
         "sign_test_p_one_sided": one,
         "sign_test_p_two_sided": two,
         "details": details,
@@ -136,18 +159,26 @@ def main() -> None:
                 top["bytes_per_logical_token"] == other["bytes_per_logical_token"]
             )
             res = _pair_analysis(top, other)
+            complete = (
+                res["n_paired_trials"]
+                == res["n_predicted_trials"]
+                == res["n_other_trials"]
+            )
             print(
                 "**`predicted_top{0}` vs `{1}`** - identical bytes: **{2}**; "
-                "discordant **{3}** for predicted, **{4}** against, {5} tied; "
-                "one-sided **p = {6:.3f}**, two-sided **p = {7:.3f}**".format(
+                "paired trials **{3}**; discordant **{4}** for predicted, "
+                "**{5}** against, {6} tied; one-sided **p = {7:.3f}**, "
+                "two-sided **p = {8:.3f}**{9}".format(
                     k,
                     other_label,
                     "yes" if same_bytes else "**NO**",
+                    res["n_paired_trials"],
                     res["wins"],
                     res["losses"],
                     res["ties"],
                     res["sign_test_p_one_sided"],
                     res["sign_test_p_two_sided"],
+                    "" if complete else "  **(INCOMPLETE PAIRING)**",
                 )
             )
             print("")
@@ -161,6 +192,7 @@ def main() -> None:
                     "predicted": top["label"],
                     "other": other_label,
                     "identical_bytes": same_bytes,
+                    "complete_pairing": complete,
                     "predicted_bytes": top["bytes_per_logical_token"],
                     "other_bytes": other["bytes_per_logical_token"],
                     "predicted_passes": top["passed_count"],

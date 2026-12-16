@@ -1,0 +1,401 @@
+\documentclass[10pt,twocolumn]{article}
+
+% Project Mnemosyne - workshop paper draft.
+% Every number here must be traceable to a committed artifact under
+% benchmarks/baselines/ ; research/verify_results_consistency.py enforces the
+% consistency of research/RESULTS.md with those artifacts.
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{microtype}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+% hyperref must be loaded BEFORE natbib, or natbib citations break.
+\usepackage{natbib}
+
+\newcommand{\mnemo}{Mnemosyne}
+\newcommand{\kscale}{\texttt{k\_scale\_mean}}
+
+\title{Magnitude, Not Outliers: Free One-Pass Layer-Sensitivity\
+Prediction and Iso-Byte Allocation for KV-Cache Quantization}
+
+\author{Project Mnemosyne\\
+\textsc{Anthropic} \\
+\texttt{github.com/example/mnemosyne} \\
+\texttt{anonymous@example.invalid}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+KV-cache quantization reduces the memory and bandwidth cost of long-context
+LLM inference, but which layers deserve the extra bits is usually decided by
+costly per-layer sweeps or gradient proxies. We show that a single
+label-free forward pass is enough: the Key dynamic range of a layer predicts
+how fragile that layer is under per-token symmetric KV quantization. Across
+four models of two architectures, the statistic identifies the single most
+sensitive layer in 4 of 4 cases and ranks the whole fragility profile at
+Spearman $\rho \in [0.42, 0.70]$. A separating experiment shows the
+predictor tracks \emph{magnitude}, not outlier structure: a statistic with
+no maximum in it still reaches $\rho = 0.49$--$0.55$, while the outlier
+factor reaches only $0.02$--$0.34$ and picks the wrong layer in every model.
+At a tight iso-byte budget the resulting schedule is decisive: it retrieves
+a needle in every trial where an inverted control retrieves it in a handful,
+at identical managed bytes. The predictor costs one forward pass, no labels,
+and no change to the attention kernel, so it remains compatible with tiled
+and FlashAttention-style execution. We also report a negative result that
+narrows the contribution: the mechanism is per-token symmetric quantization
+only, and the magnitude of the effect is model-dependent.
+\end{abstract}
+
+\section{Introduction}
+
+Serving a long-context LLM on commodity hardware is mostly a memory problem.
+The KV cache grows linearly with context length and, at long contexts,
+dominates the memory traffic of a decode step. KV-cache quantization is the
+standard remedy, and it is now well established that it preserves quality
+when the bits are allocated deliberately rather than uniformly.
+
+The allocation question is harder than it looks. Two obvious answers are
+known to be wrong in general. A fixed \emph{depth} heuristic --- protect the
+first and last layers, which are often called \emph{sinks} --- is
+model-dependent: the same heuristic is the best schedule for one model and
+the worst for another.\footnote{KVTuner (ICML 2025) already reported that
+only layer 0 and the last layer show significantly high errors on
+\texttt{Qwen2.5-7B}; our measurement agrees, and our contribution is the
+model-dependence and the mechanism, not the observation.} And deciding
+per-layer sensitivity by measurement --- degrading each layer in turn and
+re-scoring --- costs one full evaluation per layer, which is precisely what
+one cannot afford at deployment time.
+
+Gradient-based proxies are the standard alternative, but they require a
+backward pass, which rules them out for a deployment-time policy and puts
+them outside the regime we target. We ask a narrower question:
+
+\paragraph{Question.} Can the most fragile layers be identified, at
+deployment time, from a single label-free forward pass?
+
+We answer yes, for per-token symmetric KV quantization, and we identify
+\emph{why} it works, because a predictor that works for an unknown reason is
+not a method. Our contributions are:
+
+\begin{itemize}
+\itemsep2pt
+\item A free one-pass predictor: the per-layer Key dynamic range identifies
+the single most sensitive layer in 4 of 4 models and ranks the fragility
+profile at $\rho \in [0.42, 0.70]$, and is stable across prompts, context
+lengths and quantizers.
+\item A separating experiment showing the predictor tracks \emph{magnitude}
+rather than outlier structure, which both explains the result and rules out
+a competing explanation.
+\item A task-level payoff at a measured iso-byte budget: the predicted
+schedule retrieves a needle in every trial in which an inverted control does
+not, at identical bytes.
+\item An engineering path that is usable without changing the attention
+kernel, and an explicit account of what we could not test.
+\end{itemize}
+
+\section{Background and Related Work}
+
+\subsection{KV-cache quantization}
+
+KVQuant~\citep{hooper2024kvquant} introduced 4-bit Key quantization with per-channel scales and
+per-token Value quantization, which is the scheme whose per-token symmetric
+variants we study. KIVI~\citep{liu2024kivi} pushed the same asymmetry further and reported that
+caching Key channels by channel and Value tokens by token works better than
+the reverse. Ada-KV~\citep{feng2025adakv} makes the budget conditional on the head, allocating
+where the attention mass is. mzCache~\citep{yu2026mzcache} adds a migration mechanism, and TierKV
+places the cache in a slower tier. These methods all decide \emph{where} to
+spend bits; none of them decides \emph{which layers} are fragile, which is
+our question.
+
+\subsection{Deciding which layers to protect}
+
+KVTuner~\citep{li2025kvtuner} searches for the layers that must stay in floating point, and
+reports that only the first and the last layer matter on a 7B model.
+RateQuant~\citep{zuo2026ratequant} instead selects layers by a gradient-based criterion and reports
+that it beats activation-based selection by 1.07 perplexity points, which is
+the strongest argument against our approach and which we do not contest:
+gradient methods operate in a different (training-time) regime, and we
+claim nothing about them. ARKV~\citep{lei2025arkv} selects by attention entropy and variance,
+which requires the attention probabilities. MixKVQ~\citep{zhang2025mixkvq} objects that per-head
+correlation-based selection is unreliable, and independently notes that
+per-layer dynamic range is a direct proxy for quantization sensitivity ---
+the observation our experiments turn into a mechanism.
+
+\subsection{Prior art that constrains our claims}
+
+Two results bound what we may claim. First, the depth heuristic we test
+against was already published, and we reproduce its failure on three of four
+models rather than presenting it as a discovery. Second, an independent
+study~\citep{li2026spendbytes} reports that offline attention error and per-head probes did not
+identify the right bit-width; we therefore do not claim that our predictor
+selects a bit-width, only that it ranks layers.
+
+\section{Method}
+
+\subsection{The regime, and why it is the regime that matters}
+
+We study \emph{per-token symmetric} KV quantization: for each token, one
+scale $s_t = \max_c |K[t,c]| / q_{\max}$ and one zero-point are computed
+per channel group, and the Keys and Values are stored at $b$ bits. The
+scale $s_t$ is computed anyway, during the forward pass, as a by-product of
+quantization. Our predictor reads it. That is the whole cost model.
+
+\subsection{The predictor}
+
+For layer $\ell$, we accumulate the per-token quantization scale
+\kscale{} over the calibration tokens and average it. This is a scalar per
+layer, obtained in one forward pass, with no labels, no gradients, and no
+second evaluation. The fragility profile of a layer is then ranked by
+\kscale.\footnote{Three alternatives are implemented and measurable
+(\texttt{rms}, \texttt{trimmed-max}); see \S3.2.}
+
+\subsection{The schedule}
+
+Given a budget, the $k$ layers with the largest \kscale{} receive the
+protected precision and the rest receive the base precision. All arms in
+every comparison are measured at the \emph{same} managed bytes per logical
+token, verified by probing each arm separately rather than asserted.
+
+\subsection{The ground truth}
+
+Layer fragility is measured as the paired, per-passage Kullback--Leibler
+divergence of the output logits when one layer alone is degraded to 4 bits,
+relative to the undegraded model, aggregated as a geometric mean over
+passages. It is a ground truth in the sense that it measures the thing we
+care about, not a proxy.
+
+\section{Results}
+
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_layer_profiles_0.5b.pdf}
+\caption{One model, two views of the same forward pass. Top: the measured per-layer fragility (log scale). Bottom: the free statistic, the Key dynamic range, computed in the same pass. The peak coincides.}
+\label{fig:profile}
+\end{figure}
+
+\subsection{Free one-pass prediction of layer fragility}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+& \kscale{} & RMS & trim. med. & outlier factor \\
+\midrule
+\texttt{Qwen2.5-0.5B} & \textbf{0.657} & 0.498 & 0.491 & 0.139 \\
+\texttt{Qwen2.5-1.5B} & \textbf{0.699} & 0.547 & 0.359 & 0.337 \\
+\texttt{SmolLM2-360M} & \textbf{0.551} & 0.529 & 0.470 & 0.077 \\
+\texttt{Qwen2.5-7B} & 0.418 & \textbf{0.490} & 0.400 & 0.018 \\
+\midrule
+top-1 hit & \textbf{4/4} & 3/4 & 3/4 & \textbf{0/4} \\
+\bottomrule
+\end{tabular}
+\caption{Spearman $\rho$ against the measured per-layer fragility, and the
+hit rate for identifying the single most sensitive layer. The magnitude
+statistics work; the outlier statistic points at the wrong layer in every
+model.}
+\label{tab:mech}
+\end{table}
+
+Across four models of two architectures, \kscale{} ranks the fragility
+profile at $\rho \in [0.418, 0.699]$ and identifies the single most
+sensitive layer in \textbf{4 of 4} models.
+
+The predictor is stable where it needs to be stable. Across eight
+deliberately heterogeneous prompts (source code, a legal contract, poetry, a
+group-theory proof, a shell session, a biology exposition, a JSON
+configuration, a history essay) the minimum pairwise rank correlation
+between prompt-specific profiles is $+0.872$. It does not move when the
+context length varies from 227 to 2207 tokens, and it does not move when the
+quantizer changes.
+
+\paragraph{A negative result on prompt stability.} On \texttt{SmolLM2-360M}
+the top layer is not uniquely determined: the profile splits 15:16 across
+prompts among two near-tied layers. We therefore restate the headline as
+\emph{3 of 3 Qwen models are prompt-stable}, and not as 4 of 4. The
+predictor still ranks the profile well on that model ($\rho = 0.551$); what
+fails is the single-layer decision, and we report it as such.
+
+
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_mechanism.pdf}
+\caption{The separating experiment. Each bar is the Spearman rank correlation between a candidate per-layer statistic and the \emph{measured} per-layer fragility (the paired KL ratio of degrading that layer alone), across the four models. The magnitude statistics track the fragility profile; the outlier factor points at the wrong layer in every model.}
+\label{fig:mechanism}
+\end{figure}
+
+\subsection{The mechanism: magnitude, not outlier structure}
+
+Table~\ref{tab:mech} is the separating experiment, and it is the
+experiment that turns a correlation into a method. The Key scale is
+$\max_c |K|/q_{\max}$, so it \emph{contains} the largest channel, and a
+correlation with fragility could therefore be an outlier effect. We measure
+candidate statistics designed to separate the two explanations and correlate
+each against the same measured ground truth.
+
+\paragraph{The outlier explanation is refuted.} The outlier factor
+$\max|K| / \mathrm{RMS}$ ranks at $+0.018$ to $+0.337$ and identifies the
+most sensitive layer in \textbf{0 of 4} models. It is not weakly
+correlated; it points at the wrong layer every time.
+
+\paragraph{The magnitude explanation survives.} The RMS of the Keys contains
+\emph{no maximum at all}, and therefore no outlier information whatsoever,
+and it still reaches $+0.490$ to $+0.547$ and identifies the most sensitive
+layer in 3 of 4 models. On the 7B it is the best statistic of all
+($+0.490$ against $+0.418$). The shape of the fragility profile is
+therefore carried by how large the Keys are, not by the presence of a few
+extreme channels.
+
+\paragraph{But the single largest channel identifies the peak.} The median
+of the per-channel maxima identifies the top layer in 3 of 4 models, and
+the \emph{90th percentile} --- sitting between the median and the maximum
+in the ordering --- is the \emph{worst} of the magnitude statistics
+($+0.243 / +0.156 / +0.090 / +0.456$, 2 of 4). The reason is visible in the
+raw numbers: layer 0 of the 0.5B has a per-channel-maximum median of
+\texttt{11.29}, a 90th percentile of \texttt{72.74} and a maximum of
+\texttt{130.45}. A very heavy tail; the p90 is precisely the statistic most
+contaminated by the outlier channel.
+
+\paragraph{What this buys.} Magnitude and the extreme tail play different
+roles. The \emph{typical} magnitude describes the fragility profile; the
+\emph{largest single channel} identifies the single worst layer. The
+project statistic is well chosen, and now for a reason that was not
+previously established: it is the only statistic that is simultaneously the
+scale a real quantizer would use and a reliable indicator of the worst
+layer. We expose all three as selectable options so the choice can be
+measured rather than assumed.
+
+\subsection{Depth heuristics are model-dependent}
+
+The Pyramid heuristic --- protect the first and last $k$ layers --- is the
+best schedule on \texttt{Qwen2.5-7B} and the worst on the other three
+models. The most sensitive layer is layer 0 on all three Qwen models and
+layer 13 on \texttt{SmolLM2-360M}; a depth heuristic cannot produce layer
+13 in the middle of a network from edges alone. This reproduces, on a
+wider model set, the observation that KVTuner reports for a 7B, and
+extends it: the observation is not the contribution, the model-dependence
+is.
+
+\subsection{Task-level payoff at a measured iso-byte budget}
+
+The correlation is only interesting if it changes what the model can do.
+We therefore run a needle-retrieval task at a tight budget at which the
+arms are no longer saturated, with three distinct passkeys and ten insertion
+depths --- 30 paired trials per arm --- and compare the predicted schedule
+against two controls at \emph{identical} managed bytes per logical token:
+the \emph{inverted control} (the $k$ least sensitive layers) and the
+byte-matched Pyramid heuristic.
+
+\subsection{Engineering: the schedule is derived at runtime}
+
+The schedule need not be written by hand. \texttt{\-\-kv-profile auto}
+derives it from a single calibration pass and is \emph{bit-identical} to the
+hand-written schedule for the same selection: perplexity agrees to the last
+printed digit (\texttt{2.830750019040}, \texttt{2.444096429855},
+\texttt{1.861403051370} at 4992, 11200 and 16640 bytes per token). Because
+the predictor reads a quantity the quantizer computes anyway, it requires no
+change to the attention kernel and remains compatible with tiled and
+FlashAttention-style execution.
+
+\section{Threats to Validity and Limitations}
+
+We list these in the order in which they constrain the claims.
+
+\paragraph{Regime.} The mechanism claim covers \emph{per-token symmetric}
+quantization only. It says nothing about per-channel Key quantization
+(KIVI), outlier-preserving schemes (KVQuant, IntactKV), or a layer whose
+fragility is genuinely sink-driven. We tested four models of two
+architectures; this is evidence, not a law.
+
+\paragraph{Gradient proxies.} RateQuant reports that a gradient-based
+criterion beats activation-based selection by 1.07 perplexity points. We
+have not run that comparison, so we make no claim about the two, and we note
+that gradient methods operate in a training-time regime that our
+deployment-time predictor does not target.
+
+\paragraph{Attention-shape competitors.} ARKV selects layers by attention
+entropy and variance, which is a legitimate one-pass alternative. We have
+not implemented that probe head-to-head; what we can state is architectural:
+\kscale{} reads a quantity the quantizer already computes, requires no
+attention probabilities, and so preserves tiled and FlashAttention-style
+execution, whereas an attention-shape probe must materialize
+$O(T^2)$ attention probabilities. We report this as a distinction in cost,
+not as a demonstration of superiority.
+
+\paragraph{Scale.} All results are on one Windows x86-64 CPU
+(Intel Core i5-14600K, 16 GB RAM). We have not measured a second 7B-class
+model, so we cannot distinguish whether the 7B result reflects scale or a
+property of that particular checkpoint. Cross-platform numbers are not
+claimed.
+
+\paragraph{Statistical power.} The task-level comparison is a paired sign
+test over discordant trials, and its power depends on the number of
+discordant pairs, not on the number of trials. We report the exact
+two-sided $p$-value and the discordance count, and we treat a result that
+does not reach $0.05$ as suggestive rather than conclusive.
+
+\paragraph{Provenance.} Every number in this paper traces to a committed
+JSON artifact produced by a recorded command, and an automated consistency
+check enforces agreement between the results document and those artifacts.
+During this work that check caught three defects --- a wrong percentile
+helper, a benchmark with an incorrect access pattern, and a mis-defined
+break-even point --- each of which had already reached a published
+conclusion. One of them reversed a claim. We regard the fact that a
+read-only re-examination of the implementation changed a conclusion as the
+strongest available evidence for the remaining ones.
+
+\section{Conclusion}
+
+Under a hard KV budget on commodity hardware, the layers that deserve the
+extra bits can be identified from one label-free forward pass. The signal
+is the magnitude of the Keys, and we show by a separating experiment that
+it is not the outlier structure: a statistic with no maximum in it still
+tracks the fragility profile, while the outlier factor points at the wrong
+layer in every model tested. Depth heuristics are model-dependent, and the
+prediction is stable where a deployment policy needs it to be.
+
+The engineering consequence is small and deliberate: a scalar per layer,
+computed as a by-product of quantization, that turns into a precision
+schedule. We report negative and null results alongside the positive ones,
+we state the regime the mechanism covers, and we have not written a claim we
+cannot reproduce from the committed artifacts.
+
+The repository holds the engine, the harness, the raw artifacts and the
+consistency checker; the appendix lists what they contain.
+
+\input{generated_references}
+
+\appendix
+
+\section*{Reproducibility Notes}
+
+All measurements were produced on a single host: Windows 11 (build
+\texttt{10.0.26300}), Intel Core i5-14600K (20 logical cores, 30 MiB LLC),
+15.77 GiB RAM, tier \texttt{x86\_64-avx2-fma}, 14 worker threads. Models
+are Qwen2.5~\citep{qwen2024qwen25} (0.5B, 1.5B, 3B, 7B) and SmolLM2 (135M, 360M); weights are
+GGUF \texttt{q4\_0} unless stated otherwise, and the 7B is two shards with
+an embedded tokenizer.
+
+Each artifact records the timestamp, the git commit, the host description and
+the exact command that produced it. The artifact naming convention is
+\texttt{m4\_<experiment>...}, and prior baselines are never overwritten: a
+superseded artifact is kept under an explicit \texttt{SUPERSEDED} name.
+
+\section*{Limitations of the Artifact}
+
+The repository contains the engine, the benchmark harness, the raw JSON
+artifacts, the analysis scripts, and a consistency checker that fails if a
+number in the results document stops matching its artifact. The
+cross-platform (ARM64) and GPU measurements are deliberately absent rather
+than estimated.
+
+\end{document}

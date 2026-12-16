@@ -1153,10 +1153,11 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 
 ### 2. Completed Work
 
-- Created `research/WORKSHOP_PLAN.md`:
-  - Locked the research scope to a 4-page Workshop Paper (*"Magnitude, Not Outliers: Free One-Pass Layer-Sensitivity Prediction and Iso-Byte Allocation for KV-Cache Quantization"*) targeting ES-FoMo (ICML), ENLSP (NeurIPS), ICBINB (ICLR/NeurIPS), or on-device/efficient inference workshops.
-  - Defined an explicit **DO-NOT-DO Cut List** pausing macOS/ARM64/Metal porting, closed-loop adaptive controller expansion (`H1`/`H7`/`H8`), TLB/LLC counter profiling for `E1`, non-essential engine features, and GPU-scale backward-pass sweeps while the workshop scope lock is active.
-  - Mapped the 4-page claim-to-evidence blueprint to verified `RESULTS.md` sections (`§§3.5`, `3.6.21`, `3.6.23`, `3.6.25`, `3.6.26`) and structured the remaining work into `W1`–`W4`.
+- Created and finalized `research/WORKSHOP_PLAN.md` (v2):
+  - Centered the 4-page Workshop Paper on **one single research question**: *"Can existing quantization metadata predict layer-wise KV-cache sensitivity without gradients, attention-map extraction, or configuration search?"* (Working Title: *"Where Should the Bits Go? One-Pass Layer Sensitivity Estimation from Existing KV-Cache Quantization Scales"*; verified that the tentative acronym `"ScaleKV"` is already taken by a NeurIPS Visual Autoregressive KV-cache paper).
+  - Demoted `H2` (iso-byte K/V vs. layer axis) and Metric Pitfall (PPL blindness + `kivi2` fluent-wrong retrieval) to supporting evidence rather than standalone novelty claims, and added verified prior-art boundaries (`Quantize What Counts` ACL Findings 2026, `KVTuner` ICML 2025, `KIVI` ICML 2024, `KVQuant` NeurIPS 2024, `KVmix` AAAI 2026, `RateQuant` arXiv:2605.06675, `ARKV` CCGrid 2025 / arXiv:2603.08727, `NVIDIA AutoQuant KV` Oct 2026).
+  - Defined an explicit **DO-NOT-DO Cut List** pausing macOS/ARM64/Metal porting, closed-loop adaptive controller expansion (`H1`/`H7`/`H8`), TLB/LLC counter profiling for `E1`, non-essential engine features, and GPU-scale sweeps while the workshop scope lock is active.
+  - Structured the remaining work into **`W1`–`W6`**: `W1` (powered paired needle eval + `random_topk` + `kl_oracle_topk` + multiple context lengths + tight `k`), `W2` (`Llama-3.2-1B`/`3B` with mandatory RoPE-scaling parity check + `BF16`/`Q8_0`/`Q4_0` weight control + `>= 5` independent WikiText-2 segments), `W3` (1-pass comparison: `k_scale_mean`, `k_scale_sq_mean`, `k_rms`, `ARKV` attention entropy/variance/kurtosis, `RateQuant` `Q`/`V` activation norms), `W5` (single CPU profiling overhead table), `W6` (controlled magnitude-vs-outlier causal ablation), and `W4` (doc/BibTeX sync, auto-generated tables/figures from JSON, reproducibility script, and 4-page `paper/workshop_draft.tex`).
 - Updated `AGENTS.md` §1 step 6 so all coding and research agents read `research/WORKSHOP_PLAN.md` first during mandatory session startup.
 
 ### 3. Tests & Verification Commands Executed
@@ -1180,4 +1181,4 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 
 - Execute **`W1`** from `research/WORKSHOP_PLAN.md`:
   1. Add an optional `passkey: str = "ALPHA-7492-MNEMO"` parameter to `run_needle_variant()` in `benchmarks/run_m4_adaptive_eval.py`.
-  2. Update `benchmarks/run_m4_needle_payoff.py` (or add a companion powered runner) to evaluate **10 depths × 3 passkeys = 30 paired trials per model** on `Qwen2.5-0.5B-Q4_0` and `Qwen2.5-1.5B-Q4_0` across both the `k = L/2` (`uniform_int8k4v`-matched) and a tighter non-saturated `k` (`Int8`/`Int4`) iso-byte budget, saving to new baseline JSONs and reporting paired exact tests.
+  2. Update `benchmarks/run_m4_needle_payoff.py` (or add a companion powered runner) to evaluate **10 depths × 3 passkeys = 30 paired trials per model** across multiple context lengths (`2048`, `4096`) and two byte budgets (`k = L/2` and a tighter non-saturated `k`), comparing `predicted_topk`, `kl_oracle_topk`, multi-seed `random_topk`, `pyramid_edgesk`, and `predicted_bottomk`, saving to new baseline JSONs and reporting paired exact two-sided tests.

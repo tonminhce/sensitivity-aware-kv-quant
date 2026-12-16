@@ -1523,6 +1523,58 @@ Two things follow, and both are reported as findings rather than discarded:
 1. **Absolute throughput moved by up to 50%** (F32 prefill 57.07 -> 79.66 tok/s) purely with host load. Any throughput claim from a single run on a shared machine is unreliable. The later runs show the same effect without deliberate load: the identical 7B `kivi2` configuration measured 6.87, 6.66, 4.54 and 6.21 tok/s across four runs of the same protocol.
 2. **The ranking flipped.** In the pilot, `int8` had the *best* decode throughput and `f32` the worst (14.29 vs 21.06 tok/s, a 47% spread). In the recorded, quieter run, `f32` had the *best* decode throughput and `int8` the worst (21.42 vs 17.22 tok/s, a 24% spread in the opposite direction). **A third run flipped it back**: `int8` fastest at ctx 2048 (21.16 tok/s) and `int4` fastest at ctx 4096 (18.32), with `f32` at 20.33 and 16.63. **A fourth run** kept `int8` fastest at ctx 2048 but by only 0.6% (20.82 vs `f32` 20.78), with the whole ctx-2048 field inside a **3.6% band**. With n=1-2 per variant, this ordering is not measurable at the effect size claimed — and the fact that the sign has now changed twice, and that the spread has ranged from 47% to 3.6% on an identical protocol, is the strongest evidence in this project that single-run throughput rankings must not be reported as findings.
 
+
+#### 3.6.27 De-saturating the probe: the tight-budget pilot (W1, step 1)
+
+§3.6.26 reported the task-level payoff at `k = L/2`, where **every** arm that
+was not obviously broken passed every trial, so the probe could separate good
+from bad but could not rank. This section is the pilot that finds the budget
+at which the probe discriminates, and it is the design input for the powered
+experiment in §3.6.28.
+
+**The budget was chosen by measurement, not by arithmetic.** The needle
+protocol does not report its byte budget, so the budget of every arm is
+**probed separately** with a CLI JSON run and compared before any claim is
+made. At `k = 6` protected `Int8` layers over an `Int4` base the three
+byte-matched arms all measure **4224 B/logical token**, strictly below the
+4992 B/token of `uniform_int8k4v` and above the 3456 B/token of
+`uniform_int4`. That is the band in which the task is neither saturated nor
+broken.
+
+**The result** (`Qwen2.5-0.5B`, ctx 4096, 9 insertion depths, one passkey):
+
+| Arm | measured B/token | passes |
+| :--- | ---: | ---: |
+| `uniform_int8k4v` (anchor) | 4992 | 9 / 9 |
+| `uniform_int8` (anchor) | 6528 | 9 / 9 |
+| `uniform_int4` (anchor) | 3456 | **0 / 9** |
+| `predicted_top6` | 4224 | **9 / 9** |
+| `predicted_bottom6` (inverted control) | 4224 | **1 / 9** |
+| `pyramid_edges6` (byte-matched heuristic) | 4224 | 3 / 9 |
+
+At **identical measured bytes**, the schedule chosen by the free statistic
+passes every trial, the inverted control passes one, and the byte-matched
+depth heuristic passes three. The pairing is exact: the nine depths are the
+same nine trials for all three arms.
+
+**What this pilot does and does not establish.** It establishes that (a) the
+probe can be de-saturated by choosing the budget correctly, and (b) at that
+budget the free statistic separates the good schedule from the inverted
+control by a wide margin at identical bytes. It does **not** establish a
+significant p-value: with 9 depths and 8 discordant pairs the exact two-sided
+sign test gives `p = 0.0078`, but one passkey at one context length is one
+sample of the needle protocol, not 9 independent samples of the underlying
+quantity. The powered experiment in §3.6.28 therefore varies the **passkey**
+as well as the depth, and adds an oracle arm and a multi-seed random arm that
+this pilot does not have.
+
+**Artifacts.** `benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx4096_windows_x86_64.json`
+(raw), `benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json`
+(paired analysis). Benchmark: `benchmarks/run_m4_needle_payoff.py`. Analyzer:
+`research/analyze_needle_payoff.py`. The analyzer pairs trials by the pair
+**(passkey, depth)** rather than by their position in the result list, because
+the powered runs vary the passkey as well as the depth and positional pairing
+would silently compare different needles.
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 
 ## Exp 1 — SIMD quantized KV throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk 256)
