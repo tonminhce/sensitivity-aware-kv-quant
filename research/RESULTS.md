@@ -1341,12 +1341,39 @@ A compressed format reads `b` bytes per element where F32 reads 4, so it must be
 
 The candidates that remain, **none of which the current measurements separate**:
 
-- **Allocator, page-fault and TLB pressure.** A 4x smaller KV cache means 4x fewer resident pages and a smaller working set for the OS. This is a whole-model effect that an isolated kernel benchmark cannot see, and it is the most likely explanation for a gain that the kernel does not produce.
+- **Allocator, page-fault and TLB pressure.** A 4x smaller KV cache means 4x fewer resident pages and a smaller working set for the OS. This is a whole-model effect that an isolated kernel benchmark cannot see. Section 4.5.6 narrows it further: the gain is present in every repetition with the pages already resident, so **first-touch page faults are ruled out** and **TLB pressure** is the leading candidate.
 - **Cache interference between the KV cache and the weights.** The decode step reads the weights every step. A smaller KV cache leaves more of the LLC for the weights, so the weight reads miss less often. The kernel benchmark holds the weights out of the loop entirely.
 - **A residual ~20-30% kernel gain** in the DRAM-bound regime (the 1.17-1.34x cells), which would account for a few percent of the attention stage and hence a fraction of a percent of the decode step.
 
 **This is a genuine unresolved question, not a settled one**, and it is reported as such. The honest summary is: the *phenomenon* (decode throughput rises with a smaller KV cache at long context) is measured and replicated; the *mechanism* is now known to be **not** the one §4.4 proposed; and identifying the real mechanism requires a new experiment that varies the allocator/page-fault behaviour separately from the kernel arithmetic.
 
+#### 4.5.6 Narrowing the mechanism with the data already collected
+
+The §4.5.3 candidate list can be narrowed without a new experiment, using the **raw per-repetition samples** that the Exp 1 protocol already records (`tg_tok_s_samples`).
+
+**The test.** The bench loop calls `kv.reset()` at the start of every repetition, and `ManagedKvCache::reset` only resets the cached-token counts - **it keeps the allocation** (`crates/mnemosyne-nn/src/kv/mod.rs`, `CacheBackend::Quantized { layers, .. } => { for l in layers { l.reset(); } }`). The KV pages are therefore faulted in during repetition 1's prefill and stay resident for repetitions 2-5. **If the decode gain came from first-touch page faults on the KV allocation, it would be present in repetition 1 and absent afterwards.**
+
+**The data (ctx 4096, decode tok/s of each variant as a percentage relative to F32 *within the same repetition*):**
+
+| Variant | rep 1 | rep 2 | rep 3 | rep 4 | rep 5 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `f16` | +2.4% | +5.4% | +3.1% | +4.8% | +0.3% |
+| `bf16` | +7.6% | +10.6% | +1.8% | +5.3% | -0.3% |
+| `int8` | +3.9% | +10.0% | +3.9% | +3.7% | +7.5% |
+| **`int4`** | **+14.3%** | **+18.6%** | **+13.7%** | **+16.5%** | **+16.8%** |
+
+**The `int4` advantage is present in every repetition and is, if anything, slightly larger in the last one.** The decode gain is therefore **not** a first-touch page-fault artifact.
+
+**What this rules out and what it does not.**
+
+- **Ruled out:** page faults incurred by *first-touching* the KV cache during the decode phase. A mechanism that only fires once cannot produce a stable per-repetition advantage.
+- **Still open, and now the leading candidate:** **TLB pressure.** A 4x smaller KV cache needs 4x fewer resident pages, hence 4x fewer TLB entries. TLB misses cost like page walks but are not page faults, and the isolated kernel benchmark cannot see them because it scans one contiguous, perfectly prefetched buffer rather than a large multi-layer cache interleaved with the weight reads.
+- **Still open:** **cache interference** between the KV cache and the weights. The decode step re-reads the weights every step; a smaller KV cache leaves more of the last-level cache for them.
+- **Still open, but small:** the residual ~20-30% kernel gain in the DRAM-bound regime.
+
+**The one caveat.** The five repetitions of a variant run **consecutively** (§4.3 records this as an unpaired design), so a within-variant drift is possible; the `pyramid_int8_4v` row indeed drifts upward across repetitions (+-4.0% to +12.6%). The `int4` row is the one with both the largest effect and the smallest drift, and its advantage does not decay, which is the behaviour the page-fault hypothesis predicts it should **not** have.
+
+> **Refined conclusion.** The decode gain is a steady-state effect, not an allocation artifact. The leading candidate is **TLB pressure** (a 4x smaller cache needs 4x fewer TLB entries), with **KV-vs-weight cache interference** second. Distinguishing them requires a new experiment that varies the page size or the TLB footprint independently of the kernel arithmetic - for example, running the same workload with huge pages enabled, or with the KV cache split across a fixed number of large blocks rather than many small ones. **That experiment is not run here and the mechanism remains open.**
 #### 4.5.4 What this does to the thesis
 
 - **It does not weaken the memory-capacity claim.** Compressed KV still buys 4x (Int8) or 8x (Int4) of KV capacity per token, which is the property the budget controller relies on, and the iso-byte quality results (§3.5) stand independently.
