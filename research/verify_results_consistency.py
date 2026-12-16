@@ -17,6 +17,12 @@ Checks
    for an Exp 3 configuration is looked up in the artifact and compared.
 3. **Provenance.** The commit, timestamp and dirty-tree flag recorded in
    RESULTS.md must match the artifact.
+4. **Artifact references.** Every artifact path quoted in RESULTS.md must exist
+   on disk, so a number can never be written up against a file that was never
+   produced or was later renamed.
+5. **Artifact adoption.** Every raw measurement artifact under
+   `benchmarks/baselines/` must be mentioned in RESULTS.md or DEVLOG.md, so a
+   measurement that was taken but never reported is caught automatically.
 
 Exit code 0 means the document is consistent with the artifact.
 
@@ -108,6 +114,65 @@ def check_provenance(doc: dict, results_path: Path) -> list[str]:
     return problems
 
 
+def check_artifact_references(results_path: Path) -> list[str]:
+    """Every artifact path quoted in RESULTS.md must exist on disk.
+
+    This catches the failure mode where a number is written up but the raw
+    file it came from was never produced, was overwritten, or was renamed.
+    """
+    problems: list[str] = []
+    text = results_path.read_text(encoding="utf-8")
+    import re
+
+    for match in sorted(set(re.findall(r"benchmarks/baselines/[A-Za-z0-9_.\-]+", text))):
+        if not (ROOT / match).exists():
+            problems.append(f"RESULTS.md quotes a missing artifact: {match}")
+    return problems
+
+
+def check_artifacts_are_reported(results_path: Path, primary: Path) -> list[str]:
+    """Every measurement artifact must be written up, not just produced.
+
+    A raw artifact that no results document mentions is a measurement that was
+    taken but never reported - which is exactly the failure mode the research
+    integrity rules forbid. The **primary** artifact and the **superseded**
+    ones are exempt (the superseded ones are historical by design).
+    """
+    problems: list[str] = []
+    text = results_path.read_text(encoding="utf-8")
+    devlog = ROOT / "DEVLOG.md"
+    devlog_text = devlog.read_text(encoding="utf-8") if devlog.exists() else ""
+    baselines = ROOT / "benchmarks" / "baselines"
+
+    # Artifacts that are explicitly historical or are intermediate.
+    exempt = {
+        # Superseded full-protocol baselines, retained for history.
+        "m4_adaptive_memory_run2_windows_x86_64.json",
+        "m4_adaptive_memory_run3_windows_x86_64.json",
+        # Milestone-3 profiling artifacts, reported in the M3 section of
+        # DEVLOG.md before the research directory existed.
+        "m3_profile_before_windows_x86_64.json",
+        "m3_profile_after_windows_x86_64.json",
+        # The first measured-schedule artifact. It was written before the
+        # output path carried the ranking source, so the second ranking
+        # overwrote it; it is byte-equivalent in content to
+        # m4_measured_schedule_rank_int8k4v_windows_x86_64.json, which is the
+        # artifact actually cited. Retained, not deleted.
+        "m4_measured_schedule_windows_x86_64.json",
+    }
+
+    for path in sorted(baselines.glob("*.json")):
+        name = path.name
+        if name in exempt:
+            continue
+        if name == primary.name:
+            continue
+        if name not in text and name not in devlog_text:
+            problems.append(
+                f"artifact is never reported in RESULTS.md or DEVLOG.md: {name}"
+            )
+    return problems
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -133,6 +198,8 @@ def main() -> None:
     problems += check_tables(doc, json_path, results_path)
     problems += check_numbers(doc, results_path)
     problems += check_provenance(doc, results_path)
+    problems += check_artifact_references(results_path)
+    problems += check_artifacts_are_reported(results_path, json_path)
 
     if problems:
         print(

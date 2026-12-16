@@ -710,7 +710,7 @@ The recorded comparison is *not* iso-byte, and the byte gap is large:
 
 **How the equal-byte partner was built.** A new per-layer schedule, `KvPrecisionSchedule::Interleaved { even, odd }`, assigns one precision to even-indexed layers and another to odd-indexed layers. On an **even-layer** model this costs exactly the mean of the two per-layer costs. For `Int8` + `Int4` on Qwen2.5-0.5B (24 layers) that is 12 layers of Int8 (272 B/layer) and 12 of Int4 (144 B/layer) = **4,992 B/token**, and on Qwen2.5-3B (36 layers) = **14,400 B/token**. The **measured** `kv_bytes_per_logical_token` in the artifact confirms both pairs are byte-identical to uniform `int8k4v`. A unit test (`tests/phase12_adaptive_memory.rs`, `interleaved_int8_int4_is_byte_identical_to_uniform_int8k4v`) asserts the identity for the 0.5B and 1.5B model shapes.
 
-Artifact: `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`); raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`.
+Artifact: `benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json` (commit `20928b8`, timestamp `2026-12-15T11:44:51.041267+00:00`); the Exp 1 pass is in `benchmarks/baselines/m4_adaptive_memory_exp1_windows_x86_64.json` and the Exp 2B-only pass in `benchmarks/baselines/m4_adaptive_memory_exp2b_windows_x86_64.json`; raw log `benchmarks/baselines/m4_isobyte_grid_2models_run.log`.
 
 #### 3.5.1 The quality-vs-bytes frontier, both model sizes
 
@@ -888,7 +888,7 @@ The natural next step is to build the schedule from the measured ranking rather 
 | `interleaved_int8_int4` | none (even/odd) | 0.121135 | 6.8445 |
 | `measured_bottom12` (control) | Int4 sweep, inverted | 0.969471 | 20.3357 |
 
-Two things follow, and they point in opposite directions:
+Artifacts: `benchmarks/baselines/m4_measured_schedule_rank_int4_windows_x86_64.json` (arms built from the Int4 sweep ranking) and `benchmarks/baselines/m4_measured_schedule_rank_int8k4v_windows_x86_64.json` (arms built from the Int8KInt4V sweep ranking).
 
 1. **The control arm works.** `measured_bottom12` — the same construction using the *inverted* ranking — is **15.2x worse** in mean KL than `measured_top12` at the same byte budget. The ranking therefore carries **real information**; the good result for `measured_top12` is not noise.
 2. **But the ranking is not stable enough to be worth acting on.** Re-deriving the arms from the Int8KInt4V ranking (whose sweep is at chance level) *reverses* the result: `measured_top12` becomes 0.818308 and `measured_bottom12` becomes 0.178632. A schedule that flips depending on which noisy sweep is used is not a usable schedule.
@@ -1426,7 +1426,7 @@ The production attention path (`crates/mnemosyne-nn/src/kv/quantized.rs`) calls 
 
 **The head count is the point of the design.** A single head's slice at ctx 4096 is only 2 MB, which stays resident in this host's ~30 MiB last-level cache; the real model's KV cache at that context is 236 MB and does not. A one-head benchmark therefore answers a *cache-resident* question while the thesis asks a *DRAM-bound* one. The head count is what moves the measurement between the two regimes.
 
-Harness: `benchmarks/run_m4_kv_kernel.py` - **5 runs**, host-load fraction recorded per run (median busy fraction **0.075**, range 0.071-0.099), every run kept in a separate artifact. Analysis: `research/analyze_kv_kernel.py`. Artifact: `benchmarks/baselines/m4_kv_kernel_windows_x86_64.json`.
+Harness: `benchmarks/run_m4_kv_kernel.py` - **5 runs**, host-load fraction recorded per run (median busy fraction **0.075**, range 0.071-0.099), every run kept in a separate artifact (`benchmarks/baselines/m4_kv_kernel_run1_windows_x86_64.json`, `m4_kv_kernel_run2_windows_x86_64.json`, `m4_kv_kernel_run3_windows_x86_64.json`, `m4_kv_kernel_run4_windows_x86_64.json`, `m4_kv_kernel_run5_windows_x86_64.json`). Analysis: `research/analyze_kv_kernel.py`. Merged artifact: `benchmarks/baselines/m4_kv_kernel_windows_x86_64.json`.
 
 #### 4.5.2 The decisive metric
 
