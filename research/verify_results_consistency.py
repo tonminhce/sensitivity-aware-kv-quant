@@ -188,6 +188,68 @@ def check_bib_syntax() -> list[str]:
         return [f"could not check research/references.bib: {exc}"]
 
 
+def check_paper_claims() -> list[str]:
+    """Check that the numbers the PAPER quotes match the artifacts.
+
+    The results document was checked against its artifact, but the paper is a
+    separate document with its own numbers, and the paper is what a reviewer
+    reads. A claim file maps each quoted number to the artifact it comes from.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_paper_claims  # noqa: PLC0415
+
+        problems: list[str] = []
+        spec_path = ROOT / "paper" / "claims.json"
+        if not spec_path.exists():
+            return ["paper/claims.json is missing"]
+        spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        paper_path = ROOT / spec["paper"]
+        if not paper_path.exists():
+            return [f"the paper {spec['paper']} is missing"]
+        paper = paper_path.read_text(encoding="utf-8")
+        # The paper is the draft PLUS the generated tables it includes.
+        for entry in spec.get("sources", []):
+            table_path = ROOT / entry["path"]
+            if table_path.exists() and entry["path"] != spec["paper"]:
+                paper = paper + "\n" + table_path.read_text(encoding="utf-8")
+        for claim in spec["claims"]:
+            art = ROOT / claim["artifact"]
+            if not art.exists():
+                problems.append(f"{claim['id']}: artifact not found: {claim['artifact']}")
+                continue
+            doc = json.loads(art.read_text(encoding="utf-8"))
+            try:
+                value = check_paper_claims._resolve(doc, claim["path"])
+            except (KeyError, IndexError, ValueError, TypeError) as exc:
+                problems.append(f"{claim['id']}: cannot read {claim['path']} ({exc})")
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                problems.append(f"{claim['id']}: {claim['path']} is not a number: {value!r}")
+                continue
+            tol = float(claim.get("tolerance", 0.0005))
+            if abs(float(value) - float(claim["value"])) > tol:
+                problems.append(
+                    f"{claim['id']}: {claim['artifact']}:{claim['path']} is {value!r}, "
+                    f"but the claim says {claim['value']!r}"
+                )
+            for literal in claim.get("paper_strings", []):
+                if literal not in paper:
+                    problems.append(f"{claim['id']}: the paper does not contain {literal!r}")
+        # Every signed decimal in the scanned region of the paper must be
+        # accounted for by a claim: a number that is in the paper and in
+        # neither the artifacts nor the claims is an unverified number.
+        # The paper is the draft PLUS the generated tables it includes.
+        sources = []
+        for entry in spec.get("sources", []):
+            path = ROOT / entry["path"]
+            sources.append((entry["path"], path.read_text(encoding="utf-8") if path.exists() else ""))
+        problems += check_paper_claims.scan_unverified(spec, paper, sources)
+        return problems
+    except Exception as exc:  # pragma: no cover - a checker must not crash the gate
+        return [f"could not check the paper claims: {exc}"]
+
+
 def check_markdown_anchors() -> list[str]:
     """Check that the in-document anchors of the research notes resolve.
 
@@ -253,6 +315,9 @@ def main() -> None:
     # A broken `#section` link is invisible to every other check and it silently
     # sends a reader to the wrong section of a long document.
     problems += check_markdown_anchors()
+    # The paper quotes its own numbers; they are checked against the same
+    # artifacts the results document is checked against.
+    problems += check_paper_claims()
 
     if problems:
         print(

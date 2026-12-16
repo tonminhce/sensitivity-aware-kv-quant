@@ -1387,7 +1387,7 @@ The 7B perplexity in §3.6.20 is a one-token estimate (§3.6.19), so it was re-m
 
 The predictor is only useful if the statistic it reads does **not depend on the input**. If the sensitive layer moved with the prompt, then a statistic measured on one prompt would say nothing about a different workload, and the contribution would collapse back into "you must measure per workload" - the problem it was built to solve. This was **never tested**, so it was.
 
-**The corpus** is eight deliberately heterogeneous prompts (`benchmarks/prompts/`): Python source, a legal contract, poetry, a group-theory proof, a shell session, a biology exposition, a JSON configuration and a history essay. Benchmark: `benchmarks/run_m4_predictor_robustness.py`. Artifacts: `benchmarks/baselines/m4_predictor_robustness_0.5b_windows_x86_64.json`, `m4_predictor_robustness_1.5b_windows_x86_64.json`, `m4_predictor_robustness_smollm2_360m_windows_x86_64.json`, `m4_predictor_robustness_7b_windows_x86_64.json`. Analyzer: `research/analyze_predictor_robustness.py`.
+**The corpus** is eight deliberately heterogeneous prompts (`benchmarks/prompts/`): Python source, a legal contract, poetry, a group-theory proof, a shell session, a biology exposition, a JSON configuration and a history essay. Benchmark: `benchmarks/run_m4_predictor_robustness.py`. Artifacts: `benchmarks/baselines/m4_predictor_robustness_0.5b_windows_x86_64.json`, `m4_predictor_robustness_1.5b_windows_x86_64.json`, `m4_predictor_robustness_smollm2_360m_windows_x86_64.json`, `m4_predictor_robustness_7b_windows_x86_64.json`. Analyzer: `research/analyze_predictor_robustness.py`. **Analysis artifact:** `benchmarks/baselines/m4_predictor_robustness_analysis_windows_x86_64.json` (the per-model minimum and mean pairwise rank correlation across the eight prompt domains, so that the number the paper quotes is an artifact value).
 
 | Model | top-1 unanimous over 8 prompts | min pairwise rho | spread of the top layer K scale | quantizer-invariant |
 | :--- | :---: | ---: | ---: | :---: |
@@ -1442,7 +1442,7 @@ Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json
 
 **The ground truth** is computed exactly as in §3.6.15 - the **paired** per-passage KL ratio of degrading one layer to `int4`, as a geometric mean over three passages - so the numbers are directly comparable with that section. The `k_scale_mean` column **reproduces the §3.6.15 figures exactly** (+0.657 / +0.699 / +0.551 / +0.418), which is the internal consistency check on the new measurement path.
 
-**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper (with the five unit tests described above) and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. Artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
+**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper (with the five unit tests described above) and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. **Analysis artifact:** `benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json` (the per-model rank correlations, the per-statistic top-1 hit counts and the pooled means, so that no number in this section is recomputed by hand). Raw artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
 
 **Rank correlation against the measured per-layer sensitivity** (Spearman rho, corrected values):
 
@@ -1709,7 +1709,11 @@ one-pass competitors", not "the metadata statistic dominates the one-pass
 competitors". It also does not settle the **gradient** half of the RateQuant
 objection, which remains unmeasured here.
 
-**Artifacts.** `benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`
+**Artifacts.** `benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json`
+(the **TinyLlama-1.1B** probe: measured and committed, but its ground truth - the
+Rust per-layer sensitivity of a Llama-architecture model - is **not yet**
+measured, so it contributes to **no** number in the table above),
+`benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`
 and `benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64.json`
 (raw PyTorch probes), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
 (paired analysis). Probe: `research/probe_attention_proxies.py`. Analyzer:

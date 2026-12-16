@@ -1,28 +1,38 @@
-feat(research): the proxy comparison now covers two models, and undefined is reported as undefined
+feat(research): a gate that checks the PAPER's numbers against the artifacts
 
-research/RESULTS.md section 3.6.28. The SmolLM2-360M probe is the SECOND
-independent confirmation that the metadata statistic beats the one-pass
-competitor proxies:
+The results document was checked against its artifact, but the paper is a
+separate document with its own numbers, and the paper is what a reviewer
+reads. A number could be right in RESULTS.md and stale in the draft, and
+nothing would have noticed.
 
-- S_l (Rust): +0.657 (0.5B) / +0.551 (SmolLM2), pooled +0.604 over 2 models.
-- S_l (PyTorch, an independent re-derivation): +0.658 / +0.549, pooled +0.604.
-- The best attention-shape statistic pools to +0.455 (and only on ONE model:
-  the max attention variance is CONSTANT across the SmolLM2 layers, so its
-  rank correlation does not exist).
-- The best generic activation norm pools to +0.199, and the V norm is
-  ANTI-predictive on both models (-0.545 / -0.278).
-- The cross-implementation check now holds on two models: +0.990 (0.5B, mean
-  ratio 1.002) and +0.999 (SmolLM2, mean ratio 1.000).
+- research/make_paper_claims.py GENERATES paper/claims.json: for every number
+  the paper quotes, the artifact and the JSON path it comes from. It is
+  generated rather than hand-maintained, because a hand-maintained claims
+  file drifts from the artifacts it describes - the defect it exists to
+  catch.
+- research/check_paper_claims.py verifies each claim and then scans the
+  paper AND the generated tables for signed decimals that no claim accounts
+  for. A number in the paper that is in neither the artifacts nor the
+  claims is an UNVERIFIED number and fails the gate.
+- The scan found 34 such numbers when it was first extended to the whole
+  main body. Every one of them is now backed by a claim, except four that
+  are deliberately not measurements (the significance convention, a figure
+  quoted from RateQuant, and two host facts) and each of those carries its
+  reason in the file.
+- paper/build_paper.py runs the checker, so a paper whose numbers have
+  drifted does not build. research/verify_results_consistency.py calls it
+  too.
 
-Two reporting defects fixed while doing it:
+To make the numbers checkable, three analyzers now write an analysis
+artifact, because their results existed only in a transcript:
 
-- A statistic that is CONSTANT across the layers of a model has an UNDEFINED
-  rank correlation. It was printed as `+nan`, which invites the reader to
-  treat it as a measurement. It is now printed as `undefined`, recorded as
-  `null` with an explicit `rho_undefined` flag in the artifact, and EXCLUDED
-  from the pooled column.
-- The pooled table now carries the number of models that contributed to each
-  mean, because a mean over one model is not the same claim as a mean over two.
+- research/analyze_mechanism_test.py -> m4_mechanism_analysis_windows_x86_64.json
+  (the per-model rank correlations, the top-1 hit counts, the per-layer
+  statistics and the raw layer-0 tail).
+- research/analyze_predictor_robustness.py ->
+  m4_predictor_robustness_analysis_windows_x86_64.json.
+- research/probe_magnitude_vs_outlier.py now stores the summary ratios and
+  the score of the within-token outlier factor, which the paper quotes.
 
-The paper's abstract now reports the pooled two-model numbers rather than the
-single-model ones.
+The checker was verified by INJECTING a drifted number into the draft and
+confirming the gate exits 1, then restoring it and confirming it exits 0.

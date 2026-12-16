@@ -1,0 +1,28 @@
+{
+  "models": {
+    "0.5b": {
+      "n_prompts": 8,
+      "min_pairwise_rho": 0.922608695652174,
+      "mean_pairwise_rho": 0.9740683229813664,
+      "top1_unanimous": true
+    },
+    "1.5b": {
+      "n_prompts": 8,
+      "min_pairwise_rho": 0.8719211822660099,
+      "mean_pairwise_rho": 0.9429196966142779,
+      "top1_unanimous": true
+    },
+    "smollm2-360m": {
+      "n_prompts": 8,
+      "min_pairwise_rho": 0.9329178885630498,
+      "mean_pairwise_rho": 0.9611436950146628,
+      "top1_unanimous": false
+    },
+    "7b": {
+      "n_prompts": 8,
+      "min_pairwise_rho": 0.9715380405035577,
+      "mean_pairwise_rho": 0.9859058565955118,
+      "top1_unanimous": true
+    }
+  }
+}

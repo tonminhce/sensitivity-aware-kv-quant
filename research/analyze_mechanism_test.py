@@ -133,6 +133,11 @@ def main() -> None:
     print("## Is layer fragility driven by magnitude or by outlier structure?")
     print("")
     summary_rows = []
+    # The analysis itself is an artifact. Without it, the paper's central
+    # rank correlations exist only in a transcript: nothing checks them, and
+    # regenerating the mechanism artifacts would silently change the numbers
+    # the paper quotes.
+    analysis: dict = {"models": {}, "statistics": {}}
     for model_key, filename, sens_file in MODELS:
         path = BASELINES / filename
         if not path.exists():
@@ -218,6 +223,81 @@ def main() -> None:
             "{:+.3f}".format(rho_rms),
             "{:+.3f}".format(rho_out),
         ])
+        analysis["models"][model_key] = {
+            "n_layers": len(layers),
+            "true_top_layer": true_top_layer,
+            "mechanism_artifact": filename,
+            "sensitivity_artifact": sens_file,
+            "rhos": {field: _spearman(means[field], y) for field in means},
+            "top1_picks": {
+                field: layers[max(range(len(layers)), key=lambda i: means[field][i])]
+                for field in means
+                if not field.startswith("v_")
+            },
+            # The raw per-layer statistics, so that a number quoted from the
+            # paper (the per-channel-maximum median of layer 0, its 90th
+            # percentile, its maximum) is an artifact value and not a number
+            # recomputed by hand in the prose.
+            "layer_means": {
+                str(layer): {field: means[field][index] for field in means}
+                for index, layer in enumerate(layers)
+            },
+            # The largest single channel magnitude: the RMS and the outlier
+            # factor together determine it (max_abs = RMS * max_abs/RMS).
+            "layer_max_abs": {
+                str(layer): means["k_rms"][index] * means["k_outlier_factor"][index]
+                for index, layer in enumerate(layers)
+            },
+            # The RAW statistics of layer 0 of the first run, because the paper
+            # quotes the tail of the channel-maximum distribution of that
+            # specific layer ("median 11.29, 90th percentile 72.74, maximum
+            # 130.45"). The averaged values above are close but not equal.
+            "raw_layer0": {
+                **{
+                    key: value
+                    for key, value in doc["runs"][0]["layers"][0].items()
+                    if isinstance(value, (int, float))
+                },
+                "max_abs": (
+                    float(doc["runs"][0]["layers"][0]["k_rms"])
+                    * float(doc["runs"][0]["layers"][0]["k_outlier_factor"])
+                ),
+            },
+        }
+
+    # The hit counts and the per-statistic summary, so that a table generator
+    # never has to recompute them (and never disagrees with this file).
+    for field, _desc in CANDIDATES:
+        rhos = [
+            m["rhos"][field]
+            for m in analysis["models"].values()
+            if field in m["rhos"]
+        ]
+        if not rhos:
+            continue
+        hits = sum(
+            1
+            for m in analysis["models"].values()
+            if field in m.get("top1_picks", {})
+            and m["top1_picks"][field] == m["true_top_layer"]
+        )
+        analysis["statistics"][field] = {
+            "rhos": rhos,
+            "mean_rho": sum(rhos) / len(rhos),
+            "n_models": len(rhos),
+            "top1_hits": hits,
+            "top1_models": len(
+                [
+                    m
+                    for m in analysis["models"].values()
+                    if field in m.get("top1_picks", {})
+                ]
+            ),
+        }
+    out_path = BASELINES / "m4_mechanism_analysis_windows_x86_64.json"
+    out_path.write_text(json.dumps(analysis, indent=2), encoding="utf-8")
+    print("")
+    print("Wrote " + str(out_path))
 
     if summary_rows:
         print("### Summary: the raw maximum against the outlier-free magnitudes")

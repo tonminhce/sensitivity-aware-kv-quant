@@ -94,6 +94,10 @@ def main() -> None:
 
     print("## Is the free predictor stable?")
     print("")
+    # The analysis is an artifact: the paper quotes the minimum pairwise rank
+    # correlation, and without a committed value for it the number exists only
+    # in a transcript.
+    analysis: dict = {"models": {}}
     summary = []
     for model_key, filename in MODELS:
         path = BASELINES / filename
@@ -129,6 +133,12 @@ def main() -> None:
                     rhos.append(r)
         min_rho = min(rhos) if rhos else float("nan")
         mean_rho = sum(rhos) / len(rhos) if rhos else float("nan")
+        analysis["models"][model_key] = {
+            "n_prompts": len(names),
+            "min_pairwise_rho": None if math.isnan(min_rho) else min_rho,
+            "mean_pairwise_rho": None if math.isnan(mean_rho) else mean_rho,
+            "top1_unanimous": unanimous,
+        }
 
         top_layer = tops[names[0]] if names else None
         spreads = []
@@ -240,6 +250,11 @@ def main() -> None:
             ["model", "prompts", "top-1 unanimous", "min pairwise rho", "quantizer-invariant"],
             summary,
         ))
+
+    out_path = BASELINES / "m4_predictor_robustness_analysis_windows_x86_64.json"
+    out_path.write_text(json.dumps(analysis, indent=2), encoding="utf-8")
+    print("")
+    print("Wrote " + str(out_path))
 
 
 if __name__ == "__main__":

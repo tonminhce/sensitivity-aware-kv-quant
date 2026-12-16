@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-16T11:12:30.375644+00:00",
+  "timestamp_utc": "2026-12-16T11:31:15.608331+00:00",
   "host": {
     "os": "Windows-11-10.0.26300-SP0",
     "arch": "AMD64",
@@ -12,7 +12,40 @@
   "scale_factor": 4.0,
   "spike_factor": 8.0,
   "spike_fraction": 0.015625,
-  "forward_s": 0.5597949028015137,
+  "forward_s": 0.5153982639312744,
+  "summary": {
+    "per_token_symmetric": {
+      "baseline_relative_error": 7.715426646673282e-05,
+      "scaled_relative_error": 7.715426646673282e-05,
+      "spiked_relative_error": 0.0001449700725919509,
+      "scaled_relative_ratio": 1.0,
+      "spiked_relative_ratio": 1.8789637855536963,
+      "baseline_absolute_error": 0.026592133697493046,
+      "scaled_absolute_error": 0.10636853478997217,
+      "scaled_absolute_ratio": 3.9999999999999996,
+      "layers_where_spike_hurts": 22
+    },
+    "per_channel_symmetric": {
+      "baseline_relative_error": 1.5666031761614706e-05,
+      "scaled_relative_error": 1.5666031761614706e-05,
+      "spiked_relative_error": 0.00013213746053424054,
+      "scaled_relative_ratio": 1.0,
+      "spiked_relative_ratio": 8.434647812856284,
+      "baseline_absolute_error": 0.01198264559711365,
+      "scaled_absolute_error": 0.047930582388454594,
+      "scaled_absolute_ratio": 3.9999999999999996,
+      "layers_where_spike_hurts": 24
+    },
+    "outlier_effect_per_channel_over_per_token": 4.488989025603145,
+    "n_layers": 24,
+    "within_token_outlier_factor_vs_fragility": {
+      "rho": 0.6026086956521739,
+      "n_layers": 24,
+      "picked_layer": 1,
+      "measured_peak_layer": 0,
+      "top1_hit": false
+    }
+  },
   "rows": [
     {
       "layer": 0,

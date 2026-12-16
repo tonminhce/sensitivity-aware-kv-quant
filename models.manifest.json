@@ -160,6 +160,10 @@
         "config.json": {
           "bytes": 608,
           "sha256": "486bedda3a6988332e60d9638a09ca4b260d34ebcf1b19e22cf3b140b63d8fe9"
+        },
+        "model.safetensors": {
+          "bytes": 2200119864,
+          "sha256": "6e6001da2106d4757498752a021df6c2bdc332c650aae4bae6b0c004dcf14933"
         }
       }
     }

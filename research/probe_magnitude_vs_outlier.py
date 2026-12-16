@@ -136,6 +136,34 @@ def within_token_outlier_factor(x) -> float:
     return float(ratio.mean())
 
 
+def _spearman(xs, ys) -> float:
+    # The Spearman rank correlation of two equal-length sequences.
+    import math as _math
+
+    def ranks(values):
+        order = sorted(range(len(values)), key=lambda i: values[i])
+        out = [0.0] * len(values)
+        i = 0
+        while i < len(order):
+            j = i
+            while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+                j += 1
+            mean_rank = (i + j) / 2.0 + 1.0
+            for k in range(i, j + 1):
+                out[order[k]] = mean_rank
+            i = j + 1
+        return out
+
+    rx = ranks(xs)
+    ry = ranks(ys)
+    n = len(rx)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    den = _math.sqrt(sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry))
+    return num / den if den > 0 else float("nan")
+
+
 def stats_of(x) -> dict:
     # The (RMS, max/RMS) pair that the two interventions manipulate.
     import torch
@@ -253,6 +281,91 @@ def main() -> None:
             flush=True,
         )
 
+    # The summary is stored WITH the raw rows so that every ratio the paper
+    # quotes is an artifact value, not a number recomputed by hand in the
+    # prose.
+    def geo_mean(values):
+        product = 1.0
+        for value in values:
+            product *= value
+        return product ** (1.0 / len(values))
+
+    summary = {}
+    for scheme in ("per_token_symmetric", "per_channel_symmetric"):
+        base = geo_mean([r["baseline"]["err_" + scheme] for r in rows])
+        scaled = geo_mean([r["scaled"]["err_" + scheme] for r in rows])
+        spiked = geo_mean([r["spiked"]["err_" + scheme] for r in rows])
+        abs_base = geo_mean([r["baseline"]["abs_err_" + scheme] for r in rows])
+        abs_scaled = geo_mean([r["scaled"]["abs_err_" + scheme] for r in rows])
+        summary[scheme] = {
+            "baseline_relative_error": base,
+            "scaled_relative_error": scaled,
+            "spiked_relative_error": spiked,
+            "scaled_relative_ratio": scaled / base,
+            "spiked_relative_ratio": spiked / base,
+            "baseline_absolute_error": abs_base,
+            "scaled_absolute_error": abs_scaled,
+            "scaled_absolute_ratio": abs_scaled / abs_base,
+            "layers_where_spike_hurts": sum(
+                1 for r in rows if r["spiked"]["err_" + scheme] > r["baseline"]["err_" + scheme]
+            ),
+        }
+    summary["outlier_effect_per_channel_over_per_token"] = (
+        summary["per_channel_symmetric"]["spiked_relative_ratio"]
+        / summary["per_token_symmetric"]["spiked_relative_ratio"]
+    )
+    summary["n_layers"] = len(rows)
+
+    # The within-token outlier factor is a CANDIDATE statistic that this
+    # project had never measured, so it is scored against the same measured
+    # per-layer fragility the project statistic is scored against. The score
+    # lives in the artifact, so the paper never has to recompute it.
+    sensitivity_path = (
+        ROOT / "benchmarks" / "baselines" / "m4_layer_sensitivity_windows_x86_64.json"
+    )
+    if sensitivity_path.exists():
+        sweep = json.loads(sensitivity_path.read_text(encoding="utf-8"))
+        baseline: dict = {}
+        degraded: dict = {}
+        for entry in sweep["rows"]:
+            if entry["degraded"] == "none":
+                baseline[entry["passage"]] = float(entry["kl_ref_got"])
+            elif entry["degraded"] == "int4":
+                degraded.setdefault(int(entry["layer"]), {})[entry["passage"]] = float(
+                    entry["kl_ref_got"]
+                )
+        truth: dict = {}
+        for layer, values in degraded.items():
+            ratios = [
+                values[p] / baseline[p]
+                for p in baseline
+                if baseline.get(p, 0.0) > 0 and values.get(p, 0.0) > 0
+            ]
+            if len(ratios) == len(baseline) and ratios:
+                product = 1.0
+                for ratio in ratios:
+                    product *= ratio
+                truth[layer] = product ** (1.0 / len(ratios))
+        shared = sorted(set(truth) & {r["layer"] for r in rows})
+        if len(shared) >= 3:
+            observed = [
+                next(r for r in rows if r["layer"] == layer)["baseline"][
+                    "within_token_outlier_factor"
+                ]
+                for layer in shared
+            ]
+            expected = [truth[layer] for layer in shared]
+            rho = _spearman(observed, expected)
+            pick = shared[max(range(len(shared)), key=lambda i: observed[i])]
+            peak = shared[expected.index(max(expected))]
+            summary["within_token_outlier_factor_vs_fragility"] = {
+                "rho": None if math.isnan(rho) else rho,
+                "n_layers": len(shared),
+                "picked_layer": pick,
+                "measured_peak_layer": peak,
+                "top1_hit": pick == peak,
+            }
+
     doc = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "host": {"os": platform.platform(), "arch": platform.machine(), "python": sys.version.split()[0]},
@@ -264,6 +377,7 @@ def main() -> None:
         "spike_factor": args.spike_factor,
         "spike_fraction": args.spike_fraction,
         "forward_s": elapsed,
+        "summary": summary,
         "rows": rows,
     }
     out_path = ROOT / "benchmarks" / "baselines" / "m4_magnitude_vs_outlier_ablation_windows_x86_64.json"
