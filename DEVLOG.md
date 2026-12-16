@@ -1020,6 +1020,25 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Consequence 2 - the literature reconciliation is re-opened.** §3.6.12 had concluded that metric dependence was *not* the explanation for the contradicting *TurboAngle* result, because both metrics agreed on which single layer was most fragile. **That conclusion was generalised one level too far**, and it has been **revised in place** with a `PARTIALLY REVISED` marker: the metrics agree about the *ranking of layers within a metric*, but they **disagree about the aggregate schedule**, and *TurboAngle* drew a **schedule** conclusion from a perplexity measurement. **The contradicting result may therefore be a metric difference after all.**
 - **Consequence 3 - a fifth AI-caused over-claim, recorded in `research/AI_USAGE_DISCLOSURE.md`.** The general lesson: **an agreement between metrics at one level of analysis does not license the same conclusion at another level.**
 
+
+#### 4.24 A one-token perplexity was reported as a perplexity - and the fix that stops it recurring
+
+- **The defect.** The per-layer experiments (§3.6, §3.6.18) use three short passages of 80, 59 and 62 tokens. The engine clamps `--eval-prefix-len` to `prompt_ids.len() - 2`, so with `--eval-prefix-len 128` the evaluation window collapses to **exactly one step**. Verified directly: `mnemosyne.exe run ... --eval-ppl --eval-prefix-len 128` on the `ml_systems_kv_cache` passage reports `"eval_steps": 1`, `"tokens": 81`. **Every perplexity number in §3.6 and §3.6.18 is a single-token estimate.** The §3.5 iso-byte experiments are unaffected - they use the longer `run_m3_long_context_eval.py` passages (216/215/205 tokens) and evaluate **88 steps**.
+- **What it cost.** §3.6.18 reported a "systematic metric disagreement" - the perplexity metric supposedly reversing the Pyramid comparison on all three models - and the AI escalated it into a caveat on §3.5 and a revision of §3.6.12. **Two scientific conclusions had to be retracted.**
+- **The re-measurement.** `benchmarks/run_m4_longwindow_metric.py` re-runs the §3.6.18 arms at ctx 1024 on **three real long documents** from the repository (`docs/learning/02-scalar-tensor-operators.md`, `docs/learning/04-transformer-architecture-and-kv-cache.md`, `DEVLOG.md`), truncated to 3,686 characters so the evaluation window is **144-429 tokens**. The byte budgets were **verified**, not assumed: every arm reports the same bytes per token within a model (4992.0 / 11200.0 / 16640.0). Artifacts: `benchmarks/baselines/m4_longwindow_metric_{0.5b,1.5b,smollm2_360m}_windows_x86_64.json`. Analyzer: `research/analyze_longwindow_metric.py`.
+- **The result - the metrics agree.**
+
+| Model | corpora where the perplexity ordering matches the KL ordering |
+| :--- | ---: |
+| `Qwen2.5-0.5B` | **3/3** |
+| `Qwen2.5-1.5B` | **3/3** |
+| `SmolLM2-360M` | 1/3 |
+
+  - On both Qwen models the perplexity ordering is exactly `uniform_int8k4v` < `predicted_topk` < `pyramid_edgesk` < `predicted_bottomk` on **every** corpus - the same ordering as logit divergence. **The §3.6.18 finding 3 is withdrawn, the §3.6.18 caveat on §3.5 is withdrawn, and the §3.6.12 revision is reversed.**
+  - On SmolLM2 the predicted-vs-inverted perplexity ratio is **1.049x / 1.112x / 0.997x** - within 11% on every corpus, and 0.3% on the one whose ordering differs - where logit divergence separates the same two arms by **4.9x**. **The perplexity metric on this model has no resolution to tell a good layer allocation from a bad one.**
+- **What survives, and is worth more than what was retracted:** *the choice of quality metric determines whether the measurement can detect a bad schedule at all.* On SmolLM2 a perplexity-only evaluation **would have accepted a badly-wrong layer allocation**. That is a citable argument for reporting both metrics, and a concrete defect in how the field evaluates KV-cache schedules (the literature perplexity numbers are usually over a short prefix).
+- **The engineering fix.** `run_passage` in `benchmarks/run_m4_layer_sensitivity.py`, `benchmarks/run_m4_layer_confirm.py` and `benchmarks/run_m4_predicted_schedule.py` now return and store **`eval_steps`**, so an artifact cannot silently carry a one-token perplexity. The pre-existing §3.6 artifacts predate the fix and do **not** contain the field, which is why the defect was invisible until now.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

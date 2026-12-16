@@ -165,6 +165,12 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
     return {
         "ok": True,
         "perplexity": payload.get("perplexity"),
+        # The number of tokens the perplexity was actually averaged over. This
+        # is recorded because a short passage with a long `--eval-prefix-len`
+        # silently reduces the window to ONE token, which makes the perplexity
+        # a single-sample estimate. The window size must be visible in the
+        # artifact, not inferred.
+        "eval_steps": payload.get("eval_steps"),
         "kv_bytes_per_logical_token": (payload.get("kv_stats") or {}).get("kv_bytes_per_logical_token"),
         "wall_s": round(elapsed, 2),
     }
@@ -256,6 +262,7 @@ def main() -> None:
                 "layer": -1,
                 "kl_ref_got": div["kl_ref_got"],
                 "perplexity": res["perplexity"],
+                "eval_steps": res.get("eval_steps"),
                 "kv_bytes_per_logical_token": res.get("kv_bytes_per_logical_token"),
             }
         )
@@ -280,6 +287,7 @@ def main() -> None:
                         "layer": layer,
                         "kl_ref_got": div["kl_ref_got"],
                         "perplexity": res["perplexity"],
+                        "eval_steps": res.get("eval_steps"),
                         "kv_bytes_per_logical_token": res.get("kv_bytes_per_logical_token"),
                     }
                 )

@@ -1,0 +1,119 @@
+{
+  "timestamp_utc": "2026-12-16T05:20:48.100447+00:00",
+  "git_commit": "4b8654c",
+  "rustc_version": "unknown (tool not found on PATH)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_size": "0.5b",
+  "num_layers": 24,
+  "k": 12,
+  "context_tokens": 1024,
+  "corpus": [
+    "docs_learning_tensor",
+    "docs_learning_kv",
+    "repo_devlog"
+  ],
+  "corpus_chars": 3686,
+  "rows": [
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "uniform_int8k4v",
+      "perplexity": 16.065380155373038,
+      "eval_steps": 144,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 10.486047983169556
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "predicted_top12",
+      "perplexity": 18.329262995400256,
+      "eval_steps": 144,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 10.577887773513794
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "predicted_bottom12",
+      "perplexity": 88.63449250525564,
+      "eval_steps": 144,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 10.47422194480896
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "pyramid_edges12",
+      "perplexity": 24.422609714562768,
+      "eval_steps": 144,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 10.528407096862793
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "uniform_int8k4v",
+      "perplexity": 13.229199953735423,
+      "eval_steps": 295,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 14.659904718399048
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "predicted_top12",
+      "perplexity": 14.338653283389538,
+      "eval_steps": 295,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 14.601948022842407
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "predicted_bottom12",
+      "perplexity": 112.41795833403884,
+      "eval_steps": 295,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 14.533269882202148
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "pyramid_edges12",
+      "perplexity": 19.050168127300786,
+      "eval_steps": 295,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 14.697116374969482
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "uniform_int8k4v",
+      "perplexity": 8.35943606486543,
+      "eval_steps": 260,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 13.700210094451904
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "predicted_top12",
+      "perplexity": 8.800544659398462,
+      "eval_steps": 260,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 13.665825843811035
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "predicted_bottom12",
+      "perplexity": 51.531904513842434,
+      "eval_steps": 260,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 13.695891857147217
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "pyramid_edges12",
+      "perplexity": 10.73853884014468,
+      "eval_steps": 260,
+      "kv_bytes_per_logical_token": 4992.0,
+      "elapsed_s": 13.70738410949707
+    }
+  ]
+}

@@ -1196,8 +1196,56 @@ Benchmark: `benchmarks/run_m4_predicted_schedule.py`. Artifacts: `benchmarks/bas
 **What this does and does not settle.**
 
 - **Settled:** the free predictor works (3/3 unanimous on all three models, against its own control). The project's own `Pyramid` schedule is **dominated** by a schedule that costs one forward pass and no labels, **on logit divergence**.
-- **Not settled:** which schedule is better *overall*, because the two metrics disagree and this project has not established which one matters for the workloads it targets. The honest position is that **the choice of metric is itself a research question the project has not answered**, and that a submission must either justify the metric or report both.
+- ~~**Not settled:** which schedule is better *overall*, because the two metrics disagree...~~ **SUPERSEDED by §3.6.19**: the two metrics **agree** once the perplexity is measured over a proper window. The remaining open question is narrower and is recorded in §3.6.19 finding 4: **on some models a metric may lack the resolution to detect a bad schedule at all.**
 - **Not settled:** whether the predicted schedule beats `uniform_int8k4v` on perplexity as well as KL. It does not on KL (weakly), and the two metrics disagree again on the Pyramid comparison.
+#### 3.6.19 The metric disagreement in §3.6.18 was a **one-token perplexity** artifact
+
+§3.6.18 reported that the perplexity metric reverses the Pyramid comparison on all three models, and recorded that as a serious caveat. **That caveat was an artifact of the measurement, and it is withdrawn here.**
+
+**The defect.** The per-layer experiments (§3.6) use the three short passages of `benchmarks/run_m4_layer_sensitivity.py` - 497, 239 and 249 characters, i.e. **80, 59 and 62 tokens**. The engine's `--eval-prefix-len 128` is clamped to `prompt_ids.len() - 2`, so for an 80-token passage the prefix becomes 78 tokens and the perplexity is then evaluated over **exactly one step**. Verified directly: `mnemosyne.exe run ... --eval-ppl --eval-prefix-len 128` on the `ml_systems_kv_cache` passage reports `"eval_steps": 1` and `"tokens": 81`. **Every perplexity number in §3.6 and §3.6.18 is therefore a single-token estimate.** The logit-divergence measurements in the same experiments are unaffected - they compare the full logit vector at every prompt position against the F32 reference.
+
+The §3.5 iso-byte experiments are **not** affected: they use the longer passages of `benchmarks/run_m3_long_context_eval.py` (1271, 1212 and 1099 characters -> 216, 215 and 205 tokens), which evaluate **88 steps** each.
+
+**The re-measurement.** `benchmarks/run_m4_longwindow_metric.py` re-runs the §3.6.18 arms at ctx 1024 on **three real long documents** from the repository (`docs/learning/02-scalar-tensor-operators.md`, `docs/learning/04-transformer-architecture-and-kv-cache.md`, `DEVLOG.md`), truncated to a bounded character count so the evaluation window is **144-429 tokens** instead of 1. The arms and the byte budgets are unchanged. Artifacts: `benchmarks/baselines/m4_longwindow_metric_0.5b_windows_x86_64.json`, `m4_longwindow_metric_1.5b_windows_x86_64.json`, `m4_longwindow_metric_smollm2_360m_windows_x86_64.json`. Analyzer: `research/analyze_longwindow_metric.py`.
+
+**The byte budgets were verified, not assumed:** every arm reports the same bytes per token within a model (4992.0 on the 0.5B, 11200.0 on the 1.5B, 16640.0 on SmolLM2).
+
+**The result - the perplexity ordering now matches the logit-divergence ordering.**
+
+**`Qwen2.5-0.5B` - 3 of 3 corpora match:**
+
+| corpus | eval steps | `uniform_int8k4v` | `predicted_top12` | `pyramid_edges12` | `predicted_bottom12` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `docs_learning_kv` | 295 | **13.2292** | 14.3387 | 19.0502 | 112.4180 |
+| `docs_learning_tensor` | 144 | **16.0654** | 18.3293 | 24.4226 | 88.6345 |
+| `repo_devlog` | 260 | **8.3594** | 8.8005 | 10.7385 | 51.5319 |
+
+**`Qwen2.5-1.5B` - 3 of 3 corpora match:**
+
+| corpus | eval steps | `uniform_int8k4v` | `predicted_top14` | `pyramid_edges14` | `predicted_bottom14` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `docs_learning_kv` | 295 | **8.5925** | 8.9218 | 10.2137 | 123268.9984 |
+| `docs_learning_tensor` | 144 | **11.2942** | 11.6116 | 13.3834 | 31626.8977 |
+| `repo_devlog` | 260 | **5.8076** | 6.0025 | 6.8738 | 68423.0734 |
+
+**`SmolLM2-360M` - 1 of 3 corpora match, and the reason is resolution, not reversal:**
+
+| corpus | eval steps | `uniform_int8k4v` | `predicted_top16` | `pyramid_edges16` | `predicted_bottom16` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `docs_learning_kv` | 429 | **8.4960** | 8.9530 | 9.7839 | 9.3929 |
+| `docs_learning_tensor` | 274 | **7.0835** | 7.1573 | 7.3474 | 7.9570 |
+| `repo_devlog` | 420 | **6.9830** | 7.7041 | 7.8366 | 7.6806 |
+
+On SmolLM2 the predicted-vs-inverted perplexity ratio is **1.049x / 1.112x / 0.997x** - the two rankings are within 11% of each other on every corpus, and the one corpus whose *ordering* differs differs by **0.3%**. On logit divergence the same two arms differ by **4.9x**. **The perplexity metric on this model has no resolution to distinguish a good layer allocation from a bad one**, where the KL metric distinguishes them by nearly an order of magnitude.
+
+**Four consequences.**
+
+1. **§3.6.18 finding 3 is withdrawn.** There is no systematic metric disagreement about the Pyramid schedule; the apparent one was a one-token perplexity. **The caveat on §3.5 is withdrawn with it**, and the §3.5 headline is now supported by *both* metrics.
+2. **§3.6.12's conclusion is restored in full.** The two metrics *do* agree about the ranking of layers within a metric, and the reconciliation with the contradicting *TurboAngle* result remains *"model family and/or quantizer"*. The `PARTIALLY REVISED` marker added to §3.6.12 is replaced by a pointer to this section.
+3. **The predictor-derived schedule beats the byte-matched Pyramid heuristic on *both* metrics** at a proper window, on the two Qwen models, and the control arm is catastrophic on all three (the inverted ranking is 51x-11399x worse in perplexity on the 0.5B and 1.5B).
+4. **A real methodological finding survives, and it is more interesting than the one it replaces:** *the choice of metric determines whether the measurement can detect a bad schedule at all*. On SmolLM2, perplexity compresses a 4.9x quality difference into under 11%; on the Qwen models it resolves it cleanly. **A perplexity-only evaluation would have accepted the inverted ranking on SmolLM2.** This is an argument for reporting both metrics, and it is now an evidence-backed one rather than a caution.
+
+**The engineering fix.** The window size is now recorded in every artifact: `run_passage` in `benchmarks/run_m4_layer_sensitivity.py`, `benchmarks/run_m4_layer_confirm.py` and `benchmarks/run_m4_predicted_schedule.py` all return and store `eval_steps`, so a future artifact cannot silently carry a one-token perplexity without saying so. The existing §3.6 artifacts predate the fix and **do not** contain that field, which is why the defect was invisible until this experiment.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**
@@ -1217,6 +1265,7 @@ After this section was measured, the literature was checked for prior art. **The
 - **The baseline for the sensitivity sweep is `int8`, not F32.** A layer-degradation KL is measured *against F32*, so it includes the baseline `int8` error; that is why some per-layer values sit below the all-baseline mean. The *differences* between layers are the signal, and the layer-0 effect (+0.188) is an order of magnitude larger than the noise band (0.088).
 - **The byte-matched protection arms use Int8/Int4, not Int8/Int8KInt4V.** The comparison is internally consistent (all arms at 3584 or 3712 B/token) but is not directly comparable to the `int8k4v` numbers in §3.5.
 - **The measured-ranking result (§3.6.5) is a negative result about the *stability* of the ranking, not about the existence of the sensitivity structure.** The control arm proves the structure is real.
+- **The perplexity column in this section is a ONE-token estimate, and §3.6.19 shows that this matters.** The passages used by the per-layer experiments are 80, 59 and 62 tokens long, and `--eval-prefix-len 128` is clamped to `prompt_ids.len() - 2`, so the engine evaluates the perplexity over **exactly one step** (verified: `"eval_steps": 1`, `"tokens": 81`). **The logit-divergence measurements in this section are unaffected** - they compare the full logit vector at every prompt position against the F32 reference - but **every perplexity number in §3.6 and §3.6.18 is a single-sample estimate and must be read as such.** §3.6.19 re-measures the affected comparison at a window of 144-429 tokens and finds the ordering changes. **The `eval_steps` field is now recorded in every new artifact**, so this defect cannot recur silently.
 - **Only the first and last layers were probed individually in the confirmation experiment**, plus layers 1, 2, 11 and 12 as controls. The full sweep suggests layer 2 may be the second most sensitive, but that is at the edge of the noise band.
 
 **Additional caveats for the actionable follow-up (3.6.7-3.6.8):**

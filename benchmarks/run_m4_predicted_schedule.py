@@ -182,6 +182,7 @@ def main() -> None:
                     "passage": p_name,
                     "kl_ref_got": div["kl_ref_got"],
                     "perplexity": res["perplexity"],
+                    "eval_steps": res.get("eval_steps"),
                     "kv_bytes_per_logical_token": res.get("kv_bytes_per_logical_token"),
                 }
             )

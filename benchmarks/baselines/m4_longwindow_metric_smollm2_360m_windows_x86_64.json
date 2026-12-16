@@ -1,0 +1,119 @@
+{
+  "timestamp_utc": "2026-12-16T05:28:44.153208+00:00",
+  "git_commit": "4b8654c",
+  "rustc_version": "unknown (tool not found on PATH)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-360M-Instruct",
+  "model_size": "smollm2-360m",
+  "num_layers": 32,
+  "k": 16,
+  "context_tokens": 1024,
+  "corpus": [
+    "docs_learning_tensor",
+    "docs_learning_kv",
+    "repo_devlog"
+  ],
+  "corpus_chars": 3686,
+  "rows": [
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "uniform_int8k4v",
+      "perplexity": 7.083494864824294,
+      "eval_steps": 274,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 17.45211148262024
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "predicted_top16",
+      "perplexity": 7.157342114286664,
+      "eval_steps": 274,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 17.636861562728882
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "predicted_bottom16",
+      "perplexity": 7.9569823817363226,
+      "eval_steps": 274,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 17.65542721748352
+    },
+    {
+      "corpus": "docs_learning_tensor",
+      "variant": "pyramid_edges16",
+      "perplexity": 7.3473737834645965,
+      "eval_steps": 274,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 17.748281240463257
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "uniform_int8k4v",
+      "perplexity": 8.496024328362653,
+      "eval_steps": 429,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.61217212677002
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "predicted_top16",
+      "perplexity": 8.952960912913511,
+      "eval_steps": 429,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.763625621795654
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "predicted_bottom16",
+      "perplexity": 9.392886996634793,
+      "eval_steps": 429,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.952136993408203
+    },
+    {
+      "corpus": "docs_learning_kv",
+      "variant": "pyramid_edges16",
+      "perplexity": 9.783915159735507,
+      "eval_steps": 429,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.54233717918396
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "uniform_int8k4v",
+      "perplexity": 6.983016070069245,
+      "eval_steps": 420,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.32888150215149
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "predicted_top16",
+      "perplexity": 7.704054567925703,
+      "eval_steps": 420,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.481329679489136
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "predicted_bottom16",
+      "perplexity": 7.680564388963663,
+      "eval_steps": 420,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.39066791534424
+    },
+    {
+      "corpus": "repo_devlog",
+      "variant": "pyramid_edges16",
+      "perplexity": 7.836584646225778,
+      "eval_steps": 420,
+      "kv_bytes_per_logical_token": 16640.0,
+      "elapsed_s": 23.42479109764099
+    }
+  ]
+}
