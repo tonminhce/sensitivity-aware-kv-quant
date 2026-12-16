@@ -92,12 +92,12 @@ This boundary matters for interpreting all questions: Mnemosyne’s `MemoryLedge
 
 | Priority | Question | Experiment IDs (see EXPERIMENT_PROTOCOL.md) | Status |
 | :--- | :--- | :--- | :--- |
-| P0 | RQ1 hard-budget survival and guardrails | E3, E5 | Partially measured (single runs); repetitions pending |
-| P0 | RQ2 iso-budget quality–memory frontier | E2, E4 | Partial metrics; matched-byte grid pending |
-| P0 | RQ5 cross-platform performance | E1, E2, E7 | Windows partial; ARM64/Metal pending |
-| P1 | RQ3 online vs static adaptation | E6 | Not yet measured |
-| P1 | RQ6 pressure-signal design | E8 | Motivated by pilot observation; not measured |
-| P1 | RQ4 sensitivity/schedule granularity | E4 | **Measured 2026-12-16**: layer 0 is +10.5x the baseline, the last layer is not measurably sensitive; the Pyramid edge heuristic is half falsified. The per-layer ranking is not stable enough to schedule on. |
+| P0 | RQ1 hard-budget survival and guardrails | E3, E5 | **Measured 2026-12-16**: the survival grid, the static-oracle comparison and the minimum-viable-budget probe are all done. The offline quality guardrail (A15) is implemented and measured; the **online** `max_relative_ppl_delta` interface field is **not** consumed by the controller and is not claimed to be |
+| P0 | RQ2 iso-budget quality–memory frontier | E2, E4 | **Measured 2026-12-16**: the matched-byte grid is done (§3.5) over 3 model sizes and the quality axis was re-measured at a proper perplexity window of 144-429 tokens (§3.6.19, §3.6.21) after the original one-token window was found and withdrawn |
+| P0 | RQ5 cross-platform performance | E1, E2, E7 | **Windows measured** (E1 re-measured on 2026-12-16 after four benchmark defects were found and fixed, with the break-even definition corrected - §4.5). **ARM64/Metal is still pending physical hardware** and no Apple Silicon number is claimed |
+| P1 | RQ3 online vs static adaptation | E6 | **Measured 2026-12-16 - a negative result**: the closed loop bought **no** survival over the static oracle and lost quality on the 0.5B and the 7B. The oracle grid and the minimum-viable-budget probe are recorded; this is a published negative outcome, not a pending measurement |
+| P1 | RQ6 pressure-signal design | E8 | **Partly measured**: the headroom-relative pressure metric is implemented and measured (ablation A8) and the quality-ordered ladder is implemented and measured (A16); the growth-rate and hybrid variants do not exist, and the *quality* effect of the retained higher precision is unmeasured |
+| P1 | RQ4 sensitivity/schedule granularity | E4 | **Measured 2026-12-16, and revised twice since.** The first measurement said the per-layer ranking was too unstable to schedule on; a **label-free per-layer statistic** (the Key dynamic range, one forward pass, no labels) was then shown to identify the most sensitive layer in **4 of 4 model families** (§3.6.15-3.6.25), and the **edge heuristic was shown to be model-dependent** rather than simply wrong. The 7B observation was found to be **already published** (KVTuner), so the contribution is the mechanism and the model-dependence, not the observation (§3.8). A **task-level** payoff was then measured at identical bytes (§3.6.26) |
 | P2 | RQ7 joint precision–eviction | E9 (future) | Not implemented |
 | P2 | RQ8 measurement/reporting effects | E10 (meta-analysis) | Partially observable from existing runs |
 
