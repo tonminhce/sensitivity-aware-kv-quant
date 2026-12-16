@@ -174,13 +174,14 @@
 | Hypothesis | Primary experiment IDs | Required repetitions | Current status |
 | :--- | :--- | :--- | :--- |
 | H1 | E3, E5 | ≥3 per config | Exploratory single runs passed; confirmatory pending |
-| H2 | E2, E4 | ≥3 per variant/passage where feasible | Partial metrics; matched-byte grid pending |
+| H2 | E2, E4 | ≥3 per variant/passage where feasible | **Measured** — the matched-byte grid is done (§3.5) and the intra-pair vs cross-layer result is 4/4 on logit divergence; the perplexity window was corrected (§3.6.19) and the schedule ranking re-measured (§3.6.21) |
 | H3 | E6 + unit tests | ≥3 per model run; deterministic unit tests | Unit-level support; real-model analysis pending |
-| H4 | E1, E2, E7 | ≥3 per ctx/config | Provisional M4 Exp 1 rows; pending completion |
+| H4 | E1, E2, E7 | ≥3 per ctx/config | **Measured** — protocol-compliant at ctx 4096 (rho -0.955, +15.9% f32→int4); **no relationship at ctx 2048** (rho -0.036). The isolated-kernel study (§4.5) was rebuilt after four benchmark defects were found and its break-even definition corrected, and the section was revised accordingly |
 | H5 | E4 | ≥3 passages; model-size sweep | Synthetic exploratory support |
 | H6 | E4 | Sensitivity calibration + repeated passages | **Measured — supported with a negative scope** (see below) |
 | H7 | E8 | ≥3 per config | Supported (exploratory) via ablation A8; quality half pending |
-| H8 | E6 | ≥3 per config | Planned |
+| H8 | E6 | ≥3 per config | **Measured — a negative result**: the closed loop bought no survival over the static oracle and lost quality on the 0.5B and 7B (§3.5, §2) |
 | H9 | E9 | ≥3 per config | Not implemented |
 | H10 | E10 | Meta-analysis of existing/new data | Planned |
+| H11 | E6 | ≥3 passages per model; 4 model families | **Measured — supported** (§3.6.15-3.6.26). A label-free per-layer statistic from one forward pass identifies the most KV-sensitive layer in 4/4 model families; the mechanism is **signal magnitude, not outlier structure** (§3.6.25, after a defective percentile helper was fixed and the experiment re-run); the statistic is stable across prompts, lengths and quantizers (§3.6.23); and it has a **task-level** payoff at identical bytes (§3.6.26) |
 

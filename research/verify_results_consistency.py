@@ -173,6 +173,21 @@ def check_artifacts_are_reported(results_path: Path, primary: Path) -> list[str]
             )
     return problems
 
+def check_bib_syntax() -> list[str]:
+    """Check that `research/references.bib` parses as BibTeX.
+
+    Imported from `research/check_references_bib.py` so there is a single
+    implementation of the syntax rules.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_references_bib  # noqa: PLC0415
+
+        return check_references_bib.check(check_references_bib.BIB)
+    except Exception as exc:  # pragma: no cover - a checker must not crash the gate
+        return [f"could not check research/references.bib: {exc}"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -200,6 +215,11 @@ def main() -> None:
     problems += check_provenance(doc, results_path)
     problems += check_artifact_references(results_path)
     problems += check_artifacts_are_reported(results_path, json_path)
+    # The bibliography had twelve missing commas between fields. Nothing in the
+    # gate looked at it, because a BibTeX parse error only shows up when the
+    # file is compiled. `check_references_bib` is a syntax checker for it, and
+    # it is wired in here so the failure cannot come back.
+    problems += check_bib_syntax()
 
     if problems:
         print(

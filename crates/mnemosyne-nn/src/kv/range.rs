@@ -55,21 +55,44 @@ pub struct LayerKvRange {
     pub v_p90_max: f64,
 }
 
-/// A percentile of a slice of values, computed in place on a sorted copy.
+/// A percentile of a slice of values, sorted in place.
 ///
-/// The percentile is the **nearest-rank** definition: the smallest value that
-/// is at least `p` of the way up the sorted order. It is used to summarise a
-/// per-channel maximum vector, so the arithmetic is deliberately simple and
-/// free of float-to-integer conversions.
+/// The definition is **nearest-rank**: the value at the 1-based position
+/// `ceil(p * n)` of the sorted order. For `p = 0.5` and an even `n` this is
+/// the **lower median**.
+///
+/// It is used to summarise a per-channel maximum vector, so the arithmetic is
+/// deliberately simple, free of float-to-integer conversions, and - importantly -
+/// free of any comparison between a **value** and a **rank**. An earlier
+/// version used `partition_point(|&x| x < p * n)`, which compared each
+/// element's *value* against a *rank threshold* and therefore returned the
+/// first element above that threshold rather than the element at that rank.
+/// That bug silently made every percentile statistic equal to the raw maximum
+/// whenever the maximum was below the threshold. The unit test
+/// `percentile_is_a_rank_not_a_value_threshold` pins the correct behaviour.
 pub fn percentile(values: &mut [f64], p: f64) -> f64 {
     if values.is_empty() {
         return 0.0;
     }
     values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let n = f64::from(u32::try_from(values.len()).unwrap_or(u32::MAX));
-    let cutoff = p * n;
-    let idx = values.partition_point(|&x| x < cutoff);
-    values[idx.min(values.len() - 1)]
+    let p = if p.is_finite() {
+        p.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    // The 1-based position of the requested rank.
+    let target = (p * n).ceil().max(1.0);
+    // Walk to that position. The comparison is between a **counter** and the
+    // target position, never between a value and a rank.
+    let mut position = 1.0_f64;
+    for &x in values.iter() {
+        if position >= target {
+            return x;
+        }
+        position += 1.0;
+    }
+    values[values.len() - 1]
 }
 
 /// Per-layer **channel-magnitude profile**.
@@ -183,5 +206,85 @@ pub fn selected_layers(schedule: &KvPrecisionSchedule, protected: KvPrecision) -
             (0..*len).filter(|i| list[*i] == protected).collect()
         }
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::percentile;
+
+    /// The bug this pins: an earlier implementation compared each element's
+    /// **value** against a **rank threshold** (`p * n`) instead of taking the
+    /// element at that **rank**. When every value was below the threshold it
+    /// returned the raw **maximum** instead of the median - and the values of
+    /// a per-channel maximum vector are routinely far below `p * head_dim`,
+    /// which is exactly the case that produced the wrong statistic.
+    #[test]
+    fn percentile_is_a_rank_not_a_value_threshold() {
+        // Eight small values, all well below the rank threshold
+        // `0.5 * 8 = 4.0`. The old implementation returned 0.8 (the maximum);
+        // the correct lower median is 0.4.
+        let mut values: Vec<f64> = (1..=8).map(|v| f64::from(v) / 10.0).collect();
+        assert_eq!(percentile(&mut values, 0.5), 0.4);
+        assert_eq!(percentile(&mut values, 0.9), 0.8);
+        // Explicitly: the median must not be the maximum.
+        assert!(percentile(&mut values, 0.5) < 0.8);
+    }
+
+    #[test]
+    fn percentile_on_a_unit_sequence_matches_the_rank_definition() {
+        // With values equal to their ranks the two implementations agree,
+        // so this pins the *definition* rather than the bug.
+        let mut values: Vec<f64> = (1..=64).map(f64::from).collect();
+        assert_eq!(percentile(&mut values, 0.5), 32.0);
+        assert_eq!(percentile(&mut values, 0.9), 58.0);
+        assert_eq!(percentile(&mut values, 1.0), 64.0);
+        assert_eq!(percentile(&mut values, 0.0), 1.0);
+    }
+
+    #[test]
+    fn percentile_matches_a_reference_implementation() {
+        // Reference: sort, then take the 1-based position `ceil(p * n)`.
+        let cases: [(f64, f64); 6] = [
+            (0.1, 0.2),
+            (0.2, 0.1),
+            (5.0, 100.0),
+            (100.0, 5.0),
+            (0.0, 0.0),
+            (-3.0, 2.0),
+        ];
+        for (a, b) in cases {
+            let mut values = vec![a, b, 0.5, 0.05, 9.0];
+            let mut sorted = values.clone();
+            sorted.sort_by(|x, y| x.partial_cmp(y).unwrap());
+            // Five values, p = 0.5 -> the 1-based position `ceil(0.5 * 5) = 3`,
+            // which is index 2. Written out rather than cast, so the test has
+            // no float-to-integer conversion of its own to get wrong.
+            let expected = sorted[2];
+            assert_eq!(percentile(&mut values, 0.5), expected);
+        }
+    }
+
+    #[test]
+    fn percentile_handles_degenerate_inputs() {
+        let mut empty: Vec<f64> = Vec::new();
+        assert_eq!(percentile(&mut empty, 0.5), 0.0);
+        let mut single = vec![7.5_f64];
+        assert_eq!(percentile(&mut single, 0.5), 7.5);
+        assert_eq!(percentile(&mut single, 0.9), 7.5);
+        // An out-of-range or non-finite fraction is clamped rather than
+        // panicking or producing a nonsense index.
+        let mut values: Vec<f64> = (1..=4).map(f64::from).collect();
+        assert_eq!(percentile(&mut values, 1.5), 4.0);
+        assert_eq!(percentile(&mut values, -0.5), 1.0);
+        assert_eq!(percentile(&mut values, f64::NAN), 1.0);
+    }
+
+    #[test]
+    fn percentile_sorts_in_place_and_ignores_input_order() {
+        let mut a: Vec<f64> = vec![0.9, 0.1, 0.7, 0.3, 0.5];
+        let mut b: Vec<f64> = vec![0.1, 0.3, 0.5, 0.7, 0.9];
+        assert_eq!(percentile(&mut a, 0.5), percentile(&mut b, 0.5));
+        assert_eq!(percentile(&mut a, 0.5), 0.5);
     }
 }

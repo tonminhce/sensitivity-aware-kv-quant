@@ -393,6 +393,7 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 name = "mnemosyne-cli"
 version = "0.0.1"
 dependencies = [
+ "half",
  "mnemosyne-core",
  "mnemosyne-cpu",
  "mnemosyne-engine",

@@ -10,10 +10,20 @@ isolation, so the **dequantization arithmetic** can be separated from the
 The decisive question
 --------------------
 For a compressed KV format to make a decode step faster, it must be faster
-*per logical element*, not just smaller. The format reads `b` bytes per element
-where F32 reads 4, so a compressed format needs to be at least `4 / b` times
-faster per element to break even: **4x for Int8, 8x for Int4**. Anything less
-means the dequantization cost exceeds the traffic saving.
+*per logical element*, not just smaller. The **break-even point is 1.0x**: a
+compressed format that costs more per element than F32 is a loss in wall-clock
+terms, however few bytes it moves.
+
+The much larger figure of `4 / b` (**4x for Int8, 8x for Int4**) is a
+*different* quantity and must not be called break-even. It is the
+**bandwidth-bound ceiling**: the speedup a compressed kernel would reach if the
+F32 kernel were already running at peak DRAM bandwidth and the only remaining
+cost were moving bytes. It is the speedup that would deliver the *full* byte
+saving, and reaching it is not necessary for the compressed format to win - it
+is an upper bound on how much of the byte saving the kernel actually captures.
+The distinction matters: a 1.6x speedup means the compressed kernel is faster
+than F32 per element, and it also means the kernel captures only a fraction of
+the available byte saving.
 
 The regime that matters
 -----------------------
@@ -77,10 +87,14 @@ def analyse(doc: dict) -> str:
         "`speedup` is the F32 per-element time divided by the compressed "
         "format's per-element time, medians over the runs. **Above 1 means the "
         "compressed format is faster per element.** The break-even value is "
-        "**4x for Int8** and **8x for Int4**: a compressed format below its "
-        "break-even point is slower in wall-clock terms despite moving fewer "
-        "bytes. `MB` is the F32 footprint of the scanned slice; the host's "
-        "last-level cache is ~30 MiB, so rows above ~30 MB are DRAM-bound.",
+        "**1.0x**: a compressed format that is slower per element than F32 is a "
+        "loss in wall-clock terms despite moving fewer bytes. The much larger "
+        "**bandwidth-bound ceiling** of `4 / b` (**4x for Int8, 8x for Int4**) "
+        "is a different quantity: it is the speedup that would deliver the full "
+        "byte saving if the F32 kernel were already at peak DRAM bandwidth. "
+        "Reaching it is not required for the compressed format to win. `MB` is "
+        "the F32 footprint of the scanned slice; the host's last-level cache is "
+        "~30 MiB, so rows above ~30 MB are DRAM-bound.",
     )
     out.append("")
 

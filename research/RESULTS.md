@@ -1388,54 +1388,53 @@ The scientific result is only worth something if a runtime can act on it. Mnemos
 Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json`. The byte budgets are the **same iso-byte budgets** as the §3.5 arms, so the derived schedule is directly comparable with the hand-written ones.
 
 **This is an engineering contribution, not a scientific one**, and it is recorded as such: the *idea* of deriving the schedule from the Key dynamic range is the scientific result of §3.6.15-3.6.23; the implementation of that idea in Rust is engineering. **The scientific claim does not depend on the implementation being in Rust** - the same procedure would work in any framework, and the measurement (a quantization scale) is framework-independent.
-#### 3.6.25 The decisive mechanism test: magnitude, not outlier structure
+#### 3.6.25 The mechanism test: magnitude, not outlier structure (REVISED 2026-12-16 - the first version of this section rested on a defective statistic and was withdrawn)
 
-§3.6.16 argued for the magnitude mechanism from the fact that the **outlier factor** (`max_abs / RMS`) predicts poorly while the **Key scale** predicts well. **That argument was weaker than it looked**, because the two statistics are not independent: the Key scale is `max_abs / qmax`, so the raw maximum *contains* the outlier. "The max works and the max-over-RMS does not" is suggestive, not decisive.
+> **REVISED. The first version of this section reported two statistics, `k_trimmed_max` and `k_p90_max`, as "the median and the 90th percentile of the per-channel maxima". **They were neither.** The percentile helper compared each element's *value* against a *rank threshold* (`p * n`) instead of taking the element at that rank, so whenever the maximum was below the threshold it returned the **raw maximum**, and otherwise the first element above the threshold. The affected numbers, and the conclusion built on them, are withdrawn. The **unit test that would have caught it is now in place** (`percentile_is_a_rank_not_a_value_threshold`), and it was verified to **fail** against the defective implementation before the fix was accepted. The statistics that never used the helper - `k_scale_mean`, `k_scale_max`, `k_rms` and `k_outlier_factor` - were computed correctly and are unaffected. **The central conclusion survives; the supporting narrative about the trimmed magnitude does not.**
 
-This section makes it decisive by measuring **candidate statistics designed to separate the two explanations** and correlating each against the **measured** per-layer sensitivity.
+§3.6.16 argued for the magnitude mechanism from the fact that the **outlier factor** (`max_abs / RMS`) predicts poorly while the **Key scale** predicts well. That argument was weaker than it looked, because the two statistics are not independent: the Key scale is `max_abs / qmax`, so the raw maximum *contains* the outlier. This section measures **candidate statistics designed to separate the two explanations** and correlates each against the **measured** per-layer sensitivity.
 
 **The statistics.** For every Key channel `c` the per-channel maximum `max_t |K[t, c]|` is taken over all tokens and heads. From that vector:
 
 - `k_scale_mean` - the mean per-token `max_abs / qmax` (**the project statistic**);
-- `k_scale_max` - the largest per-token `max_abs / qmax` (**purest outlier statistic**);
-- `k_p90_max` - the 90th percentile of the per-channel maxima;
-- `k_trimmed_max` - the **median** of the per-channel maxima (**magnitude only**: the outlier channels are discarded);
-- `k_rms` - the RMS of the Keys (**magnitude only**: it contains **no maximum at all**, so it literally cannot see an outlier);
+- `k_scale_max` - the largest per-token `max_abs / qmax` (**purest maximum**);
+- `k_trimmed_max` - the **median** of the per-channel maxima (nearest-rank definition);
+- `k_p90_max` - the **90th percentile** of the per-channel maxima;
+- `k_rms` - the RMS of the Keys (**magnitude with no maximum in it**, so it cannot see an outlier);
 - `k_outlier_factor` - `max_abs / RMS` (**outlier structure**).
 
 **The ground truth** is computed exactly as in §3.6.15 - the **paired** per-passage KL ratio of degrading one layer to `int4`, as a geometric mean over three passages - so the numbers are directly comparable with that section. The `k_scale_mean` column **reproduces the §3.6.15 figures exactly** (+0.657 / +0.699 / +0.551 / +0.418), which is the internal consistency check on the new measurement path.
 
-**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. Artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
+**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper (with the five unit tests described above) and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. Artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
 
-**Rank correlation against the measured per-layer sensitivity** (Spearman rho):
+**Rank correlation against the measured per-layer sensitivity** (Spearman rho, corrected values):
 
-| Model | `k_scale_mean` (raw max) | `k_p90_max` | `k_trimmed_max` (magnitude) | `k_rms` (magnitude, no max) | `k_outlier_factor` (structure) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| `Qwen2.5-0.5B` | **+0.657** | +0.558 | **+0.557** | **+0.498** | **+0.139** |
-| `Qwen2.5-1.5B` | **+0.699** | +0.635 | **+0.634** | **+0.547** | **+0.337** |
-| `SmolLM2-360M` | **+0.551** | +0.503 | **+0.503** | **+0.529** | **+0.077** |
-| `Qwen2.5-7B` | **+0.418** | +0.430 | **+0.429** | **+0.490** | **+0.018** |
+| Model | `k_scale_mean` (raw max) | `k_scale_max` | `k_trimmed_max` (median) | `k_p90_max` | `k_rms` (no maximum) | `k_outlier_factor` (structure) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Qwen2.5-0.5B` | **+0.657** | +0.558 | +0.491 | +0.243 | **+0.498** | **+0.139** |
+| `Qwen2.5-1.5B` | **+0.699** | +0.635 | +0.359 | +0.156 | **+0.547** | **+0.337** |
+| `SmolLM2-360M` | **+0.551** | +0.503 | +0.470 | +0.090 | **+0.529** | **+0.077** |
+| `Qwen2.5-7B` | +0.418 | +0.430 | +0.400 | +0.456 | **+0.490** | **+0.018** |
 
 **Identification of the single most sensitive layer** (the decision the predictor has to get right):
 
-| Model | measured most sensitive | `k_scale_mean` | `k_rms` | `k_trimmed_max` | `k_outlier_factor` |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `Qwen2.5-0.5B` | 0 | **0** | **0** | 1 | 8 |
-| `Qwen2.5-1.5B` | 0 | **0** | **0** | 1 | 7 |
-| `SmolLM2-360M` | 13 | **13** | **13** | 2 | 0 |
-| `Qwen2.5-7B` | 0 | **0** | 27 | 3 | 19 |
-| **hits** | | **4 / 4** | 3 / 4 | **0 / 4** | **0 / 4** |
+| Model | measured most sensitive | `k_scale_mean` | `k_scale_max` | `k_trimmed_max` | `k_p90_max` | `k_rms` | `k_outlier_factor` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Qwen2.5-0.5B` | 0 | **0** | 8 | **0** | **0** | **0** | 8 |
+| `Qwen2.5-1.5B` | 0 | **0** | **0** | **0** | **0** | **0** | 7 |
+| `SmolLM2-360M` | 13 | **13** | 2 | 14 | 17 | **13** | 0 |
+| `Qwen2.5-7B` | 0 | **0** | 27 | 1 | 27 | 27 | 19 |
+| **hits** | | **4 / 4** | 2 / 4 | **3 / 4** | 2 / 4 | **3 / 4** | **0 / 4** |
 
-**The reading, which is sharper than "magnitude wins".**
+**The reading, which is sharper than the withdrawn version and rests on the corrected numbers.**
 
-1. **The outlier-structure statistic is useless, and that is now a separating result rather than a correlational one.** `k_outlier_factor` ranks at **+0.018 to +0.337** and identifies the most sensitive layer in **0 of 4** models. It is not that the outlier structure is weakly correlated - it points at the wrong layer every time.
-2. **A statistic that cannot see an outlier still describes the profile.** `k_rms` contains **no maximum**, so it has **no outlier information whatsoever**, and it still reaches **+0.498 to +0.547** on three models. **On the 7B it is the best statistic of all (+0.490 against +0.418).** So the layer-to-layer shape of the fragility profile is carried by **how large the Keys are**, not by the presence of a few extreme channels.
-3. **But the *typical* magnitude does not find the peak.** `k_trimmed_max` - the median of the per-channel maxima, with the outlier channels discarded - has essentially the same rank correlation as the raw maximum on three models, yet it identifies the most sensitive layer in **0 of 4**. The **raw maximum** is the statistic that finds the peak (**4 of 4**), because the peak layer is the one whose *tail* reaches furthest.
+1. **The outlier-structure statistic is useless, and that is a separating result rather than a correlational one.** `k_outlier_factor` ranks at **+0.018 to +0.337** and identifies the most sensitive layer in **0 of 4** models. It is not that the outlier structure is weakly correlated - it points at the wrong layer every time.
+2. **A statistic that cannot see an outlier still describes the profile.** `k_rms` is the RMS of the Keys: it contains **no maximum**, so it has **no outlier information whatsoever**, and it still reaches **+0.490 to +0.547** and identifies the most sensitive layer in **3 of 4** models. **On the 7B it is the best statistic of all (+0.490 against +0.418).** So the layer-to-layer shape of the fragility profile is carried by **how large the Keys are**, not by the presence of a few extreme channels.
+3. **But the *single largest* channel is what identifies the peak, and intermediate quantiles of the channel-maximum distribution are not informative.** The raw maximum (`k_scale_mean`) is **4 of 4**; the median of the channel maxima is **3 of 4**; and the **90th percentile is the worst of the magnitude statistics** (+0.243 / +0.156 / +0.090 / +0.456, **2 of 4**) even though it sits *between* the median and the maximum in the ordering. The reason is visible in the raw numbers: layer 0 of the 0.5B has a per-channel-maximum median of **11.29**, a 90th percentile of **72.74** and a maximum of **130.45** - a very heavy tail. The **p90 is therefore the statistic most contaminated by the outlier channel**, and it is correspondingly the least useful.
 
-> **The corrected mechanism claim.** Layer fragility under KV quantization is driven by the layer's **absolute magnitude**, and the **outlier structure is not the mechanism** - the separating test confirms it, and the outlier statistic points at the wrong layer in every model tested. The refinement is that **magnitude and the extreme tail play different roles**: the *typical* magnitude (`k_rms`) describes the fragility **profile** and is the best statistic on the largest model, while the *maximum* magnitude (`k_scale_mean`) is what identifies the single **worst** layer. The project's statistic is therefore well chosen, and now for a reason that was not previously established.
+> **The corrected mechanism claim.** Layer fragility under **per-token symmetric** KV quantization is driven by the layer's **absolute magnitude**, and the **outlier structure is not the mechanism** - the separating test confirms it, and the outlier statistic points at the wrong layer in every model tested. The refinement is that **magnitude and the extreme tail play different roles**: the *typical* magnitude (`k_rms`, `k_trimmed_max`) describes the fragility **profile**, while the **largest single channel** - which is exactly what sets a per-token symmetric quantizer's scale - is what identifies the single **worst** layer. **The project's statistic is therefore well chosen, and now for a reason that was not previously established**: it is the only statistic that is simultaneously the scale a real quantizer would use and a reliable indicator of the worst layer.
 >
-> **This also narrows the claim's reach honestly.** It is a claim about **per-token symmetric quantization**, where the scale is `max_abs / qmax`. It does **not** extend to per-channel key quantization (KIVI), to outlier-preserving schemes (KVQuant, IntactKV), or to models whose fragility is genuinely sink-driven - a regime this project has not tested.
-
+> **The claim's reach is stated, not implied.** It covers **per-token symmetric quantization only**. It says nothing about per-channel key quantization (KIVI), outlier-preserving schemes (KVQuant, IntactKV), or a regime where a layer's fragility genuinely is sink-driven - none of which this project has tested. And the evidence for it is **four models of two architectures**, not a law.
 #### 3.6.26 The task-level payoff: does the predictor change what the model can actually do?
 
 §3.6.18 measured the predictor-derived schedule with **logit divergence**, which is a proxy. A reviewer is entitled to ask whether a lower divergence changes anything a user would notice. **This section answers that with the project's existing task-level probe** - needle retrieval: a passkey buried in filler text at three depths (0.15, 0.50, 0.85), scored on whether the generated answer contains it.
@@ -1796,19 +1795,19 @@ Two further facts fall out of the profile and explain findings recorded earlier 
 - **The profile counts *cumulative* operator time across the phase**, so the prefill per-token figure divides by the prompt-token count while the timing includes the growing KV scan; the ratio between the two phases is therefore a fair comparison of the two phases but not a pure per-token kernel cost.
 - **One model, one host, one thread count.** The crossover context is a property of this model/host balance between weights, KV and compute.
 - **`f16` is not fully explained** (§4.4.4); the model over-predicts its gain.
-### 4.5 The isolated KV kernel (E1) — and a correction to §4.4
+### 4.5 The isolated KV kernel (E1) — and a correction to §4.4 (REVISED 2026-12-16: the benchmark itself was defective and was rebuilt; the break-even definition was wrong)
 
-§4.4 measured the *model-level* stage profile and attributed the decode gain to the attention stage getting cheaper. The isolated kernel benchmark (E1, the last planned experiment with no measurement) tests that attribution directly, and **it does not support it**.
+§4.4 measured the *model-level* stage profile and attributed the decode gain to the attention stage getting cheaper. The isolated kernel benchmark (E1, the last planned experiment with no measurement) tests that attribution directly. **This section was rewritten on 2026-12-16 after four defects in the benchmark itself were found and fixed, and after the break-even definition it used was corrected. The first version concluded that the kernel does NOT get faster; the corrected conclusion is that it DOES get faster in the DRAM-bound regime but captures only a fraction of the byte saving.**
 
 #### 4.5.1 The design
 
-The production attention path (`crates/mnemosyne-nn/src/kv/quantized.rs`) calls one dot product per KV entry and one axpy per KV entry. The new benchmark (`crates/mnemosyne-cli/src/bin/mnemosyne_kv_bench.rs`) reproduces exactly that access pattern in isolation, sweeping:
+The production attention path (`crates/mnemosyne-nn/src/kv/quantized.rs`) calls one dot product per KV entry and one axpy per KV entry, with the axpy accumulating into the head's **single** output vector. The benchmark (`crates/mnemosyne-cli/src/bin/mnemosyne_kv_bench.rs`) reproduces that access pattern in isolation, sweeping:
 
 - **kernel tier**: scalar-reference, blocked-safe, x86_64-avx2-fma;
 - **KV format**: F32, F16, Int8, Int4 (the packed layouts the production kernels consume);
 - **head_dim**: 64 and 128 (the tested Qwen2.5 family's values);
-- **KV length**: 64 to 16384 entries;
-- **number of simulated heads**: 1, 4, 16, 32.
+- **KV length**: 1 to 65536 entries;
+- **number of simulated heads**: 1, 4, 16.
 
 **The head count is the point of the design.** A single head's slice at ctx 4096 is only 2 MB, which stays resident in this host's ~30 MiB last-level cache; the real model's KV cache at that context is 236 MB and does not. A one-head benchmark therefore answers a *cache-resident* question while the thesis asks a *DRAM-bound* one. The head count is what moves the measurement between the two regimes.
 
@@ -1816,34 +1815,51 @@ Harness: `benchmarks/run_m4_kv_kernel.py` - **5 runs**, host-load fraction recor
 
 #### 4.5.2 The decisive metric
 
-A compressed format reads `b` bytes per element where F32 reads 4, so it must be at least `4 / b` times faster **per element** to break even: **4x for Int8, 8x for Int4**. A format below its break-even point moves fewer bytes but takes *longer*.
+> **REVISED (2026-12-16, second pass). The break-even point is 1.0x, not `4 / b`.** The first version of this section said a compressed format "must be at least `4 / b` times faster **per element** to break even: **4x for Int8, 8x for Int4**". **That was wrong, and it made the section over-claim a refutation.** **Break-even is 1.0x**: a compressed format that costs more per element than F32 is a loss in wall-clock terms however few bytes it moves. The `4 / b` figure is a **different quantity** - the **bandwidth-bound ceiling**, i.e. the speedup a compressed kernel would reach if the F32 kernel were already running at peak DRAM bandwidth, which is the speedup that would deliver the *full* byte saving. Reaching it is not necessary for the compressed format to win. The distinction is not academic: the corrected benchmark measures **1.69x for Int8** in the DRAM-bound regime, which is **above** break-even, so the compressed kernel genuinely *is* faster per element there - a conclusion the wrong break-even definition had hidden.
+
+A compressed format reads `b` bytes per element where F32 reads 4. To be a win it must be faster **per element** (**> 1.0x**). The **bandwidth-bound ceiling** - the speedup that would deliver the whole byte saving - is `4 / b`, i.e. **4x for Int8, 8x for Int4, 2x for F16**. The gap between the measured speedup and that ceiling is the fraction of the byte saving the kernel actually captures.
+
+**The benchmark itself was defective and was rebuilt before this second pass.** Four defects were found by reading it against the production path: (1) the attention output accumulator was written per **token** instead of per **head**, adding 8 bytes of DRAM traffic per element that the real workload does not have; (2) the F16 packing was **fixed-point**, not IEEE-754, so the F16C instruction was fed subnormals and NaNs; (3) the Int4 packing used **two's complement** while the production encoder uses **offset binary**, so the data was decoded wrongly; (4) the Key and Value caches shared one buffer, halving the working set. The byte accounting was also corrected to **include** the per-token per-head `f32` quantization scale that the production cache stores, which works **against** the project's own conclusion. The superseded artifact is retained: `benchmarks/baselines/m4_kv_kernel_windows_x86_64_SUPERSEDED_2026-12-16_defective-access-pattern.json`.
 
 | kv_len | heads | MB (F32) | F32 ns/elem | Int8 speedup | Int4 speedup | F16 speedup |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 64 | 1 | 0.03 | 0.0856 | **0.68x** | **0.49x** | 0.75x |
-| 64 | 32 | 1.05 | 0.0848 | **0.67x** | **0.49x** | 0.76x |
-| 1,024 | 1 | 0.52 | 0.0828 | **0.65x** | **0.48x** | 0.73x |
-| 1,024 | 16 | 8.39 | 0.1256 | 1.01x | 0.72x | 1.12x |
-| 1,024 | 32 | 16.78 | 0.2318 | 1.59x | 1.26x | 1.34x |
-| 4,096 | 1 | 2.10 | 0.1186 | 0.91x | 0.69x | 1.02x |
-| 4,096 | 16 | 33.55 | 0.2991 | 1.28x | 1.24x | 1.14x |
-| 4,096 | 32 | 67.11 | 0.3275 | 1.20x | 1.20x | 1.09x |
-| 16,384 | 4 | 33.55 | 0.3077 | 1.34x | 1.25x | 1.17x |
-| 16,384 | 32 | 268.44 | 0.3420 | 1.17x | 1.18x | 1.08x |
+| 64 | 1 | 0.0 | 0.0907 | **0.70x** | **0.53x** | 0.81x |
+| 64 | 16 | 0.5 | 0.0941 | **0.74x** | **0.54x** | 0.86x |
+| 1,024 | 1 | 0.5 | 0.0918 | **0.71x** | **0.54x** | 0.83x |
+| 1,024 | 16 | 8.4 | 0.1081 | 0.83x | 0.63x | 0.99x |
+| 4,096 | 1 | 2.1 | 0.0965 | 0.75x | 0.57x | 0.87x |
+| 4,096 | 4 | 8.4 | 0.1122 | 0.88x | 0.66x | 1.04x |
+| 4,096 | 16 | 33.6 | 0.2139 | **1.65x** | **1.26x** | 1.61x |
+| 16,384 | 1 | 8.4 | 0.1199 | 0.94x | 0.71x | 1.10x |
+| 16,384 | 4 | 33.6 | 0.2095 | **1.60x** | **1.23x** | 1.58x |
+| 16,384 | 16 | 134.2 | 0.2238 | **1.66x** | **1.29x** | 1.50x |
+
+| tier | format | max over every cell | DRAM-bound cells (> 30 MB) | cache-resident cells |
+| :--- | :--- | ---: | :--- | :--- |
+| `x86_64-avx2-fma` | `int8` | **1.69x** | 0.95x - 1.69x | 0.43x - 1.45x |
+| `x86_64-avx2-fma` | `int4` | **1.30x** | 0.87x - 1.30x | 0.43x - 1.09x |
+| `x86_64-avx2-fma` | `f16` | **1.70x** | 1.23x - 1.61x | 0.67x - 1.70x |
+| `blocked-safe` | `int8` | **0.60x** | 0.53x - 0.60x | 0.23x - 0.51x |
+| `blocked-safe` | `int4` | **0.43x** | 0.37x - 0.43x | 0.18x - 0.36x |
+| `scalar-reference` | `int8` | **0.61x** | 0.51x - 0.61x | 0.23x - 0.51x |
+| `scalar-reference` | `int4` | **0.43x** | 0.36x - 0.43x | 0.18x - 0.35x |
+| `scalar-reference` | `f16` | **0.21x** | 0.17x - 0.21x | 0.09x - 0.17x |
 
 **The statistic is the minimum over trials and runs**, the standard estimator for an achievable-performance microbenchmark (interference and first-touch page faults can only *add* time). Buffers are pre-touched before the timed region. The per-run medians and the per-cell spreads are retained in the artifact.
 
-**The robustness check that settles it:** across *every* AVX2 cell (both head dims, all KV lengths, all head counts, all 5 runs), the **maximum** speedup ever observed is **1.70x for Int8**, **1.28x for Int4** and **1.36x for F16** - against break-even values of **4x**, **8x** and **2x**. No cell in any run comes within a factor of two of break-even, so the conclusion does not depend on the noise.
+**The robustness check:** across *every* AVX2 cell (both head dims, all 14 KV lengths, all 3 head counts, all 5 runs), the **maximum** speedup ever observed is **1.69x for Int8**, **1.30x for Int4** and **1.70x for F16**. The first version of this section reported maxima of 1.70x / 1.28x / 1.36x from the defective benchmark - **so the corrected benchmark did not change the headline numbers** (the F16 maximum rose because the old fixed-point packing was feeding the F16C instruction subnormals and NaNs). The conclusion does not depend on the noise, and it does not depend on the defect either.
 
-**Three findings.**
+**Three findings, with the corrected break-even point.**
 
-1. **In the cache-resident regime the compressed formats are strictly slower.** With the slice fitting in the LLC, Int8 is **0.64-0.76x** and Int4 is **0.47-0.55x** of the F32 per-element cost. The dequantization arithmetic costs more than the traffic it saves.
-2. **In the DRAM-bound regime the compressed formats become slightly faster, but nowhere near break-even.** Past the LLC, Int8 reaches **1.17-1.34x** and Int4 **1.18-1.26x**, against break-even values of **4x** and **8x**. **Neither format is close.**
-3. **The scalar and blocked tiers are far worse.** On `blocked-safe` at head_dim 128 the Int8 speedup never exceeds **0.76x** at any size - the scalar dequantization path costs 3-5x the F32 time per element, so on a non-SIMD host compressed KV is a large *loss*.
+1. **In the cache-resident regime the compressed formats are slower.** With the slice fitting in the LLC, Int8 falls to **0.43x** and Int4 to **0.43x** of the F32 per-element cost. The dequantization arithmetic costs more than the traffic it saves, so **compressing the cache is a loss whenever the cache is cache-resident**.
+2. **In the DRAM-bound regime the compressed formats become faster per element - above the 1.0x break-even, but far below the bandwidth-bound ceiling.** Past the LLC, Int8 reaches **1.69x** and Int4 **1.30x**. That is a real win, and the first version of this section denied it by comparing against a mis-defined 4x/8x break-even. But it captures only a small part of the available byte saving: the ceilings are **4x** for Int8 and **8x** for Int4.
+3. **The scalar and blocked tiers are far worse, and this is the finding that hardened.** On the non-SIMD tiers the Int8 speedup never exceeds **0.61x**, Int4 **0.43x** and F16 **0.21x** in any cell of any run - the scalar dequantization path costs 2-4x the F32 time per element, so **on a host without a fast SIMD path, compressed KV is a large loss**. The corrected encodings made this *worse* than the defective version reported (0.78x / 0.59x / 0.29x), because the scalar path now does the real dequantization arithmetic instead of operating on mis-encoded data.
 
 #### 4.5.3 The correction to §4.4
 
-> **The decode gain in §4.3 is NOT the attention kernel getting faster.** The isolated kernel is never more than **1.70x** faster per element with compressed KV in any cell of any run (and is up to **0.64x** - i.e. slower - in the cache-resident regime), which is far short of the 4x/8x needed to convert the byte saving into a time saving. The §4.4 stage profile attributed the decode gain to the attention stage getting 15.3% cheaper per generated token; the kernel benchmark shows the *kernel* part of that stage does not get cheaper - **the gain must come from somewhere else in the attention stage, or from outside it.**
+> **The decode gain in §4.3 is PARTLY the attention kernel getting faster, and this conclusion is weaker than the first version claimed.** The corrected benchmark shows that in the **DRAM-bound** regime the compressed kernel *is* faster per element than F32 - **up to 1.69x for Int8 and 1.30x for Int4**, against a break-even of **1.0x**. The first version of this section concluded the opposite, because it compared against a mis-defined "break-even" of 4x/8x. **The corrected conclusion is narrower and more honest: the kernel does get cheaper per element at long context, so it can account for part of the decode gain, but it captures only a fraction of the available byte saving** (1.69x against a bandwidth-bound ceiling of 4x for Int8, and 1.30x against 8x for Int4), and in the **cache-resident** regime it is **slower** (down to 0.43x), so it cannot be the whole story either.
+
+> **And a finding that got stronger, not weaker.** On the **scalar and blocked tiers** the compressed formats are a large loss: Int8 never exceeds **0.61x**, Int4 **0.43x** and F16 **0.21x** of the F32 per-element cost in any cell of any run. **On a host without a fast SIMD path, compressing the KV cache makes decode slower.** That is a practically important, host-dependent conclusion, and the corrected encodings made it *more* pronounced (the defective version measured 0.78x / 0.59x / 0.29x), because the scalar path now performs the real dequantization arithmetic rather than operating on mis-encoded data.
 
 The candidates that remain, **none of which the current measurements separate**:
 
@@ -1875,7 +1891,7 @@ The §4.5.3 candidate list can be narrowed without a new experiment, using the *
 - **Ruled out:** page faults incurred by *first-touching* the KV cache during the decode phase. A mechanism that only fires once cannot produce a stable per-repetition advantage.
 - **Still open, and now the leading candidate:** **TLB pressure.** A 4x smaller KV cache needs 4x fewer resident pages, hence 4x fewer TLB entries. TLB misses cost like page walks but are not page faults, and the isolated kernel benchmark cannot see them because it scans one contiguous, perfectly prefetched buffer rather than a large multi-layer cache interleaved with the weight reads.
 - **Still open:** **cache interference** between the KV cache and the weights. The decode step re-reads the weights every step; a smaller KV cache leaves more of the last-level cache for them.
-- **Still open, but small:** the residual ~20-30% kernel gain in the DRAM-bound regime.
+- **Now partly closed:** the kernel gain in the DRAM-bound regime is real but small - **1.69x for Int8 and 1.30x for Int4** per element, against a bandwidth-bound ceiling of 4x and 8x. It can account for part of the decode gain, not all of it. (This number was corrected on 2026-12-16; the first version of this section claimed the kernel gain was zero.)
 
 **The one caveat.** The five repetitions of a variant run **consecutively** (§4.3 records this as an unpaired design), so a within-variant drift is possible; the `pyramid_int8_4v` row indeed drifts upward across repetitions (+-4.0% to +12.6%). The `int4` row is the one with both the largest effect and the smallest drift, and its advantage does not decay, which is the behaviour the page-fault hypothesis predicts it should **not** have.
 
@@ -1883,16 +1899,16 @@ The §4.5.3 candidate list can be narrowed without a new experiment, using the *
 #### 4.5.4 What this does to the thesis
 
 - **It does not weaken the memory-capacity claim.** Compressed KV still buys 4x (Int8) or 8x (Int4) of KV capacity per token, which is the property the budget controller relies on, and the iso-byte quality results (§3.5) stand independently.
-- **It does weaken the "bytes saved become speed" premise on this host.** The E1 falsification criterion was: "if compressed kernel time is not better than scalar/F32 at relevant sizes, the 'bytes saved -> speed' premise fails for that regime even if memory capacity improves." **The kernel-level criterion is met: the compressed kernels are not better than F32 at the relevant sizes on this host.** The end-to-end gain therefore does not come from the kernel, and any claim that it does is withdrawn.
-- **It makes the ARM64/Metal measurement more important, not less.** A NEON or Metal dequantization kernel could plausibly close the 4x gap that AVX2 leaves open, and this benchmark is the instrument that would show it. That measurement remains blocked on physical hardware.
+- **It partly weakens the "bytes saved become speed" premise on this host, and the first version of this section overstated the damage.** The E1 falsification criterion was: "if compressed kernel time is not better than scalar/F32 at relevant sizes, the 'bytes saved -> speed' premise fails for that regime even if memory capacity improves." **The corrected benchmark shows that in the DRAM-bound regime the compressed kernel IS better than F32 - 1.69x for Int8 and 1.30x for Int4, against a break-even of 1.0x.** So the criterion is **not** met at long context on this host: the kernel does get cheaper per element, and it can account for part of the decode gain. **What remains true is that the kernel captures only a fraction of the byte saving** (1.69x against a 4x ceiling for Int8), **that the compressed formats are slower in the cache-resident regime** (down to 0.43x), and **that on the scalar and blocked tiers they are slower everywhere** (Int8 never above 0.61x). **The claim that the decode gain comes from the kernel is therefore narrowed rather than withdrawn.**
+- **It makes the ARM64/Metal measurement more important, not less.** A NEON or Metal dequantization kernel could plausibly close the gap between the 1.69x that AVX2 achieves and the 4x bandwidth-bound ceiling for Int8, and this benchmark is the instrument that would show it. That measurement remains blocked on physical hardware.
 
 #### 4.5.5 Caveats
 
-- **One host, one microarchitecture.** The break-even arithmetic (4x, 8x) is architecture-independent, but the achieved speedups are not.
+- **One host, one microarchitecture.** The break-even point (1.0x) and the bandwidth-bound ceiling (`4 / b`) are architecture-independent, but the achieved speedups are not.
 - **The scan is a single-head-per-call loop**, matching the production code, but the benchmark does not model the softmax, the tiling, or the output projection that the model's attention stage also performs.
 - **The simulated heads share one query** and are scanned sequentially; a real model's heads are independent, so the memory behaviour is equivalent but the arithmetic is not.
 - **5 runs** with the per-run artifacts retained; the per-cell spread is visible in the raw data and the tables report medians over runs.
-- **The F16 row is reported for completeness** but F16 is not a compressed format in the relevant sense (2 bytes, 2x break-even); it also never reaches break-even.
+- **The F16 row is reported for completeness** but F16 is not a compressed format in the relevant sense (2 bytes per element, a 2x bandwidth-bound ceiling); it reaches 1.70x at best, above the 1.0x break-even but well below its ceiling.
 ## 5. Recorded Failures and Process Incidents
 
 These are outcomes, not noise, and are retained deliberately.

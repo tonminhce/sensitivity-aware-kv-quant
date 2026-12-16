@@ -197,9 +197,11 @@ def main() -> None:
         )
 
     suffix = args.model_size.replace("-", "_")
-    out = (
-        ROOT / "benchmarks" / "baselines" / ("m4_needle_payoff_" + suffix + "_windows_x86_64.json")
-    )
+    # The `k` and the context length are part of the artifact name, because the
+    # arms differ at different budgets and overwriting one with another would
+    # destroy a measurement.
+    stem = "m4_needle_payoff_" + suffix + "_k" + str(k) + "_ctx" + str(args.ctx_tokens)
+    out = ROOT / "benchmarks" / "baselines" / (stem + "_windows_x86_64.json")
     out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print("Saved " + str(out))
     print("")
