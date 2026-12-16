@@ -219,6 +219,18 @@ def main() -> None:
     parser.add_argument("--scale-factor", type=float, default=4.0)
     parser.add_argument("--spike-factor", type=float, default=8.0)
     parser.add_argument("--spike-fraction", type=float, default=0.015625)
+    # The measured per-layer fragility the candidate statistics are scored
+    # against. It is the artifact of the Rust layer-sensitivity sweep for the
+    # SAME model, so a claim about a statistic on one model is never scored
+    # against another model\'s ground truth.
+    parser.add_argument(
+        "--sensitivity",
+        default="benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json",
+    )
+    parser.add_argument(
+        "--out",
+        default="benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
+    )
     args = parser.parse_args()
 
     import torch
@@ -297,6 +309,7 @@ def main() -> None:
         spiked = geo_mean([r["spiked"]["err_" + scheme] for r in rows])
         abs_base = geo_mean([r["baseline"]["abs_err_" + scheme] for r in rows])
         abs_scaled = geo_mean([r["scaled"]["abs_err_" + scheme] for r in rows])
+        abs_spiked = geo_mean([r["spiked"]["abs_err_" + scheme] for r in rows])
         summary[scheme] = {
             "baseline_relative_error": base,
             "scaled_relative_error": scaled,
@@ -305,7 +318,9 @@ def main() -> None:
             "spiked_relative_ratio": spiked / base,
             "baseline_absolute_error": abs_base,
             "scaled_absolute_error": abs_scaled,
+            "spiked_absolute_error": abs_spiked,
             "scaled_absolute_ratio": abs_scaled / abs_base,
+            "spiked_absolute_ratio": abs_spiked / abs_base,
             "layers_where_spike_hurts": sum(
                 1 for r in rows if r["spiked"]["err_" + scheme] > r["baseline"]["err_" + scheme]
             ),
@@ -320,9 +335,7 @@ def main() -> None:
     # project had never measured, so it is scored against the same measured
     # per-layer fragility the project statistic is scored against. The score
     # lives in the artifact, so the paper never has to recompute it.
-    sensitivity_path = (
-        ROOT / "benchmarks" / "baselines" / "m4_layer_sensitivity_windows_x86_64.json"
-    )
+    sensitivity_path = ROOT / args.sensitivity
     if sensitivity_path.exists():
         sweep = json.loads(sensitivity_path.read_text(encoding="utf-8"))
         baseline: dict = {}
@@ -380,7 +393,7 @@ def main() -> None:
         "summary": summary,
         "rows": rows,
     }
-    out_path = ROOT / "benchmarks" / "baselines" / "m4_magnitude_vs_outlier_ablation_windows_x86_64.json"
+    out_path = ROOT / args.out
     out_path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print("Saved " + str(out_path))
 

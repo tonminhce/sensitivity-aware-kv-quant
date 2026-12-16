@@ -854,7 +854,7 @@
       ]
     },
     {
-      "id": "w6.scale_invariance",
+      "id": "w6.0.5b.scale_invariance",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_token_symmetric/scaled_relative_ratio",
       "value": 1.0,
@@ -864,7 +864,7 @@
       ]
     },
     {
-      "id": "w6.absolute_ratio",
+      "id": "w6.0.5b.absolute_ratio",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_token_symmetric/scaled_absolute_ratio",
       "value": 4.0,
@@ -874,27 +874,23 @@
       ]
     },
     {
-      "id": "w6.spike_per_token",
+      "id": "w6.0.5b.spike_per_token",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_token_symmetric/spiked_relative_ratio",
       "value": 1.878963785554,
       "tolerance": 0.0005,
-      "paper_strings": [
-        "1.88"
-      ]
+      "paper_strings": []
     },
     {
-      "id": "w6.spike_per_channel",
+      "id": "w6.0.5b.spike_per_channel",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_channel_symmetric/spiked_relative_ratio",
       "value": 8.434647812856,
       "tolerance": 0.0005,
-      "paper_strings": [
-        "8.43"
-      ]
+      "paper_strings": []
     },
     {
-      "id": "w6.outlier_effect_ratio",
+      "id": "w6.0.5b.outlier_effect_ratio",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/outlier_effect_per_channel_over_per_token",
       "value": 4.488989025603,
@@ -904,13 +900,65 @@
       ]
     },
     {
-      "id": "w6.within_token_rho",
+      "id": "w6.0.5b.within_token_rho",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/within_token_outlier_factor_vs_fragility/rho",
       "value": 0.602608695652,
       "tolerance": 0.0005,
       "paper_strings": [
         "+0.603"
+      ]
+    },
+    {
+      "id": "w6.smollm2_360m.scale_invariance",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/scaled_relative_ratio",
+      "value": 1.0,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.smollm2_360m.absolute_ratio",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/scaled_absolute_ratio",
+      "value": 4.0,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.smollm2_360m.spike_per_token",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/spiked_relative_ratio",
+      "value": 0.760338235745,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.smollm2_360m.spike_per_channel",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/per_channel_symmetric/spiked_relative_ratio",
+      "value": 4.826295082896,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.smollm2_360m.outlier_effect_ratio",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/outlier_effect_per_channel_over_per_token",
+      "value": 6.34756330275,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "6.35"
+      ]
+    },
+    {
+      "id": "w6.smollm2_360m.within_token_rho",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "path": "/summary/within_token_outlier_factor_vs_fragility/rho",
+      "value": 0.394428152493,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.394"
       ]
     }
   ],

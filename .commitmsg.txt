@@ -1,38 +1,32 @@
-feat(research): a gate that checks the PAPER's numbers against the artifacts
+feat(research): the causal ablation now covers two models, and it corrects the claim
 
-The results document was checked against its artifact, but the paper is a
-separate document with its own numbers, and the paper is what a reviewer
-reads. A number could be right in RESULTS.md and stale in the draft, and
-nothing would have noticed.
+research/RESULTS.md section 3.6.29 and the paper. The W6 probe is now
+model-aware, and it was run on SmolLM2-360M as well as Qwen2.5-0.5B.
 
-- research/make_paper_claims.py GENERATES paper/claims.json: for every number
-  the paper quotes, the artifact and the JSON path it comes from. It is
-  generated rather than hand-maintained, because a hand-maintained claims
-  file drifts from the artifacts it describes - the defect it exists to
-  catch.
-- research/check_paper_claims.py verifies each claim and then scans the
-  paper AND the generated tables for signed decimals that no claim accounts
-  for. A number in the paper that is in neither the artifacts nor the
-  claims is an UNVERIFIED number and fails the gate.
-- The scan found 34 such numbers when it was first extended to the whole
-  main body. Every one of them is now backed by a claim, except four that
-  are deliberately not measurements (the significance convention, a figure
-  quoted from RateQuant, and two host facts) and each of those carries its
-  reason in the file.
-- paper/build_paper.py runs the checker, so a paper whose numbers have
-  drifted does not build. research/verify_results_consistency.py calls it
-  too.
+What replicates exactly, on both models:
 
-To make the numbers checkable, three analyzers now write an analysis
-artifact, because their results existed only in a transcript:
+- A symmetric quantizer is scale-invariant in the RELATIVE error: scaling
+  the Keys by 4 leaves it at 1.00x, under both quantizers.
+- The ABSOLUTE error is exactly proportional to the magnitude: 4.00x, under
+  both quantizers.
+- A within-token outlier is far worse for a per-channel quantizer than for a
+  per-token one: the spike raises the relative error 4.49x more under
+  per-channel quantization on the 0.5B and 6.35x more on SmolLM2.
 
-- research/analyze_mechanism_test.py -> m4_mechanism_analysis_windows_x86_64.json
-  (the per-model rank correlations, the top-1 hit counts, the per-layer
-  statistics and the raw layer-0 tail).
-- research/analyze_predictor_robustness.py ->
-  m4_predictor_robustness_analysis_windows_x86_64.json.
-- research/probe_magnitude_vs_outlier.py now stores the summary ratios and
-  the score of the within-token outlier factor, which the paper quotes.
+What does NOT replicate, and is now reported rather than dropped:
 
-The checker was verified by INJECTING a drifted number into the draft and
-confirming the gate exits 1, then restoring it and confirming it exits 0.
+- The absolute effect of the spike UNDER PER-TOKEN quantization is
+  model-dependent: 1.88x on the 0.5B but 0.76x on SmolLM2. The reason is the
+  intervention itself - holding the RMS fixed scales every OTHER token down,
+  and by scale invariance a smaller token has a smaller absolute error. The
+  robust statement is the RATIO between the two quantizers, which does
+  replicate.
+
+What strengthens the project:
+
+- The within-token max/RMS - the correctly-scoped outlier statistic, and the
+  one this project had never measured - correlates at +0.603 (0.5B) and
+  +0.394 (SmolLM2), against +0.657 and +0.551 for the project statistic, and
+  it identifies the peak layer on NEITHER model. So the better-posed
+  outlier statistic is still worse than the magnitude statistic on both
+  models, and the earlier negative result now has a positive explanation.

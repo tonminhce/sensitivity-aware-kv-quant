@@ -33,6 +33,13 @@ NEEDLE = "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json"
 
 MODELS = ["0.5b", "1.5b", "smollm2-360m", "7b"]
 
+# The causal ablation has been run on more than one model, and every model it
+# was run on must be covered by a claim.
+W6_ARTIFACTS = {
+    "0.5b": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
+    "smollm2_360m": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+}
+
 # The numbers in the paper that are deliberately NOT measurements.
 ALLOWED = {
     "1.07": "quoted from RateQuant (arXiv:2605.06675); not a measurement of ours",
@@ -225,50 +232,53 @@ def main() -> None:
             tol=1e-9,
         )
 
-    # --- The causal ablation. ---
-    add(
-        "w6.scale_invariance",
-        W6,
-        "/summary/per_token_symmetric/scaled_relative_ratio",
-        w6["summary"]["per_token_symmetric"]["scaled_relative_ratio"],
-        ["1.00"],
-    )
-    add(
-        "w6.absolute_ratio",
-        W6,
-        "/summary/per_token_symmetric/scaled_absolute_ratio",
-        w6["summary"]["per_token_symmetric"]["scaled_absolute_ratio"],
-        ["4.00"],
-    )
-    add(
-        "w6.spike_per_token",
-        W6,
-        "/summary/per_token_symmetric/spiked_relative_ratio",
-        w6["summary"]["per_token_symmetric"]["spiked_relative_ratio"],
-        ["1.88"],
-    )
-    add(
-        "w6.spike_per_channel",
-        W6,
-        "/summary/per_channel_symmetric/spiked_relative_ratio",
-        w6["summary"]["per_channel_symmetric"]["spiked_relative_ratio"],
-        ["8.43"],
-    )
-    add(
-        "w6.outlier_effect_ratio",
-        W6,
-        "/summary/outlier_effect_per_channel_over_per_token",
-        w6["summary"]["outlier_effect_per_channel_over_per_token"],
-        ["4.49"],
-    )
-    within = w6["summary"]["within_token_outlier_factor_vs_fragility"]
-    add(
-        "w6.within_token_rho",
-        W6,
-        "/summary/within_token_outlier_factor_vs_fragility/rho",
-        within["rho"],
-        [f"{within['rho']:+.3f}"],
-    )
+    # --- The causal ablation, on every model the probe was run on. ---
+    for model, artifact in W6_ARTIFACTS.items():
+        w6_model = json.loads((ROOT / artifact).read_text(encoding="utf-8"))["summary"]
+        add(
+            f"w6.{model}.scale_invariance",
+            artifact,
+            "/summary/per_token_symmetric/scaled_relative_ratio",
+            w6_model["per_token_symmetric"]["scaled_relative_ratio"],
+            ["1.00"] if model == "0.5b" else [],
+        )
+        add(
+            f"w6.{model}.absolute_ratio",
+            artifact,
+            "/summary/per_token_symmetric/scaled_absolute_ratio",
+            w6_model["per_token_symmetric"]["scaled_absolute_ratio"],
+            ["4.00"] if model == "0.5b" else [],
+        )
+        add(
+            f"w6.{model}.spike_per_token",
+            artifact,
+            "/summary/per_token_symmetric/spiked_relative_ratio",
+            w6_model["per_token_symmetric"]["spiked_relative_ratio"],
+            [],
+        )
+        add(
+            f"w6.{model}.spike_per_channel",
+            artifact,
+            "/summary/per_channel_symmetric/spiked_relative_ratio",
+            w6_model["per_channel_symmetric"]["spiked_relative_ratio"],
+            [],
+        )
+        ratio = w6_model["outlier_effect_per_channel_over_per_token"]
+        add(
+            f"w6.{model}.outlier_effect_ratio",
+            artifact,
+            "/summary/outlier_effect_per_channel_over_per_token",
+            ratio,
+            [f"{ratio:.2f}"],
+        )
+        within = w6_model["within_token_outlier_factor_vs_fragility"]
+        add(
+            f"w6.{model}.within_token_rho",
+            artifact,
+            "/summary/within_token_outlier_factor_vs_fragility/rho",
+            within["rho"],
+            [f"{within['rho']:+.3f}"],
+        )
 
     spec = {
         "paper": "paper/workshop_draft.tex",

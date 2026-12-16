@@ -1,0 +1,1111 @@
+{
+  "timestamp_utc": "2026-12-16T11:35:25.742256+00:00",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM2-360M-Instruct",
+  "model_size": "smollm2_360m",
+  "prompt_tokens": 84,
+  "qmax": 127.0,
+  "scale_factor": 4.0,
+  "spike_factor": 8.0,
+  "spike_fraction": 0.015625,
+  "forward_s": 0.45885181427001953,
+  "summary": {
+    "per_token_symmetric": {
+      "baseline_relative_error": 0.00010966676628261157,
+      "scaled_relative_error": 0.00010966676628261157,
+      "spiked_relative_error": 8.33838355952323e-05,
+      "scaled_relative_ratio": 1.0,
+      "spiked_relative_ratio": 0.7603382357454757,
+      "baseline_absolute_error": 0.020957177758364025,
+      "scaled_absolute_error": 0.0838287110334561,
+      "spiked_absolute_error": 0.01836428406986905,
+      "scaled_absolute_ratio": 4.0,
+      "spiked_absolute_ratio": 0.8762765808263401,
+      "layers_where_spike_hurts": 31
+    },
+    "per_channel_symmetric": {
+      "baseline_relative_error": 1.798860105984348e-05,
+      "scaled_relative_error": 1.798860105984348e-05,
+      "spiked_relative_error": 8.681829684329382e-05,
+      "scaled_relative_ratio": 1.0,
+      "spiked_relative_ratio": 4.826295082895637,
+      "baseline_absolute_error": 0.008487777260927924,
+      "scaled_absolute_error": 0.033951109043711694,
+      "spiked_absolute_error": 0.01873866737395184,
+      "scaled_absolute_ratio": 4.0,
+      "spiked_absolute_ratio": 2.2077237417871682,
+      "layers_where_spike_hurts": 31
+    },
+    "outlier_effect_per_channel_over_per_token": 6.34756330274997,
+    "n_layers": 32,
+    "within_token_outlier_factor_vs_fragility": {
+      "rho": 0.3944281524926686,
+      "n_layers": 32,
+      "picked_layer": 6,
+      "measured_peak_layer": 13,
+      "top1_hit": false
+    }
+  },
+  "rows": [
+    {
+      "layer": 0,
+      "baseline": {
+        "rms": 1.12698495388031,
+        "max_abs": 12.09113597869873,
+        "max_over_rms": 10.72874658802486,
+        "within_token_outlier_factor": 3.2472643852233887,
+        "err_per_token_symmetric": 6.191836953545782e-05,
+        "err_per_channel_symmetric": 2.8655856129125007e-05,
+        "abs_err_per_token_symmetric": 0.00886804424226284,
+        "abs_err_per_channel_symmetric": 0.006032881326973438
+      },
+      "scaled": {
+        "rms": 4.50793981552124,
+        "max_abs": 48.36454391479492,
+        "max_over_rms": 10.72874658802486,
+        "within_token_outlier_factor": 3.2472643852233887,
+        "err_per_token_symmetric": 6.191836953545782e-05,
+        "err_per_channel_symmetric": 2.8655856129125007e-05,
+        "abs_err_per_token_symmetric": 0.03547217696905136,
+        "abs_err_per_channel_symmetric": 0.024131525307893753
+      },
+      "spiked": {
+        "rms": 1.3192511796951294,
+        "max_abs": 96.72908782958984,
+        "max_over_rms": 73.32120624060637,
+        "within_token_outlier_factor": 3.2989108562469482,
+        "err_per_token_symmetric": 3.4649876550920885e-19,
+        "err_per_channel_symmetric": 2.6970815701765036e-19,
+        "abs_err_per_token_symmetric": 7.765659226777188e-10,
+        "abs_err_per_channel_symmetric": 6.851324507728407e-10
+      }
+    },
+    {
+      "layer": 1,
+      "baseline": {
+        "rms": 2.272994041442871,
+        "max_abs": 19.10010528564453,
+        "max_over_rms": 8.403059989334595,
+        "within_token_outlier_factor": 4.1342315673828125,
+        "err_per_token_symmetric": 0.00010809961017949605,
+        "err_per_channel_symmetric": 1.6346699454567768e-05,
+        "abs_err_per_token_symmetric": 0.023632537573575974,
+        "abs_err_per_channel_symmetric": 0.009189954027533531
+      },
+      "scaled": {
+        "rms": 9.091976165771484,
+        "max_abs": 76.40042114257812,
+        "max_over_rms": 8.403059989334595,
+        "within_token_outlier_factor": 4.1342315673828125,
+        "err_per_token_symmetric": 0.00010809961017949605,
+        "err_per_channel_symmetric": 1.6346699454567768e-05,
+        "abs_err_per_token_symmetric": 0.0945301502943039,
+        "abs_err_per_channel_symmetric": 0.036759816110134125
+      },
+      "spiked": {
+        "rms": 2.272994041442871,
+        "max_abs": 152.80084228515625,
+        "max_over_rms": 67.22447991467676,
+        "within_token_outlier_factor": 4.1823225021362305,
+        "err_per_token_symmetric": 0.00027908775259095485,
+        "err_per_channel_symmetric": 0.0003591099570886639,
+        "abs_err_per_token_symmetric": 0.037972453981637955,
+        "abs_err_per_channel_symmetric": 0.043073683977127075
+      }
+    },
+    {
+      "layer": 2,
+      "baseline": {
+        "rms": 2.2941670417785645,
+        "max_abs": 19.38814926147461,
+        "max_over_rms": 8.45106258977718,
+        "within_token_outlier_factor": 4.486746788024902,
+        "err_per_token_symmetric": 0.00011734693251110898,
+        "err_per_channel_symmetric": 1.5010368395965669e-05,
+        "abs_err_per_token_symmetric": 0.024851974099874496,
+        "abs_err_per_channel_symmetric": 0.008888340555131435
+      },
+      "scaled": {
+        "rms": 9.176668167114258,
+        "max_abs": 77.55259704589844,
+        "max_over_rms": 8.45106258977718,
+        "within_token_outlier_factor": 4.486746788024902,
+        "err_per_token_symmetric": 0.00011734693251110898,
+        "err_per_channel_symmetric": 1.5010368395965669e-05,
+        "abs_err_per_token_symmetric": 0.09940789639949799,
+        "abs_err_per_channel_symmetric": 0.03555336222052574
+      },
+      "spiked": {
+        "rms": 2.2941668033599854,
+        "max_abs": 155.10519409179688,
+        "max_over_rms": 67.60850774435114,
+        "within_token_outlier_factor": 4.528930187225342,
+        "err_per_token_symmetric": 0.0002623886900442769,
+        "err_per_channel_symmetric": 0.00030421027551966504,
+        "abs_err_per_token_symmetric": 0.03716186806559563,
+        "abs_err_per_channel_symmetric": 0.04001399502158165
+      }
+    },
+    {
+      "layer": 3,
+      "baseline": {
+        "rms": 2.143697738647461,
+        "max_abs": 14.622722625732422,
+        "max_over_rms": 6.821261394322525,
+        "within_token_outlier_factor": 3.99442982673645,
+        "err_per_token_symmetric": 8.718090627884417e-05,
+        "err_per_channel_symmetric": 1.9254224943961396e-05,
+        "abs_err_per_token_symmetric": 0.020015858113765717,
+        "abs_err_per_channel_symmetric": 0.009406467899680138
+      },
+      "scaled": {
+        "rms": 8.574790954589844,
+        "max_abs": 58.49089050292969,
+        "max_over_rms": 6.821261394322525,
+        "within_token_outlier_factor": 3.99442982673645,
+        "err_per_token_symmetric": 8.718090627884417e-05,
+        "err_per_channel_symmetric": 1.9254224943961396e-05,
+        "abs_err_per_token_symmetric": 0.08006343245506287,
+        "abs_err_per_channel_symmetric": 0.03762587159872055
+      },
+      "spiked": {
+        "rms": 2.143697738647461,
+        "max_abs": 116.98178100585938,
+        "max_over_rms": 54.5700911545802,
+        "within_token_outlier_factor": 4.041156768798828,
+        "err_per_token_symmetric": 0.00021393609454349133,
+        "err_per_channel_symmetric": 0.0002496467557840918,
+        "abs_err_per_token_symmetric": 0.031354911625385284,
+        "abs_err_per_channel_symmetric": 0.0338708832859993
+      }
+    },
+    {
+      "layer": 4,
+      "baseline": {
+        "rms": 2.0098578929901123,
+        "max_abs": 12.257465362548828,
+        "max_over_rms": 6.098672650091252,
+        "within_token_outlier_factor": 4.181873321533203,
+        "err_per_token_symmetric": 9.114792625054115e-05,
+        "err_per_channel_symmetric": 1.8441312188735805e-05,
+        "abs_err_per_token_symmetric": 0.019188398495316505,
+        "abs_err_per_channel_symmetric": 0.00863100215792656
+      },
+      "scaled": {
+        "rms": 8.03943157196045,
+        "max_abs": 49.02986145019531,
+        "max_over_rms": 6.098672650091252,
+        "within_token_outlier_factor": 4.181873321533203,
+        "err_per_token_symmetric": 9.114792625054115e-05,
+        "err_per_channel_symmetric": 1.8441312188735805e-05,
+        "abs_err_per_token_symmetric": 0.07675359398126602,
+        "abs_err_per_channel_symmetric": 0.03452400863170624
+      },
+      "spiked": {
+        "rms": 2.0098578929901123,
+        "max_abs": 98.05972290039062,
+        "max_over_rms": 48.78938120073001,
+        "within_token_outlier_factor": 4.227596282958984,
+        "err_per_token_symmetric": 0.00018208138191784547,
+        "err_per_channel_symmetric": 0.0001951577972314498,
+        "abs_err_per_token_symmetric": 0.027120526880025864,
+        "abs_err_per_channel_symmetric": 0.028077492490410805
+      }
+    },
+    {
+      "layer": 5,
+      "baseline": {
+        "rms": 2.0083184242248535,
+        "max_abs": 15.460763931274414,
+        "max_over_rms": 7.698362841660317,
+        "within_token_outlier_factor": 4.415712833404541,
+        "err_per_token_symmetric": 0.00010518490284175223,
+        "err_per_channel_symmetric": 1.8337349985212795e-05,
+        "abs_err_per_token_symmetric": 0.020597252994775772,
+        "abs_err_per_channel_symmetric": 0.008600047789514065
+      },
+      "scaled": {
+        "rms": 8.033273696899414,
+        "max_abs": 61.843055725097656,
+        "max_over_rms": 7.698362841660317,
+        "within_token_outlier_factor": 4.415712833404541,
+        "err_per_token_symmetric": 0.00010518490284175223,
+        "err_per_channel_symmetric": 1.8337349985212795e-05,
+        "abs_err_per_token_symmetric": 0.08238901197910309,
+        "abs_err_per_channel_symmetric": 0.03440019115805626
+      },
+      "spiked": {
+        "rms": 2.0083184242248535,
+        "max_abs": 123.68611145019531,
+        "max_over_rms": 61.586902733282535,
+        "within_token_outlier_factor": 4.460954666137695,
+        "err_per_token_symmetric": 0.0002339883307125928,
+        "err_per_channel_symmetric": 0.00026872593610518413,
+        "abs_err_per_token_symmetric": 0.030720597133040428,
+        "abs_err_per_channel_symmetric": 0.032922085374593735
+      }
+    },
+    {
+      "layer": 6,
+      "baseline": {
+        "rms": 2.001483201980591,
+        "max_abs": 15.619210243225098,
+        "max_over_rms": 7.803817802602055,
+        "within_token_outlier_factor": 5.575479507446289,
+        "err_per_token_symmetric": 0.00016142580401500104,
+        "err_per_channel_symmetric": 1.6472556009458297e-05,
+        "abs_err_per_token_symmetric": 0.025429533794522285,
+        "abs_err_per_channel_symmetric": 0.008123298175632954
+      },
+      "scaled": {
+        "rms": 8.005932807922363,
+        "max_abs": 62.47684097290039,
+        "max_over_rms": 7.803817802602055,
+        "within_token_outlier_factor": 5.575479507446289,
+        "err_per_token_symmetric": 0.00016142580401500104,
+        "err_per_channel_symmetric": 1.6472556009458297e-05,
+        "abs_err_per_token_symmetric": 0.10171813517808914,
+        "abs_err_per_channel_symmetric": 0.032493192702531815
+      },
+      "spiked": {
+        "rms": 2.001483201980591,
+        "max_abs": 124.95368194580078,
+        "max_over_rms": 62.43054242081644,
+        "within_token_outlier_factor": 5.606027603149414,
+        "err_per_token_symmetric": 0.0002529744621404959,
+        "err_per_channel_symmetric": 0.00032106445271192825,
+        "abs_err_per_token_symmetric": 0.03183393180370331,
+        "abs_err_per_channel_symmetric": 0.03586311638355255
+      }
+    },
+    {
+      "layer": 7,
+      "baseline": {
+        "rms": 2.0961697101593018,
+        "max_abs": 16.300071716308594,
+        "max_over_rms": 7.7761221514215295,
+        "within_token_outlier_factor": 5.216306209564209,
+        "err_per_token_symmetric": 0.00013918362135822114,
+        "err_per_channel_symmetric": 1.5646229888833693e-05,
+        "abs_err_per_token_symmetric": 0.024729793891310692,
+        "abs_err_per_channel_symmetric": 0.008291465230286121
+      },
+      "scaled": {
+        "rms": 8.384678840637207,
+        "max_abs": 65.20028686523438,
+        "max_over_rms": 7.7761221514215295,
+        "within_token_outlier_factor": 5.216306209564209,
+        "err_per_token_symmetric": 0.00013918362135822114,
+        "err_per_channel_symmetric": 1.5646229888833693e-05,
+        "abs_err_per_token_symmetric": 0.09891917556524277,
+        "abs_err_per_channel_symmetric": 0.033165860921144485
+      },
+      "spiked": {
+        "rms": 2.0961697101593018,
+        "max_abs": 130.40057373046875,
+        "max_over_rms": 62.208977211372236,
+        "within_token_outlier_factor": 5.250300884246826,
+        "err_per_token_symmetric": 0.00027628610984481596,
+        "err_per_channel_symmetric": 0.0002628999376489168,
+        "abs_err_per_token_symmetric": 0.03484223037958145,
+        "abs_err_per_channel_symmetric": 0.03398768976330757
+      }
+    },
+    {
+      "layer": 8,
+      "baseline": {
+        "rms": 2.049187660217285,
+        "max_abs": 15.95456314086914,
+        "max_over_rms": 7.785798953707052,
+        "within_token_outlier_factor": 5.171214580535889,
+        "err_per_token_symmetric": 0.00013855454303627392,
+        "err_per_channel_symmetric": 1.723040334333965e-05,
+        "abs_err_per_token_symmetric": 0.024120820686221123,
+        "abs_err_per_channel_symmetric": 0.008506079204380512
+      },
+      "scaled": {
+        "rms": 8.19675064086914,
+        "max_abs": 63.81825256347656,
+        "max_over_rms": 7.785798953707052,
+        "within_token_outlier_factor": 5.171214580535889,
+        "err_per_token_symmetric": 0.00013855454303627392,
+        "err_per_channel_symmetric": 1.723040334333965e-05,
+        "abs_err_per_token_symmetric": 0.09648328274488449,
+        "abs_err_per_channel_symmetric": 0.03402431681752205
+      },
+      "spiked": {
+        "rms": 2.049187660217285,
+        "max_abs": 127.63650512695312,
+        "max_over_rms": 62.286391629656414,
+        "within_token_outlier_factor": 5.204006195068359,
+        "err_per_token_symmetric": 0.00027257904642933624,
+        "err_per_channel_symmetric": 0.00030479905544824996,
+        "abs_err_per_token_symmetric": 0.03383202105760574,
+        "abs_err_per_channel_symmetric": 0.03577573224902153
+      }
+    },
+    {
+      "layer": 9,
+      "baseline": {
+        "rms": 1.922586441040039,
+        "max_abs": 14.161206245422363,
+        "max_over_rms": 7.3657058757585645,
+        "within_token_outlier_factor": 4.268694877624512,
+        "err_per_token_symmetric": 9.775599662912602e-05,
+        "err_per_channel_symmetric": 2.1882531062467122e-05,
+        "abs_err_per_token_symmetric": 0.019008925184607506,
+        "abs_err_per_channel_symmetric": 0.008993621915578842
+      },
+      "scaled": {
+        "rms": 7.690345764160156,
+        "max_abs": 56.64482498168945,
+        "max_over_rms": 7.3657058757585645,
+        "within_token_outlier_factor": 4.268694877624512,
+        "err_per_token_symmetric": 9.775599662912602e-05,
+        "err_per_channel_symmetric": 2.1882531062467122e-05,
+        "abs_err_per_token_symmetric": 0.07603570073843002,
+        "abs_err_per_channel_symmetric": 0.03597448766231537
+      },
+      "spiked": {
+        "rms": 1.9225863218307495,
+        "max_abs": 113.2896499633789,
+        "max_over_rms": 58.92565065973256,
+        "within_token_outlier_factor": 4.31239128112793,
+        "err_per_token_symmetric": 0.0002478563408015981,
+        "err_per_channel_symmetric": 0.00029327179471911506,
+        "abs_err_per_token_symmetric": 0.030268149450421333,
+        "abs_err_per_channel_symmetric": 0.03292463719844818
+      }
+    },
+    {
+      "layer": 10,
+      "baseline": {
+        "rms": 1.9650664329528809,
+        "max_abs": 12.769208908081055,
+        "max_over_rms": 6.498105455342252,
+        "within_token_outlier_factor": 4.065418720245361,
+        "err_per_token_symmetric": 8.997149652455174e-05,
+        "err_per_channel_symmetric": 1.8272835362935974e-05,
+        "abs_err_per_token_symmetric": 0.018639305606484413,
+        "abs_err_per_channel_symmetric": 0.008400018326938152
+      },
+      "scaled": {
+        "rms": 7.860265731811523,
+        "max_abs": 51.07683563232422,
+        "max_over_rms": 6.498105455342252,
+        "within_token_outlier_factor": 4.065418720245361,
+        "err_per_token_symmetric": 8.997149652455174e-05,
+        "err_per_channel_symmetric": 1.8272835362935974e-05,
+        "abs_err_per_token_symmetric": 0.07455722242593765,
+        "abs_err_per_channel_symmetric": 0.03360007330775261
+      },
+      "spiked": {
+        "rms": 1.9650663137435913,
+        "max_abs": 102.15367126464844,
+        "max_over_rms": 51.984846796359975,
+        "within_token_outlier_factor": 4.112265586853027,
+        "err_per_token_symmetric": 0.00022119413152900554,
+        "err_per_channel_symmetric": 0.00023547148947688812,
+        "abs_err_per_token_symmetric": 0.02922563999891281,
+        "abs_err_per_channel_symmetric": 0.03015410155057907
+      }
+    },
+    {
+      "layer": 11,
+      "baseline": {
+        "rms": 1.795713186264038,
+        "max_abs": 14.272663116455078,
+        "max_over_rms": 7.948186395038508,
+        "within_token_outlier_factor": 4.4402360916137695,
+        "err_per_token_symmetric": 0.00011033564652334371,
+        "err_per_channel_symmetric": 1.8908769954085795e-05,
+        "abs_err_per_token_symmetric": 0.01886231079697609,
+        "abs_err_per_channel_symmetric": 0.0078085181303322315
+      },
+      "scaled": {
+        "rms": 7.182852745056152,
+        "max_abs": 57.09065246582031,
+        "max_over_rms": 7.948186395038508,
+        "within_token_outlier_factor": 4.4402360916137695,
+        "err_per_token_symmetric": 0.00011033564652334371,
+        "err_per_channel_symmetric": 1.8908769954085795e-05,
+        "abs_err_per_token_symmetric": 0.07544924318790436,
+        "abs_err_per_channel_symmetric": 0.031234072521328926
+      },
+      "spiked": {
+        "rms": 1.795713186264038,
+        "max_abs": 114.18130493164062,
+        "max_over_rms": 63.58549116030807,
+        "within_token_outlier_factor": 4.481320858001709,
+        "err_per_token_symmetric": 0.00025884420024701796,
+        "err_per_channel_symmetric": 0.0003015330769000798,
+        "abs_err_per_token_symmetric": 0.028890574350953102,
+        "abs_err_per_channel_symmetric": 0.03118203394114971
+      }
+    },
+    {
+      "layer": 12,
+      "baseline": {
+        "rms": 2.100060224533081,
+        "max_abs": 16.394527435302734,
+        "max_over_rms": 7.806693943240522,
+        "within_token_outlier_factor": 5.129930019378662,
+        "err_per_token_symmetric": 0.0001412077158670493,
+        "err_per_channel_symmetric": 1.661692878675772e-05,
+        "abs_err_per_token_symmetric": 0.02495519258081913,
+        "abs_err_per_channel_symmetric": 0.008560657501220703
+      },
+      "scaled": {
+        "rms": 8.400240898132324,
+        "max_abs": 65.57810974121094,
+        "max_over_rms": 7.806693943240522,
+        "within_token_outlier_factor": 5.129930019378662,
+        "err_per_token_symmetric": 0.0001412077158670493,
+        "err_per_channel_symmetric": 1.661692878675772e-05,
+        "abs_err_per_token_symmetric": 0.09982077032327652,
+        "abs_err_per_channel_symmetric": 0.03424263000488281
+      },
+      "spiked": {
+        "rms": 2.100060224533081,
+        "max_abs": 131.15621948242188,
+        "max_over_rms": 62.45355154592418,
+        "within_token_outlier_factor": 5.165384292602539,
+        "err_per_token_symmetric": 0.0002667101593443472,
+        "err_per_channel_symmetric": 0.0003230585685289155,
+        "abs_err_per_token_symmetric": 0.034296635538339615,
+        "abs_err_per_channel_symmetric": 0.0377461239695549
+      }
+    },
+    {
+      "layer": 13,
+      "baseline": {
+        "rms": 2.2567625045776367,
+        "max_abs": 15.85339641571045,
+        "max_over_rms": 7.0248404001543285,
+        "within_token_outlier_factor": 5.1301960945129395,
+        "err_per_token_symmetric": 0.00013793626954830337,
+        "err_per_channel_symmetric": 1.5307493606207663e-05,
+        "abs_err_per_token_symmetric": 0.02650483325123787,
+        "abs_err_per_channel_symmetric": 0.008829536847770214
+      },
+      "scaled": {
+        "rms": 9.027050018310547,
+        "max_abs": 63.4135856628418,
+        "max_over_rms": 7.0248404001543285,
+        "within_token_outlier_factor": 5.1301960945129395,
+        "err_per_token_symmetric": 0.00013793626954830337,
+        "err_per_channel_symmetric": 1.5307493606207663e-05,
+        "abs_err_per_token_symmetric": 0.10601933300495148,
+        "abs_err_per_channel_symmetric": 0.035318147391080856
+      },
+      "spiked": {
+        "rms": 2.2567625045776367,
+        "max_abs": 126.8271713256836,
+        "max_over_rms": 56.19872320123463,
+        "within_token_outlier_factor": 5.16505765914917,
+        "err_per_token_symmetric": 0.00026271950277589266,
+        "err_per_channel_symmetric": 0.00023577775311628613,
+        "abs_err_per_token_symmetric": 0.03657901659607887,
+        "abs_err_per_channel_symmetric": 0.0346527174115181
+      }
+    },
+    {
+      "layer": 14,
+      "baseline": {
+        "rms": 2.178065776824951,
+        "max_abs": 16.632158279418945,
+        "max_over_rms": 7.63620569056655,
+        "within_token_outlier_factor": 4.725047588348389,
+        "err_per_token_symmetric": 0.0001274839227438116,
+        "err_per_channel_symmetric": 1.732629785406435e-05,
+        "abs_err_per_token_symmetric": 0.02459227666258812,
+        "abs_err_per_channel_symmetric": 0.009066171012818813
+      },
+      "scaled": {
+        "rms": 8.712263107299805,
+        "max_abs": 66.52863311767578,
+        "max_over_rms": 7.63620569056655,
+        "within_token_outlier_factor": 4.725047588348389,
+        "err_per_token_symmetric": 0.0001274839227438116,
+        "err_per_channel_symmetric": 1.732629785406435e-05,
+        "abs_err_per_token_symmetric": 0.09836910665035248,
+        "abs_err_per_channel_symmetric": 0.03626468405127525
+      },
+      "spiked": {
+        "rms": 2.178065776824951,
+        "max_abs": 133.05726623535156,
+        "max_over_rms": 61.0896455245324,
+        "within_token_outlier_factor": 4.764261245727539,
+        "err_per_token_symmetric": 0.0002707269103332644,
+        "err_per_channel_symmetric": 0.00029274006190098807,
+        "abs_err_per_token_symmetric": 0.03583741933107376,
+        "abs_err_per_channel_symmetric": 0.03726594150066376
+      }
+    },
+    {
+      "layer": 15,
+      "baseline": {
+        "rms": 2.1590404510498047,
+        "max_abs": 13.982006072998047,
+        "max_over_rms": 6.476027841997811,
+        "within_token_outlier_factor": 5.20441198348999,
+        "err_per_token_symmetric": 0.00013621850983406065,
+        "err_per_channel_symmetric": 1.616669442781605e-05,
+        "abs_err_per_token_symmetric": 0.025198739022016525,
+        "abs_err_per_channel_symmetric": 0.008681032806634903
+      },
+      "scaled": {
+        "rms": 8.636161804199219,
+        "max_abs": 55.92802429199219,
+        "max_over_rms": 6.476027841997811,
+        "within_token_outlier_factor": 5.20441198348999,
+        "err_per_token_symmetric": 0.00013621850983406065,
+        "err_per_channel_symmetric": 1.616669442781605e-05,
+        "abs_err_per_token_symmetric": 0.1007949560880661,
+        "abs_err_per_channel_symmetric": 0.03472413122653961
+      },
+      "spiked": {
+        "rms": 2.1590404510498047,
+        "max_abs": 111.85604858398438,
+        "max_over_rms": 51.80822273598249,
+        "within_token_outlier_factor": 5.23793363571167,
+        "err_per_token_symmetric": 0.00022573027183382847,
+        "err_per_channel_symmetric": 0.0002146671114662321,
+        "abs_err_per_token_symmetric": 0.03243812173604965,
+        "abs_err_per_channel_symmetric": 0.03163323178887367
+      }
+    },
+    {
+      "layer": 16,
+      "baseline": {
+        "rms": 2.0889334678649902,
+        "max_abs": 17.497404098510742,
+        "max_over_rms": 8.3762380983795,
+        "within_token_outlier_factor": 5.395667552947998,
+        "err_per_token_symmetric": 0.00015423340871423098,
+        "err_per_channel_symmetric": 1.57404925330906e-05,
+        "abs_err_per_token_symmetric": 0.025942618027329445,
+        "abs_err_per_channel_symmetric": 0.008287694305181503
+      },
+      "scaled": {
+        "rms": 8.355733871459961,
+        "max_abs": 69.98961639404297,
+        "max_over_rms": 8.3762380983795,
+        "within_token_outlier_factor": 5.395667552947998,
+        "err_per_token_symmetric": 0.00015423340871423098,
+        "err_per_channel_symmetric": 1.57404925330906e-05,
+        "abs_err_per_token_symmetric": 0.10377047210931778,
+        "abs_err_per_channel_symmetric": 0.03315077722072601
+      },
+      "spiked": {
+        "rms": 2.0889334678649902,
+        "max_abs": 139.97923278808594,
+        "max_over_rms": 67.009904787036,
+        "within_token_outlier_factor": 5.428483486175537,
+        "err_per_token_symmetric": 0.0002759251977149242,
+        "err_per_channel_symmetric": 0.00031744745875232497,
+        "abs_err_per_token_symmetric": 0.03469926491379738,
+        "abs_err_per_channel_symmetric": 0.037218645215034485
+      }
+    },
+    {
+      "layer": 17,
+      "baseline": {
+        "rms": 2.2142629623413086,
+        "max_abs": 17.92453956604004,
+        "max_over_rms": 8.095036529485666,
+        "within_token_outlier_factor": 4.80265474319458,
+        "err_per_token_symmetric": 0.00012049625856610449,
+        "err_per_channel_symmetric": 2.02041795483467e-05,
+        "abs_err_per_token_symmetric": 0.02430613897740841,
+        "abs_err_per_channel_symmetric": 0.009952903725206852
+      },
+      "scaled": {
+        "rms": 8.857051849365234,
+        "max_abs": 71.69815826416016,
+        "max_over_rms": 8.095036529485666,
+        "within_token_outlier_factor": 4.80265474319458,
+        "err_per_token_symmetric": 0.00012049625856610449,
+        "err_per_channel_symmetric": 2.02041795483467e-05,
+        "abs_err_per_token_symmetric": 0.09722455590963364,
+        "abs_err_per_channel_symmetric": 0.03981161490082741
+      },
+      "spiked": {
+        "rms": 2.2142627239227295,
+        "max_abs": 143.3963165283203,
+        "max_over_rms": 64.76029920888664,
+        "within_token_outlier_factor": 4.842741012573242,
+        "err_per_token_symmetric": 0.0002838193162016904,
+        "err_per_channel_symmetric": 0.0002734484643386633,
+        "abs_err_per_token_symmetric": 0.03730354830622673,
+        "abs_err_per_channel_symmetric": 0.03661566227674484
+      }
+    },
+    {
+      "layer": 18,
+      "baseline": {
+        "rms": 1.9968204498291016,
+        "max_abs": 13.636948585510254,
+        "max_over_rms": 6.8293313936550355,
+        "within_token_outlier_factor": 4.354626178741455,
+        "err_per_token_symmetric": 9.519464455999583e-05,
+        "err_per_channel_symmetric": 2.0531292581310515e-05,
+        "abs_err_per_token_symmetric": 0.019482526928186417,
+        "abs_err_per_channel_symmetric": 0.009047887288033962
+      },
+      "scaled": {
+        "rms": 7.987281799316406,
+        "max_abs": 54.547794342041016,
+        "max_over_rms": 6.8293313936550355,
+        "within_token_outlier_factor": 4.354626178741455,
+        "err_per_token_symmetric": 9.519464455999583e-05,
+        "err_per_channel_symmetric": 2.0531292581310515e-05,
+        "abs_err_per_token_symmetric": 0.07793010771274567,
+        "abs_err_per_channel_symmetric": 0.03619154915213585
+      },
+      "spiked": {
+        "rms": 1.9968205690383911,
+        "max_abs": 109.09558868408203,
+        "max_over_rms": 54.63464788757619,
+        "within_token_outlier_factor": 4.396142959594727,
+        "err_per_token_symmetric": 0.0002283459501079155,
+        "err_per_channel_symmetric": 0.00023752787507948925,
+        "abs_err_per_token_symmetric": 0.030174193903803825,
+        "abs_err_per_channel_symmetric": 0.030774876475334167
+      }
+    },
+    {
+      "layer": 19,
+      "baseline": {
+        "rms": 2.202028512954712,
+        "max_abs": 15.417437553405762,
+        "max_over_rms": 7.00147044541146,
+        "within_token_outlier_factor": 4.845359802246094,
+        "err_per_token_symmetric": 0.00011924992523547477,
+        "err_per_channel_symmetric": 1.591545739190602e-05,
+        "abs_err_per_token_symmetric": 0.024046506732702255,
+        "abs_err_per_channel_symmetric": 0.00878481287509203
+      },
+      "scaled": {
+        "rms": 8.808114051818848,
+        "max_abs": 61.66975021362305,
+        "max_over_rms": 7.00147044541146,
+        "within_token_outlier_factor": 4.845359802246094,
+        "err_per_token_symmetric": 0.00011924992523547477,
+        "err_per_channel_symmetric": 1.591545739190602e-05,
+        "abs_err_per_token_symmetric": 0.09618602693080902,
+        "abs_err_per_channel_symmetric": 0.03513925150036812
+      },
+      "spiked": {
+        "rms": 2.202028512954712,
+        "max_abs": 123.3395004272461,
+        "max_over_rms": 56.01176356329168,
+        "within_token_outlier_factor": 4.883933067321777,
+        "err_per_token_symmetric": 0.0002473833708621049,
+        "err_per_channel_symmetric": 0.00025507441819527495,
+        "abs_err_per_token_symmetric": 0.03463444113731384,
+        "abs_err_per_channel_symmetric": 0.03516870737075806
+      }
+    },
+    {
+      "layer": 20,
+      "baseline": {
+        "rms": 2.0068092346191406,
+        "max_abs": 13.946208000183105,
+        "max_over_rms": 6.9494438034265205,
+        "within_token_outlier_factor": 4.123438358306885,
+        "err_per_token_symmetric": 8.91936294466843e-05,
+        "err_per_channel_symmetric": 1.9473959182207566e-05,
+        "abs_err_per_token_symmetric": 0.018952785059809685,
+        "abs_err_per_channel_symmetric": 0.00885591097176075
+      },
+      "scaled": {
+        "rms": 8.027236938476562,
+        "max_abs": 55.78483200073242,
+        "max_over_rms": 6.9494438034265205,
+        "within_token_outlier_factor": 4.123438358306885,
+        "err_per_token_symmetric": 8.91936294466843e-05,
+        "err_per_channel_symmetric": 1.9473959182207566e-05,
+        "abs_err_per_token_symmetric": 0.07581114023923874,
+        "abs_err_per_channel_symmetric": 0.035423643887043
+      },
+      "spiked": {
+        "rms": 2.0068092346191406,
+        "max_abs": 111.56966400146484,
+        "max_over_rms": 55.595550427412164,
+        "within_token_outlier_factor": 4.175948619842529,
+        "err_per_token_symmetric": 0.00021522310831781046,
+        "err_per_channel_symmetric": 0.0002087016946241103,
+        "abs_err_per_token_symmetric": 0.029440863057971,
+        "abs_err_per_channel_symmetric": 0.028991393744945526
+      }
+    },
+    {
+      "layer": 21,
+      "baseline": {
+        "rms": 1.9054796695709229,
+        "max_abs": 14.631125450134277,
+        "max_over_rms": 7.678447418664364,
+        "within_token_outlier_factor": 4.5256524085998535,
+        "err_per_token_symmetric": 0.00010574723138390279,
+        "err_per_channel_symmetric": 1.9128140275810563e-05,
+        "abs_err_per_token_symmetric": 0.0195947103202343,
+        "abs_err_per_channel_symmetric": 0.008333754725754261
+      },
+      "scaled": {
+        "rms": 7.621918678283691,
+        "max_abs": 58.52450180053711,
+        "max_over_rms": 7.678447418664364,
+        "within_token_outlier_factor": 4.5256524085998535,
+        "err_per_token_symmetric": 0.00010574723138390279,
+        "err_per_channel_symmetric": 1.9128140275810563e-05,
+        "abs_err_per_token_symmetric": 0.0783788412809372,
+        "abs_err_per_channel_symmetric": 0.033335018903017044
+      },
+      "spiked": {
+        "rms": 1.9054795503616333,
+        "max_abs": 117.04900360107422,
+        "max_over_rms": 61.42758319230451,
+        "within_token_outlier_factor": 4.570053577423096,
+        "err_per_token_symmetric": 0.0002758959253117682,
+        "err_per_channel_symmetric": 0.0002835115768065104,
+        "abs_err_per_token_symmetric": 0.03165023401379585,
+        "abs_err_per_channel_symmetric": 0.032084085047245026
+      }
+    },
+    {
+      "layer": 22,
+      "baseline": {
+        "rms": 2.092034339904785,
+        "max_abs": 14.549088478088379,
+        "max_over_rms": 6.954517046192728,
+        "within_token_outlier_factor": 4.424631595611572,
+        "err_per_token_symmetric": 0.00010869297320968811,
+        "err_per_channel_symmetric": 1.6135068827331872e-05,
+        "abs_err_per_token_symmetric": 0.02181069925427437,
+        "abs_err_per_channel_symmetric": 0.008403384126722813
+      },
+      "scaled": {
+        "rms": 8.36813735961914,
+        "max_abs": 58.196353912353516,
+        "max_over_rms": 6.954517046192728,
+        "within_token_outlier_factor": 4.424631595611572,
+        "err_per_token_symmetric": 0.00010869297320968811,
+        "err_per_channel_symmetric": 1.6135068827331872e-05,
+        "abs_err_per_token_symmetric": 0.08724279701709747,
+        "abs_err_per_channel_symmetric": 0.03361353650689125
+      },
+      "spiked": {
+        "rms": 2.092034339904785,
+        "max_abs": 116.39270782470703,
+        "max_over_rms": 55.63613636954182,
+        "within_token_outlier_factor": 4.468947410583496,
+        "err_per_token_symmetric": 0.00023278640688756232,
+        "err_per_channel_symmetric": 0.00023458611391603666,
+        "abs_err_per_token_symmetric": 0.031918879598379135,
+        "abs_err_per_channel_symmetric": 0.03204202651977539
+      }
+    },
+    {
+      "layer": 23,
+      "baseline": {
+        "rms": 2.0115277767181396,
+        "max_abs": 14.265579223632812,
+        "max_over_rms": 7.091912619226904,
+        "within_token_outlier_factor": 4.178418159484863,
+        "err_per_token_symmetric": 9.09460509716984e-05,
+        "err_per_channel_symmetric": 2.0022450660691753e-05,
+        "abs_err_per_token_symmetric": 0.01918306201696396,
+        "abs_err_per_channel_symmetric": 0.009000873193144798
+      },
+      "scaled": {
+        "rms": 8.046111106872559,
+        "max_abs": 57.06231689453125,
+        "max_over_rms": 7.091912619226904,
+        "within_token_outlier_factor": 4.178418159484863,
+        "err_per_token_symmetric": 9.09460509716984e-05,
+        "err_per_channel_symmetric": 2.0022450660691753e-05,
+        "abs_err_per_token_symmetric": 0.07673224806785583,
+        "abs_err_per_channel_symmetric": 0.03600349277257919
+      },
+      "spiked": {
+        "rms": 2.0115277767181396,
+        "max_abs": 114.1246337890625,
+        "max_over_rms": 56.73530095381523,
+        "within_token_outlier_factor": 4.228154182434082,
+        "err_per_token_symmetric": 0.00023874909639522415,
+        "err_per_channel_symmetric": 0.00024526122230890765,
+        "abs_err_per_token_symmetric": 0.03108113817870617,
+        "abs_err_per_channel_symmetric": 0.031502172350883484
+      }
+    },
+    {
+      "layer": 24,
+      "baseline": {
+        "rms": 1.891231894493103,
+        "max_abs": 13.342652320861816,
+        "max_over_rms": 7.055005977697927,
+        "within_token_outlier_factor": 4.318009853363037,
+        "err_per_token_symmetric": 9.787264164421076e-05,
+        "err_per_channel_symmetric": 1.9873173338216032e-05,
+        "abs_err_per_token_symmetric": 0.018710069358348846,
+        "abs_err_per_channel_symmetric": 0.008430986665189266
+      },
+      "scaled": {
+        "rms": 7.564927577972412,
+        "max_abs": 53.370609283447266,
+        "max_over_rms": 7.055005977697927,
+        "within_token_outlier_factor": 4.318009853363037,
+        "err_per_token_symmetric": 9.787264164421076e-05,
+        "err_per_channel_symmetric": 1.9873173338216032e-05,
+        "abs_err_per_token_symmetric": 0.07484027743339539,
+        "abs_err_per_channel_symmetric": 0.033723946660757065
+      },
+      "spiked": {
+        "rms": 1.891231894493103,
+        "max_abs": 106.74121856689453,
+        "max_over_rms": 56.44004782158341,
+        "within_token_outlier_factor": 4.364260673522949,
+        "err_per_token_symmetric": 0.00023258136108047424,
+        "err_per_channel_symmetric": 0.0002234893061027725,
+        "abs_err_per_token_symmetric": 0.02884245477616787,
+        "abs_err_per_channel_symmetric": 0.0282730832695961
+      }
+    },
+    {
+      "layer": 25,
+      "baseline": {
+        "rms": 1.9169930219650269,
+        "max_abs": 12.785079002380371,
+        "max_over_rms": 6.669340397115759,
+        "within_token_outlier_factor": 4.661598205566406,
+        "err_per_token_symmetric": 0.00011667093716841661,
+        "err_per_channel_symmetric": 1.723974631402706e-05,
+        "abs_err_per_token_symmetric": 0.02070626989006996,
+        "abs_err_per_channel_symmetric": 0.007959502749145031
+      },
+      "scaled": {
+        "rms": 7.667972087860107,
+        "max_abs": 51.140316009521484,
+        "max_over_rms": 6.669340397115759,
+        "within_token_outlier_factor": 4.661598205566406,
+        "err_per_token_symmetric": 0.00011667093716841661,
+        "err_per_channel_symmetric": 1.723974631402706e-05,
+        "abs_err_per_token_symmetric": 0.08282507956027985,
+        "abs_err_per_channel_symmetric": 0.031838010996580124
+      },
+      "spiked": {
+        "rms": 1.9169929027557373,
+        "max_abs": 102.28063201904297,
+        "max_over_rms": 53.35472649481976,
+        "within_token_outlier_factor": 4.703993320465088,
+        "err_per_token_symmetric": 0.00021767095915156207,
+        "err_per_channel_symmetric": 0.00022365354395575225,
+        "abs_err_per_token_symmetric": 0.028282692655920982,
+        "abs_err_per_channel_symmetric": 0.028668727725744247
+      }
+    },
+    {
+      "layer": 26,
+      "baseline": {
+        "rms": 1.900089979171753,
+        "max_abs": 13.375755310058594,
+        "max_over_rms": 7.039537841196905,
+        "within_token_outlier_factor": 4.160678863525391,
+        "err_per_token_symmetric": 8.983238177198843e-05,
+        "err_per_channel_symmetric": 1.8348670364114667e-05,
+        "abs_err_per_token_symmetric": 0.018009042367339134,
+        "abs_err_per_channel_symmetric": 0.008139101788401604
+      },
+      "scaled": {
+        "rms": 7.600359916687012,
+        "max_abs": 53.503021240234375,
+        "max_over_rms": 7.039537841196905,
+        "within_token_outlier_factor": 4.160678863525391,
+        "err_per_token_symmetric": 8.983238177198843e-05,
+        "err_per_channel_symmetric": 1.8348670364114667e-05,
+        "abs_err_per_token_symmetric": 0.07203616946935654,
+        "abs_err_per_channel_symmetric": 0.032556407153606415
+      },
+      "spiked": {
+        "rms": 1.9000898599624634,
+        "max_abs": 107.00604248046875,
+        "max_over_rms": 56.31630626279048,
+        "within_token_outlier_factor": 4.207286357879639,
+        "err_per_token_symmetric": 0.00021242541861349947,
+        "err_per_channel_symmetric": 0.00022998501532652855,
+        "abs_err_per_token_symmetric": 0.02769347093999386,
+        "abs_err_per_channel_symmetric": 0.02881535142660141
+      }
+    },
+    {
+      "layer": 27,
+      "baseline": {
+        "rms": 1.870828628540039,
+        "max_abs": 12.524728775024414,
+        "max_over_rms": 6.694749366112965,
+        "within_token_outlier_factor": 4.171511650085449,
+        "err_per_token_symmetric": 9.120368985031563e-05,
+        "err_per_channel_symmetric": 1.922448128955452e-05,
+        "abs_err_per_token_symmetric": 0.017866529524326324,
+        "abs_err_per_channel_symmetric": 0.008202784694731236
+      },
+      "scaled": {
+        "rms": 7.483314514160156,
+        "max_abs": 50.098915100097656,
+        "max_over_rms": 6.694749366112965,
+        "within_token_outlier_factor": 4.171511650085449,
+        "err_per_token_symmetric": 9.120368985031563e-05,
+        "err_per_channel_symmetric": 1.922448128955452e-05,
+        "abs_err_per_token_symmetric": 0.0714661180973053,
+        "abs_err_per_channel_symmetric": 0.03281113877892494
+      },
+      "spiked": {
+        "rms": 1.8708287477493286,
+        "max_abs": 100.19783020019531,
+        "max_over_rms": 53.55799151618594,
+        "within_token_outlier_factor": 4.221465587615967,
+        "err_per_token_symmetric": 0.00022636280984294658,
+        "err_per_channel_symmetric": 0.0002229975802557809,
+        "abs_err_per_token_symmetric": 0.028147287666797638,
+        "abs_err_per_channel_symmetric": 0.027937278151512146
+      }
+    },
+    {
+      "layer": 28,
+      "baseline": {
+        "rms": 1.863683819770813,
+        "max_abs": 14.851158142089844,
+        "max_over_rms": 7.968711207631866,
+        "within_token_outlier_factor": 4.450855255126953,
+        "err_per_token_symmetric": 0.00010587954669641732,
+        "err_per_channel_symmetric": 1.9028894299925066e-05,
+        "abs_err_per_token_symmetric": 0.019176894798874855,
+        "abs_err_per_channel_symmetric": 0.008129783906042576
+      },
+      "scaled": {
+        "rms": 7.454735279083252,
+        "max_abs": 59.404632568359375,
+        "max_over_rms": 7.968711207631866,
+        "within_token_outlier_factor": 4.450855255126953,
+        "err_per_token_symmetric": 0.00010587954669641732,
+        "err_per_channel_symmetric": 1.9028894299925066e-05,
+        "abs_err_per_token_symmetric": 0.07670757919549942,
+        "abs_err_per_channel_symmetric": 0.0325191356241703
+      },
+      "spiked": {
+        "rms": 1.8636837005615234,
+        "max_abs": 118.80926513671875,
+        "max_over_rms": 63.749693738761465,
+        "within_token_outlier_factor": 4.497276782989502,
+        "err_per_token_symmetric": 0.0002737933382795972,
+        "err_per_channel_symmetric": 0.00021807809906213447,
+        "abs_err_per_token_symmetric": 0.03083781898021698,
+        "abs_err_per_channel_symmetric": 0.02752188965678215
+      }
+    },
+    {
+      "layer": 29,
+      "baseline": {
+        "rms": 1.9696216583251953,
+        "max_abs": 13.670849800109863,
+        "max_over_rms": 6.940850666586614,
+        "within_token_outlier_factor": 4.577016830444336,
+        "err_per_token_symmetric": 0.0001114508961925679,
+        "err_per_channel_symmetric": 1.6883525626707183e-05,
+        "abs_err_per_token_symmetric": 0.020793356001377106,
+        "abs_err_per_channel_symmetric": 0.008093089796602726
+      },
+      "scaled": {
+        "rms": 7.878486633300781,
+        "max_abs": 54.68339920043945,
+        "max_over_rms": 6.940850666586614,
+        "within_token_outlier_factor": 4.577016830444336,
+        "err_per_token_symmetric": 0.0001114508961925679,
+        "err_per_channel_symmetric": 1.6883525626707183e-05,
+        "abs_err_per_token_symmetric": 0.08317342400550842,
+        "abs_err_per_channel_symmetric": 0.032372359186410904
+      },
+      "spiked": {
+        "rms": 1.9696216583251953,
+        "max_abs": 109.3667984008789,
+        "max_over_rms": 55.52680533269291,
+        "within_token_outlier_factor": 4.620959281921387,
+        "err_per_token_symmetric": 0.00023729336959973333,
+        "err_per_channel_symmetric": 0.00020384140663238235,
+        "abs_err_per_token_symmetric": 0.03034070134162903,
+        "abs_err_per_channel_symmetric": 0.02812088653445244
+      }
+    },
+    {
+      "layer": 30,
+      "baseline": {
+        "rms": 2.2187368869781494,
+        "max_abs": 15.74880599975586,
+        "max_over_rms": 7.098095358753981,
+        "within_token_outlier_factor": 4.8375349044799805,
+        "err_per_token_symmetric": 0.00012095630007177834,
+        "err_per_channel_symmetric": 1.4717951927411991e-05,
+        "abs_err_per_token_symmetric": 0.024401698261499405,
+        "abs_err_per_channel_symmetric": 0.00851195864379406
+      },
+      "scaled": {
+        "rms": 8.874947547912598,
+        "max_abs": 62.99522399902344,
+        "max_over_rms": 7.098095358753981,
+        "within_token_outlier_factor": 4.8375349044799805,
+        "err_per_token_symmetric": 0.00012095630007177834,
+        "err_per_channel_symmetric": 1.4717951927411991e-05,
+        "abs_err_per_token_symmetric": 0.09760679304599762,
+        "abs_err_per_channel_symmetric": 0.03404783457517624
+      },
+      "spiked": {
+        "rms": 2.2187368869781494,
+        "max_abs": 125.99044799804688,
+        "max_over_rms": 56.78476287003185,
+        "within_token_outlier_factor": 4.875337600708008,
+        "err_per_token_symmetric": 0.00023066566537735251,
+        "err_per_channel_symmetric": 0.00022572535711021623,
+        "abs_err_per_token_symmetric": 0.0336974672973156,
+        "abs_err_per_channel_symmetric": 0.033334653824567795
+      }
+    },
+    {
+      "layer": 31,
+      "baseline": {
+        "rms": 1.9287735223770142,
+        "max_abs": 12.814699172973633,
+        "max_over_rms": 6.643962613703262,
+        "within_token_outlier_factor": 4.627082824707031,
+        "err_per_token_symmetric": 0.00010873903610997057,
+        "err_per_channel_symmetric": 1.846379906013321e-05,
+        "abs_err_per_token_symmetric": 0.020112866535782814,
+        "abs_err_per_channel_symmetric": 0.00828784704208374
+      },
+      "scaled": {
+        "rms": 7.715094089508057,
+        "max_abs": 51.25879669189453,
+        "max_over_rms": 6.643962613703262,
+        "within_token_outlier_factor": 4.627082824707031,
+        "err_per_token_symmetric": 0.00010873903610997057,
+        "err_per_channel_symmetric": 1.846379906013321e-05,
+        "abs_err_per_token_symmetric": 0.08045146614313126,
+        "abs_err_per_channel_symmetric": 0.03315138816833496
+      },
+      "spiked": {
+        "rms": 1.9287735223770142,
+        "max_abs": 102.51759338378906,
+        "max_over_rms": 53.15170090962609,
+        "within_token_outlier_factor": 4.666703224182129,
+        "err_per_token_symmetric": 0.0002091635330782868,
+        "err_per_channel_symmetric": 0.0002382308787089867,
+        "abs_err_per_token_symmetric": 0.02789486199617386,
+        "abs_err_per_channel_symmetric": 0.029770096763968468
+      }
+    }
+  ]
+}

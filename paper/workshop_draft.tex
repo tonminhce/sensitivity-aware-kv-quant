@@ -51,7 +51,8 @@ $0.02$--$0.34$ and selects the wrong layer in every model. A causal
 intervention then shows why: the magnitude sets the \emph{absolute} error
 that enters the residual stream, while the \emph{within-token} outlier
 structure - which the layer-level factor does not measure - is what sets the
-relative error, and matters 4.49x more under per-channel quantization.
+relative error, and matters 4.49x (0.5B) and 6.35x (SmolLM2) more under
+per-channel quantization.
 Against the one-pass competitor proxies on the same ground truth, on the two
 models measured, it leads by a wide margin (pooled +0.604 against +0.455 for
 the best attention-shape statistic and +0.199 for the best generic activation
@@ -280,23 +281,30 @@ they refine the claim.
 
 \emph{(i)} A symmetric quantizer is \textbf{scale-invariant in the
 relative error}: scaling the Keys by 4 leaves the relative reconstruction
-error at \textbf{1.00$\times$}. The absolute magnitude does not make a
-layer relatively more damaged.
+error at \textbf{1.00$\times$} on both models tested. The absolute magnitude
+does not make a layer relatively more damaged.
+
 \emph{(ii)} The \textbf{absolute} error is exactly proportional to the
 magnitude (\textbf{4.00$\times$}), and the absolute error is what enters the
 residual stream, whose scale is set by the whole network rather than by
 this layer. That is the actual mechanism: a large-magnitude layer injects a
 large absolute error into a fixed-scale residual stream.
-\emph{(iii)} Outliers are not irrelevant --- the layer-level factor measured
-the wrong granularity. A within-token spike raises the relative error
-\textbf{1.88$\times$} under per-token symmetric quantization and
-\textbf{8.43$\times$} under per-channel (KIVI-style) quantization, because
-a per-channel scale is destroyed by a spike in its own channel. The
-within-token $\max/\mathrm{RMS}$, which this work had not previously
-measured, correlates at $+0.603$ --- close to, but not better than,
-$\Sl$, and it does not identify the peak layer. The scope boundary is
-therefore sharp: the magnitude argument is about \emph{per-token symmetric}
-quantization and does not transfer to the per-channel regime.
+
+\emph{(iii)} Outliers are not irrelevant: the layer-level factor measured
+the wrong granularity, and the correctly-scoped statistic is still worse.
+The within-token $\max/\mathrm{RMS}$, which this work had not previously
+measured, correlates at $+0.603$ and $+0.394$ on the two models, against
+$+0.657$ and $+0.551$ for $\Sl$, and it identifies the peak layer on neither.
+What the intervention does show is a sharp scope boundary: a within-token
+outlier is \textbf{4.49$\times$} (0.5B) and \textbf{6.35$\times$}
+(SmolLM2) more damaging under per-channel (KIVI-style) quantization than
+under per-token symmetric, because a per-channel scale must absorb the spike
+for every token in that channel. The magnitude argument is therefore about
+\emph{per-token symmetric} quantization and does not transfer to the
+per-channel regime. One part of this did not replicate and we report it
+rather than drop it: the \emph{absolute} effect of the spike under per-token
+quantization is model-dependent, because holding the RMS fixed shrinks every
+other token and hence its absolute error.
 
 \subsection{Depth heuristics are model-dependent}
 
