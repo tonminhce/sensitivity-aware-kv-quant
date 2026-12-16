@@ -520,7 +520,7 @@ This is a **negative result for the adaptive controller on this workload class**
 - **One host, one thread count, one prompt per scenario.** The floors are properties of this host and this model pair.
 - **The throughput dimension is not part of the verdict.** Section 4.1-4.3 shows the throughput ordering is not resolvable at this sample size, so the oracle comparison is restricted to survival and quality. The adaptive controller's *latency* overhead (adaptation events, transcoding cost) is therefore **not quantified** here, which means the verdict above is, if anything, **generous to the adaptive controller**: its known overheads are excluded.
 - **Cross-validation.** The adaptive configuration in the probe is byte-for-byte the Exp 3 `adaptive_lossy` row, and the probe reproduced its tracked peak exactly in both scenarios (437,315,072 B at 0.5B and 1,090,783,744 B at 1.5B). The static floors were also reproduced exactly on a second full execution of the probe. Survival measurements are therefore repeatable here, even though the throughput measurements were not (§4.3).
-## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6)
+## 3. Experiment 2 — Quality of KV Compression (H2, H5, H6, H11)
 
 ### 3.1 Exp 2A — perplexity and logit divergence (`Qwen2.5-0.5B-Q4_0`, 3 passages)
 
