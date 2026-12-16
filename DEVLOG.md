@@ -873,6 +873,28 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Caveats:** one model, one size, 3 passages, one repetition per configuration; the byte-matched protection arms use Int8/Int4 and are therefore not directly comparable to the `int8k4v` numbers in §3.5; the per-layer KL is measured against F32 and therefore includes the baseline `int8` error of the other layers (the layer-0 effect is an order of magnitude larger than the noise band, so the conclusion is unaffected).
 - **Verification:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (all suites pass), `cargo test --workspace --release --test phase12_adaptive_memory` (17 passed), `mnemosyne info` / `self-check` / `verify-tiny` (all PASS), and `python research/verify_results_consistency.py` (PASS).
 
+
+#### 4.16 The layer-0 finding replicated on a second model size
+
+- **Why:** the per-layer confirmation experiment (§4.15) was a single-model result on a 24-layer model. A finding that contradicts a widely-used scheduling heuristic needs replication before it is recorded as one.
+- **Change:** `benchmarks/run_m4_layer_confirm.py` was parameterised by model size (`--model-size 0.5b|1.5b|3b`), with the artifact path carrying the model size so no run overwrites another. The protection arms were renamed `protect_L23` -> `protect_Llast` and `protect_L12` -> `protect_Lmid` so the labels are correct on models with a different layer count.
+- **Artifacts:** `benchmarks/baselines/m4_layer_confirm_0.5b_windows_x86_64.json` (a **second, independent** execution of the 0.5B experiment - it reproduced every number exactly), `benchmarks/baselines/m4_layer_confirm_1.5b_windows_x86_64.json` (new), with raw logs beside each.
+- **The result - the effect replicates and grows:**
+
+| Quantity | 0.5B (24 layers) | 1.5B (28 layers) |
+| :--- | ---: | ---: |
+| layer 0 degraded vs baseline | +10.5x | **+1130x** |
+| last layer degraded vs baseline | -4.8% (nothing) | +40% (negligible next to layer 0) |
+| `protect_L0` vs `protect_Llast`, identical bytes - mean KL | **2.10x better** | **25.4x better** |
+| `protect_L0` vs `protect_Llast`, identical bytes - mean PPL | **2.70x better** | **73.2x better** |
+| `protect_Llast` vs uniform `int4` | 0.99x (no gain) | 1.01x (no gain) |
+
+  - On the 1.5B, **protecting any layer other than layer 0 is no better than protecting nothing**: `protect_Llast` (mean KL 4.315770) is indistinguishable from the uniform `int4` baseline (4.279462), and `protect_L1` (5.062824) and `protect_Lmid` (5.374228) are *worse* than it. Only the layer-0 arm recovers anything (0.169771, PPL 2.9683).
+  - The per-passage breakdown on the 1.5B confirms signal, not one unlucky passage: `protect_L0` beats `protect_Llast` by 29.2x / 29.0x / 19.8x in KL across the three passages.
+  - **One model-dependent inversion is reported rather than smoothed over.** Adding a second protected layer at layer 2 *helps* on the 0.5B (`protect_L0_L2` 0.213756 vs `protect_L0` 0.551522) and *hurts* on the 1.5B (0.319614 vs 0.169771), consistently in all three passages. "Which second layer to protect" is **not** a portable rule; only the first-layer result is.
+- **H6 status: supported with a precise negative scope, on two model sizes.** The Pyramid schedule protects the wrong layer on both tested models. The sensitivity-aware alternative is refuted on both.
+- **Verification:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release --test phase12_adaptive_memory` (17 passed), and `python research/verify_results_consistency.py` (PASS) - all clean.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
