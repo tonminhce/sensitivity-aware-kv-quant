@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+model & proxy & rho & peak hit \\
+\midrule
+0.5b & S\_l (Rust, the project statistic) & +0.657 & yes \\
+0.5b & Key RMS (Rust, no maximum in it) & +0.498 & yes \\
+0.5b & outlier factor (Rust, max\_abs / RMS) & +0.139 & no \\
+0.5b & S\_l (PyTorch, independent re-derivation) & +0.658 & yes \\
+0.5b & Key RMS (PyTorch) & +0.516 & yes \\
+0.5b & ARKV-style attention entropy & +0.267 & no \\
+0.5b & ARKV-style max attention entropy & +0.381 & yes \\
+0.5b & ARKV-style attention variance & -0.260 & no \\
+0.5b & ARKV-style max attention variance & +0.455 & no \\
+0.5b & ARKV-style attention kurtosis & -0.359 & no \\
+0.5b & ARKV-style max attention kurtosis & -0.169 & no \\
+0.5b & RateQuant-style Q activation norm & +0.274 & yes \\
+0.5b & RateQuant-style V activation norm & -0.545 & no \\
+\bottomrule
+\end{tabular}
+\caption{Every one-pass proxy against the measured per-layer fragility. The project statistic is the only one that is both free of a backward pass and free of the attention probabilities.}
+\label{tab:proxies}
+\end{table}

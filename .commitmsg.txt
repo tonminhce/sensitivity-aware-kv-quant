@@ -1,35 +1,32 @@
-feat(research): W3 - head-to-head against the one-pass competitor proxies
+docs(research): sync the summary documents to the goal-v2 scope lock
 
-The central question of the workshop paper cannot be answered by the rank
-correlation of the project statistic alone: two families of one-pass
-competitors exist, and neither had been measured against it on the same
-ground truth.
+Written by a subagent against research/WORKSHOP_PLAN.md v2, over the five
+files it was given and no others.
 
-- research/probe_attention_proxies.py: a PyTorch probe that measures, per
-  layer and on the SAME calibration passages the Rust mechanism test uses,
-  (a) the ARKV-style attention entropy / variance / kurtosis,
-  (b) the RateQuant-style generic Q and V activation norms, and
-  (c) the project statistic itself, re-derived independently from the
-  post-RoPE Keys that PyTorch produces.
-- research/analyze_proxy_probes.py: correlates every proxy against the
-  measured per-layer KL sensitivity, and cross-checks the Rust and PyTorch
-  implementations of the statistic against each other.
-- crates: k_scale_sq_mean - the mean of the SQUARED per-token Key scale, which
-  is proportional to the expected squared rounding error of a symmetric
-  uniform quantizer (the mean scale is proportional to the worst-case error).
-  It is a selectable statistic (--kv-auto-statistic scale-sq) and is
-  reported by kv-stats.
+- research/HYPOTHESES.md: a Goal-v2 scoping section stating the single central
+  question and the strict prior-art boundary (no claim for keys-over-values,
+  weight-norm principles, automated per-layer allocation as a concept, or the
+  7B layer-0 observation, which KVTuner published first). A new H12 states
+  the scoped claim with its prediction, falsification and confounds. H4, H6
+  and H11 are REVISED in place: the kernel break-even is 1.0x (not 4x/8x),
+  the top-1 hit is 3 of 3 Qwen models prompt-stable with the SmolLM2 peak
+  splitting 15:16, and the outlier factor hits 0 of 4.
+- research/RESEARCH_QUESTIONS.md: a new section 0.1 with the pillar-to-question
+  mapping and the W1-W6 backlog mapping; RQ2, RQ4 and RQ5 revised in place.
+- research/LIMITATIONS.md: a new section 9 recording the scope limits of the
+  central question, the novelty boundary, the partial failure, the fact that
+  the task-level evidence is a PILOT (one passkey at one context is one
+  sample of the protocol), and that the RateQuant objection is only half
+  answered.
+- research/AI_USAGE_DISCLOSURE.md: names the model in use and consolidates the
+  session incidents - the percentile-helper defect, the four kernel-benchmark
+  defects plus the mis-defined break-even that reversed a conclusion, the
+  twelve bib commas, the figure path-suffix bug and the artifact-naming label
+  collision - and states that the AI-authored prose has NOT been independently
+  audited.
+- TASKS.md: a Goal v2 W1-W6 backlog section with acceptance criteria and
+  current status.
 
-Result on Qwen2.5-0.5B (24 layers): the project statistic reaches +0.657 in
-Rust and +0.658 in the independent PyTorch re-derivation, against +0.455
-for the best ARKV-style attention statistic and +0.274 for the
-RateQuant-style Q activation norm. The RateQuant-style V activation norm is
-strongly ANTI-predictive at -0.545, and two ARKV-style statistics are
-negatively correlated (-0.260 variance, -0.359 kurtosis). The Rust and
-PyTorch implementations of the statistic agree at Spearman +0.990 with a
-mean ratio of 1.002, so the statistic is not an artefact of one
-implementation.
-
-research/RESULTS.md section 3.6.28 records the measurement, and states
-plainly that it covers ONE model and does not settle the gradient half of
-the RateQuant objection.
+Also in this commit: the paper abstract now carries the SmolLM2 15:16 caveat
+instead of asserting a bare 4 of 4, and the six stale figure files left by
+the path-suffix bug are deleted.

@@ -39,7 +39,7 @@ MODELS = [
 SLUG = {"0.5B": "0.5b", "1.5B": "1.5b", "SmolLM2-360M": "smollm2_360m", "7B": "7b"}
 
 STATS = ["k_scale_mean", "k_scale_sq_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"]
-STATS_HEADER = ["S_l", "S_l^2", "RMS", "trim. med.", "outlier factor"]
+STATS_HEADER = ["$S_l$", "$S_l^2$", "RMS", "trim. med.", "outlier factor"]
 
 
 def _need(path: Path) -> dict:
@@ -49,7 +49,15 @@ def _need(path: Path) -> dict:
 
 
 def _esc(text: object) -> str:
-    out = str(text)
+    # Text inside `$...$` is LaTeX math and must NOT be escaped, so the string
+    # is split on the math delimiters and only the non-math parts are escaped.
+    parts = str(text).split("$")
+    out = "$".join(_esc_plain(part) if i % 2 == 0 else part for i, part in enumerate(parts))
+    return out
+
+
+def _esc_plain(text: str) -> str:
+    out = text
     for a, b in [
         ("&", BS + "&"),
         ("%", BS + "%"),
@@ -269,11 +277,42 @@ def _predictor_table(out: Path) -> Path | None:
     return path
 
 
+
+
+def _proxy_table(out: Path) -> Path | None:
+    # The one-pass proxy comparison: the project statistic against the competitors.
+    path = BASELINES / "m4_proxy_comparison_windows_x86_64.json"
+    if not path.exists():
+        return None
+    doc = _need(path)
+    rows = []
+    for entry in doc["models"]:
+        for proxy in entry["proxies"]:
+            rows.append([
+                entry["model"],
+                proxy["description"],
+                "%+.3f" % proxy["rho"],
+                "yes" if proxy["top1_hit"] else "no",
+            ])
+    if not rows:
+        return None
+    target = out / "proxy_comparison.tex"
+    target.write_text(
+        _table(
+            rows,
+            ["model", "proxy", "rho", "peak hit"],
+            "Every one-pass proxy against the measured per-layer fragility. The project statistic is the only one that is both free of a backward pass and free of the attention probabilities.",
+            "tab:proxies",
+        ),
+        encoding="utf-8",
+    )
+    return target
+
 def main() -> None:
     out = ROOT / "paper" / "tables"
     out.mkdir(parents=True, exist_ok=True)
     written = []
-    for fn in (_mechanism_table, _needle_payoff_table, _predictor_table):
+    for fn in (_mechanism_table, _needle_payoff_table, _predictor_table, _proxy_table):
         path = fn(out)
         if path is None:
             print("skipped " + fn.__name__ + ": the artifact is missing")

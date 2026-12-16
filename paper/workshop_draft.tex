@@ -40,18 +40,23 @@ per-token KV quantization the quantizer must derive a scale
 $s_{l,t}$ for every layer $l$ and token $t$; we show that the layer mean
 $\Sl = T^{-1}\sum_t s_{l,t}$ predicts which layers are fragile. Across four
 models of two architectures, $\Sl$ identifies the single most sensitive
-layer in 4 of 4 cases and ranks the whole fragility profile at Spearman
-$\rho \in [0.42, 0.70]$; it is stable across eight prompt domains, context
-lengths and weight formats. A separating experiment identifies the
+layer in 4 of 4 cases (3 of 3 Qwen models prompt-stable; on SmolLM2 the peak
+splits 15:16 across prompts) and ranks the whole fragility profile at
+Spearman $\rho \in [0.42, 0.70]$. It is stable across eight prompt domains,
+context lengths and weight formats. A separating experiment identifies the
 mechanism: the signal is absolute magnitude, not outlier structure --- a
 statistic containing no maximum still reaches $\rho = 0.49$--$0.55$, while
 the outlier factor reaches only $0.02$--$0.34$ and selects the wrong layer
-in every model. At a tight byte budget the resulting schedule retrieves a
-needle in every trial where an inverted control retrieves it in a handful,
-at identical managed bytes. The method costs one forward pass over 128
-tokens, no gradients, no attention probabilities and no configuration search,
-so it remains compatible with tiled and FlashAttention-style execution. We
-also report where it fails.
+in every model. Against the one-pass competitor proxies on the same ground
+truth it leads by a wide margin (+0.657 against +0.455 for the best
+attention-shape statistic and +0.274 for the best generic activation norm),
+and it is reproduced by an independent second implementation at Spearman
++0.990. At a tight byte budget the resulting schedule retrieves a needle in
+every trial where an inverted control retrieves it in a handful, at identical
+managed bytes. The method costs one forward pass over 128 tokens, no
+gradients, no attention probabilities and no configuration search, so it
+remains compatible with tiled and FlashAttention-style execution. We also
+report where it fails.
 \end{abstract}
 
 \section{Introduction}
@@ -291,6 +296,8 @@ measure 4224 B/logical token, strictly below the 4992 B/token of
 nor broken. In that band the schedule chosen by $\Sl$ passes every trial,
 the inverted control passes one, and the byte-matched depth heuristic passes
 three.
+
+\input{tables/proxy_comparison.tex}
 
 \subsection{Pillar 3: the cost is one short forward pass}
 
