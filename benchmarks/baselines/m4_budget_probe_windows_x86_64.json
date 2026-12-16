@@ -1,7 +1,7 @@
 {
-  "timestamp_utc": "2026-12-15T10:52:06.824143+00:00",
-  "git_commit": "7973968",
-  "git_status_porcelain": "M benchmarks/baselines/m4_budget_probe_windows_x86_64.json\n M benchmarks/baselines/m4_budget_probe_windows_x86_64_run.log\n M benchmarks/run_m4_budget_probe.py\n?? .dsh_tmp_inspect.py\n?? benchmarks/baselines/m4_budget_probe_adaptive_run.log\n?? benchmarks/baselines/m4_budget_probe_static_run.log\n?? research/analyze_budget_probe.py",
+  "timestamp_utc": "2026-12-16T02:37:08.791416+00:00",
+  "git_commit": "bd05daa",
+  "git_status_porcelain": "M benchmarks/baselines/m4_static_oracle_run.log\n M benchmarks/baselines/m4_static_oracle_windows_x86_64.json\n M crates/mnemosyne-nn/src/kv/mod.rs\n M research/AI_USAGE_DISCLOSURE.md\n M tests/phase12_adaptive_memory.rs\n?? .dsh_tmp_inspect.py\n?? .dsh_tmp_test6.rs\n?? benchmarks/baselines/m4_budget_probe_7b_run.log\n?? benchmarks/run_m4_layer_sensitivity.py\n?? research/analyze_layer_sensitivity.py",
   "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
   "host": {
     "os": "Windows-11-10.0.26300-SP0",
@@ -2430,23 +2430,79 @@
       ],
       "scenario": "1.5B_ctx4096_1056mb",
       "n_prompt": 4096
-    }
-  ],
-  "verdicts": [
-    {
-      "scenario": "0.5B_ctx4096_432mb",
-      "target_budget_mb": 432,
-      "adaptive_floor_mb": 432,
-      "best_static_floor_mb": 432,
-      "verdict": "no survival advantage"
     },
     {
-      "scenario": "1.5B_ctx4096_1056mb",
-      "target_budget_mb": 1056,
-      "adaptive_floor_mb": 1056,
-      "best_static_floor_mb": 1056,
-      "verdict": "no survival advantage"
+      "label": "f32",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": false,
+      "floor_budget_mb": 4931,
+      "floor_prefill_chunk": 256,
+      "floor_peak_tracked_bytes": 4616679424,
+      "floor_kv_bytes_per_token": 118252.1550387597,
+      "target_runs": [
+        {
+          "label": "f32",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 5.57,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, available 1126400 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f32",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 5.48,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, available 1126400 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f32",
+          "budget_mb": 4288,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 5.26,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, available 1126400 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f32",
+          "budget_mb": 4288,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 5.31,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for kv_cache: requested 4358144 bytes, available 1126400 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "f32",
+          "budget_mb": 4931,
+          "prefill_chunk": 256,
+          "exit_code": 0,
+          "wall_s": 56.23,
+          "succeeded": true,
+          "peak_tracked_bytes": 4616679424,
+          "kv_cache_bytes": 122028032,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 118252.1550387597,
+          "pp_tok_s_median": 20.683628251775907,
+          "tg_tok_s_median": 7.175213511931573,
+          "final_kv": "f32",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
     }
   ],
-  "timestamp_utc_adaptive_rerun": "2026-12-15T09:51:28+00:00"
+  "verdicts": []
 }

@@ -1151,3 +1151,35 @@ fn interleaved_schedule_resolves_even_and_odd_layers() {
         sched,
     );
 }
+
+#[test]
+fn single_layer_schedule_overrides_exactly_one_layer() {
+    let sched = KvPrecisionSchedule::parse("single-int4@7").expect("parse");
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::Int8, 7, 24),
+        KvPrecision::Int4
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::Int8, 6, 24),
+        KvPrecision::Int8
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::Int8, 8, 24),
+        KvPrecision::Int8
+    );
+    assert_eq!(sched.describe(), "single-int4@7");
+    assert_eq!(sched.as_str(), "single-layer");
+    // Every other layer must keep the base precision, so a single-layer
+    // override is exactly one layer of degradation.
+    let degraded = (0..24)
+        .filter(|l| sched.precision_for_layer(KvPrecision::Int8, *l, 24) != KvPrecision::Int8)
+        .count();
+    assert_eq!(degraded, 1);
+}
+
+#[test]
+fn single_layer_schedule_rejects_malformed_specs() {
+    assert!(KvPrecisionSchedule::parse("single-int4").is_err());
+    assert!(KvPrecisionSchedule::parse("single-int4@x").is_err());
+    assert!(KvPrecisionSchedule::parse("single-bogus@3").is_err());
+}

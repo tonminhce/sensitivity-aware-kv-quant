@@ -89,6 +89,21 @@ pub enum KvPrecisionSchedule {
         /// Precision assigned to odd-indexed layers (1, 3, 5, ...).
         odd: KvPrecision,
     },
+    /// Single-layer override: exactly one layer uses `precision` and every
+    /// other layer uses the base precision.
+    ///
+    /// This schedule exists to make a **per-layer sensitivity sweep**
+    /// possible: run the model once with a single layer degraded and measure the
+    /// resulting logit divergence. The divergence attributable to layer `k` is
+    /// then a direct measurement of how much that layer contributes to the
+    /// error budget, which is what RQ4 asks about and what the fixed
+    /// edge-protected `Pyramid` schedule assumes without evidence.
+    Single {
+        /// Index of the layer that uses the override precision.
+        layer: usize,
+        /// Precision used for that one layer.
+        precision: KvPrecision,
+    },
 }
 
 impl KvPrecisionSchedule {
@@ -116,10 +131,45 @@ impl KvPrecisionSchedule {
                 even: KvPrecision::Int4,
                 odd: KvPrecision::Int8,
             }),
+            // `single-<precision>@<layer>`: one layer uses <precision> and the
+            // rest use the base precision. Used by the per-layer sensitivity
+            // sweep (H6 / RQ4).
+            raw if raw.starts_with("single-") => {
+                let body = raw.trim_start_matches("single-");
+                let (tag, layer) = body.split_once('@').ok_or_else(|| {
+                    MnemosyneError::InvalidParameter {
+                        name: "kv_precision_schedule",
+                        reason: format!(
+                            "single-layer schedule '{raw}' must be written as single-{{precision}}@{{layer}}"
+                        ),
+                    }
+                })?;
+                let precision = match tag {
+                    "int4" => KvPrecision::Int4,
+                    "int8k4v" => KvPrecision::Int8KInt4V,
+                    "kivi2" => KvPrecision::Kivi2Bit,
+                    "int8" => KvPrecision::Int8,
+                    _ => {
+                        return Err(MnemosyneError::InvalidParameter {
+                            name: "kv_precision_schedule",
+                            reason: format!(
+                                "unknown single-layer precision '{tag}' (expected int4, int8, int8k4v or kivi2)"
+                            ),
+                        });
+                    }
+                };
+                let layer: usize = layer
+                    .parse()
+                    .map_err(|_| MnemosyneError::InvalidParameter {
+                        name: "kv_precision_schedule",
+                        reason: format!("layer index '{layer}' in '{raw}' is not a number"),
+                    })?;
+                Ok(Self::Single { layer, precision })
+            }
             _ => Err(MnemosyneError::InvalidParameter {
                 name: "kv_precision_schedule",
                 reason: format!(
-                    "unknown KV precision schedule '{raw}' (expected uniform, pyramid-int8-4v, pyramid-int8-4, pyramid-int8-kivi2, interleaved-int8-int4, or interleaved-int4-int8)"
+                    "unknown KV precision schedule '{raw}' (expected uniform, pyramid-int8-4v, pyramid-int8-4, pyramid-int8-kivi2, interleaved-int8-int4, interleaved-int4-int8, or single-{{precision}}@{{layer}})"
                 ),
             }),
         }
@@ -147,6 +197,22 @@ impl KvPrecisionSchedule {
                 (KvPrecision::Int4, KvPrecision::Int8) => "interleaved-int4-int8",
                 _ => "interleaved-custom",
             },
+            Self::Single { .. } => "single-layer",
+        }
+    }
+
+    /// A human-readable identity for the schedule, including the layer index
+    /// for the single-layer override.
+    ///
+    /// [`Self::as_str`] is a `const fn` returning a static label, so it cannot
+    /// carry the layer index; this method can, and is used wherever the exact
+    /// schedule identity has to be recorded.
+    pub fn describe(self) -> String {
+        match self {
+            Self::Single { layer, precision } => {
+                format!("single-{}@{layer}", precision.as_str())
+            }
+            other => other.as_str().to_string(),
         }
     }
 
@@ -171,6 +237,13 @@ impl KvPrecisionSchedule {
                     even
                 } else {
                     odd
+                }
+            }
+            Self::Single { layer, precision } => {
+                if layer_idx == layer {
+                    precision
+                } else {
+                    default_precision
                 }
             }
         }
