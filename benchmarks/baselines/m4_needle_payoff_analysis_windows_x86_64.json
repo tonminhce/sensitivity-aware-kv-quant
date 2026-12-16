@@ -1,9 +1,11 @@
 {
   "comparisons": [
     {
+      "artifact": "m4_needle_payoff_0.5b_windows_x86_64.json",
       "model": "0.5b",
       "k": 12,
       "ctx_tokens": 4096,
+      "n_depths": 3,
       "predicted": "predicted_top12",
       "other": "predicted_bottom12",
       "identical_bytes": true,
@@ -14,7 +16,8 @@
       "wins": 2,
       "losses": 0,
       "ties": 1,
-      "sign_test_p": 0.5,
+      "sign_test_p_one_sided": 0.25,
+      "sign_test_p_two_sided": 0.5,
       "details": [
         {
           "depth_frac": 0.15,
@@ -37,9 +40,11 @@
       ]
     },
     {
+      "artifact": "m4_needle_payoff_0.5b_windows_x86_64.json",
       "model": "0.5b",
       "k": 12,
       "ctx_tokens": 4096,
+      "n_depths": 3,
       "predicted": "predicted_top12",
       "other": "pyramid_edges12",
       "identical_bytes": true,
@@ -50,7 +55,8 @@
       "wins": 2,
       "losses": 0,
       "ties": 1,
-      "sign_test_p": 0.5,
+      "sign_test_p_one_sided": 0.25,
+      "sign_test_p_two_sided": 0.5,
       "details": [
         {
           "depth_frac": 0.15,
@@ -73,9 +79,11 @@
       ]
     },
     {
+      "artifact": "m4_needle_payoff_1.5b_windows_x86_64.json",
       "model": "1.5b",
       "k": 14,
       "ctx_tokens": 4096,
+      "n_depths": 3,
       "predicted": "predicted_top14",
       "other": "predicted_bottom14",
       "identical_bytes": true,
@@ -86,7 +94,8 @@
       "wins": 3,
       "losses": 0,
       "ties": 0,
-      "sign_test_p": 0.25,
+      "sign_test_p_one_sided": 0.125,
+      "sign_test_p_two_sided": 0.25,
       "details": [
         {
           "depth_frac": 0.15,
@@ -109,9 +118,11 @@
       ]
     },
     {
+      "artifact": "m4_needle_payoff_1.5b_windows_x86_64.json",
       "model": "1.5b",
       "k": 14,
       "ctx_tokens": 4096,
+      "n_depths": 3,
       "predicted": "predicted_top14",
       "other": "pyramid_edges14",
       "identical_bytes": true,
@@ -122,7 +133,8 @@
       "wins": 0,
       "losses": 0,
       "ties": 3,
-      "sign_test_p": 1.0,
+      "sign_test_p_one_sided": 1.0,
+      "sign_test_p_two_sided": 1.0,
       "details": [
         {
           "depth_frac": 0.15,
@@ -147,7 +159,8 @@
   ],
   "pooled": [
     {
-      "other": "predicted_bottom",
+      "family": "predicted_bottom",
+      "configurations": 2,
       "wins": 5,
       "losses": 0,
       "ties": 1,
@@ -155,7 +168,8 @@
       "sign_test_p_two_sided": 0.0625
     },
     {
-      "other": "pyramid_edges",
+      "family": "pyramid_edges",
+      "configurations": 2,
       "wins": 2,
       "losses": 0,
       "ties": 4,
