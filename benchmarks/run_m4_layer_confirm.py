@@ -53,6 +53,7 @@ OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_layer_confirm_windows_x86_64.
 WORK_DIR = ROOT / "benchmarks" / ".m4_layer_confirm_work"
 
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
+MODEL = MODEL_05B
 TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
 NUM_LAYERS = 24
 
@@ -94,7 +95,7 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
         str(EXE),
         "run",
         "--model",
-        str(MODEL_05B),
+        str(MODEL),
         "--tokenizer-dir",
         str(TOK_05B),
         "--prompt",
@@ -138,12 +139,35 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--control-layers", default="11,12")
+    parser.add_argument("--control-layers", default=None)
+    parser.add_argument("--model-size", default="0.5b", choices=["0.5b", "1.5b", "3b"])
     args = parser.parse_args()
 
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    control = [int(x) for x in args.control_layers.split(",")]
+    global MODEL, NUM_LAYERS, OUT_JSON, WORK_DIR
+    if args.model_size == "0.5b":
+        MODEL = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
+        NUM_LAYERS = 24
+    elif args.model_size == "1.5b":
+        MODEL = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
+        NUM_LAYERS = 28
+    else:
+        MODEL = ROOT / "models/Qwen2.5-3B-Instruct-GGUF/qwen2.5-3b-instruct-q4_0.gguf"
+        NUM_LAYERS = 36
+    OUT_JSON = (
+        ROOT
+        / "benchmarks"
+        / "baselines"
+        / f"m4_layer_confirm_{args.model_size}_windows_x86_64.json"
+    )
+    WORK_DIR = ROOT / "benchmarks" / f".m4_layer_confirm_{args.model_size}_work"
 
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    default_controls = {"0.5b": "11,12", "1.5b": "13,14", "3b": "17,18"}[args.model_size]
+    control = (
+        [int(x) for x in args.control_layers.split(",")]
+        if args.control_layers
+        else [int(x) for x in default_controls.split(",")]
+    )
     variants = [
         ("uniform_int8", "int8", "uniform"),
         ("uniform_int4", "int4", "uniform"),
@@ -166,10 +190,10 @@ def main() -> None:
 
     variants += [
         ("protect_L0", "int4", layer_list([0])),
-        ("protect_L23", "int4", layer_list([NUM_LAYERS - 1])),
+        ("protect_Llast", "int4", layer_list([NUM_LAYERS - 1])),
         ("protect_L1", "int4", layer_list([1])),
-        ("protect_L12", "int4", layer_list([12])),
-        ("protect_L0_L23", "int4", layer_list([0, NUM_LAYERS - 1])),
+        ("protect_Lmid", "int4", layer_list([NUM_LAYERS // 2])),
+        ("protect_L0_Llast", "int4", layer_list([0, NUM_LAYERS - 1])),
         ("protect_L0_L2", "int4", layer_list([0, 2])),
     ]
 
@@ -182,7 +206,8 @@ def main() -> None:
             "arch": platform.machine(),
             "python": sys.version.split()[0],
         },
-        "model": str(MODEL_05B),
+        "model": str(MODEL),
+        "model_size": args.model_size,
         "num_layers": NUM_LAYERS,
         "control_layers": control,
         "rows": [],

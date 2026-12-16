@@ -858,9 +858,61 @@ Two things follow, and they point in opposite directions:
 
 > **Layer sensitivity across depth is real but concentrated.** Layer 0 is an order of magnitude more sensitive than any other single layer, and the last layer is not measurably sensitive at all. But (a) the full per-layer ranking is not measurable with three passages — its between-layer variance is no larger than its within-layer variance — and (b) even a correctly-measured ranking does not beat the intra-layer key/value asymmetry at an equal byte budget. **The practical consequence is that the edge-protection heuristic should protect layer 0 (and possibly 2), not layer L-1, and that "which layer" is a second-order decision compared with "which component of the KV tensor".**
 
+#### 3.6.7 Replication on a second model size — the effect is larger, not smaller
+
+The confirmation experiment was re-run on `Qwen2.5-1.5B-Q4_0` (28 layers, same 3 passages, same protocol). Artifact: `benchmarks/baselines/m4_layer_confirm_1.5b_windows_x86_64.json`; raw log `benchmarks/baselines/m4_layer_confirm_1.5b_run.log`. The 0.5B run was repeated with the identical script and **reproduced every number exactly** (`benchmarks/baselines/m4_layer_confirm_0.5b_windows_x86_64.json`).
+
+**Q1/Q2 — one-layer degradation against the uniform Int8 baseline:**
+
+| Schedule | 0.5B (24 layers) | 1.5B (28 layers) |
+| :--- | ---: | ---: |
+| uniform `int8` baseline (mean KL) | 0.019842 | 0.003961 |
+| `only_L0_int4` | **0.207951 (+10.5x)** | **4.476647 (+1130x)** |
+| `only_L1_int4` | 0.056856 (+2.9x) | 0.032598 (+8.2x) |
+| `only_L2_int4` | 0.106049 (+5.3x) | 0.005912 (+1.5x) |
+| `only_L13_int4` | — | 0.007414 (+1.9x) |
+| `only_L14_int4` | — | 0.004548 (+1.1x) |
+| `only_Llast_int4` | 0.018884 (**-4.8%**) | 0.005565 (+40%) |
+| uniform `int4` | 1.170990 | 4.279462 |
+
+**Q3 — the byte-matched protection test.** On the 1.5B, one layer at Int8 costs 528 B/token and one at Int4 costs 264 B/token, so a single protected layer costs **528 + 27 x 264 = 7,872 B/token** whichever layer is protected. The measured byte count confirms it: **every protection arm is at exactly 7,872 B/token.**
+
+| Schedule (all at 7,872 B/token on the 1.5B) | mean KL | mean PPL |
+| :--- | ---: | ---: |
+| `protect_L0` | **0.169771** | **2.9683** |
+| `protect_Llast` (L27) | 4.315770 | 217.1798 |
+| `protect_L1` | 5.062824 | 2764.7309 |
+| `protect_Lmid` (L14) | 5.374228 | 700.4131 |
+| uniform `int4` (7,616 B/token, for reference) | 4.279462 | 214.4157 |
+
+**Protecting layer 0 is 25.4x better in mean KL and 73.2x better in mean perplexity than protecting the last layer at an identical byte budget.** And on the 1.5B the effect is qualitatively sharper than on the 0.5B: **protecting any layer other than layer 0 is no better than not protecting anything at all.** `protect_Llast` (4.315770) is statistically indistinguishable from the uniform `int4` baseline (4.279462), and `protect_L1` and `protect_Lmid` are *worse* than uniform `int4`. The only arm that recovers anything is the one that protects layer 0.
+
+The per-passage breakdown confirms this is signal, not one unlucky passage:
+
+| Arm | astrophysics | ml_systems | rust_lockfree |
+| :--- | ---: | ---: | ---: |
+| `protect_L0` (KL) | 0.170959 | 0.135673 | 0.202680 |
+| `protect_Llast` (KL) | 4.999403 | 3.937294 | 4.010614 |
+| ratio | 29.2x | 29.0x | 19.8x |
+| `protect_L0` (PPL) | 2.2913 | 2.5078 | 4.1058 |
+| `protect_Llast` (PPL) | 547.6597 | 82.3430 | 21.5365 |
+
+**The two-model comparison, side by side:**
+
+| Quantity | 0.5B | 1.5B |
+| :--- | ---: | ---: |
+| layer 0 degraded vs baseline | +10.5x | **+1130x** |
+| last layer degraded vs baseline | -4.8% (nothing) | +40% (negligible next to layer 0) |
+| `protect_L0` vs `protect_Llast`, same bytes — mean KL | **2.10x better** | **25.4x better** |
+| `protect_L0` vs `protect_Llast`, same bytes — mean PPL | **2.70x better** | **73.2x better** |
+| `protect_Llast` vs uniform `int4` | 0.99x (no gain) | 1.01x (no gain) |
+
+> **The finding replicates on a second model size and grows.** Protecting the first layer instead of the last is worth 2.10x in mean KL on the 0.5B and 25.4x on the 1.5B, at identical byte budgets, and the advantage is larger on the larger model. On the 1.5B, protecting the last layer is worth **nothing at all** relative to uniform Int4. The Pyramid schedule therefore allocates half of its protection budget to a layer that measurably does not need it, on both tested model sizes.
+
+**One model-dependent detail is reported rather than smoothed over.** On the 0.5B, adding a second protected layer at layer 2 *helps* (`protect_L0_L2` 0.213756 vs `protect_L0` 0.551522, at 3712 vs 3584 B/token). On the 1.5B the same addition *hurts* (`protect_L0_L2` 0.319614 vs `protect_L0` 0.169771, at 8128 vs 7872 B/token), consistently in all three passages. So "which second layer to protect" is **not** a portable rule; only the first-layer result is.
 #### 3.6.6 Caveats
 
-- **One model (0.5B, 24 layers), three passages, one repetition per configuration.** The KL path is deterministic given the model and the prompt.
+- **The confirmation experiment is now replicated on two model sizes** (0.5B with 24 layers and 1.5B with 28 layers, see 3.6.7); the **full per-layer sweep** was run on the 0.5B only. Three passages, one repetition per configuration; the KL path is deterministic given the model and the prompt. The 0.5B confirmation run reproduced every number exactly on a second execution.
 - **The baseline for the sensitivity sweep is `int8`, not F32.** A layer-degradation KL is measured *against F32*, so it includes the baseline `int8` error; that is why some per-layer values sit below the all-baseline mean. The *differences* between layers are the signal, and the layer-0 effect (+0.188) is an order of magnitude larger than the noise band (0.088).
 - **The byte-matched protection arms use Int8/Int4, not Int8/Int8KInt4V.** The comparison is internally consistent (all arms at 3584 or 3712 B/token) but is not directly comparable to the `int8k4v` numbers in §3.5.
 - **The measured-ranking result (§3.6.5) is a negative result about the *stability* of the ranking, not about the existence of the sensitivity structure.** The control arm proves the structure is real.
@@ -1181,7 +1233,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
 | H4 SIMD quantized KV improves throughput | **Supported at ctx 4096; not supported at ctx 2048** | With the protocol-compliant design (5 reps, 64 generated tokens, host-load control), decode throughput rises monotonically as the KV cache shrinks at ctx 4096: Spearman rho = **-0.955**, 95% CI [-0.955, -0.342] over 7 variants, `f32` 15.84 -> `int4` 18.35 tok/s (+15.9%). At ctx 2048 there is **no** relationship (rho = -0.036, CI [-0.523, +0.595]). Prefill moves the *other* way at both contexts (rho = +0.739 / +0.505). The earlier "inconclusive" verdict came from a single-repetition protocol whose rankings flipped across four executions. See Sections 4.1-4.3. |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
-| H6 fixed edge-protection is not universally optimal | **Inconclusive** | Edge protection changed KL by <0.01 either way; a per-layer sensitivity sweep is required. |
+| H6 fixed edge-protection is not universally optimal | **Supported, with a precise negative scope, replicated on two model sizes** | The Pyramid schedule protects layers 0 **and** L-1. The measurement shows layer 0 is +10.5x (0.5B) and +1130x (1.5B) the baseline when degraded, while the **last layer is not measurably sensitive**: at an identical byte budget, protecting layer 0 beats protecting the last layer by **2.10x** (0.5B) and **25.4x** (1.5B) in mean KL and **2.70x** / **73.2x** in mean PPL, winning in all three passages on both models. But the *sensitivity-aware* alternative is also refuted: the full per-layer ranking is not measurable at this sample size (between-layer variance no larger than within-layer variance; two sweeps disagree at rho +0.135). See §3.6. |
 | H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for retained precision, compliance, and adaptation count; throughput gain only for the 0.5B scenario; quality half refuted** | Ablation A8, run 3x: the final rung moved from `kivi2` to `int8k4v`/`int4`/`int8` and events from 6/5/6 to 3/4/1 in every run, with compliance preserved. Decode gain replicated only for 0.5B (+44%/+36%/+47%); for 1.5B and 7B the sign flipped between runs. The higher retained precision did not imply better task quality (Sections 2.5-2.7). |
 | H8 static oracle can match adaptive control | **Supported** | Measured two ways, on **three model sizes**. The static grid and the minimum-viable-budget probe both show the adaptive controller's survival floor **equals** the best static configuration's floor (432 MiB at 0.5B, 1056 MiB at 1.5B). On quality the static oracle is **better** at 0.5B (static `int8` mean KL 0.0158, needle 4/4 vs the adaptive controller's best `int8k4v` 0.0281, 4/4), **equal** at 1.5B (both `kivi2`, 0.4779) and **14x better** at 7B (static `f16` 0.0011 vs the adaptive controller's best `int8` 0.0158). The closed loop buys no survival and, at two of three sizes, worse quality at the same budget — a **negative result for adaptive control on this workload class**. Caveat: the baseline is an *oracle* static plan given the workload up front, with a full prefill-chunk sweep. See §2.11. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |
