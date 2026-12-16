@@ -927,6 +927,25 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Consequence for the platform work:** this makes the **ARM64/Metal measurement more important, not less** - a NEON or Metal dequantization kernel could plausibly close the 4x gap AVX2 leaves open, and this benchmark is the instrument that would show it. Still blocked on physical hardware.
 - **Verification:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release --test phase12_adaptive_memory` (17 passed), `python research/verify_results_consistency.py` (PASS).
 
+
+#### 4.19 Narrowing the decode-gain mechanism with data already collected
+
+- **Why:** §4.18 withdrew the mechanism but left several candidates. The Exp 1 artifact already contains the raw per-repetition samples needed to rule one of them out at no extra cost.
+- **The test:** the bench loop calls `kv.reset()` at the start of every repetition, and `ManagedKvCache::reset` only resets the cached-token counts - **it keeps the allocation** (`crates/mnemosyne-nn/src/kv/mod.rs`: `CacheBackend::Quantized { layers, .. } => { for l in layers { l.reset(); } }`). The KV pages are faulted in during repetition 1's prefill and stay resident for repetitions 2-5. A mechanism that fires only on first touch would therefore appear in repetition 1 and vanish afterwards.
+- **The data (ctx 4096, decode tok/s relative to F32 *within the same repetition*):**
+
+| Variant | rep 1 | rep 2 | rep 3 | rep 4 | rep 5 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `f16` | +2.4% | +5.4% | +3.1% | +4.8% | +0.3% |
+| `bf16` | +7.6% | +10.6% | +1.8% | +5.3% | -0.3% |
+| `int8` | +3.9% | +10.0% | +3.9% | +3.7% | +7.5% |
+| **`int4`** | **+14.3%** | **+18.6%** | **+13.7%** | **+16.5%** | **+16.8%** |
+
+  - The `int4` advantage is present in **every** repetition and is slightly larger in the last one. **First-touch page faults are ruled out.**
+  - **TLB pressure** (a 4x smaller cache needs 4x fewer TLB entries; TLB misses are not page faults and the isolated kernel benchmark cannot see them because it scans one contiguous prefetchable buffer) is now the leading candidate, with **KV-vs-weight cache interference** second.
+  - **Caveat:** the five repetitions of a variant run consecutively (§4.3 records this as an unpaired design), so within-variant drift is possible - the `pyramid_int8_4v` row does drift upward (+-4.0% to +12.6%). The `int4` row has both the largest effect and the smallest drift, and its advantage does not decay, which is the behaviour the page-fault hypothesis predicts it should not have.
+- **The mechanism therefore remains open.** The distinguishing experiment - varying the page size or the TLB footprint independently of the kernel arithmetic (for example huge pages, or a KV cache split across a fixed number of large blocks rather than many small ones) - **has not been run** and is recorded as the next experiment. No mechanistic claim is made.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |
