@@ -1044,6 +1044,52 @@ The layer-confirmation experiment records **both** metrics for every (layer, deg
 **The caveat that bounds this.** The perplexity here is measured over a **128-token evaluation prefix** (`--eval-prefix-len 128`), which is a short and noisy window compared with the full-dataset perplexity the literature reports. A longer-prefix perplexity measurement is a genuine improvement and is not run here. The *sign* of the layer-0 effect (3/3 passages, up to 82x) is far outside what a short window could produce by chance, but the *magnitudes* should not be compared to the literature's numbers.
 
 **What closes now and what does not.** Of the three gaps listed in §3.6.11, the metric one is **closed**: the metric does not explain the contradiction. The **third model family** (phi-1.5 or another non-Qwen family) and the **direct massive-activation test** remain open.
+#### 3.6.13 A third model family - and the layer-0 finding does **not** replicate
+
+§3.6.12 closed the metric-dependence gap. The remaining gap was a **third model family**, because the contradicting result in the literature is on phi-1.5 and a Qwen-only claim would be weak. The corpus contains `SmolLM2-360M-Instruct` - a **Llama-architecture** model, 32 layers, 5 KV heads, loaded from safetensors rather than GGUF - so the experiment was run on it with the identical protocol.
+
+Artifact: `benchmarks/baselines/m4_layer_confirm_smollm2-360m_windows_x86_64.json`; script `benchmarks/run_m4_layer_confirm.py --model-size smollm2-360m`.
+
+**The one-layer degradation probe (absolute mean KL; the uniform-`int8` baseline is 0.000234):**
+
+| Degraded layer | mean KL | ratio to baseline |
+| :--- | ---: | ---: |
+| `only_L1_int4` | **0.008011** | **34.2x** |
+| `only_L15_int4` | 0.005705 | 24.4x |
+| `only_L16_int4` | 0.005257 | 22.5x |
+| `only_L2_int4` | 0.001446 | 6.2x |
+| `only_L31_int4` | 0.000912 | 3.9x |
+| `only_L0_int4` | **0.000301** | **1.3x** |
+
+**Layer 0 is not the outlier on this model - layer 1 is.** The layer-0 effect measured on the 0.5B (7.58x) and the 1.5B (1144.93x) is **1.3x** here, which is inside the noise of a very small baseline.
+
+**The byte-matched protection test (every arm at exactly 11,840 B/token):**
+
+| Arm | mean KL | mean PPL |
+| :--- | ---: | ---: |
+| `protect_L1` | **0.173184** | **2.0510** |
+| `protect_Lmid` | 0.260768 | 3.1980 |
+| `protect_Llast` | 0.340793 | 3.4205 |
+| `protect_L0` | 0.406661 | 2.1909 |
+| `uniform_int4` (11,520 B/token, for reference) | 0.343018 | 3.4081 |
+
+**Both metrics agree that protecting layer 1 is the best use of the protection slot, and both agree that protecting the *last* layer is among the worst.** That much is consistent with the Qwen results and with the general "early layers matter" observation.
+
+#### 3.6.14 What the third family changes
+
+> **The specific claim "layer 0 dominates" is Qwen-specific and does not generalize; the general claim "the earliest layers are more sensitive than the last" survives but weakly, and the identity of the sensitive layer is model-dependent.** On SmolLM2-360M the most sensitive single layer is layer 1, with layers 15 and 16 also elevated, while layer 0 is essentially as insensitive as the last layer. **The project therefore cannot claim a general "protect layer 0" rule.** What survives across all three families is the *negative* half of the result: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested.**
+
+**Three further caveats specific to this model.**
+
+- **The baseline is much smaller.** The uniform-`int8` baseline KL is 0.000234 on SmolLM2 (against 0.019842 on the 0.5B), so the *ratios* are compressed and the *absolute* KLs are three orders of magnitude smaller. Ratios across models are not comparable; the within-model ordering is.
+- **The per-passage ordering is unstable here.** On the `ml_systems_kv_cache` passage, `protect_Llast` (0.072) is *better* than `protect_L0` (0.077) and `protect_L1` (0.118); on `rust_lockfree_systems`, `protect_L0` (0.597) is much the worst. The mean ordering is driven by the other two passages. **On this model the byte-matched protection result is not passage-robust, unlike on the Qwen models.**
+- **Different weight precision.** SmolLM2-360M is loaded in bfloat16, not Q4_0, so the *weight* quantization error is absent and the KV-quantization error is measured against a much cleaner reference. This changes the operating point and is not controlled for.
+
+**Consequences for the hypothesis and the paper.**
+
+- **H6 is downgraded.** The claim is no longer "the fixed edge-protection schedule protects the wrong layer" but the narrower, still-supported **"the fixed edge-protection schedule wastes half of its protection budget on the last layer, on every model tested; which early layer to protect is model-dependent and must be measured."**
+- **The "which layer" question is now answered as "it depends on the model",** which strengthens the case for a *measured* schedule and weakens the case for any fixed rule - including the project's own. The project's own `Pyramid` schedule is now **falsified on all three families** for its last-layer half.
+- **The contradicting literature result is now partly reconciled.** *TurboAngle* found the earliest layer group *least* sensitive on phi-1.5; here the earliest layer group is the *most* sensitive on SmolLM2 (layer 1) but layer 0 itself is *not* (1.3x). **The pattern is "the first one or two layers", not "layer 0"**, which is consistent with a phi-1.5 result that groups layers 0-3 together and found the *group* least sensitive - a grouping that may average away a layer-1 peak.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**
@@ -1489,7 +1535,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H3 bounded transient during transcoding | **Not tested end-to-end** | Unit tests cover reservation failure and RoPE preservation; real-model transient telemetry not collected. |
 | H4 SIMD quantized KV improves throughput | **Supported at ctx 4096; not supported at ctx 2048** | With the protocol-compliant design (5 reps, 64 generated tokens, host-load control), decode throughput rises monotonically as the KV cache shrinks at ctx 4096: Spearman rho = **-0.955**, 95% CI [-0.955, -0.342] over 7 variants, `f32` 15.84 -> `int4` 18.35 tok/s (+15.9%). At ctx 2048 there is **no** relationship (rho = -0.036, CI [-0.523, +0.595]). Prefill moves the *other* way at both contexts (rho = +0.739 / +0.505). The earlier "inconclusive" verdict came from a single-repetition protocol whose rankings flipped across four executions. See Sections 4.1-4.3. |
 | H5 value quantization dominates | **Supported (exploratory)** | Error grows monotonically with value bit-width; `Int8` keys at edges do not rescue `Int4` values (mean KL 0.5877); `int4` fails needle 3/3. Extended (Section 2.7): **both** 2-bit rungs fail needle retrieval 0/4, so 2-bit is unusable for exact retrieval on this small GQA model regardless of scheme. |
-| H6 fixed edge-protection is not universally optimal | **Supported, with a precise negative scope, replicated on two model sizes** | The Pyramid schedule protects layers 0 **and** L-1. The measurement shows layer 0 is +10.5x (0.5B) and +1130x (1.5B) the baseline when degraded, while the **last layer is not measurably sensitive**: at an identical byte budget, protecting layer 0 beats protecting the last layer by **2.10x** (0.5B) and **25.4x** (1.5B) in mean KL and **2.70x** / **73.2x** in mean PPL, winning in all three passages on both models. A follow-up inside the *best* schedule family shows the last layer is worse than useless: giving it the same extra precision as layer 0 makes the model **worse** (geometric-mean KL **+13.9%** on the 0.5B, **+10.2%** on the 1.5B). But the *sensitivity-aware* alternative is also refuted: the full per-layer ranking is not measurable at this sample size (between-layer variance no larger than within-layer variance; two sweeps disagree at rho +0.135), and upgrading layer 0 is neutral rather than beneficial. See §3.6. |
+| H6 fixed edge-protection is not universally optimal | **Supported, narrowed, and measured on three model families** | The Pyramid schedule protects layers 0 **and** L-1. On the Qwen models layer 0 is +10.5x (0.5B) and +1130x (1.5B) the baseline when degraded, and at an identical byte budget protecting layer 0 beats protecting the last layer by **2.10x** / **25.4x** in mean KL. **But on the third family (`SmolLM2-360M-Instruct`, Llama architecture) layer 0 is only 1.3x and layer 1 is the outlier at 34.2x**, so the specific "layer 0 dominates" claim is withdrawn as a general statement. **What replicates on all three families is the negative half: the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested, and which early layer to protect is model-dependent and must be measured.** The *sensitivity-aware* alternative is separately refuted: the full per-layer ranking is not measurable at this sample size (between-layer variance no larger than within-layer variance; two sweeps disagree at rho +0.135). See §3.6. |
 | H7 weight-dominated budgets need headroom-relative pressure | **Supported (exploratory) for retained precision, compliance, and adaptation count; throughput gain only for the 0.5B scenario; quality half refuted** | Ablation A8, run 3x: the final rung moved from `kivi2` to `int8k4v`/`int4`/`int8` and events from 6/5/6 to 3/4/1 in every run, with compliance preserved. Decode gain replicated only for 0.5B (+44%/+36%/+47%); for 1.5B and 7B the sign flipped between runs. The higher retained precision did not imply better task quality (Sections 2.5-2.7). |
 | H8 static oracle can match adaptive control | **Supported** | Measured two ways, on **three model sizes**. The static grid and the minimum-viable-budget probe both show the adaptive controller's survival floor **equals** the best static configuration's floor (432 MiB at 0.5B, 1056 MiB at 1.5B). On quality the static oracle is **better** at 0.5B (static `int8` mean KL 0.0158, needle 4/4 vs the adaptive controller's best `int8k4v` 0.0281, 4/4), **equal** at 1.5B (both `kivi2`, 0.4779) and **14x better** at 7B (static `f16` 0.0011 vs the adaptive controller's best `int8` 0.0158). The closed loop buys no survival and, at two of three sizes, worse quality at the same budget — a **negative result for adaptive control on this workload class**. Caveat: the baseline is an *oracle* static plan given the workload up front, with a full prefill-chunk sweep. See §2.11. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |

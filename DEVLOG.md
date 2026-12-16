@@ -958,6 +958,28 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **The guardrail design was validated by this.** The calibration is per-model by construction; a second file `research/kv_quality_calibration_3b.json` was derived with `kivi2` marked `retrieval_safe: true`, and the 1.5B file now cross-references it. **Reusing a calibration across model sizes would have both admitted an unsafe 2-bit rung and refused a safe one** - a concrete demonstration that the per-model requirement in the design is load-bearing, not decoration.
 - **Next experiments implied by the check:** (i) the same per-layer sensitivity ranking under a **second metric** (perplexity as well as logit divergence) to test the metric-dependence reconciliation; (ii) a **third model family** (the contradicting result is on phi-1.5, and a Qwen-only claim would be weak); (iii) a direct test of the **massive-activation hypothesis**, for example by checking whether layer-0 sensitivity tracks the magnitude of that layer's activations.
 
+
+#### 4.21 A third model family - and the headline layer-0 claim does not replicate
+
+- **Why:** §4.20 listed a **third model family** as the outstanding gap, because the contradicting literature result is on phi-1.5 and a Qwen-only claim would be weak. The corpus contains `SmolLM2-360M-Instruct` - a **Llama-architecture** model (32 layers, 5 KV heads, head_dim 64), loaded from safetensors rather than GGUF - so the experiment was run on it with the identical protocol.
+- **Change:** `benchmarks/run_m4_layer_confirm.py` was parameterised to accept `--model-size smollm2-360m`, with the tokenizer directory made model-dependent (SmolLM2 carries its own `tokenizer.json`). Artifact: `benchmarks/baselines/m4_layer_confirm_smollm2-360m_windows_x86_64.json`.
+- **The result - a genuine negative for the project headline:**
+
+| Degraded layer | mean KL | ratio to baseline (0.000234) |
+| :--- | ---: | ---: |
+| `only_L1_int4` | **0.008011** | **34.2x** |
+| `only_L15_int4` | 0.005705 | 24.4x |
+| `only_L16_int4` | 0.005257 | 22.5x |
+| `only_L2_int4` | 0.001446 | 6.2x |
+| `only_L31_int4` | 0.000912 | 3.9x |
+| `only_L0_int4` | **0.000301** | **1.3x** |
+
+  - **Layer 0 is NOT the outlier on this model.** The layer-0 effect measured on the 0.5B (7.58x) and the 1.5B (1144.93x) is **1.3x** here. Layer 1 is the outlier.
+  - The byte-matched protection test (all arms at exactly 11,840 B/token) gives mean KL 0.173184 for `protect_L1`, 0.260768 for `protect_Lmid`, 0.340793 for `protect_Llast`, 0.406661 for `protect_L0`. **Both metrics agree that protecting layer 1 is the best use of the slot and that protecting the last layer is among the worst.**
+- **What changed in the documents:** the specific claim "layer 0 dominates" is **withdrawn as a general statement** (it is Qwen-specific). H6 is **narrowed** to the half that replicates on all three families: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested, and which early layer to protect is model-dependent and must be measured.** `RESULTS.md` §3.6.13-3.6.14, `HYPOTHESES.md` H6, `NOVELTY_ANALYSIS.md` C3 and `LIMITATIONS.md` were all updated.
+- **Caveats recorded:** the baseline on this model is three orders of magnitude smaller (0.000234 vs 0.019842), so ratios are not comparable across models - only the within-model ordering is; the per-passage ordering is **not robust** here (it flips between passages, unlike on the Qwen models); and the model is loaded in **bfloat16**, not Q4_0, so the weight quantization error is absent and the operating point differs.
+- **A partial reconciliation with the literature:** the pattern is "the first one or two layers", not "layer 0". *TurboAngle* grouped layers 0-3 for phi-1.5 and found the *group* least sensitive; a layer-1 peak averaged over a four-layer group could plausibly be masked. **This is a hypothesis, not a verification.**
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

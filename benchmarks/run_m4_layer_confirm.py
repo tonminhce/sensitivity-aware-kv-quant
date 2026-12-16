@@ -55,6 +55,7 @@ WORK_DIR = ROOT / "benchmarks" / ".m4_layer_confirm_work"
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
 MODEL = MODEL_05B
 TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
+TOK_DIR = TOK_05B
 NUM_LAYERS = 24
 
 PASSAGES = {
@@ -97,7 +98,7 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
         "--model",
         str(MODEL),
         "--tokenizer-dir",
-        str(TOK_05B),
+        str(TOK_DIR),
         "--prompt",
         text,
         "--no-special-tokens",
@@ -140,19 +141,32 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--control-layers", default=None)
-    parser.add_argument("--model-size", default="0.5b", choices=["0.5b", "1.5b", "3b"])
+    parser.add_argument(
+        "--model-size",
+        default="0.5b",
+        choices=["0.5b", "1.5b", "3b", "smollm2-360m"],
+    )
     args = parser.parse_args()
 
-    global MODEL, NUM_LAYERS, OUT_JSON, WORK_DIR
+    global MODEL, NUM_LAYERS, OUT_JSON, WORK_DIR, TOK_DIR
     if args.model_size == "0.5b":
         MODEL = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
         NUM_LAYERS = 24
     elif args.model_size == "1.5b":
         MODEL = ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf"
+        TOK_DIR = ROOT / "models/Qwen2.5-0.5B-Instruct"
         NUM_LAYERS = 28
-    else:
+    elif args.model_size == "3b":
         MODEL = ROOT / "models/Qwen2.5-3B-Instruct-GGUF/qwen2.5-3b-instruct-q4_0.gguf"
+        TOK_DIR = ROOT / "models/Qwen2.5-0.5B-Instruct"
         NUM_LAYERS = 36
+    else:
+        # SmolLM2-360M-Instruct: a **third model family** (Llama architecture,
+        # not Qwen), loaded from safetensors rather than GGUF. This is the model
+        # that addresses the contradicting result reported for phi-1.5.
+        MODEL = ROOT / "models/SmolLM2-360M-Instruct"
+        TOK_DIR = MODEL
+        NUM_LAYERS = 32
     OUT_JSON = (
         ROOT
         / "benchmarks"
@@ -162,7 +176,12 @@ def main() -> None:
     WORK_DIR = ROOT / "benchmarks" / f".m4_layer_confirm_{args.model_size}_work"
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
-    default_controls = {"0.5b": "11,12", "1.5b": "13,14", "3b": "17,18"}[args.model_size]
+    default_controls = {
+        "0.5b": "11,12",
+        "1.5b": "13,14",
+        "3b": "17,18",
+        "smollm2-360m": "15,16",
+    }[args.model_size]
     control = (
         [int(x) for x in args.control_layers.split(",")]
         if args.control_layers
@@ -179,12 +198,14 @@ def main() -> None:
     for l in [0, 1, 2, NUM_LAYERS - 1] + control:
         variants.append((f"only_L{l}_int8k4v", "int8", f"single-int8k4v@{l}"))
 
-    # The byte-matched protection test. On this model one layer at Int8 costs
-    # 272 B/token and one at Int4 costs 144 B/token, so a schedule that puts
-    # Int8 on a single layer and Int4 on the other 23 costs
-    # 272 + 23 * 144 = 3584 B/token whatever layer is protected. Two arms at
+    # The byte-matched protection test. A schedule that puts Int8 on a single
+    # layer and Int4 on all the others costs the same number of bytes
+    # *whatever layer is protected*, because the per-layer byte cost is a
+    # property of the model shape and not of the layer index. Two arms at
     # exactly that budget differ only in *which* layer is protected, which is
     # the sharpest possible test of the Pyramid edge-protection assumption.
+    # (The measured `kv_bytes_per_logical_token` confirms the match; it is
+    # 3584 B/token on the 0.5B and 11520 B/token on SmolLM2-360M.)
     def layer_list(layers: list[int]) -> str:
         return "layers-" + ",".join("int8" if i in layers else "int4" for i in range(NUM_LAYERS))
 
