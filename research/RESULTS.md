@@ -433,7 +433,7 @@ This is now a known, partially-fixed defect:
 - **One model family, one workload.** The matrix was run on the three M4 scenarios with one prompt each. The thresholds come from a 0.5B calibration and are applied to a 1.5B and a 7B model; the calibration file itself says they are model-specific.
 - **The PPL-only row is not a strawman.** It uses a *loose* threshold (2.00) that still admits `kivi2`; with a tight threshold it behaves like the combined row. The point of the row is not that perplexity thresholds are useless but that **a perplexity threshold alone cannot enforce a retrieval requirement** — no value of the threshold makes the guardrail retrieval-safe, because the two properties are independent.
 - **The 0.5B and 7B scenarios do not discriminate.** At 0.5B the ladder never reaches a 2-bit rung (`int8k4v` is the cheapest that fits), and at 7B it stops at `int8`. Only the 1.5B scenario pressures the guardrail at all, so the matrix currently rests on **one** discriminating case.
-- **Retrieval safety is a binary, four-probe measure.** `kivi2` failing 4/4 and `int4` failing 0/3 is a small sample. The finding "2-bit KV is not retrieval-safe on small GQA models" should be re-measured with more needles and more contexts before it is stated as a general property.
+- **Retrieval safety is a binary, four-probe measure, and it is model-specific.** `kivi2` failing 4/4 and `int4` failing 0/3 is a small sample. **The re-measurement on the 3B (2026-12-16) showed that `kivi2` PASSES 3/3 there**, so the finding "2-bit KV is not retrieval-safe on small GQA models" is **false as stated**: it holds for the 1.5B and not for the 3B. See §3.5.7. The general statement that survives is that uniform `int4` is retrieval-unsafe on both models, and that any 2-bit rung's retrieval safety must be measured per model.
 ### 2.11 The static oracle and the adaptive controller: what the closed loop actually buys (RQ3 / H8)
 
 This is the central thesis question — *does closed-loop adaptive control earn its complexity, or would a well-chosen static plan have done at least as well?* — and it was previously unmeasured. Three measurements answer it.
@@ -758,6 +758,30 @@ The 3B rows for `int4` are qualitatively different from the 0.5B ones: mean KL *
 
 Both equal-byte rungs pass every needle probe (`int8k4v` 4/4, `interleaved_int8_int4` 4/4) on both model sizes, while `kivi2` fails 4/4 and `int4` fails 0/3. The retrieval axis therefore **does not** separate the two equal-byte configurations; only the divergence and perplexity axes do. A useful negative for the guardrail design: **a retrieval-only constraint cannot detect the difference between the two**, so a quality floor on logit fidelity is needed as well.
 
+#### 3.5.7 The retrieval axis on the 3B - and a model-dependence correction
+
+The §3.5 grid gave the 3B a quality axis but no retrieval axis: the needle suite ran only on the 1.5B. It has now been run on `Qwen2.5-3B-Q4_0` with the **identical** protocol - the runner is imported from `benchmarks/run_m4_adaptive_eval.py` with only the model path swapped, so the prompt construction, context length, depth fractions, variant list and pass criterion are byte-identical.
+
+Artifact: `benchmarks/baselines/m4_needle_3b_windows_x86_64.json`; script `benchmarks/run_m4_needle_3b.py`; raw log `benchmarks/baselines/m4_needle_3b_windows_x86_64_run.log`.
+
+| Variant | d=0.15 | d=0.50 | d=0.85 | total |
+| :--- | :---: | :---: | :---: | :---: |
+| `f32` | PASS | PASS | PASS | 3/3 |
+| `int8` | PASS | PASS | PASS | 3/3 |
+| `int8k4v` | PASS | PASS | PASS | 3/3 |
+| `pyramid_int8_4v` | PASS | PASS | PASS | 3/3 |
+| `interleaved_int8_int4` | PASS | PASS | PASS | 3/3 |
+| **`kivi2`** | **PASS** | **PASS** | **PASS** | **3/3** |
+| `int4` | FAIL | FAIL | FAIL | 0/3 |
+
+**This corrects an earlier project finding.** §2.6 recorded that *"both 2-bit KV schemes fail exact needle retrieval (0/4 and 0/3) on small GQA models"* and concluded that *"2-bit KV is not retrieval-safe on small GQA models"*. That conclusion was measured on the 1.5B and **does not generalize**:
+
+- On the **1.5B**, `kivi2` fails 0/4 (fluent but wrong answers) and `int4` fails 0/3 (degenerate output).
+- On the **3B**, `kivi2` **passes 3/3** and `int4` still fails 0/3 (degenerate output).
+
+> **The retrieval-safety verdict is model-specific, not a property of the bit-width.** A 2-bit KV format that is unsafe on one model can be safe on another, and the degenerate-failure mode of uniform `int4` is the one that does replicate. This is exactly the failure mode the project's own quality guardrail is designed against: `research/kv_quality_calibration.json` is **per-model**, and a second file `research/kv_quality_calibration_3b.json` has now been derived from these measurements with `kivi2` marked `retrieval_safe: true`. The 1.5B calibration file now cross-references it. **Reusing a guardrail calibration across model sizes would have admitted a 2-bit rung that is unsafe on the target model, and refused a 2-bit rung that is safe there.**
+
+The model-specific perplexity deltas behind the 3B calibration: `f16` -0.00505 (worst +0.00223), `int8` +0.00211 (worst +0.01028), `int8k4v` -0.00789 (worst -0.00113), `kivi2` +0.78681 (worst +1.22708), `int4` +14917.80333 (worst +38215.71080).
 #### 3.5.6 Paired cross-check of these claims
 
 These numbers are ratios of arithmetic means over the three passages. Because §3.6.8 showed that such an aggregate can be misleading when the passages differ in magnitude, the headline claims were re-checked with the paired statistic (geometric mean of the per-passage ratios) and a sign test (`research/analyze_isobyte_paired.py`).

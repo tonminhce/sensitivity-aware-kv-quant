@@ -1,0 +1,63 @@
+{
+  "model_id": "Qwen2.5-3B-Q4_0",
+  "notes": [
+    "Offline quality calibration for the Mnemosyne KV precision ladder - SECOND MODEL.",
+    "",
+    "relative_ppl_delta: mean over 3 passages of (ppl_variant - ppl_f32) / ppl_f32,",
+    "measured on Qwen2.5-3B-Q4_0 (reference PPL 105.185 / 15.076 / 109.608).",
+    "worst_relative_ppl_delta: the same ratio for the single worst passage.",
+    "",
+    "retrieval_safe: true only if the precision passed every exact needle-retrieval",
+    "probe on Qwen2.5-3B-Q4_0 (ctx~512 depths 0.15/0.50/0.85).",
+    "",
+    "MODEL-DEPENDENCE - THE IMPORTANT PART: on the 1.5B, BOTH 2-bit rungs fail every",
+    "needle probe, so 2-bit KV is not retrieval-safe there. On this 3B, kivi2",
+    "PASSES all 3 probes, so the 2-bit retrieval-safety verdict does NOT generalize",
+    "across model sizes. Only int4 fails on both models. A guardrail calibrated",
+    "on one model must not be reused on another.",
+    "",
+    "Source: benchmarks/baselines/m4_adaptive_memory_exp2a_exp2b_windows_x86_64.json",
+    "(commit 20928b8) for the perplexity deltas, and",
+    "benchmarks/baselines/m4_needle_3b_windows_x86_64.json for the retrieval probes.",
+    "These values are MODEL-SPECIFIC. Re-measure before reusing for another model.",
+    "A precision absent from the entries list is treated as NOT permitted by the guardrail."
+  ],
+  "entries": [
+    {
+      "precision": "f32",
+      "relative_ppl_delta": 0,
+      "worst_relative_ppl_delta": 0,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "f16",
+      "relative_ppl_delta": -0.00505,
+      "worst_relative_ppl_delta": 0.00223,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "int8",
+      "relative_ppl_delta": 0.00211,
+      "worst_relative_ppl_delta": 0.01028,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "int8k4v",
+      "relative_ppl_delta": -0.00789,
+      "worst_relative_ppl_delta": -0.00113,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "kivi2",
+      "relative_ppl_delta": 0.78681,
+      "worst_relative_ppl_delta": 1.22708,
+      "retrieval_safe": true
+    },
+    {
+      "precision": "int4",
+      "relative_ppl_delta": 14917.80333,
+      "worst_relative_ppl_delta": 38215.7108,
+      "retrieval_safe": false
+    }
+  ]
+}
