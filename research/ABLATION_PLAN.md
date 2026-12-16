@@ -63,7 +63,20 @@ All ablations use the controls and artifact rules in EXPERIMENT_PROTOCOL.md. Whe
 - Levels: (i) uniform; (ii) fixed first/last edge with interior variant; (iii) edge count sweep; (iv) sensitivity-ranked schedule from a calibration set; (v) head-wise budget allocation (Ada-KV-like) if implemented.
 - **Sensitivity estimation:** perturb one layer at a time to a lower precision and measure PPL/KL/needle change; report Spearman rank correlation of layer rankings across passages/models. This separates “sensitivity is real” from “our fixed schedule matches it”.
 - **Byte matching:** compare at equal total managed KV bytes, not equal bit-width labels, since edge layers have different byte costs.
-- **Status:** Fixed Pyramid is implemented and unit-tested; arbitrary schedules/sensitivity sweep are pending.
+- **Status: MEASURED (2026-12-16), with a negative result for the fixed Pyramid and a negative result for the sensitivity-ranked alternative.** The sensitivity sweep and the byte-matched protection test were executed on `Qwen2.5-0.5B-Q4_0` (24 layers), 3 passages; full results in `research/RESULTS.md` §3.6. New code: `KvPrecisionSchedule::Single { layer, precision }` and `KvPrecisionSchedule::LayerList { list, len }` (`crates/mnemosyne-nn/src/kv/mod.rs`), with 2 new unit tests (17 total in `tests/phase12_adaptive_memory.rs`, all passing). Artifacts: `benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json`, `benchmarks/baselines/m4_layer_confirm_windows_x86_64.json`.
+
+  | Byte-matched comparison | bytes | mean KL | mean PPL | verdict |
+  | :--- | ---: | ---: | ---: | :--- |
+  | `protect_L0` (Int8 on layer 0, Int4 elsewhere) | 3,584 | **0.551522** | **8.3859** | best |
+  | `protect_L23` (Int8 on layer 23, Int4 elsewhere) | 3,584 | 1.159221 | 22.6139 | 2.10x worse KL |
+  | `protect_L1` | 3,584 | 0.813234 | 14.1916 | |
+  | `protect_L12` | 3,584 | 1.094324 | 18.8145 | |
+  | `protect_L0_L2` | 3,712 | **0.213756** | **4.6866** | best two-layer |
+  | `protect_L0_L23` (the Pyramid choice) | 3,712 | 0.517717 | 8.4390 | 2.42x worse KL |
+
+  **Outcome: the fixed Pyramid schedule protects the wrong layer.** Layer 0 degraded to Int4 costs **10.5x** the all-`int8` baseline in mean KL (0.207951 vs 0.019842), while the **last layer costs below the baseline** (0.018884, i.e. nothing). Protecting layer 0 beats protecting layer 23 by **2.10x** in mean KL and **2.70x** in mean perplexity at an identical byte budget, winning in all three passages; protecting layers 0 and 2 beats the Pyramid choice of 0 and 23 by **2.42x** in KL and **1.80x** in perplexity at an identical budget, also winning in all three passages.
+
+  **The sensitivity-ranked alternative was also tested and is a negative result.** At an identical 4992 B/token, a schedule built from the measured ranking gives mean KL 0.063833 against its inverted control's 0.969471 (**15.2x** - the ranking carries real information) but **reverses** when built from the second, at-chance-level sweep (0.818308 vs 0.178632), and never beats the uniform `int8k4v` intra-layer asymmetry (0.044605). The between-layer variance is no larger than the within-layer passage-to-passage variance, so the full ranking is not measurable at this sample size. **Head-wise allocation (level v) remains unimplemented.**
 
 ### A4 — Kernel/SIMD attribution
 **Question:** Are any end-to-end throughput gains attributable to SIMD kernels rather than other changes?
