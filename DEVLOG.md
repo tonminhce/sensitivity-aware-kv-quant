@@ -1182,3 +1182,181 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - Execute **`W1`** from `research/WORKSHOP_PLAN.md`:
   1. Add an optional `passkey: str = "ALPHA-7492-MNEMO"` parameter to `run_needle_variant()` in `benchmarks/run_m4_adaptive_eval.py`.
   2. Update `benchmarks/run_m4_needle_payoff.py` (or add a companion powered runner) to evaluate **10 depths × 3 passkeys = 30 paired trials per model** across multiple context lengths (`2048`, `4096`) and two byte budgets (`k = L/2` and a tighter non-saturated `k`), comparing `predicted_topk`, `kl_oracle_topk`, multi-seed `random_topk`, `pyramid_edgesk`, and `predicted_bottomk`, saving to new baseline JSONs and reporting paired exact two-sided tests.
+
+---
+
+## Session 12 - 2026-12-16 (Work PC: Windows 11 x86-64) - Goal v2 Workshop Paper Sprint (W1, W3, W4, W6)
+
+### 1. Session Context
+
+- The user replaced the goal with **v2** and rewrote `research/WORKSHOP_PLAN.md` as a
+  **v2 scope lock**: one 4-page workshop paper around a **single central question**
+  (*can existing quantization metadata predict layer-wise KV-cache sensitivity
+  without gradients, attention-map extraction, or configuration search?*), with three
+  pillars (empirical / mechanistic / systems) and a `W1`-`W6` backlog. The working
+  title changed to *"Where Should the Bits Go?"*. The explicit DO-NOT-DO list
+  (no ARM64/Metal, no closed-loop controller work, no TLB/LLC deep dives, no new
+  runtime features) is mandatory.
+- The goal was edited through the goal tool to match the plan exactly.
+
+### 2. Completed Work
+
+**W1 - the powered, paired, de-saturated task-level evaluation (in progress).**
+
+- `benchmarks/run_m4_adaptive_eval.py`: `run_needle_variant()` gained a
+  **backward-compatible** `passkey` parameter (the default reproduces the original
+  prompt and pass criterion byte for byte) and a generalised pass criterion.
+- `benchmarks/run_m4_needle_payoff.py`: new arms **`kl_oracle_topk`** (the layers the
+  *measured* per-layer KL sweep says are most fragile - an upper bound for layer
+  selection, not a competitor) and **`random_topk`** (deterministic multi-seed
+  random `k`-layer draws - the null baseline); `--passkeys`, `--random-seeds`,
+  `--anchor-passkeys` and `--label` options; and an artifact name that carries the
+  trial design so two different designs cannot overwrite each other.
+- `research/analyze_needle_payoff.py`: trials are paired by the pair **(passkey,
+  depth)** rather than by their position in the result list, and an incomplete
+  pairing is reported rather than silently analysed.
+- `research/RESULTS.md` §3.6.27: the **pilot** that found the tight budget. At a
+  **measured** 4224 B/logical token, `predicted_top6` passes 9/9, the byte-matched
+  inverted control 1/9 and the byte-matched Pyramid heuristic 3/9. The section
+  states explicitly what the pilot does **not** establish.
+- The powered run (3 passkeys x 10 depths x 7 arms at ctx 4096, k = 6) was launched
+  as a background job and was still running at the end of this session.
+
+**W3 - the head-to-head against the one-pass competitor proxies (done, one model).**
+
+- `research/probe_attention_proxies.py`: a PyTorch probe that measures the
+  **ARKV-style** attention entropy/variance/kurtosis, the **RateQuant-style** generic
+  `Q` and `V` activation norms, and the project statistic **re-derived independently**
+  from the post-RoPE Keys, on the **same** calibration passages the Rust mechanism
+  test uses.
+- `research/analyze_proxy_probes.py`: correlates every proxy against the measured
+  per-layer KL sensitivity and cross-checks the Rust and PyTorch implementations
+  against each other.
+- **Result** (`Qwen2.5-0.5B`): the project statistic reaches **+0.657** (Rust) and
+  **+0.658** (PyTorch), against **+0.455** for the best attention statistic,
+  **+0.274** for the `Q` norm and **-0.545** for the `V` norm (anti-predictive). The
+  two implementations agree at Spearman **+0.990** (mean ratio 1.002).
+- `crates/`: new statistic **`k_scale_sq_mean`** (the mean of the **squared**
+  per-token Key scale, which is proportional to the expected squared rounding error
+  of a symmetric uniform quantizer), selectable as `--kv-auto-statistic scale-sq`.
+
+**W6 - the causal ablation of the mechanism (done).**
+
+- `research/probe_magnitude_vs_outlier.py` intervenes on the Keys: multiply them
+  all by 4 (outlier factor unchanged, pure magnitude) and separately inject
+  **within-token** spikes with the RMS held fixed (pure outliers), then quantize
+  under per-token symmetric and per-channel symmetric schemes.
+- **Result**: a symmetric quantizer is **scale-invariant in the relative error**
+  (1.00x when the Keys are scaled by 4); the **absolute** error is exactly
+  proportional to the magnitude (4.00x), and the absolute error is what enters the
+  residual stream. The within-token outlier effect is 1.88x under per-token
+  symmetric and 8.43x under per-channel (KIVI-style) quantization. The
+  **within-token** `max/RMS`, never measured before, correlates at **+0.603** - close
+  to, but not better than, the project statistic - and does not identify the peak
+  layer.
+- **This REFINES the mechanism claim rather than confirming it**, and the claim in
+  §3.6.25 is now marked with a forward reference that says so. It also explains the
+  earlier negative result: the layer-level outlier factor measures **between-token**
+  dispersion, not the within-token structure that matters.
+
+**W4 - the paper pipeline (done).**
+
+- `paper/workshop_draft.tex`: the 4-page draft, retitled and restructured around the
+  single central question, with the one-equation method, the five-line pseudocode,
+  the prior-art positioning table, the SmolLM2 partial-failure caveat in the
+  abstract, and the causal refinement. It **compiles cleanly** with `tectonic`
+  (`tools/tectonic/tectonic.exe`, downloaded prebuilt); the main body is exactly
+  four pages and the references and appendix follow on page five.
+- `paper/build_paper.py`: the reproducible build - regenerate the figures from the
+  committed JSON artifacts, copy them next to the draft, regenerate the bibliography
+  from `research/references.bib`, compile.
+- `paper/make_bibliography.py`: generates the reference list from the bib and
+  **fails if the draft cites a key the bibliography does not contain**.
+- `research/make_workshop_figures.py` and `research/workshop_tables.py`: every
+  figure and every table is generated **from the committed artifacts**, so a table
+  cannot disagree with a figure or with the results document.
+- `paper/configs/workshop_experiments.json` and `research/reproduce_workshop.py`: the
+  exact configuration of every experiment behind the paper, as data, plus one
+  script that executes exactly that list and then checks that the artifact each
+  configuration promises exists.
+- `research/check_markdown_anchors.py`: a permanent checker for broken
+  in-document anchors, wired into `research/verify_results_consistency.py`. It was
+  verified by **injecting** a broken anchor and confirming the gate exits 1.
+- `research/RESULTS.md` §0a: the **Workshop Executive Summary** - the claims that
+  answer the central question, each with its artifact and section, plus an explicit
+  statement of what is NOT claimed.
+- `research/NOVELTY_ANALYSIS.md` §8: the goal-v2 contribution assessment (C6),
+  including what is explicitly not claimed and the weakest link stated plainly.
+
+**Bibliography (verified by a subagent against the publishers).**
+
+- `Quantize What Counts` is **Findings of ACL 2026**, not "The 64th Annual Meeting
+  of the ACL" (doi 10.18653/v1/2026.findings-acl.1314); the ACL Anthology author
+  list (7) differs from the arXiv list (9) and the difference is recorded.
+- `KVmix` is AAAI 2026, vol. 40 no. 37, pp. 31563-31572, doi
+  10.1609/aaai.v40i37.40422.
+- **ARKV was published at IEEE CCGrid 2026, not CCGrid 2025** (doi
+  10.1109/ccgrid68966.2026.00015, pp. 54-63). The arXiv comments field is stale and
+  the publisher record contradicts it; the corresponding sentences in
+  `NOVELTY_ANALYSIS.md` and `LITERATURE_REVIEW.md` are corrected in place.
+- `RateQuant` remains a preprint with the venue explicitly marked UNVERIFIED.
+- NVIDIA AutoQuant KV **was verifiable** and was added, with its `note` field stating
+  plainly that it is a vendor documentation announcement and **not peer reviewed**.
+
+### 3. Tests & Verification Commands Executed
+
+- `cargo fmt --all -- --check`: **PASS**.
+- `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**.
+- `cargo test --workspace`: **PASS**. `cargo test -p mnemosyne-nn`: **16 passed**.
+- `cargo test --workspace --release --test phase12_adaptive_memory`: **20 passed**.
+- `python research/verify_results_consistency.py`: **PASS** (and it now also calls
+  `research/check_references_bib.py` and `research/check_markdown_anchors.py`).
+- `python research/check_references_bib.py`: **PASS**.
+- `python research/check_markdown_anchors.py`: **PASS** for all ten research
+  documents, and verified to FAIL on an injected broken anchor.
+- `python paper/build_paper.py`: the paper builds; `python -c "import pypdf; ..."`
+  confirms **5 pages**, with the main body on pages 1-4.
+
+### 4. Known Technical & Research Debt
+
+- **The release binary was NOT rebuilt during the W1 measurement** (a rebuild would
+  swap the binary under a running benchmark), so the mechanism artifacts predate
+  `k_scale_sq_mean`. The `S_l^2` column therefore does not yet appear in the
+  generated tables; it returns automatically on the next mechanism re-measurement.
+- `W2a` (the BF16/Q8_0 weight-format control), `W2b` (a non-Qwen Q4_0 model - no
+  candidate exists in the corpus), `W2c` (the multi-slice WikiText-2 evaluation),
+  `W5` (the CPU profiling-overhead table) and the W3 proxy probe on the 1.5B,
+  SmolLM2 and 7B all have **harnesses ready but no measurements yet**: they all
+  need the release binary rebuilt, and the binary must not be rebuilt while the W1
+  measurement is running.
+- The W6 and W3 results cover **one model**. Until the other three models are
+  measured, the defensible phrasing is *"on `Qwen2.5-0.5B` ..."*, not a general
+  claim.
+- The W6 probe is a **PyTorch reference implementation** of the quantizer, not the
+  Rust one. The Rust per-token symmetric quantizer is the one whose scale the
+  project statistic reads, and the two were checked against each other only
+  indirectly (the +0.990 cross-implementation agreement of the statistic).
+
+### 5. Research Updates
+
+- **Hypotheses:** `H12` added (the scoped claim, with its prediction, falsification
+  and confounds). `H4`, `H6` and `H11` revised in place.
+- **Protocol amendments:** six dated entries added to
+  `research/EXPERIMENT_PROTOCOL.md` §8 - the powered paired needle design, the
+  artifact-naming fix, the proxy comparison, `k_scale_sq_mean`, the profiling and
+  WikiText-2 experiments, and the correction of the mechanism table hits row.
+- **Negative and null results reported:** the SmolLM2 15:16 partial failure; the
+  anti-predictive `V` activation norm (-0.545); the two negatively correlated
+  attention statistics; the scale-invariance of the relative error; and the fact
+  that the within-token outlier factor is close to the project statistic but does
+  not identify the peak layer.
+- **Two further defects found and fixed in already-published results.** (i) The
+  summary **hits** row of the mechanism table disagreed with the per-model rows
+  above it: `k_scale_max` identifies the peak in **1 of 4** models, not 2, and
+  `k_trimmed_max` in **2 of 4**, not 3. (ii) The table and analyzer generators
+  accumulated `row.get(field, 0.0)` for every candidate statistic, so a statistic
+  the artifact does not carry was **zero-filled** and reported as a `+nan` column
+  with a spurious 3/4 top-1 hit. Both are fixed and marked in place; the tables are
+  now generated from the artifacts, which is what found them.
+- **AI usage:** all prose, code and analysis in this session were produced by an AI
+  assistant (MiniMax-M3.1-Flash). The prose has **not** been independently audited.
