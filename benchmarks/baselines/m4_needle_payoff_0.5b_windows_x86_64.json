@@ -1,0 +1,218 @@
+{
+  "timestamp_utc": "2026-12-16T09:06:23.357818+00:00",
+  "git_commit": "058f4e2",
+  "rustc_version": "unknown (tool not found on PATH)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_size": "0.5b",
+  "num_layers": 24,
+  "k": 12,
+  "ctx_tokens": 4096,
+  "depths": [
+    0.15,
+    0.5,
+    0.85
+  ],
+  "predicted_top_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    7,
+    8,
+    9,
+    11,
+    14,
+    15,
+    19
+  ],
+  "predicted_bottom_layers": [
+    5,
+    6,
+    10,
+    12,
+    13,
+    16,
+    17,
+    18,
+    20,
+    21,
+    22,
+    23
+  ],
+  "arms": [
+    {
+      "label": "uniform_int8k4v",
+      "kv_dtype": "int8k4v",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is A. You can see the"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int8",
+      "kv_dtype": "int8",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 6528.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int4",
+      "kv_dtype": "int4",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 3456.0,
+      "passed_count": 0,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the CIAO. What is the CIAO is mentioned in the CIAO is the CIA"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault."
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault passkey. The secret vault passkey is a secret vault key. The secret vault"
+        }
+      ]
+    },
+    {
+      "label": "predicted_top12",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int4,int4,int8,int8,int8,int4,int8,int4,int4,int8,int8,int4,int4,int4,int8,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \"Alpha-7492-MN"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is 74"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALPHA-7"
+        }
+      ]
+    },
+    {
+      "label": "predicted_bottom12",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int4,int4,int4,int8,int8,int4,int4,int4,int8,int4,int8,int8,int4,int4,int8,int8,int8,int4,int8,int8,int8,int8",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 1,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the above. The secret vault is the above. The secret vault is the passkey. The secret"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault. The secret vault passkey is a secret vault. The secret vault passkey is"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-749292. The passage key is: The secret vault is a high"
+        }
+      ]
+    },
+    {
+      "label": "pyramid_edges12",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8,int8,int8,int8,int8,int8",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 1,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7499MNEO. The passkey is also known as the \"AL"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is 77"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7499-NEMO. The secret vault passkey is 749"
+        }
+      ]
+    }
+  ]
+}

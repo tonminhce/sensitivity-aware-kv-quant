@@ -1,0 +1,222 @@
+{
+  "timestamp_utc": "2026-12-16T08:43:01.705146+00:00",
+  "git_commit": "058f4e2",
+  "rustc_version": "unknown (tool not found on PATH)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-1.5B-Instruct-GGUF\\qwen2.5-1.5b-instruct-q4_0.gguf",
+  "model_size": "1.5b",
+  "num_layers": 28,
+  "k": 14,
+  "ctx_tokens": 4096,
+  "depths": [
+    0.15,
+    0.5,
+    0.85
+  ],
+  "predicted_top_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    7,
+    9,
+    10,
+    11,
+    15,
+    18,
+    19,
+    20,
+    22
+  ],
+  "predicted_bottom_layers": [
+    5,
+    6,
+    8,
+    12,
+    13,
+    14,
+    16,
+    17,
+    21,
+    23,
+    24,
+    25,
+    26,
+    27
+  ],
+  "arms": [
+    {
+      "label": "uniform_int8k4v",
+      "kv_dtype": "int8k4v",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 11200.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO."
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived directly from the information"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int8",
+      "kv_dtype": "int8",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 14784.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int4",
+      "kv_dtype": "int4",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 7616.0,
+      "passed_count": 0,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglingling engineering\n\n\n\n4linglinglinglinglinglingling\n\nlinglinglinglingling"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglinglinglinglinglinglinglinglinglinglinglinglinglinglinglingling and4ling"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglinglinglinglinglinglinglinglinglinglinglingling\n\nlinglinglinglinglingling"
+        }
+      ]
+    },
+    {
+      "label": "predicted_top14",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int4,int4,int8,int4,int8,int8,int8,int4,int4,int4,int8,int4,int4,int8,int8,int8,int4,int8,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 11200.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the exact statement"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis is the exact answer to the question"
+        }
+      ]
+    },
+    {
+      "label": "predicted_bottom14",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int4,int4,int4,int8,int8,int4,int8,int4,int4,int4,int8,int8,int8,int4,int8,int8,int4,int4,int4,int8,int4,int8,int8,int8,int8,int8",
+      "bytes_per_logical_token": 11200.0,
+      "passed_count": 0,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglinglinglinglinglingling\n\nlinglinglinglinglinglinglinglinglingling\n\n\n\n"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglinglinglinglinglinglingling\n\n\n\nlinglinglinglinglinglingling\n\nlingling"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "linglinglinglinglinglingling engine\n\nlinglingling engine. engine enginelinglinglingling"
+        }
+      ]
+    },
+    {
+      "label": "pyramid_edges14",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int8,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8,int8,int8,int8,int8,int8,int8",
+      "bytes_per_logical_token": 11200.0,
+      "passed_count": 3,
+      "n_depths": 3,
+      "results": [
+        {
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThe secret vault passkey is ALPHA-"
+        },
+        {
+          "depth_frac": 0.5,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nThis answer is derived from the information provided"
+        },
+        {
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \n\nBackground note: Systems engineers measure memory bandwidth"
+        }
+      ]
+    }
+  ]
+}

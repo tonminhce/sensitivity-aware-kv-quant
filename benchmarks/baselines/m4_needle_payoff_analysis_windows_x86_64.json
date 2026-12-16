@@ -1,0 +1,166 @@
+{
+  "comparisons": [
+    {
+      "model": "0.5b",
+      "k": 12,
+      "ctx_tokens": 4096,
+      "predicted": "predicted_top12",
+      "other": "predicted_bottom12",
+      "identical_bytes": true,
+      "predicted_bytes": 4992.0,
+      "other_bytes": 4992.0,
+      "predicted_passes": 3,
+      "other_passes": 1,
+      "wins": 2,
+      "losses": 0,
+      "ties": 1,
+      "sign_test_p": 0.5,
+      "details": [
+        {
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "depth_frac": 0.5,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    },
+    {
+      "model": "0.5b",
+      "k": 12,
+      "ctx_tokens": 4096,
+      "predicted": "predicted_top12",
+      "other": "pyramid_edges12",
+      "identical_bytes": true,
+      "predicted_bytes": 4992.0,
+      "other_bytes": 4992.0,
+      "predicted_passes": 3,
+      "other_passes": 1,
+      "wins": 2,
+      "losses": 0,
+      "ties": 1,
+      "sign_test_p": 0.5,
+      "details": [
+        {
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "depth_frac": 0.5,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        }
+      ]
+    },
+    {
+      "model": "1.5b",
+      "k": 14,
+      "ctx_tokens": 4096,
+      "predicted": "predicted_top14",
+      "other": "predicted_bottom14",
+      "identical_bytes": true,
+      "predicted_bytes": 11200.0,
+      "other_bytes": 11200.0,
+      "predicted_passes": 3,
+      "other_passes": 0,
+      "wins": 3,
+      "losses": 0,
+      "ties": 0,
+      "sign_test_p": 0.25,
+      "details": [
+        {
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "depth_frac": 0.5,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        }
+      ]
+    },
+    {
+      "model": "1.5b",
+      "k": 14,
+      "ctx_tokens": 4096,
+      "predicted": "predicted_top14",
+      "other": "pyramid_edges14",
+      "identical_bytes": true,
+      "predicted_bytes": 11200.0,
+      "other_bytes": 11200.0,
+      "predicted_passes": 3,
+      "other_passes": 3,
+      "wins": 0,
+      "losses": 0,
+      "ties": 3,
+      "sign_test_p": 1.0,
+      "details": [
+        {
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "depth_frac": 0.5,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    }
+  ],
+  "pooled": [
+    {
+      "other": "predicted_bottom",
+      "wins": 5,
+      "losses": 0,
+      "ties": 1,
+      "sign_test_p_one_sided": 0.03125,
+      "sign_test_p_two_sided": 0.0625
+    },
+    {
+      "other": "pyramid_edges",
+      "wins": 2,
+      "losses": 0,
+      "ties": 4,
+      "sign_test_p_one_sided": 0.25,
+      "sign_test_p_two_sided": 0.5
+    }
+  ]
+}
