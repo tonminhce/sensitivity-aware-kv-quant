@@ -82,6 +82,14 @@ MODELS = {
         ROOT / "models/SmolLM2-360M-Instruct",
         32,
     ),
+    # Qwen2.5-7B: 28 layers, GQA 7x, head_dim 128. The GGUF is two shards and
+    # carries its own tokenizer, so no `--tokenizer-dir` is needed.
+    "7b": (
+        ROOT
+        / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf",
+        None,
+        28,
+    ),
 }
 
 # Qwen2.5-0.5B has 24 decoder layers.
@@ -129,8 +137,10 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
         "run",
         "--model",
         str(MODEL),
-        "--tokenizer-dir",
-        str(TOK),
+        # Some models (the 7B GGUF) carry an embedded tokenizer and take no
+        # `--tokenizer-dir`. The flag and its value must be added together or
+        # the flag consumes the next argument.
+        *(["--tokenizer-dir", str(TOK)] if TOK is not None else []),
         "--prompt",
         text,
         "--no-special-tokens",

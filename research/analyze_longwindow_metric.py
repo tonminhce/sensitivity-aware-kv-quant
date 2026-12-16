@@ -33,6 +33,7 @@ MODELS = [
     ("0.5b", "m4_longwindow_metric_0.5b_windows_x86_64.json"),
     ("1.5b", "m4_longwindow_metric_1.5b_windows_x86_64.json"),
     ("smollm2-360m", "m4_longwindow_metric_smollm2_360m_windows_x86_64.json"),
+    ("7b", "m4_longwindow_metric_7b_windows_x86_64.json"),
 ]
 
 
@@ -128,6 +129,21 @@ def main() -> None:
                 )
         print("")
         summary_rows.append([model_key, f"{matches}/{len(rows)}", "yes" if matched else "**no**"])
+        # The rank of the Pyramid arm: it is the arm the 1-token perplexity made
+        # look best, so its rank at a proper window is the decisive check.
+        pyramid_rank = []
+        for corpus in sorted(cell):
+            vals = cell[corpus]
+            if not all(v in vals for v in order):
+                continue
+            ranked = [v for v, _ in sorted(((v, vals[v]) for v in order), key=lambda t: t[1])]
+            pyramid_rank.append(ranked.index(f"pyramid_edges{k}") + 1)
+        if pyramid_rank:
+            print(
+                f"- The Pyramid arm ranks **{pyramid_rank}** (of {len(order)}) by perplexity across the "
+                "corpora - at a one-token window it ranked first on this model."
+            )
+            print("")
 
     if summary_rows:
         print("### Summary")

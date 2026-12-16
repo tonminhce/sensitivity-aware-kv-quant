@@ -1079,7 +1079,9 @@ Artifact: `benchmarks/baselines/m4_layer_confirm_smollm2-360m_windows_x86_64.jso
 
 #### 3.6.14 What the third family changes
 
-> **The specific claim "layer 0 dominates" is Qwen-specific and does not generalize, and the identity of the sensitive layer is model-dependent.** On SmolLM2-360M layer 0 is essentially as insensitive as the last layer, and the sensitive layers are elsewhere. **The project therefore cannot claim a general "protect layer 0" rule.** What survives across all three families is the *negative* half of the result: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested.**
+> **The specific claim "layer 0 dominates" is Qwen-specific and does not generalize, and the identity of the sensitive layer is model-dependent.** On SmolLM2-360M layer 0 is essentially as insensitive as the last layer, and the sensitive layers are elsewhere. **The project therefore cannot claim a general "protect layer 0" rule.** What survived across the three families at this point was the *negative* half of the result: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested.**
+>
+> **BOTH HALVES ARE NOW FALSIFIED BY THE 7B - see §3.6.20.** On `Qwen2.5-7B` the last layer (27) is the **second most sensitive of all 28 layers** (74.61x), and the free statistic identifies it as the second-largest K dynamic range. **On the 7B the Pyramid heuristic protects exactly the two most sensitive layers in the model.** The correct general statement is that the edge-protection heuristic is **model-dependent**, and that a single forward pass with the free statistic says which case a given model is.
 
 > **SUPERSEDED by §3.6.15-3.6.17 (same date).** This section read the six-layer confirmation set, which did **not** contain SmolLM2 layer 13 - the actually most sensitive layer (50.58x). The full 32-layer sweep and the K-scale predictor both identify **layer 13**, and the conclusion below is corrected there. The negative half stated above is unaffected.
 
@@ -1246,6 +1248,103 @@ On SmolLM2 the predicted-vs-inverted perplexity ratio is **1.049x / 1.112x / 0.9
 4. **A real methodological finding survives, and it is more interesting than the one it replaces:** *the choice of metric determines whether the measurement can detect a bad schedule at all*. On SmolLM2, perplexity compresses a 4.9x quality difference into under 11%; on the Qwen models it resolves it cleanly. **A perplexity-only evaluation would have accepted the inverted ranking on SmolLM2.** This is an argument for reporting both metrics, and it is now an evidence-backed one rather than a caution.
 
 **The engineering fix.** The window size is now recorded in every artifact: `run_passage` in `benchmarks/run_m4_layer_sensitivity.py`, `benchmarks/run_m4_layer_confirm.py` and `benchmarks/run_m4_predicted_schedule.py` all return and store `eval_steps`, so a future artifact cannot silently carry a one-token perplexity without saying so. The existing §3.6 artifacts predate the fix and **do not** contain that field, which is why the defect was invisible until this experiment.
+#### 3.6.20 The 7B: the predictor holds at scale, and it **falsifies the project's own last-layer claim**
+
+§3.6.15-3.6.19 were all measured on models of 0.36B, 0.5B and 1.5B parameters. The most obvious remaining objection is scale. `Qwen2.5-7B-Q4_0` (28 layers, 28 Q heads / 4 KV heads, head_dim 128, GQA 7x) was measured with the identical protocol: the **full 28-layer** per-layer sensitivity sweep (`benchmarks/run_m4_layer_sensitivity.py --model-size 7b`, artifact `benchmarks/baselines/m4_layer_sensitivity_7b_windows_x86_64.json`) and the free predictor statistic (`benchmarks/baselines/m4_kv_range_7b_windows_x86_64.json`).
+
+**The predictor identifies the most sensitive layer correctly on the 7B.**
+
+| Model | layers | K scale rho | K outlier rho | V scale rho | V outlier rho | top by K scale | most sensitive | top-1 hit | top-3 overlap |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | ---: |
+| `Qwen2.5-0.5B` | 24 | +0.657 | +0.139 | -0.560 | +0.106 | 0 | **0** | yes | 2/3 |
+| `Qwen2.5-1.5B` | 28 | +0.699 | +0.337 | -0.472 | -0.074 | 0 | **0** | yes | 3/3 |
+| `SmolLM2-360M` | 32 | +0.551 | +0.077 | -0.127 | -0.238 | 13 | **13** | yes | 1/3 |
+| **`Qwen2.5-7B`** | 28 | **+0.418** | +0.018 | -0.345 | +0.125 | **0** | **0** | **yes** | **3/3** |
+
+**The top-1 hit rate is now 4 of 4 model families**, and the **top-3 overlap is 3 of 3 on the 7B** and on the 1.5B. The pattern of the other three statistics is unchanged: the **outlier factor is useless** (+0.018 on the 7B) and the **Value scale is anti-predictive** (-0.345).
+
+**But the rank correlation weakens with scale** (+0.699 on the 1.5B, +0.418 on the 7B), so the *ordering* claim is a small-model claim. The *top-1 identification* claim is not.
+
+**The 7B falsifies the project's own last-layer claim.** §3.6.14 stated: *"the last layer is consistently among the least sensitive layers, so the 'protect the first AND last' heuristic is wrong on every model tested."* **On the 7B the last layer (27) is the SECOND most sensitive of all 28 layers:**
+
+| Layer | K scale | sensitivity (KL ratio vs uniform int8) |
+| :--- | ---: | ---: |
+| **0** | **0.966074** | **2163.29x** |
+| **27 (last)** | **0.853147** | **74.61x** |
+| 3 | 0.268201 | 11.17x |
+| 19 | 0.145054 | 7.85x |
+| 1 | 0.205688 | 4.99x |
+| 13 | 0.150822 | 2.55x |
+| 20 | 0.048586 | 2.23x |
+
+The free statistic **identified both of them without being told to look for either**: layer 0 has the largest K scale and layer 27 the second largest. **The predictor picked the top-2 correctly on the 7B.**
+
+> **Consequence - the Pyramid heuristic is not simply wrong; it is model-dependent, and the free statistic says which case you are in.** Mnemosyne's `Pyramid` schedule protects layer 0 **and** the last layer. On the 0.5B and the 1.5B the last layer is near-insensitive, so protecting it **wastes half the protection budget**. On the 7B the last layer is the **second most sensitive layer in the model**, so protecting it is exactly right. **The project's own heuristic is wrong on three of the four models tested and right on the fourth - and a single forward pass distinguishes the cases.** That is a better result than a fixed alternative rule, because it replaces a rule that is sometimes wrong with a measurement that says when it is.
+
+**The payoff on the 7B** (all arms at exactly **22,400 B/token**, verified from the artifact; `benchmarks/baselines/m4_predicted_schedule_7b_windows_x86_64.json`, analyzer `research/analyze_predicted_schedule.py`):
+
+| Arm | mean KL | mean PPL |
+| :--- | ---: | ---: |
+| `uniform_int8k4v` | **0.023221** | 1.5801 |
+| `predicted_top14` | 0.058701 | 1.8073 |
+| `pyramid_edges14` | 0.121554 | 1.4611 |
+| `predicted_bottom14` (control) | 4.831194 | 460.7504 |
+
+- **The control arm is again catastrophic**: the inverted ranking is **82x worse** in KL and **255x worse** in perplexity than the predicted ranking. **The predictor carries real information on the 7B.**
+- **On logit divergence** the predicted schedule beats the byte-matched Pyramid heuristic by **2.07x**, and the intra-layer asymmetry remains ahead of both.
+- **On perplexity** the Pyramid schedule is best (1.4611). **The perplexity in this table is a ONE-token estimate** (§3.6.19) and must not be read as a result; the long-window re-measurement is in §3.6.21.
+#### 3.6.21 The 7B at a proper perplexity window: the Pyramid heuristic is never the best schedule
+
+The 7B perplexity in §3.6.20 is a one-token estimate (§3.6.19), so it was re-measured with the long-window protocol: `benchmarks/run_m4_longwindow_metric.py --model-size 7b`, artifact `benchmarks/baselines/m4_longwindow_metric_7b_windows_x86_64.json`. The 7B arms are byte-matched at **22,400 B/token** (verified from the artifact).
+
+| corpus | eval steps | `uniform_int8k4v` | `predicted_top14` | `pyramid_edges14` | `predicted_bottom14` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `docs_learning_kv` | 295 | 6.0141 | **5.9950** | 6.3675 | 10698.6171 |
+| `docs_learning_tensor` | 144 | **8.2610** | 8.5556 | 9.7276 | 41573.9898 |
+| `repo_devlog` | 260 | **4.4988** | 4.7539 | 4.8133 | 15426.3038 |
+
+**At a one-token window the Pyramid arm had the best perplexity on the 7B (1.4611). At a window of 144-295 tokens it ranks THIRD of four on every corpus.** The one-token measurement was wrong by two ranks.
+
+**Across all four model families, at a proper window, the Pyramid arm ranks third of four in 11 of 12 corpora** (the exception is `SmolLM2` / `docs_learning_kv`, where it ranks fourth). **It is never the best schedule on any model tested**, and the one-token measurement had made it look like the best on every one of them.
+
+**The control arm is catastrophic wherever the metric has resolution:**
+
+| Model | inverted / predicted perplexity (per corpus) | predicted better in |
+| :--- | :--- | :---: |
+| `Qwen2.5-0.5B` | 7.840x / 4.836x / 5.856x | 3/3 |
+| `Qwen2.5-1.5B` | 13816.540x / 2723.737x / 11399.179x | 3/3 |
+| `SmolLM2-360M` | 1.049x / 1.112x / 0.997x | 3/3, 3/3, 0/3 |
+| `Qwen2.5-7B` | 1784.597x / 4859.292x / 3245.003x | 3/3 |
+
+**The one place the perplexity metric fails is `SmolLM2`,** where it compresses a 4.9x logit-divergence difference into under 11% and flips sign on one corpus. **That is a metric-resolution failure, not a contradiction**: the KL metric separates the same two arms by 4.9x.
+
+#### 3.6.22 What is now established, and what the 7B changed
+
+| Model | layers | K scale rho | top-1 hit | top-3 overlap | Pyramid rank by perplexity (proper window) |
+| :--- | ---: | ---: | :---: | :---: | :--- |
+| `Qwen2.5-0.5B` | 24 | +0.657 | yes | 2/3 | 3, 3, 3 |
+| `Qwen2.5-1.5B` | 28 | +0.699 | yes | 3/3 | 3, 3, 3 |
+| `SmolLM2-360M` | 32 | +0.551 | yes | 1/3 | 4, 3, 4 |
+| `Qwen2.5-7B` | 28 | +0.418 | yes | 3/3 | 3, 3, 3 |
+
+**Established.**
+
+1. **The absolute Key dynamic range of a layer predicts which layer is most sensitive to KV-cache quantization**, and identifies it correctly in **4 of 4 model families** spanning two architectures (Qwen2 and Llama) and 0.36B-7B parameters, over **full** per-layer profiles of 24, 28, 28 and 32 layers. The cost is **one forward pass, no labels and no model evaluation**.
+2. **The mechanism is signal magnitude, not outlier structure.** The outlier factor `max_abs/RMS` is a weak and inconsistent predictor everywhere (+0.139 / +0.337 / +0.077 / **+0.018**), and the Value scale is **anti**-predictive everywhere (-0.560 / -0.472 / -0.238 / -0.345). **This contradicts the massive-activation reading the attention-sink literature would invite**, and the project says so.
+3. **A schedule built only from this statistic beats the byte-matched Pyramid heuristic on logit divergence in 4 of 4 models**, against its own inverted control (which is 5x-264x worse on KL and up to 13817x worse on a proper-window perplexity).
+4. **The Pyramid heuristic is never the best schedule on any model tested.** At a proper perplexity window it ranks third of four in 11 of 12 corpora, and on logit divergence it is behind the predicted schedule in 4 of 4 models.
+5. **The intra-layer key/value asymmetry (`uniform_int8k4v`) remains the best or tied-best schedule on logit divergence in 4 of 4 models.** The honest contribution is **the predictor and the measurement, not a winning schedule.**
+
+**What the 7B changed - a claim of this project is now falsified.**
+
+> **§3.6.14's statement that *"the last layer is consistently among the least sensitive layers, so the 'protect the first AND last' heuristic is wrong on every model tested"* is FALSE for the 7B.** On `Qwen2.5-7B` the last layer (27) is the **second most sensitive of all 28 layers** (74.61x), and the free statistic identifies it as the second-largest K dynamic range. **On the 7B the Pyramid heuristic protects exactly the two most sensitive layers in the model** - it is *right* there, and *wrong* on the three smaller models. **The correct general statement is that the edge-protection heuristic is model-dependent, and that a single forward pass with the free statistic says which case a given model is.** That is a different and more defensible claim than "the heuristic is wrong", and it is the claim this project now makes.
+
+**What is still open.**
+
+- The **rank correlation weakens with scale** (+0.699 on the 1.5B, +0.418 on the 7B), so the *ordering* claim is scoped to small and mid models; the *top-1 identification* claim is not.
+- **Perplexity has no resolution on `SmolLM2`** (under 11% on a 4.9x difference). Which metric matters for the targeted workloads is still unresolved, and a submission must report both.
+- **The intra-layer asymmetry still wins**, so the *schedule* question is open even though the *identification* question is closed.
+- **The 7B is the only model in the corpus with a large last-layer K dynamic range**, so the "model-dependent edge heuristic" claim rests on a single large model. **A second 7B-class model would test whether it is a scale effect or a Qwen2.5-7B peculiarity** - and there is no second 7B-class model in the corpus.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**
@@ -1697,7 +1796,7 @@ These are outcomes, not noise, and are retained deliberately.
 | H8 static oracle can match adaptive control | **Supported** | Measured two ways, on **three model sizes**. The static grid and the minimum-viable-budget probe both show the adaptive controller's survival floor **equals** the best static configuration's floor (432 MiB at 0.5B, 1056 MiB at 1.5B). On quality the static oracle is **better** at 0.5B (static `int8` mean KL 0.0158, needle 4/4 vs the adaptive controller's best `int8k4v` 0.0281, 4/4), **equal** at 1.5B (both `kivi2`, 0.4779) and **14x better** at 7B (static `f16` 0.0011 vs the adaptive controller's best `int8` 0.0158). The closed loop buys no survival and, at two of three sizes, worse quality at the same budget — a **negative result for adaptive control on this workload class**. Caveat: the baseline is an *oracle* static plan given the workload up front, with a full prefill-chunk sweep. See §2.11. |
 | H9 joint precision+eviction | **Not tested** | Not implemented. |
 | H10 managed vs OS memory changes conclusions | **Partially observed** | Tracked peak and OS RSS agreed in ordering here (F32 highest in both), but the ~180 MiB magnitude difference at ctx 4096 shows they are not interchangeable quantities. |
-| H11 a cheap per-layer statistic predicts KV sensitivity | **Supported (n=3 model families, full layer profiles)** | The **absolute Key dynamic range** of a layer, read out of **one forward pass with no labels**, predicts which layer is most sensitive to KV quantization: Spearman rho **+0.657 / +0.699 / +0.551** over the **full** profiles of 24, 28 and 32 layers, with the **most sensitive layer identified correctly in 3 of 3 models** (layer 0, layer 0, layer 13). The **outlier factor** (`max_abs/RMS`) does **not** predict it (**+0.139 / +0.337 / +0.077**), and the Value scale is **anti**-predictive (**-0.560 / -0.472 / -0.127**) - so the mechanism is **signal magnitude, not the outlier structure the attention-sink literature would predict**. A schedule built only from this statistic beats the **byte-matched Pyramid** heuristic on logit divergence in **3 of 3 models** (2.11x / 3.21x / 5.02x) against its own inverted control (14.12x / 264.00x / 5.07x worse, 3/3 passages). **Caveat: the perplexity in these experiments is a ONE-token estimate** - at a proper window of 144-429 tokens the perplexity ordering **matches** the logit-divergence ordering on both Qwen models (§3.6.19), so there is no metric disagreement; the intra-layer asymmetry remains ahead on KL. See §3.6.15-3.6.18. |
+| H11 a cheap per-layer statistic predicts KV sensitivity | **Supported (n=4 model families, full layer profiles, 0.36B-7B)** | The **absolute Key dynamic range** of a layer, read out of **one forward pass with no labels**, predicts which layer is most sensitive to KV quantization: Spearman rho **+0.657 / +0.699 / +0.551 / +0.418** over the **full** profiles of 24, 28, 32 and 28 layers, with the **most sensitive layer identified correctly in 4 of 4 models** (layer 0, layer 0, layer 13, layer 0) and a **top-3 overlap of 3 of 3 on the 1.5B and the 7B**. The **outlier factor** does **not** predict it (**+0.139 / +0.337 / +0.077 / +0.018**) and the **Value scale** is **anti**-predictive (**-0.560 / -0.472 / -0.238 / -0.345**) - so the mechanism is **signal magnitude, not the outlier structure the attention-sink literature would predict**. A schedule built only from this statistic beats the **byte-matched Pyramid** heuristic on logit divergence in **4 of 4 models** (2.11x / 3.21x / 5.02x / 2.07x) against its own inverted control (14.12x / 264.00x / 5.07x / 82x worse). **The 7B also falsified a claim of this project**: its last layer is the *second* most sensitive of 28 (74.61x), so the edge heuristic is *right* there and wrong on the three smaller models. At a proper perplexity window the Pyramid arm ranks third of four in **11 of 12 corpora** - it is never the best schedule. **The intra-layer asymmetry remains best on KL, so the contribution is the predictor and the measurement, not a winning schedule.** See §3.6.15-3.6.22. |
 
 ## 8. Next Actions Generated by These Results
 

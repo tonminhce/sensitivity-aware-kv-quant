@@ -60,6 +60,7 @@ MODELS = [
         "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json",
         "m4_kv_range_smollm2_360m_windows_x86_64.json",
     ),
+    ("7b", "m4_layer_sensitivity_7b_windows_x86_64.json", "m4_kv_range_7b_windows_x86_64.json"),
 ]
 
 
@@ -159,6 +160,20 @@ if __name__ == "__main__":
         top_by = {k: max(rows, key=lambda r: r[2][k])[0] for k, _, _ in CANDIDATES}
         top_sens = max(rows, key=lambda r: r[1])[0]
 
+        # How many of the top-k layers by the statistic are also in the top-k by
+        # the measured sensitivity? The top-1 hit is the decisive statistic for a
+        # scheduling decision; the top-3 overlap shows how much of the useful
+        # ordering is recovered.
+        by_scale = sorted(rows, key=lambda r: -r[2]["k"])
+        by_sens = sorted(rows, key=lambda r: -r[1])
+        overlap = {}
+        for kk in (1, 2, 3, 5):
+            if kk > len(rows):
+                continue
+            a_set = {r[0] for r in by_scale[:kk]}
+            b_set = {r[0] for r in by_sens[:kk]}
+            overlap[kk] = len(a_set & b_set)
+
         print(f"### {model_key} ({len(rows)} of {meta['num_layers']} layers)")
         print("")
         if args.detail:
@@ -192,19 +207,28 @@ if __name__ == "__main__":
         print("")
         print(f"Most sensitive layer = **{top_sens}**.")
         print("")
-        summary.append((model_key, rhos, top_by, top_sens, len(rows)))
+        summary.append((model_key, rhos, top_by, top_sens, len(rows), overlap))
 
     print("### Summary")
     print("")
     print(_table(
-        ["model", "n layers", *[f"{label} (rho)" for _, label, _ in CANDIDATES], "most sensitive"],
+        [
+            "model",
+            "n layers",
+            *[f"{label} (rho)" for _, label, _ in CANDIDATES],
+            "most sensitive",
+            "top-1 hit",
+            "top-3 overlap",
+        ],
         [
             [
                 m,
                 str(n),
                 *["{:+.3f}".format(rhos[k]) for k, _, _ in CANDIDATES],
                 str(top_sens),
+                "**yes**" if top_by["k"] == top_sens else "no",
+                "{}/{}".format(overlap.get(3, 0), min(3, n)),
             ]
-            for m, rhos, _, top_sens, n in summary
+            for m, rhos, top_by, top_sens, n, overlap in summary
         ],
     ))

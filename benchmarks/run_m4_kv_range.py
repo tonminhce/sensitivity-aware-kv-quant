@@ -60,6 +60,15 @@ MODELS = {
         "path": ROOT / "models/SmolLM2-360M-Instruct",
         "tokenizer": None,
     },
+    # Qwen2.5-7B: 28 layers, 28 Q heads / 4 KV heads (GQA 7x), head_dim 128.
+    # The GGUF is split into two shards and carries its own tokenizer.
+    "7b": {
+        "path": (
+            ROOT
+            / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf"
+        ),
+        "tokenizer": None,
+    },
 }
 
 
@@ -85,7 +94,7 @@ def measure(model_key: str, passage: str, text: str) -> dict:
         "--prompt",
         text,
         "--max-context",
-        "2048",
+        "1024",
         "--kv-dtype",
         "int8",
         "--threads",
@@ -101,7 +110,7 @@ def measure(model_key: str, passage: str, text: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--models", default="0.5b,1.5b,smollm2-360m")
+    parser.add_argument("--models", default="0.5b,1.5b,smollm2-360m,7b")
     args = parser.parse_args()
 
     for model_key in args.models.split(","):

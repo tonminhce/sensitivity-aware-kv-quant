@@ -67,6 +67,14 @@ MODELS = {
         ROOT / "models/SmolLM2-360M-Instruct",
         32,
     ),
+    # Qwen2.5-7B: 28 layers, GQA 7x, head_dim 128, two GGUF shards with an
+    # embedded tokenizer (so no `--tokenizer-dir`).
+    "7b": (
+        ROOT
+        / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf",
+        None,
+        28,
+    ),
 }
 
 # Real long documents, in two domains. The corpus is fixed by path, so the
@@ -91,8 +99,9 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str, ctx: int) ->
         "run",
         "--model",
         str(sens.MODEL),
-        "--tokenizer-dir",
-        str(sens.TOK),
+        # Some models carry an embedded tokenizer and take no
+        # `--tokenizer-dir`; the flag and its value must be added together.
+        *(["--tokenizer-dir", str(sens.TOK)] if sens.TOK is not None else []),
         "--prompt",
         text,
         "--no-special-tokens",

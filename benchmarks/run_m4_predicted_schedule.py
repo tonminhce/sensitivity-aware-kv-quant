@@ -66,6 +66,14 @@ MODELS = {
         ROOT / "models/SmolLM2-360M-Instruct",
         32,
     ),
+    # Qwen2.5-7B: 28 layers, GQA 7x, head_dim 128, two GGUF shards with an
+    # embedded tokenizer (so no `--tokenizer-dir`).
+    "7b": (
+        ROOT
+        / "models/Qwen2.5-7B-Instruct-GGUF/qwen2.5-7b-instruct-q4_0-00001-of-00002.gguf",
+        None,
+        28,
+    ),
 }
 
 
