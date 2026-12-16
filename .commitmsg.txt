@@ -1,32 +1,17 @@
-docs(research): sync the summary documents to the goal-v2 scope lock
+fix(research): the table and analyzer generators must not invent a statistic the artifact lacks
 
-Written by a subagent against research/WORKSHOP_PLAN.md v2, over the five
-files it was given and no others.
+Two loaders accumulated `row.get(field, 0.0)` for every candidate statistic,
+so a statistic the artifact does not contain was silently zero-filled. A zero
+column is indistinguishable from a measurement of zero, and it reported a
+spurious top-1 hit: `k_scale_sq_mean` (added for W3 but not yet measured)
+appeared in the mechanism table as `+nan` with a 3/4 top-1 hit.
 
-- research/HYPOTHESES.md: a Goal-v2 scoping section stating the single central
-  question and the strict prior-art boundary (no claim for keys-over-values,
-  weight-norm principles, automated per-layer allocation as a concept, or the
-  7B layer-0 observation, which KVTuner published first). A new H12 states
-  the scoped claim with its prediction, falsification and confounds. H4, H6
-  and H11 are REVISED in place: the kernel break-even is 1.0x (not 4x/8x),
-  the top-1 hit is 3 of 3 Qwen models prompt-stable with the SmolLM2 peak
-  splitting 15:16, and the outlier factor hits 0 of 4.
-- research/RESEARCH_QUESTIONS.md: a new section 0.1 with the pillar-to-question
-  mapping and the W1-W6 backlog mapping; RQ2, RQ4 and RQ5 revised in place.
-- research/LIMITATIONS.md: a new section 9 recording the scope limits of the
-  central question, the novelty boundary, the partial failure, the fact that
-  the task-level evidence is a PILOT (one passkey at one context is one
-  sample of the protocol), and that the RateQuant objection is only half
-  answered.
-- research/AI_USAGE_DISCLOSURE.md: names the model in use and consolidates the
-  session incidents - the percentile-helper defect, the four kernel-benchmark
-  defects plus the mis-defined break-even that reversed a conclusion, the
-  twelve bib commas, the figure path-suffix bug and the artifact-naming label
-  collision - and states that the AI-authored prose has NOT been independently
-  audited.
-- TASKS.md: a Goal v2 W1-W6 backlog section with acceptance criteria and
-  current status.
+- research/workshop_tables.py and research/analyze_mechanism_test.py now
+  accumulate only the keys the artifact ACTUALLY carries, and skip a
+  candidate statistic that is absent rather than emitting a NaN column.
+- The mechanism table is now generated as: S_l 4/4, RMS 3/4, trimmed 2/4,
+  outlier 0/4 - which agrees with the corrected results document and with the
+  raw artifacts.
 
-Also in this commit: the paper abstract now carries the SmolLM2 15:16 caveat
-instead of asserting a bare 4 of 4, and the six stale figure files left by
-the path-suffix bug are deleted.
+The S_l^2 column returns automatically once the mechanism test is re-measured
+with the rebuilt binary.

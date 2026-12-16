@@ -148,6 +148,7 @@ def _table(rows: list[list[str]], header: list[str], caption: str, label: str) -
 def _mechanism_table(out: Path) -> Path | None:
     rows: list[list[str]] = []
     hits = {name: 0 for name in STATS}
+    used: list[str] = []
     n_models = 0
     for label, sens_file in MODELS:
         mech = BASELINES / f"m4_mechanism_test_{SLUG[label]}_windows_x86_64.json"
@@ -163,38 +164,54 @@ def _mechanism_table(out: Path) -> Path | None:
                     continue
                 cell = acc.setdefault(layer, {"__n__": 0.0})
                 cell["__n__"] += 1
-                for name in STATS:
-                    cell[name] = cell.get(name, 0.0) + float(row.get(name, 0.0))
+                # Only the keys the artifact ACTUALLY carries are accumulated.
+                # Using row.get(name, 0.0) would invent a zero for a statistic
+                # the artifact does not have, and a zero column looks like a
+                # measurement of zero.
+                for key, value in row.items():
+                    if key == "layer" or not isinstance(value, (int, float)):
+                        continue
+                    cell[key] = cell.get(key, 0.0) + float(value)
         layers = sorted(acc)
         if len(layers) < 3:
             continue
+        # A statistic that the artifacts do not contain is SKIPPED, not filled
+        # with a placeholder: a NaN in a published table is worse than an
+        # absent column.
+        present = [name for name in STATS if all(name in acc[l] for l in layers)]
+        if not present:
+            continue
         means = {
             name: [acc[l][name] / acc[l]["__n__"] for l in layers]
-            for name in STATS
+            for name in present
         }
         shared = [l for l in layers if l in truth]
         y = [truth[l] for l in shared]
         rhos = {
             name: _spearman([means[name][layers.index(l)] for l in shared], y)
-            for name in STATS
+            for name in present
         }
         best = max(shared, key=lambda l: truth[l])
         row = [label]
-        for name in STATS:
+        for name in present:
             row.append("%+.3f" % rhos[name])
             top = max(shared, key=lambda l: means[name][layers.index(l)])
             if top == best:
                 hits[name] += 1
         rows.append(row)
+        used.extend(present)
         n_models += 1
     if not rows:
         return None
-    rows.append(["top-1 hit"] + ["%d/%d" % (hits[name], n_models) for name in STATS])
+    # The header lists exactly the statistics that were present in the
+    # artifacts, in the same order.
+    header = ["model"] + [STATS_HEADER[STATS.index(name)] for name in STATS if name in used]
+    rows.append(["top-1 hit"] + ["%d/%d" % (hits[name], n_models) for name in STATS if name in used])
     path = out / "mechanism.tex"
     path.write_text(
         _table(
             rows,
-            ["model"] + STATS_HEADER,
+            header,
             "Spearman rho against the measured per-layer fragility, and the hit rate for identifying the single most sensitive layer. The magnitude statistics track the fragility profile; the outlier statistic points at the wrong layer in every model.",
             "tab:mech",
         ),

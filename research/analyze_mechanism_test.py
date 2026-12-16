@@ -148,11 +148,21 @@ def main() -> None:
                     continue
                 cell = acc.setdefault(layer, {"__n__": 0})
                 cell["__n__"] += 1
-                for field, _desc in CANDIDATES:
-                    cell[field] = cell.get(field, 0.0) + float(row.get(field, 0.0))
+                # Only the fields the artifact ACTUALLY carries are
+                # accumulated. A candidate that the artifact does not
+                # contain is skipped entirely below, rather than being
+                # zero-filled: a zero column is indistinguishable from a
+                # measurement of zero, and it would report a spurious
+                # top-1 hit.
+                for key, value in row.items():
+                    if key == "layer" or not isinstance(value, (int, float)):
+                        continue
+                    cell[key] = cell.get(key, 0.0) + float(value)
         layers = sorted(acc)
+        # The candidates that this artifact actually carries.
+        present = [f for f, _d in CANDIDATES if all(f in acc[l] for l in layers)]
         means = {}
-        for field, _desc in CANDIDATES:
+        for field in present:
             means[field] = [acc[l][field] / acc[l]["__n__"] for l in layers]
         y = [truth[l] for l in layers]
 
@@ -162,7 +172,7 @@ def main() -> None:
         print("to `int4`, as a geometric mean over " + str(len(doc["passages"])) + " passages.")
         print("")
         rows = []
-        for field, desc in CANDIDATES:
+        for field, desc in [(f, d) for f, d in CANDIDATES if f in means]:
             rho = _spearman(means[field], y)
             rows.append(["`" + field + "`", desc, "{:+.3f}".format(rho)])
         print(_table(["candidate statistic", "what it measures", "Spearman rho vs measured sensitivity"], rows))
@@ -186,7 +196,7 @@ def main() -> None:
         # correlation.
         true_top_layer = layers[y.index(max(y))]
         top_row = []
-        for field, _desc in CANDIDATES:
+        for field, _desc in [(f, d) for f, d in CANDIDATES if f in means]:
             if field.startswith("v_"):
                 continue
             pick = layers[max(range(len(layers)), key=lambda i: means[field][i])]
