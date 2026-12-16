@@ -44,10 +44,14 @@ layer in 4 of 4 cases (3 of 3 Qwen models prompt-stable; on SmolLM2 the peak
 splits 15:16 across prompts) and ranks the whole fragility profile at
 Spearman $\rho \in [0.42, 0.70]$. It is stable across eight prompt domains,
 context lengths and weight formats. A separating experiment identifies the
-mechanism: the signal is absolute magnitude, not outlier structure --- a
-statistic containing no maximum still reaches $\rho = 0.49$--$0.55$, while
-the outlier factor reaches only $0.02$--$0.34$ and selects the wrong layer
-in every model. Against the one-pass competitor proxies on the same ground
+mechanism: the signal is the layer's absolute magnitude rather than its
+outlier dispersion --- a statistic containing no maximum still reaches
+$\rho = 0.49$--$0.55$, while the layer-level outlier factor reaches only
+$0.02$--$0.34$ and selects the wrong layer in every model. A causal
+intervention then shows why: the magnitude sets the \emph{absolute} error
+that enters the residual stream, while the \emph{within-token} outlier
+structure - which the layer-level factor does not measure - is what sets the
+relative error, and matters 4.49x more under per-channel quantization. Against the one-pass competitor proxies on the same ground
 truth it leads by a wide margin (+0.657 against +0.455 for the best
 attention-shape statistic and +0.274 for the best generic activation norm),
 and it is reproduced by an independent second implementation at Spearman

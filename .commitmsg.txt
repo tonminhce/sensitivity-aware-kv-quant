@@ -1,41 +1,16 @@
-feat(research): W6 - a causal ablation of the magnitude-vs-outlier mechanism
+feat(research): a permanent checker for broken in-document anchors
 
-research/RESULTS.md section 3.6.29. The mechanism result was correlational;
-this section intervenes on the Keys causally and it REFINES the claim rather
-than confirming it.
+A broken `#section` link is invisible to every other gate and silently sends
+a reader to the wrong section of a long document, which matters most in the
+document that serves as the paper's evidence index.
 
-research/probe_magnitude_vs_outlier.py starts from the real post-RoPE Keys
-of every layer and constructs two controlled variants:
+- research/check_markdown_anchors.py: resolves every in-document anchor
+  against the actual headings, using the GitHub anchor algorithm (every space
+  becomes a hyphen, so two spaces become two hyphens - collapsing the
+  whitespace produces a different anchor and a false break).
+- research/verify_results_consistency.py calls it, so a broken link fails the
+  gate.
 
-- scaled: every Key multiplied by 4, so the RMS and the maximum both grow and
-  the outlier factor max/RMS is unchanged (pure magnitude),
-- spiked: a few WITHIN-TOKEN spikes injected with the RMS held fixed, so
-  max/RMS grows 8x (pure outliers).
-
-Each variant is quantized under per-token symmetric and per-channel symmetric
-(KIVI-style) quantization, and both the relative and the absolute
-reconstruction error are measured.
-
-Three findings, one of which corrects the project's own story:
-
-1. A symmetric quantizer is SCALE-INVARIANT in the relative error: scaling
-   the Keys by 4 leaves it at exactly 1.00x. The absolute magnitude does not
-   make a layer relatively more damaged, so any story of the form 'big
-   numbers are damaged' is wrong as stated.
-2. The ABSOLUTE error is exactly proportional to the magnitude (4.00x), and
-   the absolute error is what enters the residual stream, whose scale is set
-   by the whole network rather than by this layer. That is the real
-   mechanism, and the correlational study could not have distinguished it.
-3. Outliers are NOT irrelevant - the project measured the wrong granularity.
-   The layer-level outlier factor is BETWEEN-token dispersion; the
-   within-token max/RMS is what governs the relative error of a per-token
-   symmetric quantizer, and it is 4.49x more damaging under per-channel
-   quantization. Measured now, the within-token factor correlates at +0.603
-   - close to, but not better than, the project statistic at +0.657, and it
-   does not identify the peak layer.
-
-The paper now carries this refinement, and the scope boundary it establishes
-(per-token symmetric only, not per-channel). The proxy-comparison table
-moved to the appendix so the main body stays at four pages, and the
-bibliography no longer prints the verification audit notes, which belong in
-the repository rather than in a reference list.
+The checker was verified by INJECTING a broken anchor and confirming the gate
+exits 1, then restoring the file and confirming it exits 0 - a test that has
+never been seen to fail is not evidence.

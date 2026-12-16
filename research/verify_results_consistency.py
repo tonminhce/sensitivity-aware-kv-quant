@@ -188,6 +188,36 @@ def check_bib_syntax() -> list[str]:
         return [f"could not check research/references.bib: {exc}"]
 
 
+def check_markdown_anchors() -> list[str]:
+    """Check that the in-document anchors of the research notes resolve.
+
+    A broken `#section` link is invisible to every other check and it silently
+    sends a reader to the wrong section of a long document, which matters most
+    in a document that is used as the paper\'s evidence index.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import check_markdown_anchors  # noqa: PLC0415
+
+        problems: list[str] = []
+        for name in check_markdown_anchors.DOCS:
+            path = ROOT / "research" / name
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8")
+            known = check_markdown_anchors.anchors_of(text)
+            import re as _re
+
+            for anchor in sorted(
+                {m.group(1) for m in _re.finditer(r"\]\(#([^)]+)\)", text)}
+            ):
+                if anchor not in known:
+                    problems.append(f"{name}: broken in-document anchor #{anchor}")
+        return problems
+    except Exception as exc:  # pragma: no cover - a checker must not crash the gate
+        return [f"could not check the markdown anchors: {exc}"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -220,6 +250,9 @@ def main() -> None:
     # file is compiled. `check_references_bib` is a syntax checker for it, and
     # it is wired in here so the failure cannot come back.
     problems += check_bib_syntax()
+    # A broken `#section` link is invisible to every other check and it silently
+    # sends a reader to the wrong section of a long document.
+    problems += check_markdown_anchors()
 
     if problems:
         print(
