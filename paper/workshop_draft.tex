@@ -51,10 +51,11 @@ $0.02$--$0.34$ and selects the wrong layer in every model. A causal
 intervention then shows why: the magnitude sets the \emph{absolute} error
 that enters the residual stream, while the \emph{within-token} outlier
 structure - which the layer-level factor does not measure - is what sets the
-relative error, and matters 4.49x more under per-channel quantization. Against the one-pass competitor proxies on the same ground
-truth it leads by a wide margin (+0.657 against +0.455 for the best
-attention-shape statistic and +0.274 for the best generic activation norm),
-and it is reproduced by an independent second implementation at Spearman
+relative error, and matters 4.49x more under per-channel quantization.
+Against the one-pass competitor proxies on the same ground truth, on the two
+models measured, it leads by a wide margin (pooled +0.604 against +0.455 for
+the best attention-shape statistic and +0.199 for the best generic activation
+norm), and it is reproduced by an independent second implementation at Spearman
 +0.990. At a tight byte budget the resulting schedule retrieves a needle in
 every trial where an inverted control retrieves it in a handful, at identical
 managed bytes. The method costs one forward pass over 128 tokens, no

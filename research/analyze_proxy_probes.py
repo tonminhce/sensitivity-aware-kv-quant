@@ -113,6 +113,7 @@ def _ground_truth(path):
 MODELS = [
     ("0.5b", "m4_layer_sensitivity_windows_x86_64.json", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_proxy_probes_0.5b_windows_x86_64.json"),
     ("1.5b", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "m4_mechanism_test_1.5b_windows_x86_64.json", None),
+    ("smollm2_360m", "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json", "m4_mechanism_test_smollm2_360m_windows_x86_64.json", "m4_proxy_probes_smollm2_360m_windows_x86_64.json"),
 ]
 
 
@@ -145,8 +146,19 @@ def main():
             rho = _spearman(xs, y)
             pick = max(layers, key=lambda l: source[l][name])
             hit = pick == best
-            print(f"| {desc} | {rho:+.3f} | {"**yes**" if hit else "no"} |")
-            rows.append({"proxy": name, "description": desc, "rho": rho, "top1_hit": hit, "picked_layer": pick})
+            # A constant statistic has an UNDEFINED rank correlation, not a
+            # number. Printing it as `nan` invites the reader to treat it as a
+            # measurement; it is the absence of one.
+            shown = "undefined" if math.isnan(rho) else f"{rho:+.3f}"
+            print(f"| {desc} | {shown} | {"**yes**" if hit else "no"} |")
+            rows.append({
+                "proxy": name,
+                "description": desc,
+                "rho": None if math.isnan(rho) else rho,
+                "rho_undefined": math.isnan(rho),
+                "top1_hit": hit,
+                "picked_layer": pick,
+            })
             if name in pooled and not math.isnan(rho):
                 pooled[name].append(rho)
         out["models"].append({"model": slug, "measured_peak_layer": best, "n_layers": len(layers), "proxies": rows})
@@ -154,15 +166,18 @@ def main():
 
     print("### Pooled over the models measured")
     print("")
-    print("| proxy | mean Spearman rho |")
-    print("| :--- | ---: |")
+    print("| proxy | mean Spearman rho | models |")
+    print("| :--- | ---: | ---: |")
     for name, desc in PROXIES:
         vals = pooled.get(name) or []
         if not vals:
             continue
         mean = sum(vals) / len(vals)
-        print(f"| {desc} | {mean:+.3f} |")
-        out["pooled"][name] = {"mean_rho": mean, "rhos": vals}
+        # The count matters: a mean over one model is not the same claim as a
+        # mean over two, and a statistic that is undefined on one model is
+        # pooled over fewer models than its neighbours.
+        print(f"| {desc} | {mean:+.3f} | {len(vals)} |")
+        out["pooled"][name] = {"mean_rho": mean, "rhos": vals, "n_models": len(vals)}
     print("")
 
     # The cross-implementation check: the Rust and PyTorch statistics must

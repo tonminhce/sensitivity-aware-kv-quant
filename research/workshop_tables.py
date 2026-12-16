@@ -325,10 +325,14 @@ def _proxy_table(out: Path) -> Path | None:
     rows = []
     for entry in doc["models"]:
         for proxy in entry["proxies"]:
+            # A statistic that is CONSTANT across layers has an undefined
+            # rank correlation. It is the absence of a measurement, so it is
+            # printed as "--" and never as a number.
+            rho = proxy.get("rho")
             rows.append([
                 entry["model"],
                 _SHORT_PROXY.get(proxy["proxy"], proxy["description"]),
-                "%+.3f" % proxy["rho"],
+                "--" if rho is None else "%+.3f" % rho,
                 "yes" if proxy["top1_hit"] else "no",
             ])
     if not rows:

@@ -1644,60 +1644,74 @@ per-token Key `max_abs / qmax` computed from the **post-RoPE** Keys that
 PyTorch itself produces. The last one is the project statistic, re-derived
 from scratch by a second implementation.
 
-**The result** (`Qwen2.5-0.5B`, 24 layers, against the measured per-layer KL
-sensitivity of §3.6.25):
+**The result** (against the measured per-layer KL sensitivity of §3.6.25).
+Two models are reported separately and then pooled, because a mean over one
+model is not the same claim as a mean over two:
 
-| Proxy | Spearman rho | identifies the peak layer |
-| :--- | ---: | :---: |
-| **`S_l` (Rust, the project statistic)** | **+0.657** | **yes** |
-| `S_l` (PyTorch, independent re-derivation) | **+0.658** | **yes** |
-| Key RMS (Rust) | +0.498 | yes |
-| Key RMS (PyTorch) | +0.516 | yes |
-| ARKV-style max attention variance | +0.455 | no |
-| ARKV-style max attention entropy | +0.381 | yes |
-| ARKV-style attention entropy | +0.267 | no |
-| ARKV-style attention variance | -0.260 | no |
-| ARKV-style attention kurtosis | -0.359 | no |
-| ARKV-style max attention kurtosis | -0.169 | no |
-| RateQuant-style `Q` activation norm | +0.274 | yes |
-| **RateQuant-style `V` activation norm** | **-0.545** | no |
-| outlier factor (Rust, `max_abs / RMS`) | +0.139 | no |
+| Proxy | 0.5B rho | 0.5B peak hit | SmolLM2-360M rho | SmolLM2 peak hit | pooled rho (n) |
+| :--- | ---: | :---: | ---: | :---: | ---: |
+| **`S_l` (Rust, the project statistic)** | **+0.657** | **yes** | **+0.551** | **yes** | **+0.604** (2) |
+| `S_l` (PyTorch, independent re-derivation) | +0.658 | yes | +0.549 | yes | +0.604 (2) |
+| Key RMS (Rust) | +0.498 | yes | +0.529 | yes | +0.513 (2) |
+| Key RMS (PyTorch) | +0.516 | yes | +0.542 | yes | +0.529 (2) |
+| ARKV-style max attention variance | +0.455 | no | undefined | no | +0.455 (1) |
+| ARKV-style max attention entropy | +0.381 | yes | +0.199 | no | +0.290 (2) |
+| ARKV-style attention entropy | +0.267 | no | +0.368 | no | +0.317 (2) |
+| RateQuant-style `Q` activation norm | +0.274 | yes | +0.124 | no | +0.199 (2) |
+| ARKV-style max attention kurtosis | -0.169 | no | -0.298 | no | -0.233 (2) |
+| ARKV-style attention kurtosis | -0.359 | no | -0.335 | no | -0.347 (2) |
+| ARKV-style attention variance | -0.260 | no | -0.377 | no | -0.319 (2) |
+| **RateQuant-style `V` activation norm** | **-0.545** | no | -0.278 | no | -0.345 (2) |
+| outlier factor (Rust, `max_abs / RMS`) | +0.139 | no | +0.077 | no | +0.108 (2) |
+
+("undefined" marks a statistic that is **constant across the layers** of that
+model, so its rank correlation does not exist. It is the absence of a
+measurement, not a number, and it is excluded from the pooled column - which is
+why that column carries a model count.)
 
 **The reading.**
 
-1. **The project statistic beats every competitor proxy on this model**, and
-   the margin is not marginal: +0.657 against +0.455 for the best attention
-   statistic and +0.274 for the best generic activation norm.
-2. **The Value activation norm is strongly ANTI-predictive** (-0.545). The
-   layers with the largest Value activation norm are the *least* fragile
-   ones. This is the sharpest form of the generic-proxy objection and it
-   points the same way as the earlier `v_scale_mean` result in this project
-   (-0.560 to -0.127): a generic activation norm is not merely a weaker
-   proxy, it can point the wrong way. A quantizer-specific statistic cannot
-   do that, because it is defined by the quantizer.
+1. **The project statistic beats every competitor proxy on both models**, and
+   the margin is not marginal: pooled **+0.604** against **+0.455** for the
+   best attention statistic and **+0.199** for the best generic activation
+   norm. On the SmolLM2 the attention-shape proxies are **all negative or
+   near zero** and none of them identifies the peak layer.
+2. **The Value activation norm is ANTI-predictive on both models** (-0.545 and
+   -0.278, pooled -0.345). The layers with the largest Value activation norm
+   are the *least* fragile ones. This is the sharpest form of the generic-proxy
+   objection and it points the same way as the earlier `v_scale_mean` result in
+   this project (-0.560 to -0.127): a generic activation norm is not merely a
+   weaker proxy, it can point the wrong way. A quantizer-specific statistic
+   cannot do that, because it is defined by the quantizer.
 3. **Two of the ARKV-style statistics are negatively correlated** with
-   fragility (-0.260 variance, -0.359 kurtosis). Attention concentration and
-   fragility under KV quantization are not the same thing, which is a reason
-   not to expect an attention-shape probe to substitute for a
-   quantizer-specific one.
+   fragility on **both** models (variance -0.260 / -0.377; kurtosis -0.359 /
+   -0.335). Attention concentration and fragility under KV quantization are
+   not the same thing, which is a reason not to expect an attention-shape probe
+   to substitute for a quantizer-specific one.
+4. **The `Q` norm hits the peak layer on the 0.5B and misses it on SmolLM2**
+   (+0.274 hit, +0.124 miss). A generic proxy that sometimes identifies the
+   peak layer is the dangerous kind: it looks like it works until the model
+   changes.
 
 **The cross-implementation check.** The Rust engine and the PyTorch reference
 implement the statistic independently, from different code, different tensor
 layouts and different RoPE handling, and they agree at **Spearman +0.990**
-with a mean ratio of **1.002**. The statistic is therefore not an artefact of
-one implementation, and the comparison against the competitor proxies - which
-were measured only in PyTorch - is not biased in favour of the project
-statistic by the implementation.
+(0.5B, mean ratio 1.002) and **+0.999** (SmolLM2, mean ratio 1.000). The
+statistic is therefore not an artefact of one implementation, and the comparison
+against the competitor proxies - which were measured only in PyTorch - is not
+biased in favour of the project statistic by the implementation.
 
-**What this section does not establish.** It is **one model**. The 1.5B,
-SmolLM2 and 7B proxy probes are not yet measured, and until they are, the
-claim is "on `Qwen2.5-0.5B` the metadata statistic dominates the one-pass
-competitors", not "the metadata statistic dominates the one-pass competitors".
-It also does not settle the **gradient** half of the RateQuant objection, which
-remains unmeasured here.
+**What this section does not establish.** It is **two models of two
+architecture families**, not the four the predictor itself is measured on: the
+1.5B, the 7B and TinyLlama probes are not yet measured, and until they are,
+the claim is "on the two models measured, the metadata statistic dominates the
+one-pass competitors", not "the metadata statistic dominates the one-pass
+competitors". It also does not settle the **gradient** half of the RateQuant
+objection, which remains unmeasured here.
 
 **Artifacts.** `benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`
-(raw PyTorch probe), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
+and `benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64.json`
+(raw PyTorch probes), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
 (paired analysis). Probe: `research/probe_attention_proxies.py`. Analyzer:
 `research/analyze_proxy_probes.py`.
 

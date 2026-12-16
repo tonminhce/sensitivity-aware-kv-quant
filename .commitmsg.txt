@@ -1,22 +1,28 @@
-feat(models): TinyLlama-1.1B as the first non-Qwen, Llama-architecture Q4_0 model
+feat(research): the proxy comparison now covers two models, and undefined is reported as undefined
 
-Workshop plan W2b. Until now every Q4_0 model in the corpus was a Qwen2.5,
-so the claim "the mechanism is not a Qwen artifact" was untestable. TinyLlama
-is a Llama-architecture checkpoint: 22 layers, GQA 32x4 (head_dim 64), tied
-embeddings false, attention bias false, and a 2048-token position embedding
-that bounds its context.
+research/RESULTS.md section 3.6.28. The SmolLM2-360M probe is the SECOND
+independent confirmation that the metadata statistic beats the one-pass
+competitor proxies:
 
-- models/TinyLlama-1.1B-Chat-v1.0-GGUF/tinyllama-1.1b-chat-v1.0.Q4_0.gguf
-  (637,699,456 B, sha256 da3087fb...b556), pinned in models.manifest.json
-  against revision 52e7645ba7c309695bec7ac98f4f005b139cf465.
-- models/TinyLlama-1.1B-Chat-v1.0/: the tokenizer and config, pinned against
-  revision fe8a4ea1ffedaf415f4da2f062534de366a451e6.
-- The GGUF was inspected with the project's own `mnemosyne inspect-model`
-  before use: architecture Llama, 22 layers, 32 Q / 4 KV heads, head_dim 64,
-  no attention bias, 155 Q4_0 tensors and one Q6_K tensor.
-- benchmarks/run_m4_layer_sensitivity.py and benchmarks/run_m4_mechanism_test.py
-  accept it as `tinyllama-1.1b`.
+- S_l (Rust): +0.657 (0.5B) / +0.551 (SmolLM2), pooled +0.604 over 2 models.
+- S_l (PyTorch, an independent re-derivation): +0.658 / +0.549, pooled +0.604.
+- The best attention-shape statistic pools to +0.455 (and only on ONE model:
+  the max attention variance is CONSTANT across the SmolLM2 layers, so its
+  rank correlation does not exist).
+- The best generic activation norm pools to +0.199, and the V norm is
+  ANTI-predictive on both models (-0.545 / -0.278).
+- The cross-implementation check now holds on two models: +0.990 (0.5B, mean
+  ratio 1.002) and +0.999 (SmolLM2, mean ratio 1.000).
 
-The measurements are NOT yet run: the release binary must not be rebuilt while
-the W1 task-level measurement is in flight, and the model-sensitivity sweep is
-a long run. The model is registered and pinned; the measurements follow.
+Two reporting defects fixed while doing it:
+
+- A statistic that is CONSTANT across the layers of a model has an UNDEFINED
+  rank correlation. It was printed as `+nan`, which invites the reader to
+  treat it as a measurement. It is now printed as `undefined`, recorded as
+  `null` with an explicit `rho_undefined` flag in the artifact, and EXCLUDED
+  from the pooled column.
+- The pooled table now carries the number of models that contributed to each
+  mean, because a mean over one model is not the same claim as a mean over two.
+
+The paper's abstract now reports the pooled two-model numbers rather than the
+single-model ones.

@@ -18,6 +18,19 @@ model & proxy & rho & peak hit \\
 0.5b & attn. kurtosis (max) & -0.169 & no \\
 0.5b & $Q$ norm & +0.274 & yes \\
 0.5b & $V$ norm & -0.545 & no \\
+smollm2\_360m & $S_l$ (Rust) & +0.551 & yes \\
+smollm2\_360m & Key RMS (Rust) & +0.529 & yes \\
+smollm2\_360m & outlier factor (Rust) & +0.077 & no \\
+smollm2\_360m & $S_l$ (PyTorch) & +0.549 & yes \\
+smollm2\_360m & Key RMS (PyTorch) & +0.542 & yes \\
+smollm2\_360m & attn. entropy & +0.368 & no \\
+smollm2\_360m & attn. entropy (max) & +0.199 & no \\
+smollm2\_360m & attn. variance & -0.377 & no \\
+smollm2\_360m & attn. variance (max) & -- & no \\
+smollm2\_360m & attn. kurtosis & -0.335 & no \\
+smollm2\_360m & attn. kurtosis (max) & -0.298 & no \\
+smollm2\_360m & $Q$ norm & +0.124 & no \\
+smollm2\_360m & $V$ norm & -0.145 & no \\
 \bottomrule
 \end{tabular}
 \caption{Every one-pass proxy against the measured per-layer fragility. The project statistic is the only one that is both free of a backward pass and free of the attention probabilities.}
