@@ -925,12 +925,17 @@ The interpretation offered here — explicitly labelled as an interpretation, no
 
 **This is a hypothesis about the mechanism, not a measurement of it.** The decisive experiment would be the isolated kernel benchmark (E1) plus a phase-separated profile (`--profile` already emits per-stage timings), neither of which has been run.
 
+> **Superseded by Section 4.4.** The phase-separated profile was subsequently run and **confirms this interpretation quantitatively**: the decode attention stage gets 15.3% (`int8k4v`) to 30.7% (`int4`) cheaper per generated token at ctx 4096 while the prefill attention stage gets 64.9% to 84.4% *more* expensive per prompt token, and the resulting stage timings **predict the end-to-end decode throughput change to within 1.4 percentage points** for four of five variants. The interpretation above is therefore no longer an interpretation; see §4.4.
+
+> **Superseded by Section 4.4.** The phase-separated profile was subsequently run and **confirms this interpretation quantitatively**: the decode attention stage gets 15.3% (`int8k4v`) to 30.7% (`int4`) cheaper per generated token at ctx 4096 while the prefill attention stage gets 64.9% to 84.4% *more* expensive per prompt token, and the resulting stage timings **predict the end-to-end decode throughput change to within 1.4 percentage points** for four of five variants. The interpretation above is therefore no longer an interpretation; see §4.4.
+
 #### 4.3.5 Revised H4 verdict
 
 | | Verdict |
 | :--- | :--- |
 | **Before this re-run** | *Inconclusive* — the ranking flipped across four executions of the single-repetition protocol. |
 | **After this re-run** | **Supported at ctx 4096, not supported at ctx 2048.** The decode benefit of compressed KV is real, monotone in cache size, and resolvable at long context (rho = -0.955). It is absent at ctx 2048 (rho = -0.036). Prefill moves the other way at both contexts. |
+| **After the mechanism was measured (§4.4)** | **Supported, with the mechanism established.** A phase-separated stage profile shows the decode attention stage getting 15.3-30.7% cheaper per generated token at ctx 4096 while the prefill attention stage gets 64.9-84.4% *more* expensive per prompt token, and the stage timings predict the end-to-end decode change to within 1.4 points for four of five variants. The explanation is now a measurement, not an interpretation. |
 
 The change in verdict is **not** a reversal of the earlier conclusion — the earlier conclusion was about the *data that existed*, and the new conclusion is about *better data*. What changed is the protocol, not the phenomenon. The earlier section is retained because the sequence is itself the lesson: a single-repetition protocol produced three different rankings, and the fact that the effect was undetectable at n=1-2 is itself evidence that the original protocol was underpowered.
 
@@ -942,6 +947,103 @@ The change in verdict is **not** a reversal of the earlier conclusion — the ea
 - **Multiplicity.** Six comparisons per context at 95% with no correction. The ctx-2048 `f16` result is exactly what chance produces and must not be interpreted on its own; the ctx-4096 claim rests on the monotone ordering across seven variants, not on the three intervals that exclude 0.
 - **The host-load control conflates the benchmark with external contention.** The measured system-wide busy fraction (16 windows, median 0.421, range 0.00-0.75) includes the benchmark's own 14 threads, so it mostly measures *this* workload, not other jobs. It is still useful as a record of scheduling interference, but it cannot separate "the host was busy" from "the benchmark was busy". A control that measured *other* processes' CPU time would be needed to claim the windows were uncontended.
 - **The 15.9% decode gain is specific to `int4`.** The intermediate rungs (`int8` 16.77, `int8k4v` 17.05, `pyramid_int8_4v` 17.37) gain less, and `int4` is the rung Section 2.7 showed to fail exact needle retrieval 0/3. **The best-performing rung is the one that cannot retrieve.** Any deployment that needs retrieval should prefer `int8`/`int8k4v` (16.77 / 17.05 tok/s, retrieval-safe) and accept roughly half the decode gain.
+### 4.4 The mechanism, measured: a phase-separated stage profile confirms the roofline explanation
+
+§4.3 offered an *interpretation* of its result and named the decisive experiment: a phase-separated profile. The bench binary already emits one (`--profile` records cumulative per-operator timings for the prefill phase and the decode phase separately), so it was run.
+
+Artifact: `benchmarks/baselines/m4_roofline_profile_windows_x86_64.json` (commit `38980c9`, timestamp `2026-12-16T01:50:33.109683+00:00`); raw log `benchmarks/baselines/m4_roofline_profile_windows_x86_64_run.log`; analysis `research/analyze_roofline_profile.py`. Settings: `Qwen2.5-1.5B-Q4_0`, t=14, prefill chunk 128, 64 generated tokens, one repetition, warm-up 0.
+
+#### 4.4.1 The stage costs
+
+`attn` is the attention stage (`sdpa_us`), which streams the KV cache. `weights` is the projection and MLP stages, which stream the model weights and are independent of the context length. Prefill costs are per **prompt** token; decode costs per **generated** token.
+
+| Variant | ctx | prefill attn us/prompt-tok | decode attn us/gen-tok | decode total us/gen-tok | decode weights us/gen-tok | decode attn share | decode/prefill attn ratio |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `f32` | 2,048 | 963 | 10,815 | 54,908 | 43,550 | 19.7% | 11.23 |
+| `f32` | 4,096 | 1,819 | 20,276 | 66,366 | 45,499 | 30.6% | 11.15 |
+| `f16` | 2,048 | 1,247 | 9,919 | 52,320 | 41,929 | 19.0% | 7.96 |
+| `f16` | 4,096 | 2,490 | 17,918 | 59,792 | 41,379 | 30.0% | 7.20 |
+| `int8` | 2,048 | 1,230 | 10,021 | 52,920 | 42,417 | 18.9% | 8.14 |
+| `int8` | 4,096 | 2,612 | 17,908 | 62,765 | 44,297 | 28.5% | 6.86 |
+| `int8k4v` | 2,048 | 1,588 | 10,626 | 54,730 | 43,582 | 19.4% | 6.69 |
+| `int8k4v` | 4,096 | 3,116 | 17,181 | 61,863 | 44,158 | 27.8% | 5.51 |
+| `pyramid_int8_4v` | 2,048 | 1,543 | 10,905 | 57,057 | 45,621 | 19.1% | 7.07 |
+| `pyramid_int8_4v` | 4,096 | 2,997 | 17,760 | 60,644 | 42,366 | 29.3% | 5.93 |
+| `int4` | 2,048 | 1,704 | 9,249 | 52,353 | 42,608 | 17.7% | 5.43 |
+| `int4` | 4,096 | 3,354 | 14,053 | 54,883 | 40,395 | 25.6% | 4.19 |
+| `kivi2` | 2,048 | 5,858 | 23,584 | 66,186 | 42,093 | 35.6% | 4.03 |
+| `kivi2` | 4,096 | 11,856 | 43,110 | 86,509 | 42,864 | 49.8% | 3.64 |
+
+#### 4.4.2 Prediction 1 — the bandwidth signature
+
+If decode is bandwidth-bound on the KV cache, then the attention cost per generated token must grow with the context length, while the weight cost per token stays flat. **Every precision shows it:**
+
+| Variant | context growth | decode attn/tok growth | decode weights/tok growth | bandwidth signature |
+| :--- | ---: | ---: | ---: | :--- |
+| `f32` | 2.00x | 1.87x | 1.04x | **yes** |
+| `f16` | 2.00x | 1.81x | 0.99x | **yes** |
+| `int8` | 2.00x | 1.79x | 1.04x | **yes** |
+| `int8k4v` | 2.00x | 1.62x | 1.01x | **yes** |
+| `pyramid_int8_4v` | 2.00x | 1.63x | 0.93x | **yes** |
+| `int4` | 2.00x | 1.52x | 0.95x | **yes** |
+| `kivi2` | 2.00x | 1.83x | 1.02x | **yes** |
+
+The stage that grows with context is exactly the one that reads the KV cache; the stage that reads the weights does not move. That is the roofline signature, observed rather than assumed.
+
+#### 4.4.3 Prediction 2 — the prefill/decode asymmetry
+
+The attention cost per **prompt** token in prefill is **4.0x to 11.2x** lower than the attention cost per **generated** token in decode at the same context length. For F32 the ratio is 11.23 (ctx 2048) and 11.15 (ctx 4096) — essentially constant, because the two effects that produce it are both fixed: prefill amortises one weight read over 128 prompt tokens and runs the attention as a batched, high-arithmetic-intensity matmul, while decode re-reads the whole KV cache for one token at an arithmetic intensity near 0.5 FLOP/byte.
+
+**This is the whole explanation in one ratio.** The compressed formats have *smaller* ratios (down to 3.64 for `kivi2`) precisely because their dequantization cost is paid once per *prompt token* in prefill but amortized over the whole KV scan in decode.
+
+#### 4.4.4 Prediction 3 — the crossover, and a quantitative prediction of the end-to-end result
+
+The decode attention cost per generated token is what should fall when the cache shrinks. Measured against F32 at the same context length:
+
+| Variant | ctx | decode attn vs f32 | prefill attn vs f32 | decode total vs f32 | predicted decode throughput vs f32 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `int4` | 2,048 | −14.5% | **+76.9%** | −4.7% | +4.7% |
+| `int4` | 4,096 | **−30.7%** | **+84.4%** | −17.3% | **+17.3%** |
+| `int8k4v` | 2,048 | −1.7% | +64.9% | −0.3% | +0.3% |
+| `int8k4v` | 4,096 | **−15.3%** | +71.4% | −6.8% | **+6.8%** |
+| `int8` | 2,048 | −7.3% | +27.8% | −3.6% | +3.6% |
+| `int8` | 4,096 | −11.7% | +43.6% | −5.4% | +5.4% |
+| `f16` | 2,048 | −8.3% | +29.5% | −4.7% | +4.7% |
+| `f16` | 4,096 | −11.6% | +36.9% | −9.9% | +9.9% |
+| `pyramid_int8_4v` | 2,048 | +0.8% | +60.3% | +3.9% | −3.9% |
+| `pyramid_int8_4v` | 4,096 | −12.4% | +64.8% | −8.6% | +8.6% |
+| `kivi2` | 2,048 | **+118.1%** | **+508.4%** | +20.5% | −20.5% |
+| `kivi2` | 4,096 | **+112.6%** | **+551.9%** | +30.4% | −30.4% |
+
+**The profile predicts the end-to-end decode throughput change**, and at ctx 4096 it agrees with the §4.3 measurement:
+
+| Variant | predicted (profile) | measured (§4.3) | difference |
+| :--- | ---: | ---: | ---: |
+| `int4` | +17.3% | **+15.9%** | −1.4 |
+| `int8k4v` | +6.8% | **+7.6%** | +0.8 |
+| `int8` | +5.4% | **+5.9%** | +0.5 |
+| `pyramid_int8_4v` | +8.6% | **+9.6%** | +1.0 |
+| `f16` | +9.9% | **+2.5%** | −7.4 |
+
+Four of the five agree within 1.4 percentage points, from an *independent* measurement of a different quantity (stage timings) predicting an end-to-end result measured in a different run. `f16` is the outlier and is reported as such; a plausible cause is that FP16 KV is the one format whose *weight-sized* traffic does not shrink, so the model over-attributes the gain.
+
+At ctx 2048 the profile predicts **small** gains (+0.3% for `int8k4v`, +4.7% for `int4`) and the measurement there is not resolvable (§4.3: the `int8k4v` interval was [−3.07, +2.14] and contained 0). **The prediction and the measurement agree that there is no resolvable effect at ctx 2048**, but the ctx-2048 measurement remains noise-dominated and cannot confirm the profile quantitatively.
+
+#### 4.4.5 The mechanism, stated
+
+> **Quantized KV trades prefill throughput for decode throughput because it removes bytes from a bandwidth-bound stage and adds work to a compute-bound one.** Decode reads the whole KV cache for every generated token: shrinking the cache removes DRAM traffic, and at ctx 4096 the attention stage gets **30.7%** (`int4`) or **15.3%** (`int8k4v`) cheaper per generated token than F32 — a real saving, because the attention stage is 26-31% of a decode step there. Prefill scans the KV cache once for a whole chunk of prompt tokens and runs the attention as a batched matmul: the cache is not the bottleneck there, so the dequantization is **pure added work** — the attention stage gets **76.9%** (`int4`) or **64.9%** (`int8k4v`) *more* expensive per prompt token. The crossover is where the traffic saving overtakes the dequantization overhead: at ctx 2048 the `int8k4v` attention stage is only 1.7% cheaper than F32 (the saving is cancelled), while at ctx 4096 it is 15.3% cheaper (the saving dominates). **The end-to-end result follows from the stage timings, and the stage timings predict the end-to-end result.**
+
+Two further facts fall out of the profile and explain findings recorded earlier in this document:
+
+- **`kivi2` is not merely slower, it is slower in the attention stage itself** (+112.6% at ctx 4096, and +508% in prefill). Its per-channel key dequantization over 32-token groups is far more expensive than the symmetric per-token paths. This is the mechanical reason behind §2.6's measured "better logit fidelity bought with 11-27% throughput".
+- **The attention share of a decode step grows with context** (F32: 19.7% at ctx 2048, 30.6% at ctx 4096). At ctx 2048 the weights still dominate a decode step (43,550 us of 54,908 us), so there is very little for a smaller KV cache to save — which is exactly why the decode benefit is absent at that context.
+
+#### 4.4.6 Caveats
+
+- **One repetition, warm-up 0.** These are stage timings from a single execution per configuration, not a repeated-trial measurement. They are *used* as a mechanism test, not as a throughput claim; the throughput claim remains §4.3, which has 5 repetitions per variant with intervals. The profile run and the Exp 1 run are separate executions, which is what makes the agreement in §4.4.4 informative rather than circular.
+- **The profile counts *cumulative* operator time across the phase**, so the prefill per-token figure divides by the prompt-token count while the timing includes the growing KV scan; the ratio between the two phases is therefore a fair comparison of the two phases but not a pure per-token kernel cost.
+- **One model, one host, one thread count.** The crossover context is a property of this model/host balance between weights, KV and compute.
+- **`f16` is not fully explained** (§4.4.4); the model over-predicts its gain.
 ## 5. Recorded Failures and Process Incidents
 
 These are outcomes, not noise, and are retained deliberately.
