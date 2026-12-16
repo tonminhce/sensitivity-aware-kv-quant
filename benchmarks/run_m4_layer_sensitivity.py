@@ -67,6 +67,23 @@ WORK_DIR = ROOT / "benchmarks" / ".m4_layer_sens_work"
 MODEL_05B = ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q4_0.gguf"
 TOK_05B = ROOT / "models/Qwen2.5-0.5B-Instruct"
 
+# The full per-layer sweep, run on three model families. `SmolLM2-360M` is a
+# Llama-architecture model loaded from safetensors, so it exercises a
+# different tokenizer path and a different weight precision (bf16, not Q4_0).
+MODELS = {
+    "0.5b": (MODEL_05B, TOK_05B, 24),
+    "1.5b": (
+        ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf",
+        TOK_05B,
+        28,
+    ),
+    "smollm2-360m": (
+        ROOT / "models/SmolLM2-360M-Instruct",
+        ROOT / "models/SmolLM2-360M-Instruct",
+        32,
+    ),
+}
+
 # Qwen2.5-0.5B has 24 decoder layers.
 NUM_LAYERS = 24
 
@@ -111,9 +128,9 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
         str(EXE),
         "run",
         "--model",
-        str(MODEL_05B),
+        str(MODEL),
         "--tokenizer-dir",
-        str(TOK_05B),
+        str(TOK),
         "--prompt",
         text,
         "--no-special-tokens",
@@ -156,8 +173,25 @@ def run_passage(text: str, dump: Path, kv_dtype: str, profile: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--layers", default=None, help="comma-separated layer indices")
+    parser.add_argument(
+        "--model-size",
+        default="0.5b",
+        choices=list(MODELS),
+        help="which model to sweep",
+    )
     parser.add_argument("--degraded", default=None, help="comma-separated degraded labels")
     args = parser.parse_args()
+
+    global MODEL, TOK, NUM_LAYERS, OUT_JSON, WORK_DIR
+    MODEL, TOK, NUM_LAYERS = MODELS[args.model_size]
+    suffix = args.model_size.replace("-", "_")
+    OUT_JSON = (
+        ROOT
+        / "benchmarks"
+        / "baselines"
+        / f"m4_layer_sensitivity_{suffix}_windows_x86_64.json"
+    )
+    WORK_DIR = ROOT / "benchmarks" / f".m4_layer_sens_{suffix}_work"
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     git_rev = subprocess.check_output(
@@ -188,7 +222,8 @@ def main() -> None:
             "arch": platform.machine(),
             "python": sys.version.split()[0],
         },
-        "model": str(MODEL_05B),
+        "model": str(MODEL),
+        "model_size": args.model_size,
         "num_layers": NUM_LAYERS,
         "base_precision": BASE_PRECISION,
         "rows": [],

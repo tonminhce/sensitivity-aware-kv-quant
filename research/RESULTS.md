@@ -1077,7 +1077,9 @@ Artifact: `benchmarks/baselines/m4_layer_confirm_smollm2-360m_windows_x86_64.jso
 
 #### 3.6.14 What the third family changes
 
-> **The specific claim "layer 0 dominates" is Qwen-specific and does not generalize; the general claim "the earliest layers are more sensitive than the last" survives but weakly, and the identity of the sensitive layer is model-dependent.** On SmolLM2-360M the most sensitive single layer is layer 1, with layers 15 and 16 also elevated, while layer 0 is essentially as insensitive as the last layer. **The project therefore cannot claim a general "protect layer 0" rule.** What survives across all three families is the *negative* half of the result: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested.**
+> **The specific claim "layer 0 dominates" is Qwen-specific and does not generalize, and the identity of the sensitive layer is model-dependent.** On SmolLM2-360M layer 0 is essentially as insensitive as the last layer, and the sensitive layers are elsewhere. **The project therefore cannot claim a general "protect layer 0" rule.** What survives across all three families is the *negative* half of the result: **the last layer is consistently among the least sensitive layers, so the "protect the first AND last" heuristic is wrong on every model tested.**
+
+> **SUPERSEDED by §3.6.15-3.6.17 (same date).** This section read the six-layer confirmation set, which did **not** contain SmolLM2 layer 13 - the actually most sensitive layer (50.58x). The full 32-layer sweep and the K-scale predictor both identify **layer 13**, and the conclusion below is corrected there. The negative half stated above is unaffected.
 
 **Three further caveats specific to this model.**
 
@@ -1090,6 +1092,73 @@ Artifact: `benchmarks/baselines/m4_layer_confirm_smollm2-360m_windows_x86_64.jso
 - **H6 is downgraded.** The claim is no longer "the fixed edge-protection schedule protects the wrong layer" but the narrower, still-supported **"the fixed edge-protection schedule wastes half of its protection budget on the last layer, on every model tested; which early layer to protect is model-dependent and must be measured."**
 - **The "which layer" question is now answered as "it depends on the model",** which strengthens the case for a *measured* schedule and weakens the case for any fixed rule - including the project's own. The project's own `Pyramid` schedule is now **falsified on all three families** for its last-layer half.
 - **The contradicting literature result is now partly reconciled.** *TurboAngle* found the earliest layer group *least* sensitive on phi-1.5; here the earliest layer group is the *most* sensitive on SmolLM2 (layer 1) but layer 0 itself is *not* (1.3x). **The pattern is "the first one or two layers", not "layer 0"**, which is consistent with a phi-1.5 result that groups layers 0-3 together and found the *group* least sensitive - a grouping that may average away a layer-1 peak.
+#### 3.6.15 A cheap, label-free predictor of per-layer KV sensitivity
+
+§3.6.13-3.6.14 left the finding **real but not actionable**: the identity of the sensitive layer is model-dependent, so a schedule would need a per-model calibration sweep - a full sweep is 28-32 model evaluations per candidate model, which is far more expensive than the thing being scheduled.
+
+**The massive-activation / attention-sink literature suggests a way out.** If a layer is fragile because its KV carries large outlier channels that a per-token symmetric quantizer crushes, then the fragility should be visible in a cheap statistic - and that statistic can be read out of **one forward pass, with no labels and no model evaluation**.
+
+**The statistic already exists in the engine.** For the symmetric per-token quantizers, the quantization `scale` of a token is exactly `max_abs(value) / qmax`. The scale therefore *is* a direct measurement of the layer's KV dynamic range. Exposing it required a new engine diagnostic:
+
+- `crates/mnemosyne-nn/src/kv/quantized.rs`: `QuantizedLayerKvCache::kv_range()` (scale summary) and `::kv_outlier_factor()` (`max_abs / RMS`, computed from the dequantized values so it stores nothing and **does not change the cache memory accounting**).
+- `crates/mnemosyne-nn/src/kv/range.rs`: the `LayerKvRange` record.
+- `crates/mnemosyne-nn/src/kv/mod.rs`: `ManagedKvCache::layer_kv_ranges()`.
+- `crates/mnemosyne-cli/src/main.rs`: a new **`kv-stats`** subcommand that reports the per-layer statistics for a model and prompt.
+
+Benchmark: `benchmarks/run_m4_kv_range.py` (one `kv-stats` call per model per passage). Artifacts: `benchmarks/baselines/m4_kv_range_0.5b_windows_x86_64.json`, `m4_kv_range_1.5b_windows_x86_64.json`, `m4_kv_range_smollm2_360m_windows_x86_64.json`. The full per-layer sensitivity sweeps that the prediction is tested against are `benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json` (0.5B, 24 layers), `benchmarks/baselines/m4_layer_sensitivity_1.5b_windows_x86_64.json` (1.5B, 28 layers) and `benchmarks/baselines/m4_layer_sensitivity_smollm2_360m_windows_x86_64.json` (SmolLM2, 32 layers); the 1.5B and SmolLM2 sweeps are new and are reported here for the first time. Analyzer: `research/analyze_layer_predictor.py`.
+
+**The measurement is essentially deterministic.** Across the three passages the per-layer K scale of layer 0 on the 0.5B is 0.994946 / 0.993717 / 0.994326 - a spread of 0.12%. The statistic does not depend on the prompt, which is what makes it usable as a schedule rule.
+
+#### 3.6.16 Two competing explanations, and the data picks one
+
+The literature suggests **outlier structure** (a few channels far above the typical magnitude). A competing explanation is **signal magnitude** (the layer simply carries large values, so the same relative quantization error becomes a large absolute perturbation of the residual stream). They predict different statistics, and the measurement separates them:
+
+- **Outlier structure** -> large **outlier factor** `max_abs / RMS`.
+- **Signal magnitude** -> large **scale** `max_abs`.
+
+Both are free. The correlation is computed over the **full per-layer profile** of each model, using the paired KL ratio against the baseline of the same passage combined as a geometric mean:
+
+| Model | layers | K scale rho | K outlier rho | V scale rho | V outlier rho | top layer by K scale | most sensitive layer |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
+| `Qwen2.5-0.5B` | 24 | **+0.657** | +0.139 | -0.560 | +0.106 | 0 | **0** |
+| `Qwen2.5-1.5B` | 28 | **+0.699** | +0.337 | -0.472 | -0.074 | 0 | **0** |
+| `SmolLM2-360M` | 32 | **+0.551** | +0.077 | -0.127 | -0.238 | 13 | **13** |
+
+**Four findings, and the third one is the one the literature would not predict.**
+
+1. **The K scale is the only consistently positive predictor** (rho +0.55 to +0.70, positive in 3 of 3 models over full profiles of 24, 28 and 32 layers).
+2. **It identifies the most sensitive layer correctly on 3 of 3 models** - layer 0 on both Qwen models and layer 13 on SmolLM2. This is the prediction that matters for scheduling.
+3. **The outlier factor does *not* predict sensitivity** (rho +0.08 to +0.34; on SmolLM2 it is +0.077). **The mechanism is therefore signal magnitude, not outlier structure** - the *massive activation* reading of why early layers are fragile is **not supported** by this measurement. The outlier factor is *anti*-predictive on SmolLM2 (-0.238), where layer 0 has by far the largest V outlier factor (35.71) and the smallest sensitivity (1.28x).
+4. **The V scale is anti-predictive** (rho -0.13 to -0.56). The damage is driven by the **Keys**, not the Values. This is consistent with the project's own iso-byte result (§3.5): at identical bytes, splitting precision *within* the key/value pair beats splitting it *across* layers - because the key/value asymmetry targets exactly the tensor component that carries the fragility.
+
+**A caveat on the strength of the relationship.** rho of +0.55 to +0.70 is a moderate correlation, not a law. The clearest counterexample is layer 8 of the 0.5B: its K scale is 0.871253 - the second largest of all 24 layers, and it is reproducible to within 0.5% across all three passages - yet its sensitivity is only 3.46x, below layer 2's 5.40x at a K scale of 0.368660. **The predictor gets the top of the ranking right and the middle wrong.**
+
+#### 3.6.17 This corrects the SmolLM2 reading in §3.6.13
+
+§3.6.13 concluded, from the six-layer confirmation set (`layers 0, 1, 2, 15, 16, 31`), that *"layer 1 is the outlier"* on SmolLM2 and that the layer-0 result *"does not generalize"*. **The full 32-layer sweep shows that was wrong.**
+
+| Layer | K scale | sensitivity |
+| :--- | ---: | ---: |
+| 0 | 0.027558 | 1.28x |
+| 1 | 0.074655 | 23.76x |
+| 12 | 0.084415 | 11.54x |
+| **13** | **0.089843** | **50.58x** |
+| 15 | 0.089370 | 18.37x |
+| 16 | 0.088551 | 22.22x |
+| 18 | 0.067956 | 23.11x |
+| 31 | 0.070855 | 3.69x |
+
+**Layer 13 is the most sensitive layer on SmolLM2 (50.58x), and it was simply not in the six-layer confirmation set.** The confirmation set had been chosen before the model was run, on the assumption that the interesting layers were 0, 1, 2, the last and two mid-depth controls - and on SmolLM2 the interesting layer is somewhere else entirely. **The independent K-scale measurement identified layer 13 without being told to look for it.**
+
+**The corrected statement is therefore stronger and different:**
+
+> **The identity of the most KV-sensitive layer is model-dependent - it is layer 0 on Qwen2.5 and layer 13 on SmolLM2 - but it is *predictable* from a per-layer statistic that costs one forward pass and no labels. The statistic is the Key cache's absolute dynamic range, not its outlier structure.**
+
+**What this changes for the project.**
+
+- **§3.6.13's "layer 0 is Qwen-specific" statement stands** - on SmolLM2 the sensitive layer is 13, not 0, and layer 0 is the *least* sensitive layer of all 32. The *general* "early layers are sensitive" observation is therefore **also not general**, which strengthens the case against any fixed depth rule.
+- **The finding becomes actionable**, which is what §3.6.7-3.6.8 said it was not. The schedule can now be chosen from a single forward pass: measure the per-layer K scale, protect the top `k` layers, and do not protect the last layer. **No calibration sweep, no evaluation set, no labels.**
+- **The protected-layer rule is no longer "layer 0".** It is "the layer with the largest K dynamic range", and on two of the three models that is not layer 0. This makes the project's own `Pyramid` schedule wrong in *both* of its halves on SmolLM2.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**

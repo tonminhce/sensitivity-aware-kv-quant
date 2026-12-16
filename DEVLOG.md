@@ -980,6 +980,27 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **Caveats recorded:** the baseline on this model is three orders of magnitude smaller (0.000234 vs 0.019842), so ratios are not comparable across models - only the within-model ordering is; the per-passage ordering is **not robust** here (it flips between passages, unlike on the Qwen models); and the model is loaded in **bfloat16**, not Q4_0, so the weight quantization error is absent and the operating point differs.
 - **A partial reconciliation with the literature:** the pattern is "the first one or two layers", not "layer 0". *TurboAngle* grouped layers 0-3 for phi-1.5 and found the *group* least sensitive; a layer-1 peak averaged over a four-layer group could plausibly be masked. **This is a hypothesis, not a verification.**
 
+
+#### 4.22 A cheap predictor of per-layer KV sensitivity - and it is NOT the mechanism the literature suggests
+
+- **The problem this solves.** §3.6.7-3.6.8 recorded the layer-sensitivity finding as *"real but not yet actionable"*, because the identity of the sensitive layer is model-dependent and a per-model calibration sweep (28-32 evaluations per candidate model) costs far more than the schedule saves. §3.6.13 then showed the layer-0 result does not even generalize to a third family.
+- **The instrument.** The quantization `scale` of a token is exactly `max_abs(value) / qmax`, so the scale **is** a direct read-out of a layer's KV dynamic range. New engine diagnostic: `QuantizedLayerKvCache::kv_range()` and `::kv_outlier_factor()` (`crates/mnemosyne-nn/src/kv/quantized.rs`), the `LayerKvRange` record (`crates/mnemosyne-nn/src/kv/range.rs`), `ManagedKvCache::layer_kv_ranges()` (`crates/mnemosyne-nn/src/kv/mod.rs`), and a new **`kv-stats`** CLI subcommand (`crates/mnemosyne-cli/src/main.rs`). **The outlier factor is computed from the dequantized values, so it stores nothing and does not change the cache memory accounting** - important, because the byte-matched comparisons in §3.5 and §3.6 depend on the accounting being unchanged.
+- **The measurement.** `benchmarks/run_m4_kv_range.py` -> `benchmarks/baselines/m4_kv_range_{0.5b,1.5b,smollm2_360m}_windows_x86_64.json`. The statistic is **essentially prompt-independent**: layer 0 on the 0.5B has a K scale of 0.994946 / 0.993717 / 0.994326 across three unrelated passages (spread 0.12%).
+- **The result, over FULL per-layer profiles.** `benchmarks/run_m4_layer_sensitivity.py` was parameterised by model and run on the 1.5B (28 layers) and SmolLM2 (32 layers) in addition to the existing 0.5B sweep (24 layers). Analyzer: `research/analyze_layer_predictor.py`.
+
+| Model | layers | K scale rho | K outlier rho | V scale rho | V outlier rho | top by K scale | most sensitive |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: |
+| `Qwen2.5-0.5B` | 24 | **+0.657** | +0.139 | -0.560 | +0.106 | 0 | **0** |
+| `Qwen2.5-1.5B` | 28 | **+0.699** | +0.337 | -0.472 | -0.074 | 0 | **0** |
+| `SmolLM2-360M` | 32 | **+0.551** | +0.077 | -0.127 | -0.238 | 13 | **13** |
+
+  - **The K scale is the only consistently positive predictor, and it identifies the most sensitive layer correctly in 3 of 3 models.**
+  - **The outlier factor does NOT predict** (+0.08 to +0.34) and the **V scale is anti-predictive** (-0.13 to -0.56). **The mechanism is signal magnitude, not outlier structure** - which is *in tension* with the attention-sink / massive-activation reading the literature invites, and is reported as such.
+  - The V-scale anti-correlation is consistent with the project's own iso-byte result (§3.5): splitting precision *within* the key/value pair beats splitting it *across* layers at identical bytes, because the key/value asymmetry targets exactly the tensor component that carries the fragility.
+- **A fourth AI-caused error, found and corrected.** The AI had reported that on SmolLM2 *"layer 1 is the outlier"* (23.76x) and written that into `RESULTS.md` §3.6.13 and `HYPOTHESES.md` H6. That came from a **six-layer confirmation set chosen before the model was run**, and the full 32-layer sweep shows SmolLM2 **layer 13** is the actually most sensitive layer (**50.58x**) - layer 13 was simply not in the set. The K-scale predictor independently picked layer 13 without being told to look for it. The claim is **withdrawn and marked SUPERSEDED** in both files.
+- **The finding becomes actionable**, which is what §3.6.7-3.6.8 said it was not: the protected layer can now be chosen from **one forward pass, no labels, no evaluation set**, and it is **not** layer 0 in general - it is the layer with the largest Key dynamic range.
+- **Scope recorded honestly:** rho +0.55 to +0.70 is a moderate correlation. The predictor gets the **top** of the ranking right and the **middle** wrong (layer 8 of the 0.5B has the second-largest K scale but only 3.46x sensitivity, below layer 2's 5.40x). The claim is about ranking and top-1 identification, not about predicting sensitivity magnitude.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

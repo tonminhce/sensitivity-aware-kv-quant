@@ -588,6 +588,116 @@ impl QuantizedLayerKvCache {
         self.reservation.reserved_bytes()
     }
 
+    /// Per-layer KV dynamic-range summary.
+    ///
+    /// For the symmetric per-token quantizers, the quantization `scale` of a
+    /// token is `max_abs(value) / qmax`. The scale is therefore a direct
+    /// measurement of that layer's **dynamic range**: a layer whose KV holds a
+    /// few large-magnitude outlier channels gets a large scale, and every other
+    /// channel in that token is then crushed into the low bits.
+    ///
+    /// This is the statistic that the *massive activation* / *attention sink*
+    /// literature predicts should track KV-quantization sensitivity, and it is
+    /// cheap to measure: one forward pass, no labels, no model evaluation.
+    ///
+    /// Returns `None` for precisions that do not store a per-token scale
+    /// (`F32`, `F16`, `BF16`) or for an empty cache.
+    pub fn kv_range(&self) -> Option<(f64, f64, f64, f64)> {
+        let (k, v) = match &self.storage {
+            QuantStorage::Int8 {
+                k_scale, v_scale, ..
+            }
+            | QuantStorage::Int8KInt4V {
+                k_scale, v_scale, ..
+            }
+            | QuantStorage::Int4 {
+                k_scale, v_scale, ..
+            } => (k_scale, v_scale),
+            // `Kivi2Bit` stores per-channel Key scales and per-token Value
+            // scales; the Value scale is still a valid dynamic-range measure
+            // but the Key one is not comparable, so it is not reported here.
+            QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
+                return None;
+            }
+        };
+        if k.is_empty() || v.is_empty() {
+            return None;
+        }
+        let mean = |s: &[f32]| {
+            let denom = f64::from(u32::try_from(s.len()).unwrap_or(u32::MAX));
+            s.iter().map(|&x| f64::from(x)).sum::<f64>() / denom
+        };
+        let max = |s: &[f32]| s.iter().fold(0.0_f64, |m, &x| m.max(f64::from(x)));
+        Some((mean(k), max(k), mean(v), max(v)))
+    }
+    /// Per-layer KV **outlier factor**: `max_abs / RMS` of the Keys and Values.
+    ///
+    /// The quantization scale alone confounds two different things: a layer
+    /// whose values are simply *large* (so `max_abs` is large) and a layer whose
+    /// values contain a few *outlier channels* riding on a small typical
+    /// magnitude (so `max_abs` is large but the RMS is small). Only the second
+    /// kind is predicted by the massive-activation / attention-sink mechanism,
+    /// and only the second kind should make a layer fragile under a per-token
+    /// symmetric quantizer, because that is what crushes the typical channels
+    /// into the low bits.
+    ///
+    /// The RMS is computed from the **dequantized** values, so it costs a
+    /// dequantization pass and stores nothing: the memory accounting of the
+    /// cache is completely unchanged. For `Int8` the dequantization is exact,
+    /// so the RMS is the RMS of the quantized grid points, which differs from
+    /// the RMS of the original values by far less than the dynamic range.
+    ///
+    /// Returns `None` for precisions that do not store a per-token scale, or
+    /// for an empty cache.
+    pub fn kv_outlier_factor(&self) -> Result<Option<(f64, f64)>> {
+        let (k_len, v_len) = match &self.storage {
+            QuantStorage::Int8 { .. }
+            | QuantStorage::Int8KInt4V { .. }
+            | QuantStorage::Int4 { .. } => (
+                self.seq_len * self.n_kv_heads,
+                self.seq_len * self.n_kv_heads,
+            ),
+            QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
+                return Ok(None);
+            }
+        };
+        if k_len == 0 || v_len == 0 {
+            return Ok(None);
+        }
+        let hd = self.head_dim;
+        let mut buf = vec![0.0_f32; hd];
+
+        let mut k_sq = 0.0_f64;
+        let mut k_max = 0.0_f64;
+        for tok in 0..self.seq_len {
+            for h in 0..self.n_kv_heads {
+                self.dequantize_token_head_k(tok, h, &mut buf)?;
+                for &x in &buf {
+                    k_sq += f64::from(x) * f64::from(x);
+                    k_max = k_max.max(f64::from(x.abs()));
+                }
+            }
+        }
+        let mut v_sq = 0.0_f64;
+        let mut v_max = 0.0_f64;
+        for tok in 0..self.seq_len {
+            for h in 0..self.n_kv_heads {
+                self.dequantize_token_head_v(tok, h, &mut buf)?;
+                for &x in &buf {
+                    v_sq += f64::from(x) * f64::from(x);
+                    v_max = v_max.max(f64::from(x.abs()));
+                }
+            }
+        }
+        let n = f64::from(u32::try_from(k_len).unwrap_or(u32::MAX))
+            * f64::from(u32::try_from(hd).unwrap_or(u32::MAX));
+        let k_rms = (k_sq / n).sqrt();
+        let v_rms = (v_sq / n).sqrt();
+        if k_rms <= 0.0 || v_rms <= 0.0 {
+            return Ok(None);
+        }
+        Ok(Some((k_max / k_rms, v_max / v_rms)))
+    }
     /// Detailed byte breakdown separating payload, quantization metadata, and residual tail.
     pub fn byte_breakdown(&self) -> QuantizedKvBytes {
         storage_byte_breakdown(&self.storage)

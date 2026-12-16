@@ -14,8 +14,10 @@ use crate::config::TransformerConfig;
 use crate::kv_cache::{AttentionMode, KvCache};
 
 pub use paged::{BlockPool, BlockPoolConfig, PagedKvSession, SequenceBlockTable};
+pub mod range;
 pub use prefix::{PrefixCache, PrefixCacheStats};
 pub use quantized::{KvPrecision, QuantizedKvBytes, QuantizedLayerKvCache};
+pub use range::LayerKvRange;
 pub use snapkv::{CompressionTelemetry, SnapKvConfig, SnapKvLayerKvCache};
 
 /// Maximum number of layers a [`KvPrecisionSchedule::LayerList`] can describe.
@@ -605,6 +607,49 @@ impl ManagedKvCache {
         }
     }
 
+    /// Per-layer KV dynamic-range summary for every layer.
+    ///
+    /// See [`QuantizedLayerKvCache::kv_range`]. Layers whose precision does
+    /// not store a per-token scale are reported with a zero dynamic range
+    /// rather than being omitted, so the vector always has one entry per
+    /// layer and can be indexed by layer number.
+    pub fn layer_kv_ranges(&self) -> Vec<LayerKvRange> {
+        match &self.backend {
+            CacheBackend::Contiguous(_)
+            | CacheBackend::Paged { .. }
+            | CacheBackend::SnapKv { .. } => (0..self.num_layers)
+                .map(|layer| LayerKvRange {
+                    layer,
+                    precision: KvPrecision::F32,
+                    k_scale_mean: 0.0,
+                    k_scale_max: 0.0,
+                    v_scale_mean: 0.0,
+                    v_scale_max: 0.0,
+                    k_outlier_factor: 0.0,
+                    v_outlier_factor: 0.0,
+                })
+                .collect(),
+            CacheBackend::Quantized { layers, .. } => layers
+                .iter()
+                .enumerate()
+                .map(|(layer, l)| {
+                    let (k_mean, k_max, v_mean, v_max) =
+                        l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
+                    let (k_of, v_of) = l.kv_outlier_factor().ok().flatten().unwrap_or((0.0, 0.0));
+                    LayerKvRange {
+                        layer,
+                        precision: l.precision(),
+                        k_scale_mean: k_mean,
+                        k_scale_max: k_max,
+                        v_scale_mean: v_mean,
+                        v_scale_max: v_max,
+                        k_outlier_factor: k_of,
+                        v_outlier_factor: v_of,
+                    }
+                })
+                .collect(),
+        }
+    }
     /// Reclaims idle physical blocks from `Paged` block pools back to [`MemoryLedger`].
     ///
     /// Returns the total number of reclaimed blocks across all layers (`0` for non-paged modes).

@@ -44,6 +44,7 @@ fn print_help() {
          COMMANDS:\n\
          \tinspect-model  Inspect config.json, safetensors dtypes/shapes, and memory estimates\n\
          \trun            Load a Hugging Face safetensors model and generate text\n\
+         \tkv-stats       Report the per-layer KV dynamic range of a model\n\n\
          \tinfo           Inspect host CPU, SIMD capabilities, and backend status\n\
          \tself-check     Run core layout, storage, view, scalar kernel, and ledger invariants\n\
          \tverify-tiny    Verify synthetic Llama Transformer prefill + KV-cache decode invariants\n\
@@ -1644,6 +1645,247 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     Ok(())
 }
 
+/// Options for the `kv-stats` diagnostic command.
+struct KvStatsOptions {
+    model_dir: PathBuf,
+    tokenizer_dir: Option<PathBuf>,
+    prompt: String,
+    max_context: usize,
+    prefill_chunk: Option<usize>,
+    threads: Option<usize>,
+    kv_precision: KvPrecision,
+    kv_profile: KvPrecisionSchedule,
+    json_output: bool,
+}
+
+#[allow(clippy::too_many_lines)]
+fn parse_kv_stats_args(mut args: impl Iterator<Item = String>) -> Result<KvStatsOptions> {
+    let mut model_dir: Option<PathBuf> = None;
+    let mut tokenizer_dir: Option<PathBuf> = None;
+    let mut prompt = String::from("The capital of France is");
+    let mut max_context = 512_usize;
+    let mut prefill_chunk = None;
+    let mut threads = None;
+    let mut kv_precision = KvPrecision::Int8;
+    let mut kv_profile = KvPrecisionSchedule::Uniform;
+    let mut json_output = false;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--model" => {
+                model_dir = Some(PathBuf::from(args.next().ok_or_else(|| {
+                    MnemosyneError::InvalidParameter {
+                        name: "model",
+                        reason: "--model requires a path".to_string(),
+                    }
+                })?));
+            }
+            "--tokenizer-dir" => {
+                tokenizer_dir = Some(PathBuf::from(args.next().ok_or_else(|| {
+                    MnemosyneError::InvalidParameter {
+                        name: "tokenizer-dir",
+                        reason: "--tokenizer-dir requires a path".to_string(),
+                    }
+                })?));
+            }
+            "--prompt" => {
+                prompt = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "prompt",
+                        reason: "--prompt requires a value".to_string(),
+                    })?;
+            }
+            "--max-context" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "max-context",
+                        reason: "--max-context requires a value".to_string(),
+                    })?;
+                max_context = v.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                    name: "max-context",
+                    reason: format!("invalid max-context: {e}"),
+                })?;
+            }
+            "--prefill-chunk" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "prefill-chunk",
+                        reason: "--prefill-chunk requires a value".to_string(),
+                    })?;
+                prefill_chunk = Some(v.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                    name: "prefill-chunk",
+                    reason: format!("invalid prefill-chunk: {e}"),
+                })?);
+            }
+            "--threads" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "threads",
+                        reason: "--threads requires a value".to_string(),
+                    })?;
+                threads = Some(v.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                    name: "threads",
+                    reason: format!("invalid threads: {e}"),
+                })?);
+            }
+            "--kv-dtype" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "kv-dtype",
+                        reason: "--kv-dtype requires a value".to_string(),
+                    })?;
+                kv_precision = KvPrecision::parse(&v)?;
+            }
+            "--kv-profile" => {
+                let v = args
+                    .next()
+                    .ok_or_else(|| MnemosyneError::InvalidParameter {
+                        name: "kv-profile",
+                        reason: "--kv-profile requires a value".to_string(),
+                    })?;
+                kv_profile = KvPrecisionSchedule::parse(&v)?;
+            }
+            "--json" => json_output = true,
+            other => {
+                return Err(MnemosyneError::InvalidParameter {
+                    name: "kv-stats",
+                    reason: format!("unknown argument: {other}"),
+                });
+            }
+        }
+    }
+
+    let model_dir = model_dir.ok_or_else(|| MnemosyneError::InvalidParameter {
+        name: "model",
+        reason: "--model is required".to_string(),
+    })?;
+
+    Ok(KvStatsOptions {
+        model_dir,
+        tokenizer_dir,
+        prompt,
+        max_context,
+        prefill_chunk,
+        threads,
+        kv_precision,
+        kv_profile,
+        json_output,
+    })
+}
+
+/// Reports the per-layer KV dynamic range of a model.
+///
+/// The measurement is the per-token quantization scale, which for the
+/// symmetric per-token quantizers is exactly `max_abs(value) / qmax` - a
+/// direct read-out of how wide each layer's KV dynamic range is. A layer
+/// whose KV carries large outlier channels has a large scale, and every
+/// other channel in the same token is then crushed into the low bits.
+///
+/// This is the statistic the massive-activation / attention-sink literature
+/// predicts should track KV-quantization sensitivity, and it costs a single
+/// forward pass.
+fn run_kv_stats_cmd(args: impl Iterator<Item = String>) -> Result<()> {
+    let opts = parse_kv_stats_args(args)?;
+    set_execution_config(ExecutionConfig {
+        tier: None,
+        num_threads: opts.threads,
+    });
+
+    let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+
+    let (loaded, tokenizer) = if opts.model_dir.is_file() {
+        let bundle = load_gguf_llama_or_qwen2(&opts.model_dir, &ledger)?;
+        let tok = match (bundle.tokenizer, &opts.tokenizer_dir) {
+            (Some(t), None) => t,
+            (_, Some(dir)) => TextTokenizer::from_model_dir(dir)?,
+            (None, None) => {
+                return Err(MnemosyneError::InvalidParameter {
+                    name: "tokenizer",
+                    reason: "GGUF missing embedded tokenizer; pass --tokenizer-dir <DIR>"
+                        .to_string(),
+                });
+            }
+        };
+        (bundle.loaded, tok)
+    } else {
+        let loaded = load_hf_llama_or_qwen2_with_precision(
+            &opts.model_dir,
+            WeightLoadPrecision::Auto,
+            &ledger,
+        )?;
+        let tok_dir = opts.tokenizer_dir.as_deref().unwrap_or(&opts.model_dir);
+        let tok = TextTokenizer::from_model_dir(tok_dir)?;
+        (loaded, tok)
+    };
+
+    let prompt_ids = tokenizer.encode(&opts.prompt, true)?;
+    if prompt_ids.len() < 2 {
+        return Err(MnemosyneError::InvalidParameter {
+            name: "prompt",
+            reason: "prompt must tokenize to at least 2 tokens".to_string(),
+        });
+    }
+
+    let mut kv_cache = ManagedKvCache::new(
+        &loaded.model.config,
+        KvCacheConfig {
+            mode: KvMode::Quantized,
+            precision: opts.kv_precision,
+            precision_schedule: opts.kv_profile,
+            attention_mode: AttentionMode::TiledOnlineSoftmax,
+            max_seq_len: opts.max_context.max(prompt_ids.len() + 8),
+            page_block_size: 16,
+            kivi_residual_len: 32,
+            snapkv: None,
+        },
+        &ledger,
+    )?;
+
+    loaded.model.prefill_chunked(
+        &prompt_ids,
+        opts.prefill_chunk.unwrap_or(256),
+        &mut kv_cache,
+        &ledger,
+        None,
+    )?;
+
+    let ranges = kv_cache.layer_kv_ranges();
+    if opts.json_output {
+        println!(
+            "{}",
+            serde_json::json!({
+                "model": opts.model_dir.to_string_lossy(),
+                "precision": opts.kv_precision,
+                "schedule": format!("{:?}", opts.kv_profile),
+                "prompt_tokens": prompt_ids.len(),
+                "layers": ranges,
+            })
+        );
+    } else {
+        println!(
+            "layer  precision     k_scale_mean    k_scale_max     v_scale_mean    v_scale_max   k_outlier  v_outlier"
+        );
+        for r in &ranges {
+            println!(
+                "{:>5}  {:<12} {:>13.6} {:>13.6} {:>14.6} {:>13.6} {:>10.3} {:>10.3}",
+                r.layer,
+                format!("{:?}", r.precision),
+                r.k_scale_mean,
+                r.k_scale_max,
+                r.v_scale_mean,
+                r.v_scale_max,
+                r.k_outlier_factor,
+                r.v_outlier_factor
+            );
+        }
+    }
+    Ok(())
+}
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(cmd) = args.next() else {
@@ -1660,6 +1902,13 @@ fn main() -> ExitCode {
             }
         },
         "run" => match run_inference_cmd(args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("FAIL: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        "kv-stats" => match run_kv_stats_cmd(args) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("FAIL: {err}");
