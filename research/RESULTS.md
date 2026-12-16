@@ -1388,6 +1388,53 @@ The scientific result is only worth something if a runtime can act on it. Mnemos
 Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json`. The byte budgets are the **same iso-byte budgets** as the §3.5 arms, so the derived schedule is directly comparable with the hand-written ones.
 
 **This is an engineering contribution, not a scientific one**, and it is recorded as such: the *idea* of deriving the schedule from the Key dynamic range is the scientific result of §3.6.15-3.6.23; the implementation of that idea in Rust is engineering. **The scientific claim does not depend on the implementation being in Rust** - the same procedure would work in any framework, and the measurement (a quantization scale) is framework-independent.
+#### 3.6.25 The decisive mechanism test: magnitude, not outlier structure
+
+§3.6.16 argued for the magnitude mechanism from the fact that the **outlier factor** (`max_abs / RMS`) predicts poorly while the **Key scale** predicts well. **That argument was weaker than it looked**, because the two statistics are not independent: the Key scale is `max_abs / qmax`, so the raw maximum *contains* the outlier. "The max works and the max-over-RMS does not" is suggestive, not decisive.
+
+This section makes it decisive by measuring **candidate statistics designed to separate the two explanations** and correlating each against the **measured** per-layer sensitivity.
+
+**The statistics.** For every Key channel `c` the per-channel maximum `max_t |K[t, c]|` is taken over all tokens and heads. From that vector:
+
+- `k_scale_mean` - the mean per-token `max_abs / qmax` (**the project statistic**);
+- `k_scale_max` - the largest per-token `max_abs / qmax` (**purest outlier statistic**);
+- `k_p90_max` - the 90th percentile of the per-channel maxima;
+- `k_trimmed_max` - the **median** of the per-channel maxima (**magnitude only**: the outlier channels are discarded);
+- `k_rms` - the RMS of the Keys (**magnitude only**: it contains **no maximum at all**, so it literally cannot see an outlier);
+- `k_outlier_factor` - `max_abs / RMS` (**outlier structure**).
+
+**The ground truth** is computed exactly as in §3.6.15 - the **paired** per-passage KL ratio of degrading one layer to `int4`, as a geometric mean over three passages - so the numbers are directly comparable with that section. The `k_scale_mean` column **reproduces the §3.6.15 figures exactly** (+0.657 / +0.699 / +0.551 / +0.418), which is the internal consistency check on the new measurement path.
+
+**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. Artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
+
+**Rank correlation against the measured per-layer sensitivity** (Spearman rho):
+
+| Model | `k_scale_mean` (raw max) | `k_p90_max` | `k_trimmed_max` (magnitude) | `k_rms` (magnitude, no max) | `k_outlier_factor` (structure) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `Qwen2.5-0.5B` | **+0.657** | +0.558 | **+0.557** | **+0.498** | **+0.139** |
+| `Qwen2.5-1.5B` | **+0.699** | +0.635 | **+0.634** | **+0.547** | **+0.337** |
+| `SmolLM2-360M` | **+0.551** | +0.503 | **+0.503** | **+0.529** | **+0.077** |
+| `Qwen2.5-7B` | **+0.418** | +0.430 | **+0.429** | **+0.490** | **+0.018** |
+
+**Identification of the single most sensitive layer** (the decision the predictor has to get right):
+
+| Model | measured most sensitive | `k_scale_mean` | `k_rms` | `k_trimmed_max` | `k_outlier_factor` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `Qwen2.5-0.5B` | 0 | **0** | **0** | 1 | 8 |
+| `Qwen2.5-1.5B` | 0 | **0** | **0** | 1 | 7 |
+| `SmolLM2-360M` | 13 | **13** | **13** | 2 | 0 |
+| `Qwen2.5-7B` | 0 | **0** | 27 | 3 | 19 |
+| **hits** | | **4 / 4** | 3 / 4 | **0 / 4** | **0 / 4** |
+
+**The reading, which is sharper than "magnitude wins".**
+
+1. **The outlier-structure statistic is useless, and that is now a separating result rather than a correlational one.** `k_outlier_factor` ranks at **+0.018 to +0.337** and identifies the most sensitive layer in **0 of 4** models. It is not that the outlier structure is weakly correlated - it points at the wrong layer every time.
+2. **A statistic that cannot see an outlier still describes the profile.** `k_rms` contains **no maximum**, so it has **no outlier information whatsoever**, and it still reaches **+0.498 to +0.547** on three models. **On the 7B it is the best statistic of all (+0.490 against +0.418).** So the layer-to-layer shape of the fragility profile is carried by **how large the Keys are**, not by the presence of a few extreme channels.
+3. **But the *typical* magnitude does not find the peak.** `k_trimmed_max` - the median of the per-channel maxima, with the outlier channels discarded - has essentially the same rank correlation as the raw maximum on three models, yet it identifies the most sensitive layer in **0 of 4**. The **raw maximum** is the statistic that finds the peak (**4 of 4**), because the peak layer is the one whose *tail* reaches furthest.
+
+> **The corrected mechanism claim.** Layer fragility under KV quantization is driven by the layer's **absolute magnitude**, and the **outlier structure is not the mechanism** - the separating test confirms it, and the outlier statistic points at the wrong layer in every model tested. The refinement is that **magnitude and the extreme tail play different roles**: the *typical* magnitude (`k_rms`) describes the fragility **profile** and is the best statistic on the largest model, while the *maximum* magnitude (`k_scale_mean`) is what identifies the single **worst** layer. The project's statistic is therefore well chosen, and now for a reason that was not previously established.
+>
+> **This also narrows the claim's reach honestly.** It is a claim about **per-token symmetric quantization**, where the scale is `max_abs / qmax`. It does **not** extend to per-channel key quantization (KIVI), to outlier-preserving schemes (KVQuant, IntactKV), or to models whose fragility is genuinely sink-driven - a regime this project has not tested.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**

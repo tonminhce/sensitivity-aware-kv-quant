@@ -32,6 +32,69 @@ pub struct LayerKvRange {
     pub k_outlier_factor: f64,
     /// `max_abs / RMS` of the Values - the **outlier factor**.
     pub v_outlier_factor: f64,
+    /// RMS of the Keys - a pure **magnitude** measure with no maximum in it.
+    pub k_rms: f64,
+    /// Median over channels of the per-channel maximum absolute Key value.
+    ///
+    /// This is the **trimmed** magnitude: it is computed from the same
+    /// per-channel maxima as the quantization scale, but the few outlier
+    /// channels that dominate the maximum are discarded. Comparing it with
+    /// [`Self::k_scale_mean`] and [`Self::k_outlier_factor`] is what separates
+    /// the *magnitude* explanation of layer fragility from the *outlier
+    /// structure* explanation.
+    pub k_trimmed_max: f64,
+    /// 90th percentile over channels of the per-channel maximum absolute Key
+    /// value - magnitude with mild outlier influence.
+    pub k_p90_max: f64,
+    /// RMS of the Values - a pure **magnitude** measure.
+    pub v_rms: f64,
+    /// Median over channels of the per-channel maximum absolute Value value.
+    pub v_trimmed_max: f64,
+    /// 90th percentile over channels of the per-channel maximum absolute Value
+    /// value.
+    pub v_p90_max: f64,
+}
+
+/// A percentile of a slice of values, computed in place on a sorted copy.
+///
+/// The percentile is the **nearest-rank** definition: the smallest value that
+/// is at least `p` of the way up the sorted order. It is used to summarise a
+/// per-channel maximum vector, so the arithmetic is deliberately simple and
+/// free of float-to-integer conversions.
+pub fn percentile(values: &mut [f64], p: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let n = f64::from(u32::try_from(values.len()).unwrap_or(u32::MAX));
+    let cutoff = p * n;
+    let idx = values.partition_point(|&x| x < cutoff);
+    values[idx.min(values.len() - 1)]
+}
+
+/// Per-layer **channel-magnitude profile**.
+///
+/// See [`super::quantized::QuantizedLayerKvCache::kv_channel_profile`].
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
+pub struct KvChannelProfile {
+    /// RMS of the Keys - pure magnitude, no maximum in it.
+    pub k_rms: f64,
+    /// Median over channels of the per-channel maximum absolute Key value.
+    pub k_trimmed_max: f64,
+    /// 90th percentile over channels of the per-channel maximum absolute Key
+    /// value.
+    pub k_p90_max: f64,
+    /// Largest per-channel maximum absolute Key value - the outlier channel.
+    pub k_channel_max: f64,
+    /// RMS of the Values.
+    pub v_rms: f64,
+    /// Median over channels of the per-channel maximum absolute Value value.
+    pub v_trimmed_max: f64,
+    /// 90th percentile over channels of the per-channel maximum absolute Value
+    /// value.
+    pub v_p90_max: f64,
+    /// Largest per-channel maximum absolute Value value.
+    pub v_channel_max: f64,
 }
 
 /// Builds a per-layer precision schedule from the measured Key dynamic range.

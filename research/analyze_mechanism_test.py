@@ -1,0 +1,228 @@
+"""Is layer fragility driven by SIGNAL MAGNITUDE or by OUTLIER STRUCTURE?
+
+The project claims the mechanism is **absolute magnitude**, not the outlier
+structure the massive-activation / attention-sink literature would predict.
+The raw Key dynamic range (max_abs / qmax) predicts well and the outlier
+factor (max_abs / RMS) predicts poorly, but the two are **not independent**:
+the raw maximum contains the outlier. So "the max works and max/RMS does not"
+is suggestive but not decisive.
+
+This analyzer correlates a set of **separating** candidate statistics against
+the **measured** per-layer sensitivity for each model:
+
+* `k_scale_mean` - the statistic the project uses (mean per-token max_abs/qmax).
+* `k_scale_max` - the largest per-token max_abs/qmax (purest outlier statistic).
+* `k_p90_max` - 90th percentile of the per-channel maxima.
+* `k_trimmed_max` - **median** of the per-channel maxima: the outlier channels
+  are discarded and the typical magnitude is kept.
+* `k_rms` - the RMS of the Keys: pure magnitude with **no maximum in it**.
+* `k_outlier_factor` - max_abs / RMS: the outlier-structure statistic.
+* `v_*` - the same set on the Value side.
+
+The **decisive comparison** is `k_trimmed_max` and `k_rms` against
+`k_scale_mean` and `k_scale_max`: if the outlier-free magnitude statistics
+predict as well as the raw maximum, the mechanism is magnitude.
+
+The ground truth is computed **exactly** as in `analyze_layer_predictor.py`, so
+the numbers are directly comparable with RESULTS.md 3.6.15: the **paired**
+per-passage KL ratio of degrading one layer against the baseline of the same
+passage, aggregated with the **geometric mean** over passages, using the
+`int4` degradation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINES = ROOT / "benchmarks" / "baselines"
+
+MODELS = [
+    ("0.5b", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_layer_sensitivity_windows_x86_64.json"),
+    ("1.5b", "m4_mechanism_test_1.5b_windows_x86_64.json", "m4_layer_sensitivity_1.5b_windows_x86_64.json"),
+    (
+        "smollm2-360m",
+        "m4_mechanism_test_smollm2_360m_windows_x86_64.json",
+        "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json",
+    ),
+    ("7b", "m4_mechanism_test_7b_windows_x86_64.json", "m4_layer_sensitivity_7b_windows_x86_64.json"),
+]
+
+CANDIDATES = [
+    ("k_scale_mean", "outlier + magnitude (the project statistic)"),
+    ("k_scale_max", "outlier (purest maximum)"),
+    ("k_p90_max", "outlier + magnitude (90th pct of channel maxima)"),
+    ("k_trimmed_max", "**magnitude only** (median of channel maxima)"),
+    ("k_rms", "**magnitude only** (RMS, no maximum)"),
+    ("k_outlier_factor", "**outlier structure** (max_abs / RMS)"),
+    ("v_scale_mean", "outlier + magnitude (Value side)"),
+    ("v_trimmed_max", "magnitude only (Value side)"),
+    ("v_rms", "magnitude only (Value side)"),
+]
+
+
+def _ranks(values: list[float]) -> list[float]:
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        mean_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = mean_rank
+        i = j + 1
+    return ranks
+
+
+def _spearman(xs: list[float], ys: list[float]) -> float:
+    if len(xs) < 3:
+        return float("nan")
+    rx = _ranks(xs)
+    ry = _ranks(ys)
+    n = len(rx)
+    mx = sum(rx) / n
+    my = sum(ry) / n
+    num = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    den = math.sqrt(sum((a - mx) ** 2 for a in rx) * sum((b - my) ** 2 for b in ry))
+    return num / den if den > 0 else float("nan")
+
+
+def _table(header: list[str], rows: list[list[str]]) -> str:
+    out = ["| " + " | ".join(header) + " |", "| " + " | ".join("---" for _ in header) + " |"]
+    for row in rows:
+        out.append("| " + " | ".join(row) + " |")
+    return "\n".join(out)
+
+
+def _paired_sensitivity(sens_file: str) -> dict:
+    """The paired per-passage KL ratio of degrading one layer, as a
+    geometric mean over passages. Identical to `analyze_layer_predictor.py`."""
+    sw = json.loads((BASELINES / sens_file).read_text(encoding="utf-8"))
+    base: dict = {}
+    cell: dict = {}
+    for r in sw["rows"]:
+        if r["degraded"] == "none":
+            base[r["passage"]] = r["kl_ref_got"]
+        elif r["degraded"] == "int4":
+            cell.setdefault(r["layer"], {})[r["passage"]] = r["kl_ref_got"]
+    passages = sorted(base)
+    out: dict = {}
+    for layer in sorted(cell):
+        ratios = [
+            cell[layer][p] / base[p]
+            for p in passages
+            if base.get(p, 0.0) > 0 and cell[layer].get(p, 0.0) > 0
+        ]
+        if len(ratios) != len(passages):
+            continue
+        out[layer] = math.exp(sum(math.log(x) for x in ratios) / len(ratios))
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--models", default="0.5b,1.5b,smollm2-360m,7b")
+    args = parser.parse_args()
+
+    print("## Is layer fragility driven by magnitude or by outlier structure?")
+    print("")
+    summary_rows = []
+    for model_key, filename, sens_file in MODELS:
+        path = BASELINES / filename
+        if not path.exists():
+            continue
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        truth = _paired_sensitivity(sens_file)
+
+        acc: dict = {}
+        for run in doc["runs"]:
+            for row in run["layers"]:
+                layer = int(row["layer"])
+                if layer not in truth:
+                    continue
+                cell = acc.setdefault(layer, {"__n__": 0})
+                cell["__n__"] += 1
+                for field, _desc in CANDIDATES:
+                    cell[field] = cell.get(field, 0.0) + float(row.get(field, 0.0))
+        layers = sorted(acc)
+        means = {}
+        for field, _desc in CANDIDATES:
+            means[field] = [acc[l][field] / acc[l]["__n__"] for l in layers]
+        y = [truth[l] for l in layers]
+
+        print("### " + model_key)
+        print("")
+        print("Ground truth: the **paired** per-passage KL ratio of degrading exactly one layer")
+        print("to `int4`, as a geometric mean over " + str(len(doc["passages"])) + " passages.")
+        print("")
+        rows = []
+        for field, desc in CANDIDATES:
+            rho = _spearman(means[field], y)
+            rows.append(["`" + field + "`", desc, "{:+.3f}".format(rho)])
+        print(_table(["candidate statistic", "what it measures", "Spearman rho vs measured sensitivity"], rows))
+        print("")
+
+        rho_scale = _spearman(means["k_scale_mean"], y)
+        rho_trim = _spearman(means["k_trimmed_max"], y)
+        rho_rms = _spearman(means["k_rms"], y)
+        rho_out = _spearman(means["k_outlier_factor"], y)
+        rho_max = _spearman(means["k_scale_max"], y)
+        rho_p90 = _spearman(means["k_p90_max"], y)
+        print(
+            "- Raw maximum (outlier-driven) rho **{:+.3f}**; 90th pct **{:+.3f}**; "
+            "**trimmed magnitude {:+.3f}**; **RMS magnitude {:+.3f}**; "
+            "**outlier factor {:+.3f}**".format(rho_scale, rho_p90, rho_trim, rho_rms, rho_out)
+        )
+        print("")
+
+        # Which statistic identifies the MOST SENSITIVE layer? That is the
+        # decision-relevant question, and it is not the same as the rank
+        # correlation.
+        true_top_layer = layers[y.index(max(y))]
+        top_row = []
+        for field, _desc in CANDIDATES:
+            if field.startswith("v_"):
+                continue
+            pick = layers[max(range(len(layers)), key=lambda i: means[field][i])]
+            top_row.append([
+                "`" + field + "`",
+                str(pick),
+                "**yes**" if pick == true_top_layer else "no",
+            ])
+        print("Most sensitive layer by measurement: **" + str(true_top_layer) + "**")
+        print("")
+        print(_table(["statistic", "layer it picks", "identifies the most sensitive layer"], top_row))
+        print("")
+
+        summary_rows.append([
+            model_key,
+            "{:+.3f}".format(rho_scale),
+            "{:+.3f}".format(rho_p90),
+            "{:+.3f}".format(rho_trim),
+            "{:+.3f}".format(rho_rms),
+            "{:+.3f}".format(rho_out),
+        ])
+
+    if summary_rows:
+        print("### Summary: the raw maximum against the outlier-free magnitudes")
+        print("")
+        print(_table(
+            [
+                "model",
+                "k_scale_mean (raw max)",
+                "k_p90_max",
+                "k_trimmed_max (magnitude)",
+                "k_rms (magnitude)",
+                "k_outlier_factor (structure)",
+            ],
+            summary_rows,
+        ))
+
+
+if __name__ == "__main__":
+    main()

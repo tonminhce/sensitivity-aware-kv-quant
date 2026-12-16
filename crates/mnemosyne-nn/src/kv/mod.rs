@@ -627,6 +627,12 @@ impl ManagedKvCache {
                     v_scale_max: 0.0,
                     k_outlier_factor: 0.0,
                     v_outlier_factor: 0.0,
+                    k_rms: 0.0,
+                    k_trimmed_max: 0.0,
+                    k_p90_max: 0.0,
+                    v_rms: 0.0,
+                    v_trimmed_max: 0.0,
+                    v_p90_max: 0.0,
                 })
                 .collect(),
             CacheBackend::Quantized { layers, .. } => layers
@@ -636,6 +642,7 @@ impl ManagedKvCache {
                     let (k_mean, k_max, v_mean, v_max) =
                         l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
                     let (k_of, v_of) = l.kv_outlier_factor().ok().flatten().unwrap_or((0.0, 0.0));
+                    let profile = l.kv_channel_profile().ok().flatten().unwrap_or_default();
                     LayerKvRange {
                         layer,
                         precision: l.precision(),
@@ -645,6 +652,12 @@ impl ManagedKvCache {
                         v_scale_max: v_max,
                         k_outlier_factor: k_of,
                         v_outlier_factor: v_of,
+                        k_rms: profile.k_rms,
+                        k_trimmed_max: profile.k_trimmed_max,
+                        k_p90_max: profile.k_p90_max,
+                        v_rms: profile.v_rms,
+                        v_trimmed_max: profile.v_trimmed_max,
+                        v_p90_max: profile.v_p90_max,
                     }
                 })
                 .collect(),

@@ -17,6 +17,8 @@ use mnemosyne_cpu::{
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use super::range::{KvChannelProfile, percentile};
+
 /// Storage precision for [`QuantizedLayerKvCache`] and unified [`super::ManagedKvCache`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -586,6 +588,103 @@ impl QuantizedLayerKvCache {
     /// Total bytes reserved in [`MemoryLedger`] by this layer cache.
     pub const fn total_reserved_bytes(&self) -> usize {
         self.reservation.reserved_bytes()
+    }
+
+    /// Per-layer **channel-magnitude profile**.
+    ///
+    /// The quantization scale of a token is `max_abs / qmax`, so it is
+    /// dominated by the single largest channel in that token. The question this
+    /// profile answers is whether that largest channel is an **outlier** (a few
+    /// channels far above the typical magnitude, which is what the
+    /// massive-activation literature predicts) or whether the layer is simply
+    /// **large** across the board.
+    ///
+    /// For every channel `c` it records `max_t |K[t, c]|` over all tokens and
+    /// heads. From that vector it derives:
+    ///
+    /// * `k_rms` - the RMS of the Keys, which contains **no maximum at all**;
+    /// * `k_trimmed_max` - the median of the per-channel maxima, which
+    ///   discards the outlier channels;
+    /// * `k_p90_max` - the 90th percentile, which keeps a little of the tail;
+    /// * `k_channel_max` - the largest per-channel maximum, i.e. the outlier
+    ///   channel itself.
+    ///
+    /// If a layer's fragility is driven by magnitude, `k_rms` and
+    /// `k_trimmed_max` predict it as well as the raw scale. If it is driven by
+    /// outlier structure, only `k_channel_max` and the outlier factor do.
+    ///
+    /// The values are read from the **dequantized** cache, so nothing is stored
+    /// and the memory accounting is unchanged.
+    pub fn kv_channel_profile(&self) -> Result<Option<KvChannelProfile>> {
+        let (k_len, v_len) = match &self.storage {
+            QuantStorage::Int8 { .. }
+            | QuantStorage::Int8KInt4V { .. }
+            | QuantStorage::Int4 { .. } => (
+                self.seq_len * self.n_kv_heads,
+                self.seq_len * self.n_kv_heads,
+            ),
+            QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
+                return Ok(None);
+            }
+        };
+        if k_len == 0 || v_len == 0 {
+            return Ok(None);
+        }
+        let hd = self.head_dim;
+        let mut buf = vec![0.0_f32; hd];
+
+        let mut k_chan_max = vec![0.0_f64; hd];
+        let mut k_sq = 0.0_f64;
+        for tok in 0..self.seq_len {
+            for h in 0..self.n_kv_heads {
+                self.dequantize_token_head_k(tok, h, &mut buf)?;
+                for (c, &x) in buf.iter().enumerate() {
+                    let ax = f64::from(x.abs());
+                    if ax > k_chan_max[c] {
+                        k_chan_max[c] = ax;
+                    }
+                    k_sq += f64::from(x) * f64::from(x);
+                }
+            }
+        }
+        let mut v_chan_max = vec![0.0_f64; hd];
+        let mut v_sq = 0.0_f64;
+        for tok in 0..self.seq_len {
+            for h in 0..self.n_kv_heads {
+                self.dequantize_token_head_v(tok, h, &mut buf)?;
+                for (c, &x) in buf.iter().enumerate() {
+                    let ax = f64::from(x.abs());
+                    if ax > v_chan_max[c] {
+                        v_chan_max[c] = ax;
+                    }
+                    v_sq += f64::from(x) * f64::from(x);
+                }
+            }
+        }
+
+        let n = f64::from(
+            u32::try_from(k_len).map_err(|_| MnemosyneError::InvalidParameter {
+                name: "kv_len",
+                reason: "the KV length does not fit in a u32".to_string(),
+            })?,
+        );
+        let hd_f = f64::from(
+            u32::try_from(hd).map_err(|_| MnemosyneError::InvalidParameter {
+                name: "head_dim",
+                reason: "the head dimension does not fit in a u32".to_string(),
+            })?,
+        );
+
+        Ok(Some(KvChannelProfile {
+            k_rms: (k_sq / (n * hd_f)).sqrt(),
+            v_rms: (v_sq / (n * hd_f)).sqrt(),
+            k_trimmed_max: percentile(&mut k_chan_max, 0.5),
+            v_trimmed_max: percentile(&mut v_chan_max, 0.5),
+            k_p90_max: percentile(&mut k_chan_max, 0.9),
+            v_p90_max: percentile(&mut v_chan_max, 0.9),
+            k_channel_max: k_chan_max.iter().fold(0.0_f64, |m, &x| m.max(x)),
+            v_channel_max: v_chan_max.iter().fold(0.0_f64, |m, &x| m.max(x)),
+        }))
     }
 
     /// Per-layer KV dynamic-range summary.
