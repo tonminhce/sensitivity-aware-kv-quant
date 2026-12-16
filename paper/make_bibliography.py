@@ -131,10 +131,11 @@ def main() -> None:
         author = e.get("author", "Anonymous")
         title = e.get("title", "Untitled")
         year = e.get("year", "n.d.")
-        venue = e.get("booktitle") or e.get("journal") or ""
-        note = e.get("note", "")
-        if note:
-            venue = (venue + ", " + note).strip(", ")
+        venue = e.get("booktitle") or e.get("journal") or e.get("howpublished") or ""
+        # The `note` field carries the VERIFICATION audit trail (venue
+        # provenance, author-list discrepancies, not-peer-reviewed markers).
+        # That belongs in the repository, not in a printed reference list, so it
+        # is deliberately NOT rendered here.
         label = latex_escape(short_author(author)) + " (" + latex_escape(year) + ")"
         lines.append(
             "\\bibitem[" + label + "]{" + key + "} "

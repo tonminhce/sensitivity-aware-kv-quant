@@ -296,6 +296,26 @@ def _predictor_table(out: Path) -> Path | None:
 
 
 
+# The table uses short labels; the full description of every proxy is in the
+# results document, so the table stays one line per proxy.
+_SHORT_PROXY = {
+    "k_scale_mean": "$S_l$ (Rust)",
+    "k_scale_sq_mean": "$S_l^2$ (Rust)",
+    "k_rms": "Key RMS (Rust)",
+    "k_outlier_factor": "outlier factor (Rust)",
+    "k_scale_mean_py": "$S_l$ (PyTorch)",
+    "k_rms_py": "Key RMS (PyTorch)",
+    "attn_entropy_mean": "attn. entropy",
+    "attn_entropy_max": "attn. entropy (max)",
+    "attn_variance_mean": "attn. variance",
+    "attn_variance_max": "attn. variance (max)",
+    "attn_kurtosis_mean": "attn. kurtosis",
+    "attn_kurtosis_max": "attn. kurtosis (max)",
+    "q_norm_mean": "$Q$ norm",
+    "v_norm_mean": "$V$ norm",
+}
+
+
 def _proxy_table(out: Path) -> Path | None:
     # The one-pass proxy comparison: the project statistic against the competitors.
     path = BASELINES / "m4_proxy_comparison_windows_x86_64.json"
@@ -307,7 +327,7 @@ def _proxy_table(out: Path) -> Path | None:
         for proxy in entry["proxies"]:
             rows.append([
                 entry["model"],
-                proxy["description"],
+                _SHORT_PROXY.get(proxy["proxy"], proxy["description"]),
                 "%+.3f" % proxy["rho"],
                 "yes" if proxy["top1_hit"] else "no",
             ])

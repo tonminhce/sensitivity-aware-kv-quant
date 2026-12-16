@@ -1696,6 +1696,93 @@ remains unmeasured here.
 (raw PyTorch probe), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
 (paired analysis). Probe: `research/probe_attention_proxies.py`. Analyzer:
 `research/analyze_proxy_probes.py`.
+
+#### 3.6.29 A causal ablation of the mechanism (W6): what magnitude and what outliers actually do
+
+§3.6.25 and §3.6.28 are **correlational**: a layer statistic is measured on
+real Keys and correlated with the measured fragility. A correlation cannot
+distinguish two explanations that co-vary in real models, and it cannot say
+*why* a statistic works. This section intervenes on the Keys **causally**:
+starting from the real post-RoPE Keys of every layer, it constructs two
+controlled variants and measures what the quantizer does to them.
+
+**The two interventions** (`Qwen2.5-0.5B`, 24 layers, 81-token calibration,
+`qmax = 127`):
+
+- **scaled** (the pure-magnitude intervention): every Key multiplied by
+  `c = 4`. The RMS and the maximum both grow by 4, so the outlier factor
+  `max/RMS` is **unchanged** and only the magnitude changes.
+- **spiked** (the pure-outlier intervention): a small number of **within-token**
+  spikes injected (1.56% of the channels of the middle token) with the bulk
+  scaled down so that the **RMS is held fixed** while `max/RMS` grows 8x.
+
+Each variant is quantized twice - **per-token symmetric** (the regime of this
+project) and **per-channel symmetric** (KIVI-style) - and the reconstruction
+error is measured. Both the **relative** error and the **absolute** error are
+reported, because the two answer different questions and the distinction is
+the point.
+
+**The measurement.**
+
+| | relative error, per-token symmetric | relative error, per-channel symmetric | absolute error, per-token symmetric |
+| :--- | ---: | ---: | ---: |
+| baseline | 7.715e-05 | 1.567e-05 | 2.659e-02 |
+| **scaled** (magnitude x4) | **1.00x** | **1.00x** | **4.00x** |
+| **spiked** (within-token outliers) | **1.88x** | **8.43x** | 1.37x |
+
+(Geometric means over the 24 layers. The spike increases the relative error in
+22 of 24 layers under per-token symmetric quantization and in 24 of 24 under
+per-channel symmetric.)
+
+**The reading, and it refines the mechanism claim rather than confirming it.**
+
+1. **A symmetric quantizer is scale-invariant in the relative error.**
+   Multiplying the Keys by 4 leaves the relative reconstruction error
+   **exactly** unchanged (1.00x), because both the step size and the signal
+   scale by 4. So the absolute magnitude of a layer does **not** make its own
+   Keys relatively more damaged. Any mechanism story that says "big numbers
+   are damaged" is wrong as stated.
+2. **But the absolute error is exactly proportional to the magnitude** (4.00x
+   for `c = 4`), and the absolute error is what enters the residual stream,
+   whose scale is set by the whole network rather than by this layer. **That**
+   is why the layer-level magnitude statistic predicts layer-level fragility:
+   a large-magnitude layer injects a large **absolute** error into a
+   fixed-scale residual stream. The correlational study could not have
+   distinguished this from "big numbers are relatively more damaged"; the
+   intervention can.
+3. **Outliers are not irrelevant - this project measured the wrong granularity.**
+   The within-token spike raises the relative error 1.88x under per-token
+   symmetric quantization and 8.43x under per-channel symmetric. The
+   layer-level `k_outlier_factor` is `max_abs / RMS` over the whole layer,
+   i.e. **between-token** dispersion, and that is why it failed (0 of 4). The
+   quantity that actually governs the relative error of a per-token
+   symmetric quantizer is the **within-token** `max_abs / RMS`, which this
+   project had never measured. Measured now on the 0.5B, it correlates at
+   **+0.603** against the measured fragility - close to, but **not better
+   than**, the project statistic at +0.657, and it does **not** identify the
+   peak layer (it picks layer 1; the measured peak is layer 0).
+4. **The scope boundary is sharp.** The within-token outlier effect is
+   **4.49x stronger under per-channel (KIVI-style) quantization** than under
+   per-token symmetric, because a per-channel scale is destroyed by a spike
+   in its own channel while a per-token scale only has to absorb it. The
+   magnitude argument therefore applies to **per-token symmetric**
+   quantization specifically, and it does not transfer to the per-channel
+   regime.
+
+**What this section does and does not establish.** It establishes the
+**causal** behaviour of the quantizer under two controlled interventions, and
+it explains the earlier negative result (the layer-level outlier factor
+failed because it measures between-token dispersion, not the within-token
+structure that matters). It does **not** close the loop to the measured
+per-layer KL fragility: the step from "this layer injects a larger absolute
+error" to "this layer degrades the logits more" is still a correlation,
+measured on **one model**. And it raises a candidate statistic (the
+within-token outlier factor) that is close to the project statistic and
+**has not been measured on the other three models**; if it wins there, the
+headline must change.
+
+**Artifacts.** `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json`
+(raw). Probe: `research/probe_magnitude_vs_outlier.py`.
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 
 ## Exp 1 — SIMD quantized KV throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk 256)

@@ -265,6 +265,34 @@ well chosen, and now for a reason that was not previously established: it is
 the only statistic that is simultaneously the scale a real quantizer would
 use and a reliable indicator of the worst layer.
 
+\paragraph{A causal intervention says why, and it corrects the story.} The
+correlation above cannot distinguish two explanations that co-vary in real
+models. We therefore intervene on the Keys: multiply them all by 4 (the
+outlier factor $\max/\mathrm{RMS}$ is unchanged, so only the magnitude
+moves), and separately inject a few \emph{within-token} spikes with the RMS
+held fixed (so only the outlier structure moves). Three facts emerge, and
+they refine the claim.
+
+\emph{(i)} A symmetric quantizer is \textbf{scale-invariant in the
+relative error}: scaling the Keys by 4 leaves the relative reconstruction
+error at \textbf{1.00$\times$}. The absolute magnitude does not make a
+layer relatively more damaged.
+\emph{(ii)} The \textbf{absolute} error is exactly proportional to the
+magnitude (\textbf{4.00$\times$}), and the absolute error is what enters the
+residual stream, whose scale is set by the whole network rather than by
+this layer. That is the actual mechanism: a large-magnitude layer injects a
+large absolute error into a fixed-scale residual stream.
+\emph{(iii)} Outliers are not irrelevant --- the layer-level factor measured
+the wrong granularity. A within-token spike raises the relative error
+\textbf{1.88$\times$} under per-token symmetric quantization and
+\textbf{8.43$\times$} under per-channel (KIVI-style) quantization, because
+a per-channel scale is destroyed by a spike in its own channel. The
+within-token $\max/\mathrm{RMS}$, which this work had not previously
+measured, correlates at $+0.603$ --- close to, but not better than,
+$\Sl$, and it does not identify the peak layer. The scope boundary is
+therefore sharp: the magnitude argument is about \emph{per-token symmetric}
+quantization and does not transfer to the per-channel regime.
+
 \subsection{Depth heuristics are model-dependent}
 
 The Pyramid heuristic --- protect the first and last $k$ layers --- is the
@@ -279,12 +307,11 @@ not the contribution, the model-dependence is.
 
 A correlation is only interesting if it changes what the model can do. We
 therefore run a needle-retrieval task at a budget at which the arms are no
-longer saturated, with several distinct passkeys and ten insertion depths,
-and compare the predicted schedule against controls at \emph{identical}
-managed bytes per logical token: the \emph{inverted control} (the $k$ least
-sensitive layers), the byte-matched Pyramid heuristic, an \emph{oracle} arm
-that uses the measured per-layer KL sweep, and a multi-seed \emph{random}
-null.
+longer saturated, with several distinct passkeys and ten insertion depths, and
+compare the predicted schedule against controls at \emph{identical} managed
+bytes per logical token: the \emph{inverted control} (the $k$ least sensitive
+layers), the byte-matched Pyramid heuristic, an \emph{oracle} arm that uses the
+measured per-layer KL sweep, and a multi-seed \emph{random} null.
 
 The budget was found by measurement rather than arithmetic: the needle
 protocol does not report its byte budget, so the budget of every arm is probed
@@ -293,11 +320,8 @@ separately and compared before any claim is made. At $k = 6$ protected
 measure 4224 B/logical token, strictly below the 4992 B/token of
 \texttt{uniform\_int8k4v} and above the 3456 B/token of
 \texttt{uniform\_int4} --- the band in which the task is neither saturated
-nor broken. In that band the schedule chosen by $\Sl$ passes every trial,
-the inverted control passes one, and the byte-matched depth heuristic passes
-three.
-
-\input{tables/proxy_comparison.tex}
+nor broken. In that band the schedule chosen by $\Sl$ passes every trial, the
+inverted control passes one, and the byte-matched depth heuristic passes three.
 
 \subsection{Pillar 3: the cost is one short forward pass}
 
@@ -319,40 +343,33 @@ quantization only. It says nothing about per-channel Key quantization
 sink-driven. We tested four models of two architectures; this is evidence,
 not a law.
 
-\paragraph{Gradient proxies.} RateQuant reports that a gradient-based
-criterion beats activation-based selection by 1.07 perplexity points. We
-have not run that comparison, so we make no claim about the two, and we note
-that gradient methods operate in a training-time regime our deployment-time
-predictor does not target.
-
-\paragraph{Attention-shape competitors.} ARKV selects layers by attention
-entropy and variance. We have not implemented that probe head-to-head; what we
-can state is architectural: $\Sl$ reads a quantity the quantizer already
-computes, requires no attention probabilities, and therefore preserves tiled
+\paragraph{Gradient proxies and attention-shape competitors.} RateQuant
+reports that a gradient-based criterion beats activation-based selection by
+1.07 perplexity points. We have not run that comparison, so we make no claim
+about the two; gradient methods operate in a training-time regime our
+deployment-time predictor does not target. ARKV selects layers by attention
+entropy and variance, and we have not implemented that probe head-to-head;
+what we can state is architectural: $\Sl$ reads a quantity the quantizer
+already computes and needs no attention probabilities, so it preserves tiled
 and FlashAttention-style execution, whereas an attention-shape probe must
-materialize $O(T^2)$ attention probabilities. We report this as a distinction
-in cost, not as a demonstration of superiority.
+materialize $O(T^2)$ attention probabilities. That is a distinction in cost,
+not a demonstration of superiority.
 
-\paragraph{Scale and coverage.} All results are on one Windows x86-64 CPU
-(Intel Core i5-14600K, 16 GB RAM). We have not measured a second 7B-class
-model, so we cannot distinguish whether the 7B result reflects scale or a
-property of that particular checkpoint.
+\paragraph{Scale and power.} All results are on one Windows x86-64 CPU
+(Intel Core i5-14600K, 16 GB RAM), and we have not measured a second
+7B-class model, so we cannot distinguish whether the 7B result reflects scale
+or that particular checkpoint. The task-level comparison is a paired sign
+test over discordant trials, so its power depends on the number of
+discordant pairs rather than the number of trials; we report the exact
+two-sided $p$-value and the discordance count, and treat a result that does
+not reach $0.05$ as suggestive rather than conclusive.
 
-\paragraph{Statistical power.} The task-level comparison is a paired sign
-test over discordant trials; its power depends on the number of discordant
-pairs, not on the number of trials. We report the exact two-sided $p$-value
-and the discordance count, and treat a result that does not reach $0.05$ as
-suggestive rather than conclusive.
-
-\paragraph{Provenance.} Every number in this paper traces to a committed
-JSON artifact produced by a recorded command, and an automated consistency
-check enforces agreement between the results document and those artifacts.
-During this work that check caught three defects --- a wrong percentile
-helper, a kernel benchmark with an incorrect access pattern, and a mis-defined
-break-even point --- each of which had already reached a published
-conclusion, and one of which reversed a claim. We regard the fact that a
-read-only re-examination of the implementation changed a conclusion as the
-strongest available evidence for the remaining ones.
+\paragraph{Provenance.} Every number traces to a committed JSON artifact
+produced by a recorded command, and an automated check enforces agreement
+between the results document and those artifacts. That check caught three
+defects --- a wrong percentile helper, a kernel benchmark with an incorrect
+access pattern, and a mis-defined break-even point --- each of which had
+already reached a published conclusion, and one of which reversed a claim.
 
 \section{Conclusion}
 
@@ -387,6 +404,8 @@ Each artifact records the timestamp, the git commit, the host description and
 the exact command that produced it. The artifact naming convention is
 \texttt{m4\_<experiment>...}, and prior baselines are never overwritten: a
 superseded artifact is kept under an explicit \texttt{SUPERSEDED} name.
+
+\input{tables/proxy_comparison.tex}
 
 \section*{Limitations of the Artifact}
 

@@ -1,17 +1,41 @@
-fix(research): the table and analyzer generators must not invent a statistic the artifact lacks
+feat(research): W6 - a causal ablation of the magnitude-vs-outlier mechanism
 
-Two loaders accumulated `row.get(field, 0.0)` for every candidate statistic,
-so a statistic the artifact does not contain was silently zero-filled. A zero
-column is indistinguishable from a measurement of zero, and it reported a
-spurious top-1 hit: `k_scale_sq_mean` (added for W3 but not yet measured)
-appeared in the mechanism table as `+nan` with a 3/4 top-1 hit.
+research/RESULTS.md section 3.6.29. The mechanism result was correlational;
+this section intervenes on the Keys causally and it REFINES the claim rather
+than confirming it.
 
-- research/workshop_tables.py and research/analyze_mechanism_test.py now
-  accumulate only the keys the artifact ACTUALLY carries, and skip a
-  candidate statistic that is absent rather than emitting a NaN column.
-- The mechanism table is now generated as: S_l 4/4, RMS 3/4, trimmed 2/4,
-  outlier 0/4 - which agrees with the corrected results document and with the
-  raw artifacts.
+research/probe_magnitude_vs_outlier.py starts from the real post-RoPE Keys
+of every layer and constructs two controlled variants:
 
-The S_l^2 column returns automatically once the mechanism test is re-measured
-with the rebuilt binary.
+- scaled: every Key multiplied by 4, so the RMS and the maximum both grow and
+  the outlier factor max/RMS is unchanged (pure magnitude),
+- spiked: a few WITHIN-TOKEN spikes injected with the RMS held fixed, so
+  max/RMS grows 8x (pure outliers).
+
+Each variant is quantized under per-token symmetric and per-channel symmetric
+(KIVI-style) quantization, and both the relative and the absolute
+reconstruction error are measured.
+
+Three findings, one of which corrects the project's own story:
+
+1. A symmetric quantizer is SCALE-INVARIANT in the relative error: scaling
+   the Keys by 4 leaves it at exactly 1.00x. The absolute magnitude does not
+   make a layer relatively more damaged, so any story of the form 'big
+   numbers are damaged' is wrong as stated.
+2. The ABSOLUTE error is exactly proportional to the magnitude (4.00x), and
+   the absolute error is what enters the residual stream, whose scale is set
+   by the whole network rather than by this layer. That is the real
+   mechanism, and the correlational study could not have distinguished it.
+3. Outliers are NOT irrelevant - the project measured the wrong granularity.
+   The layer-level outlier factor is BETWEEN-token dispersion; the
+   within-token max/RMS is what governs the relative error of a per-token
+   symmetric quantizer, and it is 4.49x more damaging under per-channel
+   quantization. Measured now, the within-token factor correlates at +0.603
+   - close to, but not better than, the project statistic at +0.657, and it
+   does not identify the peak layer.
+
+The paper now carries this refinement, and the scope boundary it establishes
+(per-token symmetric only, not per-channel). The proxy-comparison table
+moved to the appendix so the main body stays at four pages, and the
+bibliography no longer prints the verification audit notes, which belong in
+the repository rather than in a reference list.
