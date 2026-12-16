@@ -1,0 +1,17 @@
+SUBSCRIPTION AGREEMENT
+
+This Agreement is entered into as of the Effective Date by and between Northwind Analytics Ltd., a company incorporated in England and Wales with registered number 08841293 (the Provider), and the Subscriber identified in the Order Form.
+
+1. DEFINITIONS. "Service" means the hosted analytics platform made available by the Provider through the API described in Schedule 1. "Subscriber Data" means all data submitted to the Service by or on behalf of the Subscriber.
+
+2. SERVICE LEVELS. The Provider shall make the Service available with a Monthly Uptime Percentage of not less than 99.9%, measured excluding Scheduled Maintenance and Excused Downtime. Service Credits accrue at 5% of the Monthly Subscription Fee per full percentage point below the target, capped at 25%.
+
+3. DATA PROTECTION. Each party acts as a controller in respect of its own data, and as a processor in respect of the other party's personal data. The Subscriber shall not use the Service to store Special Category Data without the Provider's prior written consent.
+
+4. TERM AND TERMINATION. This Agreement commences on the Effective Date and continues for an initial term of thirty-six months, renewing automatically for successive twelve-month periods unless either party gives ninety days written notice.
+
+5. LIABILITY. Neither party excludes liability for death or personal injury caused by negligence, for fraud, or for any other liability that cannot lawfully be excluded. Subject to that, each party's total aggregate liability is limited to the fees paid in the twelve months preceding the event giving rise to the claim.
+
+6. GOVERNING LAW. This Agreement is governed by the laws of England and Wales, and the courts of England have exclusive jurisdiction.
+
+

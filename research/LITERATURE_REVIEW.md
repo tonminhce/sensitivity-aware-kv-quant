@@ -65,6 +65,81 @@ This subsection was added after the project measured a per-layer sensitivity pro
 **The most likely reconciliation is metric dependence.** This project measures **logit divergence**; KVTuner measures **relative attention output / attention score error**; the contradicting results measure **perplexity**. A sensitivity ranking that flips with the metric is a real possibility and is directly testable.
 
 **What this changes for the project.** The general observation "early layers are more KV-quantization sensitive than late layers" is **already in the literature** (KVTuner, AsymKV). The *magnitude* (a single layer costing 10.5x-1130x the baseline), the *isolation of layer 0*, the *last-layer insensitivity*, and the *byte-matched head-to-head falsification of the first+last heuristic* are **not** in the literature, but they are now measured on **two small Qwen2.5 models with one metric** against a contradicting 1.5B-model result with a different metric. The claim must be scoped accordingly; see `NOVELTY_ANALYSIS.md` C3 and `LIMITATIONS.md`.
+### 3.8 Full-text prior-art review, and the novelty claim it damaged (2026-12-16, adversarial)
+
+§3.7 reviewed **abstracts**. That is not enough to support a novelty claim about a *layer-level* finding, so the primary texts of the closest works were read in full (KVTuner, 35-page PDF, page numbers below). The result **damages one of this project's own claims**, and the damage is recorded here rather than buried.
+
+**Method.** The KVTuner PDF was downloaded from `https://arxiv.org/pdf/2502.04420v5` and every quote below was located with `pypdf` and is **verbatim from the primary source**, with the PDF page number. The other works were read from their arXiv HTML. Every arXiv identifier used here was **re-verified against `arxiv.org/abs/<id>`** on 2026-12-16 and the resolved title checked.
+
+**Two identifiers in the original review were wrong and have been corrected:** Ada-KV is [arXiv:2407.11550](https://arxiv.org/abs/2407.11550) (not `2410.02750`), and MiniCache is [arXiv:2405.14366](https://arxiv.org/abs/2405.14366) (not `2405.14314`). Both wrong IDs resolve to entirely unrelated papers. The project's own `references.bib` already carried the correct Ada-KV identifier; MiniCache was **missing entirely** and has been added.
+
+#### 3.8.1 The damaging finding: the 7B last-layer result is already published
+
+§3.6.20 reported that on `Qwen2.5-7B` the last layer is the **second most sensitive of 28**, and §3.6.22 presented it as the 7B falsifying this project's own last-layer claim. **That observation is not novel.** KVTuner states it for the same model family:
+
+> "Note that in the 8-bit key cache quantization precision, only the first layer-0 and last layer-27 show significantly high errors, while in the 4-bit and 2-bit key cache quantization precision, the attention output errors of layer-3, 7, 10, 13, and 23 become noticeable compared with the first and last layers."
+> - KVTuner, Appendix F, Figure 16 caption, PDF **p. 31**, for **Qwen2.5-7B-Instruct**
+
+Qwen2.5-7B has 28 layers (0-27), so **layer-27 is the last layer**, and KVTuner reports it as having "significantly high errors" - the same finding, on the same model family, in peer-reviewed ICML 2025 literature. KVTuner's own searched configuration table puts layer 27 in the highest-precision tier alongside layer 0.
+
+**The project's §3.6.20 result must therefore be re-scoped.** It is **not** a discovery; it is an **independent confirmation by a different method**, and the only genuinely new part is the *model-dependence*: the last layer is fragile on the 7B but **not** on the 0.5B or 1.5B, which is why a fixed edge rule cannot be right for every model. That model-dependence is a real contribution, but it is a smaller one than §3.6.20 implied, and it is recorded as such in `research/RESULTS.md` §3.6.20 and `research/NOVELTY_ANALYSIS.md` §4.
+
+KVTuner also already established the **general** framing:
+
+> "layer-wise sensitivity to KV cache quantization is an inherent characteristic of LLMs"
+> - KVTuner, §4.5, PDF **p. 6**
+
+#### 3.8.2 The favourable finding: the edge heuristic is folklore, and the peer-reviewed literature refuses it
+
+The "protect the first **and** last layer" rule is deployed in shipping code - `vLLM`'s TurboQuant config keeps the first and last two attention layers in BF16 - but **no peer-reviewed paper establishes it**, and the strongest peer-reviewed statement about it says it does not generalize:
+
+> "Statically retaining the first or last several layers with more sparse budgets (Tang et al., 2024) may not general well in KV cache quantization."
+> - KVTuner, Appendix B, PDF **p. 17**
+
+> "the significantly diverse layer-wise KV precision pair distribution in Table 11 indicates that there are not clear heuristic rules based on layer depths to identify layer importance and sensitivity to KV cache quantization."
+> - KVTuner, Appendix D.2, PDF **p. 19**
+
+The justification in the `vLLM` code is a **single-model, single-task anecdote in a code comment**, and the code itself disables the behaviour for hybrid models. The TurboQuant paper does not state the rule. **AsymKV** (COLING 2025) protects **early layers only**, with no late-layer component.
+
+**This is the project's strongest publishable angle, and it is now properly grounded**: the project can show a case where the rule is *right* (`Qwen2.5-7B`) **and** cases where it is *wrong* (`Qwen2.5-0.5B`, `Qwen2.5-1.5B`), which is a substantive challenge to a widely deployed heuristic - provided the project **cites KVTuner's refutation as prior art against itself**. The project must **not** claim the 7B observation as new.
+
+#### 3.8.3 The near-misses that must be cited, and what they rule out
+
+**ARKV** ([arXiv:2603.08727](https://arxiv.org/abs/2603.08727), **accepted at ACM/IEEE CCGRID 2025** - venue verified from the arXiv comments field) is the closest structural match to "a per-layer statistic from one forward pass, no labels, no evaluation":
+
+> "During a short prefill phase, ARKV estimates the original quantization (OQ) ratio of each layer by computing statistical scores such as attention entropy, variance and kurtosis."
+
+It differs on the **statistic** (attention-distribution *shape*, not KV *magnitude*) and on the **decision** (a tri-state per-token budget, not a per-layer bit-width). **Kitty** ([arXiv:2511.18643](https://arxiv.org/abs/2511.18643), MLSys 2026) is the closest *statistic* match but at the wrong granularity:
+
+> "we approximate channel importance using lightweight heuristics that can be computed in a single pass. In this work, we use magnitude-based selection heuristic to approximate the channel importance."
+> "First, channels with larger average magnitudes are more susceptible to quantization error."
+
+That is **channel**-granular within a layer, not layer-granular across depth, and it uses mean absolute magnitude rather than the per-token scale `max_abs / qmax`.
+
+**Quantize What Counts** ([arXiv:2502.15075](https://arxiv.org/abs/2502.15075), ACL 2026 Findings) supplies the magnitude *theory* the project's mechanism claim leans on, but on the **key-versus-value** axis rather than the layer axis:
+
+> "our systematic analysis - examining singular value distributions, spectral norms, and Frobenius norms - reveals, for the first time, that key matrices consistently exhibit higher norm values and are more sensitive to quantization than value matrices. Furthermore, our theoretical analysis shows that matrices with higher spectral norms amplify quantization errors more significantly."
+
+**Quantize What Counts computes layer-wise KV norms and layer-wise quantization error and never correlates the two.** That is precisely the gap the project's predictor occupies, and the project must cite the paper rather than present the magnitude argument as original.
+
+**Adversarial counter-evidence** that the project must engage rather than omit. **MixKVQ** ([arXiv:2512.19206](https://arxiv.org/abs/2512.19206)) reports that query-magnitude alone correlates with key scales at only **Pearson r = 0.16**: *"Figure 3 (a) shows that the magnitude of Query activations exhibits little correlation with Key scales, with a Pearson correlation coefficient of merely 0.16."* **RateQuant** ([arXiv:2605.06675](https://arxiv.org/abs/2605.06675)) is the strongest objection to any *activation-magnitude* proxy: *"the sensitivity proxy is decisive: gradient-based head importance yields a **1.07 PPL improvement** over activation-based importance at 3.5 bits"* (p. 2), and *"This formalizes why gradient-based sensitivity is the correct proxy: it appears directly in the loss expansion, whereas activation-based proxies bound only forward-pass error amplification"* (p. 4). A **negative-result preprint** ([arXiv:2610.05685](https://arxiv.org/abs/2610.05685), p. 9) states that *"Offline attention error and per-head probes did not identify the bit-width, so we would not set it without an end-to-end run"* - a direct caution that cheap offline proxies can fail, and the sharpest available threat to the project's central contribution.
+
+Two findings in this body of work **favour** the project and must be reported alongside the objections. First, **MixKVQ itself states the dynamic-range principle**: *"The scaling factor s, which is determined by the dynamic range of the tensor, serves as a direct proxy for its quantization sensitivity. A larger s implies that a wider value distribution is compressed into the 2^B discrete levels"* - the project's mechanism claim has published support at channel granularity, from a paper written for a different purpose. Second, **RateQuant's gradient proxy has a U-shaped depth profile**: *"Gradient sensitivity exhibits a U-shaped pattern ... both early and late layers carry high loss curvature. Activation sensitivity monotonically increases with depth"* (p. 8). The gradient proxy therefore recovers the **early-and-late** pattern by an independent route, which is consistent with the project's model-dependence finding that the last layer is fragile on the 7B but not on the 0.5B or 1.5B.
+
+> **A correction to an earlier reading of RateQuant.** A first pass over its tables was read as reporting an optimal key/value split of "4.1/3.9 bits at a 4-bit budget", which would have been weak indirect evidence against the project's §3.6.18 result. **That was a misreading**: the 3/5, 3/6 and similar entries in Table 2 are the *bit-width bounds per head*, not a key/value split. The paper's actual key/value figure is **2.85/2.15 at a 2.5-bit budget** (Figure 6, p. 15: *"Value cache has ~4x lower MSE, driving the optimal K/V split (2.85/2.15 at 2.5 bits)"*). That is a **strong** asymmetry at a low budget, and it is **consistent with** the project's result that intra-pair key/value asymmetry wins at its budgets, not evidence against it. The correction is recorded here rather than silently dropped.
+
+#### 3.8.4 What the review changes
+
+| Project claim | Prior-art status after the full-text review |
+| :--- | :--- |
+| The **magnitude statistic** `max_abs/qmax`, read from one forward pass with no labels and no evaluation, identifies the most KV-sensitive layer | **Not found in prior work.** Nearest: ARKV (per-layer, single-pass, no labels, but an attention-shape statistic and a tri-state token budget) and Kitty (magnitude, single-pass, no labels, but channel-granular). **Claimable, with both citations and the axis distinction stated.** |
+| The mechanism is **signal magnitude, not outlier structure** | **Not stated by any work at the layer axis.** Magnitude theory exists (Quantize What Counts) on the K/V axis; Massive Activations and KVSink supply sink/outlier structure but never connect it to layer-wise quantization sensitivity. **This is the strongest remaining novelty**, and it must be presented as *mechanism*, with the counter-evidence above attached. |
+| The **last layer is highly sensitive on Qwen2.5-7B** | **Already published** - KVTuner Appendix F, PDF p. 31, for the same model family. **Re-scoped to confirmation + model-dependence.** |
+| **Intra-pair (K/V) splitting beats across-layer splitting at identical bytes** | **Not directly tested in any reviewed work.** RateQuant's shrinking K/V asymmetry at moderate budgets is the closest and is a genuine tension. **Claimable, but must be stated as measured at this project's budgets.** |
+| The **"protect first and last"** heuristic is not generally valid | **Supported, and stronger than expected**: the heuristic is shipping-code folklore, and ICML 2025 explicitly declines to endorse it. **The project's best publishable angle.** |
+
+**The literature review also corrects the project's own record of what was known.** §3.7 reported the KVTuner contradicting result (TurboAngle on phi-1.5) as "UNVERIFIED". It is now verified that **KVTuner itself** reports the last layer as highly sensitive on Qwen2.5-7B and simultaneously warns that depth heuristics do not generalize - so the project's model-dependence result **sits between two of KVTuner's own observations** rather than contradicting them.
+
 ## 4. Dynamic Eviction and Retention Policies
 
 - **H2O — Heavy-Hitter Oracle** [zhang2023h2o]: observes that a small fraction of tokens contributes most attention value (“heavy hitters”) and retains a balance of recent and heavy-hitter tokens, formulated as dynamic submodular eviction. It establishes the importance-based eviction baseline that later work improves.

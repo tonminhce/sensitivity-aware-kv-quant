@@ -1,0 +1,7 @@
+Theorem. Let G be a finite group acting faithfully on a set X, and let H be a subgroup of G. Then the number of orbits of H on X is equal to the number of double cosets H\G/H that intersect X_0, where X_0 is a chosen point of X.
+
+Proof. Let G act on the set of H-orbits in X. This action is transitive, and the stabilizer of an H-orbit O is the set of g in G such that gO = O, which is a double coset H g H. Let Stab_G(O) = H g_0 H. Then, by the orbit-stabilizer theorem applied to the action of G on the set of H-orbits, the number of such orbits is |G : H g_0 H|. Since G acts on H\G/H by right multiplication, the number of double cosets is the number of orbits of this action, and by the orbit-stabilizer theorem again this equals |G : H g_0 H|. Therefore the number of H-orbits in X is |G : H g_0 H|, which is the number of double cosets. For the statement with the intersection condition, apply the same argument to the sub-action on the union of double cosets meeting X_0, noting that this union is G-stable. QED.
+
+Remark. The hypothesis of finite G is used only to make the counts finite; the corresponding statement for infinite groups holds in the sense of an index, and the proof is unchanged.
+
+

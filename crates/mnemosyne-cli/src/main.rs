@@ -30,10 +30,41 @@ use mnemosyne_nn::QualityCalibration;
 use mnemosyne_nn::{
     AttentionMode, DecoderLayer, Embedding, ForwardProfile, GroupedQueryAttention,
     KernelCapabilityMetadata, KvCache, KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule,
-    Linear, ManagedKvCache, ModelArchitecture, QualityConstraints, RmsNorm, SnapKvConfig,
-    SwiGluMlp, TransformerConfig, TransformerModel,
+    LayerKvRange, Linear, ManagedKvCache, ModelArchitecture, QualityConstraints, RmsNorm,
+    SnapKvConfig, SwiGluMlp, TransformerConfig, TransformerModel, schedule_from_dynamic_range,
+    selected_layers,
 };
 use serde::Deserialize;
+
+/// Options for the runtime-derived per-layer KV schedule.
+///
+/// The schedule is derived from the measured **Key dynamic range** of each
+/// layer, which is available after one forward pass and needs no labels and no
+/// model evaluation. The layers with the widest dynamic range are the ones that
+/// are most sensitive to KV quantization, so they are the ones that receive the
+/// protected precision.
+#[derive(Debug, Clone, Copy)]
+struct AutoLayerOptions {
+    /// Precision given to the protected layers. Taken from `--kv-dtype`.
+    protected: KvPrecision,
+    /// Precision given to every other layer.
+    base: KvPrecision,
+    /// Fraction of layers that receive the protected precision.
+    fraction: f64,
+    /// How many prompt tokens the calibration pass consumes.
+    calib_tokens: usize,
+}
+
+impl Default for AutoLayerOptions {
+    fn default() -> Self {
+        Self {
+            protected: KvPrecision::Int8,
+            base: KvPrecision::Int4,
+            fraction: 0.5,
+            calib_tokens: 128,
+        }
+    }
+}
 
 fn print_help() {
     println!(
@@ -507,6 +538,9 @@ struct RunCliOptions {
     kv_mode: KvMode,
     kv_precision: KvPrecision,
     kv_profile: KvPrecisionSchedule,
+    /// When set, the per-layer schedule is **derived at runtime** from the
+    /// measured Key dynamic range instead of being named on the command line.
+    auto_layer: Option<AutoLayerOptions>,
     adaptive: bool,
     allow_lossy_kv: bool,
     allow_eviction: bool,
@@ -567,6 +601,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut kv_mode = KvMode::Contiguous;
     let mut kv_precision = KvPrecision::F32;
     let mut kv_profile = KvPrecisionSchedule::Uniform;
+    let mut auto_layer: Option<AutoLayerOptions> = None;
     let mut adaptive = false;
     let mut allow_lossy_kv = false;
     let mut allow_eviction = false;
@@ -696,7 +731,45 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
             }
             "--kv-profile" => {
                 let raw = next_arg_value(&mut args, "--kv-profile")?;
-                kv_profile = KvPrecisionSchedule::parse(&raw)?;
+                if raw.eq_ignore_ascii_case("auto") {
+                    // The schedule is derived at runtime from the measured Key
+                    // dynamic range. The protected precision is `--kv-dtype` and
+                    // the base precision is `--kv-auto-base`.
+                    auto_layer = Some(AutoLayerOptions::default());
+                } else {
+                    kv_profile = KvPrecisionSchedule::parse(&raw)?;
+                }
+            }
+            "--kv-auto-base" => {
+                let raw = next_arg_value(&mut args, "--kv-auto-base")?;
+                let base = KvPrecision::parse(&raw)?;
+                auto_layer
+                    .get_or_insert_with(AutoLayerOptions::default)
+                    .base = base;
+            }
+            "--auto-layer-frac" => {
+                let raw = next_arg_value(&mut args, "--auto-layer-frac")?;
+                let frac = raw
+                    .parse::<f64>()
+                    .map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "auto-layer-frac",
+                        reason: format!("invalid fraction: {e}"),
+                    })?;
+                auto_layer
+                    .get_or_insert_with(AutoLayerOptions::default)
+                    .fraction = frac;
+            }
+            "--auto-layer-calib-tokens" => {
+                let raw = next_arg_value(&mut args, "--auto-layer-calib-tokens")?;
+                let n = raw
+                    .parse::<usize>()
+                    .map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "auto-layer-calib-tokens",
+                        reason: format!("invalid token count: {e}"),
+                    })?;
+                auto_layer
+                    .get_or_insert_with(AutoLayerOptions::default)
+                    .calib_tokens = n;
             }
             "--adaptive" => adaptive = true,
             "--allow-lossy-kv" => allow_lossy_kv = true,
@@ -844,6 +917,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         kv_mode,
         kv_precision,
         kv_profile,
+        auto_layer,
         adaptive,
         allow_lossy_kv,
         allow_eviction,
@@ -1251,9 +1325,73 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
     let use_managed_kv = opts.kv_mode != KvMode::Contiguous
         || opts.kv_precision != KvPrecision::F32
         || opts.kv_profile != KvPrecisionSchedule::Uniform
+        || opts.auto_layer.is_some()
         || opts.prefill_chunk.is_some()
         || opts.snapkv_budget.is_some()
         || opts.eval_prefix_len > 0;
+
+    // **Runtime-derived per-layer schedule.** One calibration forward pass
+    // measures the Key dynamic range of every layer; the layers with the widest
+    // range are the ones that are most sensitive to KV quantization, and they
+    // receive the protected precision. The measurement needs no labels and no
+    // model evaluation, so the schedule costs one extra prefill.
+    let mut derived_schedule: Option<KvPrecisionSchedule> = None;
+    if let Some(auto) = opts.auto_layer {
+        let calib_len = auto
+            .calib_tokens
+            .min(prompt_ids.len().saturating_sub(1))
+            .max(1);
+        let mut calib_cache = ManagedKvCache::new(
+            &loaded.model.config,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: auto.protected,
+                precision_schedule: KvPrecisionSchedule::Uniform,
+                attention_mode: opts.attention_mode,
+                max_seq_len: opts.max_context.max(calib_len + 8),
+                page_block_size: 16,
+                kivi_residual_len: 32,
+                snapkv: None,
+            },
+            &ledger,
+        )?;
+        loaded.model.prefill_chunked(
+            &prompt_ids[..calib_len],
+            opts.prefill_chunk.unwrap_or(256),
+            &mut calib_cache,
+            &ledger,
+            None,
+        )?;
+        let ranges: Vec<LayerKvRange> = calib_cache.layer_kv_ranges();
+        let sched = schedule_from_dynamic_range(&ranges, auto.protected, auto.base, auto.fraction)
+            .map_err(|e| MnemosyneError::InvalidParameter {
+                name: "kv-profile auto",
+                reason: e,
+            })?;
+        let derived_layers = selected_layers(&sched, auto.protected);
+        derived_schedule = Some(sched);
+        if opts.json_output {
+            let mut out = serde_json::json!({
+                "auto_layer": {
+                    "calibration_tokens": calib_len,
+                    "protected_fraction": auto.fraction,
+                    "protected_precision": format!("{:?}", auto.protected),
+                    "base_precision": format!("{:?}", auto.base),
+                    "protected_layers": derived_layers,
+                    "k_scale_mean_of_protected_layers": derived_layers
+                        .iter()
+                        .map(|l| ranges[*l].k_scale_mean)
+                        .collect::<Vec<f64>>(),
+                }
+            });
+            if let Some(obj) = out.as_object_mut() {
+                if let Ok(v) = serde_json::to_value(&ranges) {
+                    obj.insert("layer_kv_ranges".to_string(), v);
+                }
+            }
+            println!("{out}");
+        }
+    }
 
     let build_managed_kv = || -> Result<ManagedKvCache> {
         let mut effective_mode = opts.kv_mode;
@@ -1282,7 +1420,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             KvCacheConfig {
                 mode: effective_mode,
                 precision: opts.kv_precision,
-                precision_schedule: opts.kv_profile,
+                precision_schedule: derived_schedule.unwrap_or(opts.kv_profile),
                 attention_mode: opts.attention_mode,
                 max_seq_len: opts.max_context,
                 page_block_size: 16,

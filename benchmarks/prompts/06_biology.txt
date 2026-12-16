@@ -1,0 +1,7 @@
+In the retina, photoreceptors do not fire in the dark; instead they release a steady stream of neurotransmitter, which keeps the downstream bipolar and ganglion cells in a depolarized state. Light absorption by rhodopsin triggers a conformational change that reduces the activity of the phosphodiesterase cascade, and the intracellular concentration of cyclic GMP falls. The cyclic-guanine-monophosphate-gated channels in the outer segment close, and the cell hyperpolarizes. This releases the tonic inhibition, and the bipolar cell fires a graded potential toward the ganglion cell, which is where action potentials are generated.
+
+This inversion of the usual neuronal polarity is a consequence of the location of the phototransduction cascade in the outer segment, where the discs are stacked in enormous numbers, giving a large surface area for the opsin molecules. It is also why retinal detachment causes immediate loss of vision in the detached region: the outer segments lose contact with the pigment epithelium, the opsin is no longer regenerated, and the phototransduction cascade cannot reset.
+
+Colour vision is mediated by comparing the outputs of three cone types with overlapping but distinct spectral sensitivities. The opponent processing that extracts these comparisons happens in the retina itself, in the horizontal and bipolar cell networks, rather than being deferred entirely to the cortex.
+
+

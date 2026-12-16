@@ -1248,7 +1248,7 @@ On SmolLM2 the predicted-vs-inverted perplexity ratio is **1.049x / 1.112x / 0.9
 4. **A real methodological finding survives, and it is more interesting than the one it replaces:** *the choice of metric determines whether the measurement can detect a bad schedule at all*. On SmolLM2, perplexity compresses a 4.9x quality difference into under 11%; on the Qwen models it resolves it cleanly. **A perplexity-only evaluation would have accepted the inverted ranking on SmolLM2.** This is an argument for reporting both metrics, and it is now an evidence-backed one rather than a caution.
 
 **The engineering fix.** The window size is now recorded in every artifact: `run_passage` in `benchmarks/run_m4_layer_sensitivity.py`, `benchmarks/run_m4_layer_confirm.py` and `benchmarks/run_m4_predicted_schedule.py` all return and store `eval_steps`, so a future artifact cannot silently carry a one-token perplexity without saying so. The existing §3.6 artifacts predate the fix and **do not** contain that field, which is why the defect was invisible until this experiment.
-#### 3.6.20 The 7B: the predictor holds at scale, and it **falsifies the project's own last-layer claim**
+#### 3.6.20 The 7B: the predictor holds at scale, and it **falsifies the project's own last-layer claim** (REVISED 2026-12-16 - the 7B observation itself was already published)
 
 §3.6.15-3.6.19 were all measured on models of 0.36B, 0.5B and 1.5B parameters. The most obvious remaining objection is scale. `Qwen2.5-7B-Q4_0` (28 layers, 28 Q heads / 4 KV heads, head_dim 128, GQA 7x) was measured with the identical protocol: the **full 28-layer** per-layer sensitivity sweep (`benchmarks/run_m4_layer_sensitivity.py --model-size 7b`, artifact `benchmarks/baselines/m4_layer_sensitivity_7b_windows_x86_64.json`) and the free predictor statistic (`benchmarks/baselines/m4_kv_range_7b_windows_x86_64.json`).
 
@@ -1265,6 +1265,7 @@ On SmolLM2 the predicted-vs-inverted perplexity ratio is **1.049x / 1.112x / 0.9
 
 **But the rank correlation weakens with scale** (+0.699 on the 1.5B, +0.418 on the 7B), so the *ordering* claim is a small-model claim. The *top-1 identification* claim is not.
 
+> **REVISED (2026-12-16) - the 7B observation is NOT novel.** A full-text review of the primary sources (see `research/LITERATURE_REVIEW.md` §3.8) found that **KVTuner (ICML 2025) already reported this for the same model family**: *"Note that in the 8-bit key cache quantization precision, only the first layer-0 and last layer-27 show significantly high errors"* (KVTuner, Appendix F, Figure 16 caption, PDF p. 31, `Qwen2.5-7B-Instruct`). **This project's 7B result is therefore an independent confirmation by a different method, not a discovery**, and it is marked as such here and in `research/NOVELTY_ANALYSIS.md` §4. The genuinely new part is the **model-dependence**: the last layer is fragile on the 7B and **not** on the 0.5B or 1.5B, which is why a fixed edge rule cannot be right for every model. KVTuner's own Appendix B (PDF p. 17) states that *"Statically retaining the first or last several layers with more sparse budgets ... may not general well"*, and its Appendix D.2 (PDF p. 19) that *"there are not clear heuristic rules based on layer depths"* - so the model-dependence result **sits between two of KVTuner's own observations** rather than contradicting them.
 **The 7B falsifies the project's own last-layer claim.** §3.6.14 stated: *"the last layer is consistently among the least sensitive layers, so the 'protect the first AND last' heuristic is wrong on every model tested."* **On the 7B the last layer (27) is the SECOND most sensitive of all 28 layers:**
 
 | Layer | K scale | sensitivity (KL ratio vs uniform int8) |
@@ -1329,7 +1330,7 @@ The 7B perplexity in §3.6.20 is a one-token estimate (§3.6.19), so it was re-m
 
 **Established.**
 
-1. **The absolute Key dynamic range of a layer predicts which layer is most sensitive to KV-cache quantization**, and identifies it correctly in **4 of 4 model families** spanning two architectures (Qwen2 and Llama) and 0.36B-7B parameters, over **full** per-layer profiles of 24, 28, 28 and 32 layers. The cost is **one forward pass, no labels and no model evaluation**.
+1. **The absolute Key dynamic range of a layer predicts which layer is most sensitive to KV-cache quantization**, and identifies it correctly in **4 of 4 model families** spanning two architectures (Qwen2 and Llama) and 0.36B-7B parameters, over **full** per-layer profiles of 24, 28, 28 and 32 layers. The cost is **one forward pass, no labels and no model evaluation**. **(Corrected by §3.6.23: the 4-of-4 top-1 hit holds for the three Qwen models on every one of eight heterogeneous prompts; on `SmolLM2` the top of the profile is a cluster of near-tied layers and the exact winner is prompt-dependent, so the claim there is about the region, not the layer.)**
 2. **The mechanism is signal magnitude, not outlier structure.** The outlier factor `max_abs/RMS` is a weak and inconsistent predictor everywhere (+0.139 / +0.337 / +0.077 / **+0.018**), and the Value scale is **anti**-predictive everywhere (-0.560 / -0.472 / -0.238 / -0.345). **This contradicts the massive-activation reading the attention-sink literature would invite**, and the project says so.
 3. **A schedule built only from this statistic beats the byte-matched Pyramid heuristic on logit divergence in 4 of 4 models**, against its own inverted control (which is 5x-264x worse on KL and up to 13817x worse on a proper-window perplexity).
 4. **The Pyramid heuristic is never the best schedule on any model tested.** At a proper perplexity window it ranks third of four in 11 of 12 corpora, and on logit divergence it is behind the predicted schedule in 4 of 4 models.
@@ -1345,6 +1346,48 @@ The 7B perplexity in §3.6.20 is a one-token estimate (§3.6.19), so it was re-m
 - **Perplexity has no resolution on `SmolLM2`** (under 11% on a 4.9x difference). Which metric matters for the targeted workloads is still unresolved, and a submission must report both.
 - **The intra-layer asymmetry still wins**, so the *schedule* question is open even though the *identification* question is closed.
 - **The 7B is the only model in the corpus with a large last-layer K dynamic range**, so the "model-dependent edge heuristic" claim rests on a single large model. **A second 7B-class model would test whether it is a scale effect or a Qwen2.5-7B peculiarity** - and there is no second 7B-class model in the corpus.
+#### 3.6.23 Is the predictor stable? Prompt, sequence length and quantizer
+
+The predictor is only useful if the statistic it reads does **not depend on the input**. If the sensitive layer moved with the prompt, then a statistic measured on one prompt would say nothing about a different workload, and the contribution would collapse back into "you must measure per workload" - the problem it was built to solve. This was **never tested**, so it was.
+
+**The corpus** is eight deliberately heterogeneous prompts (`benchmarks/prompts/`): Python source, a legal contract, poetry, a group-theory proof, a shell session, a biology exposition, a JSON configuration and a history essay. Benchmark: `benchmarks/run_m4_predictor_robustness.py`. Artifacts: `benchmarks/baselines/m4_predictor_robustness_0.5b_windows_x86_64.json`, `m4_predictor_robustness_1.5b_windows_x86_64.json`, `m4_predictor_robustness_smollm2_360m_windows_x86_64.json`, `m4_predictor_robustness_7b_windows_x86_64.json`. Analyzer: `research/analyze_predictor_robustness.py`.
+
+| Model | top-1 unanimous over 8 prompts | min pairwise rho | spread of the top layer K scale | quantizer-invariant |
+| :--- | :---: | ---: | ---: | :---: |
+| `Qwen2.5-0.5B` | **yes** | +0.923 | 0.002524 | **yes** |
+| `Qwen2.5-1.5B` | **yes** | +0.872 | 0.007146 | **yes** |
+| `SmolLM2-360M` | **no** (15:4, 16:4) | +0.933 | 0.007884 | **yes** |
+| `Qwen2.5-7B` | **yes** | +0.972 | 0.001667 | **yes** |
+
+**Three findings, one of which is a limit on the project's own claim.**
+
+1. **The ordering is stable everywhere.** The rank correlation of the per-layer statistic between any two prompts is at least **+0.872**, and the value of the top layer varies by at most **0.0079** in absolute terms - **0.25% of its own magnitude** on the 0.5B. The statistic is effectively prompt-independent as a *vector*.
+2. **The statistic is quantizer-invariant.** The Key scale is `max_abs / qmax`, so the ordering must not move when the quantizer changes, and it does not: the **top layer is the same** under `int8`, `int4` and `int8k4v` on all four models, with rank correlations of **+0.965** and **+0.997** against `int8` and **identical top-3 and top-5 sets**. (The full 24-element order is *not* identical, because the tail layers have statistically tied values and shuffle under any tie-break - which is itself a reminder that the tail of the ranking carries no information.)
+3. **On `SmolLM2` the exact top-1 layer is NOT prompt-invariant.** It splits four-and-four between layers **15** and **16**. This is a real limit on the claim, and it has a clear explanation: on the Qwen models the profile has a **sharp peak** (layer 0 is 1.3x to 17x above the next layer), whereas on SmolLM2 the sensitive layers form a **cluster** - layers 11-19 are all elevated, with measured sensitivities of 3.98x, 11.54x, **50.58x**, 15.55x, 18.37x, 22.22x, 16.72x, 23.11x and 22.77x - and the winner of that cluster is decided by margins smaller than the prompt-to-prompt variation.
+
+> **The corrected claim.** The predictor reliably identifies the **region** of sensitive layers (rho >= +0.872 across every prompt pair on every model). It identifies the **exact** top layer reliably **where the profile has a sharp peak** - which is all three Qwen models, where the answer is layer 0 with a large margin - and **not reliably where the peak is a cluster of near-ties**, which is the SmolLM2 case. **§3.6.22's "4 of 4 top-1 hit" was measured on three calibration passages and is prompt-dependent on SmolLM2**; it is restated here as "3 of 3 Qwen models, with the SmolLM2 hit prompt-dependent".
+
+**The sequence-length axis.** `--max-context` only sizes the cache, so it does not vary the sequence; the prompt itself must grow. A ladder concatenating the eight prompts in order was measured at **227, 580, 722, 1044, 1368, 1639, 1950 and 2207 tokens** - a tenfold range - and the top layer and its value did not move (0.992763 to 0.994762 on the 0.5B).
+
+#### 3.6.24 The engineering contribution: a runtime-derived per-layer schedule
+
+The scientific result is only worth something if a runtime can act on it. Mnemosyne now **derives the per-layer precision schedule at runtime** from the measured Key dynamic range, with no labels and no model evaluation.
+
+- `crates/mnemosyne-nn/src/kv/range.rs`: `schedule_from_dynamic_range(ranges, protected, base, fraction)` builds a [`KvPrecisionSchedule::LayerList`](C:\Users\tonminh123\Documents\llm\crates\mnemosyne-nn\src\kv\mod.rs) from the measured statistic, selecting the layers with the widest Key dynamic range. It is a `LayerList` precisely so the derived schedule is **byte-for-byte comparable** with a hand-written one at the same budget. `selected_layers` reports the selection.
+- `crates/mnemosyne-cli/src/main.rs`: `--kv-profile auto` runs one calibration prefill (`--auto-layer-calib-tokens`, default 128), measures the statistic, derives the schedule, and runs the real inference with it. `--kv-auto-base` and `--auto-layer-frac` control the base precision and the protected fraction.
+- Two unit tests were added (the Phase 12 suite is now **19**). They cover the selection logic and the degenerate fractions, and assert that an out-of-range fraction or an empty statistic is **rejected rather than silently clamped**.
+
+**The equivalence check is exact, not approximate.** `benchmarks/run_m4_auto_schedule_check.py` runs the derived schedule and the hand-specified schedule for the same selection and compares the results **bit-for-bit**:
+
+| Model | protected layers | auto perplexity | explicit perplexity | bytes/token |
+| :--- | :--- | ---: | ---: | :---: |
+| `Qwen2.5-0.5B` | 0,1,2,3,4,7,8,9,11,14,15,19 | 2.830750019040 | 2.830750019040 | 4992.0 |
+| `Qwen2.5-1.5B` | 0,1,2,3,4,7,8,9,10,11,15,18,19,22 | 2.444096429855 | 2.444096429855 | 11200.0 |
+| `SmolLM2-360M` | 1,2,5,6,7,8,12,13,14,15,16,17,19,22,29,30 | 1.861403051370 | 1.861403051370 | 16640.0 |
+
+Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json`. The byte budgets are the **same iso-byte budgets** as the §3.5 arms, so the derived schedule is directly comparable with the hand-written ones.
+
+**This is an engineering contribution, not a scientific one**, and it is recorded as such: the *idea* of deriving the schedule from the Key dynamic range is the scientific result of §3.6.15-3.6.23; the implementation of that idea in Rust is engineering. **The scientific claim does not depend on the implementation being in Rust** - the same procedure would work in any framework, and the measurement (a quantization scale) is framework-independent.
 #### 3.6.11 Prior art, and a contradicting result (added 2026-12-16)
 
 After this section was measured, the literature was checked for prior art. **The check materially changes what can be claimed, and one contradicting result was found.**

@@ -1,0 +1,21 @@
+$ uname -a
+Linux minnas 6.1.0-18-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.76-1 (2026-03-11) x86_64 GNU/Linux
+
+$ df -h /var/lib/docker
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2   94G   61G   30G  68% /
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       7.4Gi       3.1Gi       112Mi        20Gi        23Gi
+
+$ docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+NAMES                  IMAGE                         STATUS
+mlflow                  mlflow/mlflow:v2.16.0          Up 3 days
+postgres               postgres:16-alpine            Up 3 days
+redis                  redis:7-alpine                Up 3 days
+
+$ journalctl -u docker --since '1 hour ago' --no-pager | tail -5
+Jun 16 09:41:12 minnas docker[1841]: time="2026-06-16T09:41:12Z" level=info msg="containerd successfully booted container"
+
+

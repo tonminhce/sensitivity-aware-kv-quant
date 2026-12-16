@@ -26,9 +26,10 @@ use mnemosyne_models::generate::GenerationConfig;
 use mnemosyne_nn::{
     AttentionMode, DecoderLayer, Embedding, GroupedQueryAttention, KernelCapabilityMetadata,
     KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule, KvQualityCalibration, KvRuntimeStats,
-    Linear, ManagedKvCache, MemoryBudgetSnapshot, MemoryPolicyAdvisor, ModelArchitecture,
-    QualityCalibration, QualityConstraints, QuantizedLayerKvCache, RmsNorm, SnapKvConfig,
-    SnapKvLayerKvCache, SwiGluMlp, TransformerConfig, TransformerModel, WorkloadCharacteristics,
+    LayerKvRange, Linear, ManagedKvCache, MemoryBudgetSnapshot, MemoryPolicyAdvisor,
+    ModelArchitecture, QualityCalibration, QualityConstraints, QuantizedLayerKvCache, RmsNorm,
+    SnapKvConfig, SnapKvLayerKvCache, SwiGluMlp, TransformerConfig, TransformerModel,
+    WorkloadCharacteristics, schedule_from_dynamic_range, selected_layers,
 };
 
 #[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
@@ -1182,4 +1183,94 @@ fn single_layer_schedule_rejects_malformed_specs() {
     assert!(KvPrecisionSchedule::parse("single-int4").is_err());
     assert!(KvPrecisionSchedule::parse("single-int4@x").is_err());
     assert!(KvPrecisionSchedule::parse("single-bogus@3").is_err());
+}
+#[test]
+fn auto_schedule_from_dynamic_range_selects_the_largest_key_ranges() {
+    // Build a synthetic per-layer statistic: the Key dynamic range falls away
+    // sharply after layer 0, with a secondary bump at layer 5.
+    let scales = [10.0, 3.0, 2.0, 1.5, 1.2, 4.0, 1.0, 1.0, 1.1, 1.0];
+    let ranges: Vec<LayerKvRange> = scales
+        .iter()
+        .enumerate()
+        .map(|(layer, k_scale_mean)| LayerKvRange {
+            layer,
+            precision: KvPrecision::Int8,
+            k_scale_mean: *k_scale_mean,
+            ..LayerKvRange::default()
+        })
+        .collect();
+
+    let sched = schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, 0.3)
+        .expect("schedule");
+    let protected = selected_layers(&sched, KvPrecision::Int8);
+    // 3 of 10 layers, and they must be the three largest: layer 0 (10.0),
+    // layer 5 (4.0) and layer 1 (3.0).
+    assert_eq!(protected.len(), 3);
+    assert!(protected.contains(&0));
+    assert!(protected.contains(&5));
+    assert!(protected.contains(&1));
+    assert!(!protected.contains(&2));
+    // The schedule is a LayerList, so it can be compared byte-for-byte with
+    // a hand-written schedule.
+    assert_eq!(sched.as_str(), "layer-list");
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::Int4, 0, 10),
+        KvPrecision::Int8
+    );
+    assert_eq!(
+        sched.precision_for_layer(KvPrecision::Int4, 2, 10),
+        KvPrecision::Int4
+    );
+}
+
+#[test]
+fn auto_schedule_handles_degenerate_fractions() {
+    let ranges: Vec<LayerKvRange> = (0..8)
+        .map(|layer| LayerKvRange {
+            layer,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 1.0 + f64::from(u32::try_from(layer).expect("layer index fits in u32")),
+            ..LayerKvRange::default()
+        })
+        .collect();
+    // A zero fraction protects nothing.
+    let sched = schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, 0.0)
+        .expect("schedule");
+    assert_eq!(selected_layers(&sched, KvPrecision::Int8).len(), 0);
+    // A full fraction protects everything.
+    let sched = schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, 1.0)
+        .expect("schedule");
+    assert_eq!(selected_layers(&sched, KvPrecision::Int8).len(), 8);
+    // An out-of-range fraction is rejected rather than silently clamped.
+    assert!(
+        schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, 1.5).is_err()
+    );
+    // An empty statistic is rejected rather than producing a nonsense
+    // schedule.
+    assert!(schedule_from_dynamic_range(&[], KvPrecision::Int8, KvPrecision::Int4, 0.5).is_err());
+}
+
+#[test]
+fn auto_schedule_protected_count_matches_round_half_away_from_zero() {
+    // The implementation avoids a float-to-integer conversion, so the
+    // half-way case is pinned here explicitly: `round(0.25 * 10)` is 3, and
+    // so is the number of protected layers.
+    let ranges: Vec<LayerKvRange> = (0..10)
+        .map(|layer| LayerKvRange {
+            layer,
+            precision: KvPrecision::Int8,
+            k_scale_mean: f64::from(u32::try_from(layer).expect("layer index fits in u32")),
+            ..LayerKvRange::default()
+        })
+        .collect();
+    for (fraction, expected) in [(0.25, 3), (0.3, 3), (0.5, 5), (0.75, 8), (1.0, 10)] {
+        let sched =
+            schedule_from_dynamic_range(&ranges, KvPrecision::Int8, KvPrecision::Int4, fraction)
+                .expect("schedule");
+        assert_eq!(
+            selected_layers(&sched, KvPrecision::Int8).len(),
+            expected,
+            "fraction {fraction} should protect {expected} layers"
+        );
+    }
 }

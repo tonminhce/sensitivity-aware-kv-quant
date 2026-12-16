@@ -1,0 +1,30 @@
+{
+  "name": "mnemosyne-prod",
+  "version": "1.4.2",
+  "runtime": {
+    "platform": "x86_64-unknown-linux-gnu",
+    "target": "aarch64-apple-darwin",
+    "features": ["avx2", "fma", "neon", "metal"]
+  },
+  "memory": {
+    "budget_bytes": 4294967296,
+    "kv_precision": "int8k4v",
+    "reservoir_bytes": 268435456,
+    "eviction": "snapkv",
+    "snapkv_sink_tokens": 4,
+    "snapkv_window": 16
+  },
+  "scheduler": {
+    "policy": "quality_per_byte",
+    "ladder": ["f16", "int8k4v", "int8", "int4", "kivi2"],
+    "guardrail": {
+      "kind": "quality_calibration",
+      "model_id": "Qwen2.5-1.5B-Q4_0",
+      "max_relative_ppl_delta": 0.10,
+      "require_retrieval_safe": true
+    }
+  },
+  "telemetry": { "enabled": true, "sample_rate": 0.05, "sink": "file:///var/log/mnemosyne/telemetry.jsonl" }
+}
+
+
