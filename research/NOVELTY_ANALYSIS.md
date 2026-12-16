@@ -121,3 +121,76 @@ If the planned experiments support them, the strongest defensible positioning is
 
 No paper claiming successful results should be written until: (a) hypotheses have been tested with the protocol, (b) a stronger prior-art review is complete, (c) results have been reproduced by someone other than the agent that produced them, and (d) an independent human reviewer has checked citations, code, and claims.
 
+
+## 8. Goal-v2 Contribution Assessment (workshop paper scope)
+
+`research/WORKSHOP_PLAN.md` (v2) narrows the deliverable to one 4-page
+workshop paper with a single central question: *can existing quantization
+metadata predict layer-wise KV-cache sensitivity without gradients,
+attention-map extraction, or configuration search?* This section assesses the
+novelty of that contribution against the same rules as §1.
+
+### C6 (Empirical + Mechanistic + Systems): One-pass layer-sensitivity estimation from existing KV quantization scales
+
+**The contribution.** Under symmetric per-token KV quantization the runtime
+**already** computes a per-token Key scale $s_{l,t}$ for every layer and
+token. The contribution is that the layer mean $S_l = T^{-1}\sum_t s_{l,t}$
+predicts which layers are fragile under that quantization, ranks the measured
+per-layer fragility at $\rho \in [0.418, 0.699]$ across four models of two
+architecture, and identifies the single most sensitive layer in 4 of 4
+models, from **one forward pass over 128 tokens**, with no gradients, no
+attention probabilities and no configuration search.
+
+**The three pillars, and what each is worth.**
+
+1. *Empirical*: the prediction holds across models, prompts, context lengths
+   and weight formats, and the mechanism is **magnitude**, not outlier
+   structure (`k_outlier_factor` identifies the peak in 0 of 4 models).
+2. *Mechanistic*: the separating experiment is what turns a correlation into
+   a method, and it is the part that distinguishes this from "we found a
+   number that correlates".
+3. *Systems*: the statistic reads metadata the quantizer writes anyway, so the
+   method is FlashAttention-safe by construction and needs no attention-kernel
+   instrumentation.
+
+**The head-to-head against the one-pass competitors (measured, §3.6.28).**
+This is what separates C6 from the prior art. On `Qwen2.5-0.5B` against the
+same measured ground truth, the project statistic reaches **+0.657** (Rust)
+and **+0.658** (an independent PyTorch re-derivation, which agrees with the
+Rust implementation at Spearman **+0.990**), against **+0.455** for the best
+ARKV-style attention statistic, **+0.274** for the RateQuant-style `Q`
+activation norm, and **-0.545** for the RateQuant-style `V` activation norm.
+The generic activation norm is not merely weaker - it can point the **wrong
+way**, which is the sharpest available form of the objection and the one the
+paper must answer rather than omit.
+
+**What is explicitly NOT claimed (extends §5 to this contribution).**
+
+- Not claiming "keys matter more than values", or any weight-norm or
+  magnitude principle - `Quantize What Counts` (Findings of ACL 2026), `KIVI`
+  (ICML 2024) and `KVQuant` (NeurIPS 2024) already establish those.
+- Not claiming "automated per-layer KV precision allocation" as a concept -
+  `KVTuner` (ICML 2025), `KVmix` (AAAI 2026) and NVIDIA AutoQuant KV already
+  do that.
+- Not claiming the 7B layer-0 / last-layer observation - `KVTuner` published
+  it; our contribution is that the depth heuristic **fails on three of four
+  models**, which is a model-dependence finding and not a discovery.
+- Not claiming that the gradient-free statistic beats a gradient-based
+  criterion. `RateQuant` reports that gradient-based selection beats
+  activation-based selection by 1.07 perplexity points; no gradient
+  comparison has been run here, so no claim is made about the two. The
+  claim is scoped to the **deployment-time, zero-backward** regime.
+- Not claiming a new quantization scheme. The mechanism claim covers
+  **per-token symmetric** quantization only.
+- Not claiming a win over `ARKV`. No head-to-head **implementation** of the
+  attention-shape probe exists; what is measured is the **cost** difference
+  (attention probabilities must be materialized) and the **correlation** of
+  the proxies on one model.
+
+**The weakest link, stated plainly.** The head-to-head covers **one model**.
+Until the 1.5B, SmolLM2 and 7B proxy probes are measured, the defensible
+phrasing is *"on `Qwen2.5-0.5B` the metadata statistic dominates the one-pass
+competitors"*, not *"the metadata statistic dominates the one-pass
+competitors"*. The `SmolLM2` top-1 result is a **partial failure** (the peak
+splits 15:16 across the eight prompts), and the headline is restated as *3 of
+3 Qwen models prompt-stable* for that reason.
