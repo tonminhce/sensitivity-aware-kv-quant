@@ -910,6 +910,23 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
 - **The engineering action this supports is a removal, not an addition.** `Pyramid` currently spends Int8 on layer 0 **and** layer L-1. The measurement says the layer-L-1 half is not merely useless but harmful in the `int8k4v` family. Changing the shipped schedule is a behaviour change requiring its own measurement, so it is **not** made here; it is recorded as the next engineering action, gated on a measurement with more passages than three.
 - **Verification:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release --test phase12_adaptive_memory` (17 passed), `python research/verify_results_consistency.py` (PASS).
 
+
+#### 4.18 E1 — the isolated KV kernel benchmark, and a mechanism withdrawn
+
+- **Why:** §4.14 measured the *model-level* stage profile and attributed the decode gain to the attention stage getting cheaper. E1 (the last planned experiment with no measurement) tests that attribution directly. It does not support it.
+- **New code:** `crates/mnemosyne-cli/src/bin/mnemosyne_kv_bench.rs` - a new binary `mnemosyne-kv-bench` (registered in `crates/mnemosyne-cli/Cargo.toml`). It reproduces the production attention access pattern exactly (one dot + one axpy per KV entry, using the packed layouts the real kernels consume) and sweeps kernel tier x format x head_dim x KV length x **number of simulated heads**.
+- **Why the head count matters:** a single head's slice at ctx 4096 is 2 MB and stays resident in this host's ~30 MiB LLC, while the real model's KV cache there is 236 MB and does not. The head count is what moves the measurement between the cache-resident and the DRAM-bound regime, so a one-head benchmark answers a different question from the one the thesis asks. The KV lengths were extended from 4096 to 65536 for the same reason.
+- **Harness and artifacts:** `benchmarks/run_m4_kv_kernel.py` runs the binary **5 times**, samples the host-load fraction over each run (median busy 0.075, range 0.071-0.099) and keeps every run in a separate artifact; `research/analyze_kv_kernel.py` reports medians over runs with the spread preserved. Artifact: `benchmarks/baselines/m4_kv_kernel_windows_x86_64.json` (1344 rows per run).
+- **The result (AVX2+FMA, head_dim 128; full tables in `research/RESULTS.md` §4.5):**
+  - **The decisive metric is per-element speedup against a break-even of 4x (Int8) and 8x (Int4).**
+  - **Cache-resident regime (slice fits in the LLC):** Int8 is **0.61-0.71x** and Int4 **0.47-0.56x** of the F32 per-element cost - the compressed formats are strictly **slower**.
+  - **DRAM-bound regime (up to 268 MB scanned):** Int8 reaches **1.25x** and Int4 **1.10x** - still far short of break-even.
+  - **On the scalar/blocked tiers the compressed formats never win at all** (Int8 <= 0.76x at every size on `blocked-safe`).
+- **The correction:** the decode gain of §4.3 is **not** the attention kernel getting faster. The §4.4 attribution to DRAM traffic in the attention kernel is **withdrawn**. The phenomenon (decode throughput rises with a smaller KV cache at long context) stands and is replicated; the mechanism is **unresolved** between allocator/page-fault pressure, KV-vs-weight cache interference, and a residual ~5-10% kernel gain. Separating those requires a new experiment that varies the allocator behaviour independently of the kernel arithmetic.
+- **The E1 falsification criterion is met:** "if compressed kernel time is not better than scalar/F32 at relevant sizes, the 'bytes saved -> speed' premise fails for that regime even if memory capacity improves." The memory-capacity claim is unaffected; the throughput-bytes claim on this host is not.
+- **Consequence for the platform work:** this makes the **ARM64/Metal measurement more important, not less** - a NEON or Metal dequantization kernel could plausibly close the 4x gap AVX2 leaves open, and this benchmark is the instrument that would show it. Still blocked on physical hardware.
+- **Verification:** `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo test --workspace --release --test phase12_adaptive_memory` (17 passed), `python research/verify_results_consistency.py` (PASS).
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

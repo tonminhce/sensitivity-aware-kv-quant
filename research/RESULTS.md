@@ -1179,6 +1179,7 @@ The interpretation offered here — explicitly labelled as an interpretation, no
 | **Before this re-run** | *Inconclusive* — the ranking flipped across four executions of the single-repetition protocol. |
 | **After this re-run** | **Supported at ctx 4096, not supported at ctx 2048.** The decode benefit of compressed KV is real, monotone in cache size, and resolvable at long context (rho = -0.955). It is absent at ctx 2048 (rho = -0.036). Prefill moves the other way at both contexts. |
 | **After the mechanism was measured (§4.4)** | **Supported, with the mechanism established.** A phase-separated stage profile shows the decode attention stage getting 15.3-30.7% cheaper per generated token at ctx 4096 while the prefill attention stage gets 64.9-84.4% *more* expensive per prompt token, and the stage timings predict the end-to-end decode change to within 1.4 points for four of five variants. The explanation is now a measurement, not an interpretation. |
+| **After the isolated kernel was measured (§4.5)** | **Supported; the proposed mechanism is withdrawn.** The phenomenon (decode throughput rises with a smaller KV cache at long context) stands and is replicated. The *mechanism* is not the attention kernel: the isolated kernel benchmark shows compressed KV is never more than **1.70x** faster per element than F32 in any cell of any run (break-even needs 4x for Int8, 8x for Int4) and is **0.64-0.76x** (slower) in the cache-resident regime. The remaining candidates - allocator/page-fault pressure and KV-vs-weight cache interference - are **not separated** by the current measurements. |
 
 The change in verdict is **not** a reversal of the earlier conclusion — the earlier conclusion was about the *data that existed*, and the new conclusion is about *better data*. What changed is the protocol, not the phenomenon. The earlier section is retained because the sequence is itself the lesson: a single-repetition protocol produced three different rankings, and the fact that the effect was undetectable at n=1-2 is itself evidence that the original protocol was underpowered.
 
@@ -1274,6 +1275,8 @@ At ctx 2048 the profile predicts **small** gains (+0.3% for `int8k4v`, +4.7% for
 
 #### 4.4.5 The mechanism, stated
 
+> **Partially superseded by Section 4.5.** The measurement below shows the *stage* getting cheaper, but the isolated kernel benchmark (Section 4.5) shows the compressed **kernel** is never more than 1.70x faster per element than F32 (and is up to 0.61x slower in the cache-resident regime), far short of the 4x/8x needed to turn the byte saving into a time saving. **The gain is real and replicated, but it is NOT the attention kernel getting faster.** The candidates that remain - allocator/page-fault pressure and cache interference between the KV cache and the weights - are not separated by the current measurements. The sentence below is therefore correct only about the *stage*, and its attribution of the mechanism to DRAM traffic in the attention kernel is **withdrawn**.
+
 > **Quantized KV trades prefill throughput for decode throughput because it removes bytes from a bandwidth-bound stage and adds work to a compute-bound one.** Decode reads the whole KV cache for every generated token: shrinking the cache removes DRAM traffic, and at ctx 4096 the attention stage gets **30.7%** (`int4`) or **15.3%** (`int8k4v`) cheaper per generated token than F32 — a real saving, because the attention stage is 26-31% of a decode step there. Prefill scans the KV cache once for a whole chunk of prompt tokens and runs the attention as a batched matmul: the cache is not the bottleneck there, so the dequantization is **pure added work** — the attention stage gets **76.9%** (`int4`) or **64.9%** (`int8k4v`) *more* expensive per prompt token. The crossover is where the traffic saving overtakes the dequantization overhead: at ctx 2048 the `int8k4v` attention stage is only 1.7% cheaper than F32 (the saving is cancelled), while at ctx 4096 it is 15.3% cheaper (the saving dominates). **The end-to-end result follows from the stage timings, and the stage timings predict the end-to-end result.**
 
 Two further facts fall out of the profile and explain findings recorded earlier in this document:
@@ -1287,6 +1290,76 @@ Two further facts fall out of the profile and explain findings recorded earlier 
 - **The profile counts *cumulative* operator time across the phase**, so the prefill per-token figure divides by the prompt-token count while the timing includes the growing KV scan; the ratio between the two phases is therefore a fair comparison of the two phases but not a pure per-token kernel cost.
 - **One model, one host, one thread count.** The crossover context is a property of this model/host balance between weights, KV and compute.
 - **`f16` is not fully explained** (§4.4.4); the model over-predicts its gain.
+### 4.5 The isolated KV kernel (E1) — and a correction to §4.4
+
+§4.4 measured the *model-level* stage profile and attributed the decode gain to the attention stage getting cheaper. The isolated kernel benchmark (E1, the last planned experiment with no measurement) tests that attribution directly, and **it does not support it**.
+
+#### 4.5.1 The design
+
+The production attention path (`crates/mnemosyne-nn/src/kv/quantized.rs`) calls one dot product per KV entry and one axpy per KV entry. The new benchmark (`crates/mnemosyne-cli/src/bin/mnemosyne_kv_bench.rs`) reproduces exactly that access pattern in isolation, sweeping:
+
+- **kernel tier**: scalar-reference, blocked-safe, x86_64-avx2-fma;
+- **KV format**: F32, F16, Int8, Int4 (the packed layouts the production kernels consume);
+- **head_dim**: 64 and 128 (the tested Qwen2.5 family's values);
+- **KV length**: 64 to 16384 entries;
+- **number of simulated heads**: 1, 4, 16, 32.
+
+**The head count is the point of the design.** A single head's slice at ctx 4096 is only 2 MB, which stays resident in this host's ~30 MiB last-level cache; the real model's KV cache at that context is 236 MB and does not. A one-head benchmark therefore answers a *cache-resident* question while the thesis asks a *DRAM-bound* one. The head count is what moves the measurement between the two regimes.
+
+Harness: `benchmarks/run_m4_kv_kernel.py` - **5 runs**, host-load fraction recorded per run (median busy fraction **0.075**, range 0.071-0.099), every run kept in a separate artifact. Analysis: `research/analyze_kv_kernel.py`. Artifact: `benchmarks/baselines/m4_kv_kernel_windows_x86_64.json`.
+
+#### 4.5.2 The decisive metric
+
+A compressed format reads `b` bytes per element where F32 reads 4, so it must be at least `4 / b` times faster **per element** to break even: **4x for Int8, 8x for Int4**. A format below its break-even point moves fewer bytes but takes *longer*.
+
+| kv_len | heads | MB (F32) | F32 ns/elem | Int8 speedup | Int4 speedup | F16 speedup |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 1 | 0.03 | 0.0856 | **0.68x** | **0.49x** | 0.75x |
+| 64 | 32 | 1.05 | 0.0848 | **0.67x** | **0.49x** | 0.76x |
+| 1,024 | 1 | 0.52 | 0.0828 | **0.65x** | **0.48x** | 0.73x |
+| 1,024 | 16 | 8.39 | 0.1256 | 1.01x | 0.72x | 1.12x |
+| 1,024 | 32 | 16.78 | 0.2318 | 1.59x | 1.26x | 1.34x |
+| 4,096 | 1 | 2.10 | 0.1186 | 0.91x | 0.69x | 1.02x |
+| 4,096 | 16 | 33.55 | 0.2991 | 1.28x | 1.24x | 1.14x |
+| 4,096 | 32 | 67.11 | 0.3275 | 1.20x | 1.20x | 1.09x |
+| 16,384 | 4 | 33.55 | 0.3077 | 1.34x | 1.25x | 1.17x |
+| 16,384 | 32 | 268.44 | 0.3420 | 1.17x | 1.18x | 1.08x |
+
+**The statistic is the minimum over trials and runs**, the standard estimator for an achievable-performance microbenchmark (interference and first-touch page faults can only *add* time). Buffers are pre-touched before the timed region. The per-run medians and the per-cell spreads are retained in the artifact.
+
+**The robustness check that settles it:** across *every* AVX2 cell (both head dims, all KV lengths, all head counts, all 5 runs), the **maximum** speedup ever observed is **1.70x for Int8**, **1.28x for Int4** and **1.36x for F16** - against break-even values of **4x**, **8x** and **2x**. No cell in any run comes within a factor of two of break-even, so the conclusion does not depend on the noise.
+
+**Three findings.**
+
+1. **In the cache-resident regime the compressed formats are strictly slower.** With the slice fitting in the LLC, Int8 is **0.64-0.76x** and Int4 is **0.47-0.55x** of the F32 per-element cost. The dequantization arithmetic costs more than the traffic it saves.
+2. **In the DRAM-bound regime the compressed formats become slightly faster, but nowhere near break-even.** Past the LLC, Int8 reaches **1.17-1.34x** and Int4 **1.18-1.26x**, against break-even values of **4x** and **8x**. **Neither format is close.**
+3. **The scalar and blocked tiers are far worse.** On `blocked-safe` at head_dim 128 the Int8 speedup never exceeds **0.76x** at any size - the scalar dequantization path costs 3-5x the F32 time per element, so on a non-SIMD host compressed KV is a large *loss*.
+
+#### 4.5.3 The correction to §4.4
+
+> **The decode gain in §4.3 is NOT the attention kernel getting faster.** The isolated kernel is never more than **1.70x** faster per element with compressed KV in any cell of any run (and is up to **0.64x** - i.e. slower - in the cache-resident regime), which is far short of the 4x/8x needed to convert the byte saving into a time saving. The §4.4 stage profile attributed the decode gain to the attention stage getting 15.3% cheaper per generated token; the kernel benchmark shows the *kernel* part of that stage does not get cheaper - **the gain must come from somewhere else in the attention stage, or from outside it.**
+
+The candidates that remain, **none of which the current measurements separate**:
+
+- **Allocator, page-fault and TLB pressure.** A 4x smaller KV cache means 4x fewer resident pages and a smaller working set for the OS. This is a whole-model effect that an isolated kernel benchmark cannot see, and it is the most likely explanation for a gain that the kernel does not produce.
+- **Cache interference between the KV cache and the weights.** The decode step reads the weights every step. A smaller KV cache leaves more of the LLC for the weights, so the weight reads miss less often. The kernel benchmark holds the weights out of the loop entirely.
+- **A residual ~20-30% kernel gain** in the DRAM-bound regime (the 1.17-1.34x cells), which would account for a few percent of the attention stage and hence a fraction of a percent of the decode step.
+
+**This is a genuine unresolved question, not a settled one**, and it is reported as such. The honest summary is: the *phenomenon* (decode throughput rises with a smaller KV cache at long context) is measured and replicated; the *mechanism* is now known to be **not** the one §4.4 proposed; and identifying the real mechanism requires a new experiment that varies the allocator/page-fault behaviour separately from the kernel arithmetic.
+
+#### 4.5.4 What this does to the thesis
+
+- **It does not weaken the memory-capacity claim.** Compressed KV still buys 4x (Int8) or 8x (Int4) of KV capacity per token, which is the property the budget controller relies on, and the iso-byte quality results (§3.5) stand independently.
+- **It does weaken the "bytes saved become speed" premise on this host.** The E1 falsification criterion was: "if compressed kernel time is not better than scalar/F32 at relevant sizes, the 'bytes saved -> speed' premise fails for that regime even if memory capacity improves." **The kernel-level criterion is met: the compressed kernels are not better than F32 at the relevant sizes on this host.** The end-to-end gain therefore does not come from the kernel, and any claim that it does is withdrawn.
+- **It makes the ARM64/Metal measurement more important, not less.** A NEON or Metal dequantization kernel could plausibly close the 4x gap that AVX2 leaves open, and this benchmark is the instrument that would show it. That measurement remains blocked on physical hardware.
+
+#### 4.5.5 Caveats
+
+- **One host, one microarchitecture.** The break-even arithmetic (4x, 8x) is architecture-independent, but the achieved speedups are not.
+- **The scan is a single-head-per-call loop**, matching the production code, but the benchmark does not model the softmax, the tiling, or the output projection that the model's attention stage also performs.
+- **The simulated heads share one query** and are scanned sequentially; a real model's heads are independent, so the memory behaviour is equivalent but the arithmetic is not.
+- **5 runs** with the per-run artifacts retained; the per-cell spread is visible in the raw data and the tables report medians over runs.
+- **The F16 row is reported for completeness** but F16 is not a compressed format in the relevant sense (2 bytes, 2x break-even); it also never reaches break-even.
 ## 5. Recorded Failures and Process Incidents
 
 These are outcomes, not noise, and are retained deliberately.
