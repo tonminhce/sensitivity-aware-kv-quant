@@ -137,6 +137,16 @@
 - **Current evidence:** Not implemented/tested.
 - **Status:** Planned (future work; not claimed as a contribution).
 
+## H10 — Reporting Both Managed Ledger and OS RSS Changes Conclusions
+
+**Statement.** Rank order or relative memory conclusions can differ when reports use managed ledger bytes versus OS peak working set, and when using single runs versus repeated-trial statistics.
+
+- **Motivation:** `MemoryLedger` tracks managed buffers, not allocator metadata/stack/OS overhead; prior sessions observed RSS differences due to load-time behavior and allocator effects. Many papers report only one metric.
+- **Operationalization:** For existing runs and additional repeats, record both metrics; compare method rankings and variance; report coefficient of variation and worst-case values.
+- **Falsification:** If rankings and conclusions are invariant across metrics and repetition statistics, a simpler reporting convention suffices for this benchmark.
+- **Current evidence:** Partial: existing bench JSONs include both managed peak and OS peak RSS; formal cross-metric rank analysis pending.
+- **Status:** Planned (meta-analysis).
+
 ## H11 — A Cheap Per-Layer Statistic Predicts KV-Quantization Sensitivity
 
 **Statement.** The identity of the Transformer layer that is most sensitive to KV-cache quantization can be predicted from the **absolute dynamic range of that layer's Key cache**, read out of a **single forward pass with no labels and no model evaluation**. The *outlier structure* of the Key cache (`max_abs / RMS`) does **not** predict it.
@@ -149,16 +159,6 @@
 - **The 7B falsifies the project's own last-layer claim.** On the 7B the **last layer (27) is the second most sensitive of all 28** (74.61x) and has the second-largest K dynamic range, so the free statistic identifies **both** the top-1 and the top-2 correctly. **On the 7B the `Pyramid` edge-protection heuristic protects exactly the two most sensitive layers** - it is *right* there and *wrong* on the three smaller models. **The correct general claim is that the edge heuristic is model-dependent and that the free statistic says which case a given model is**, not that the heuristic is always wrong.
 - **At a proper perplexity window the Pyramid heuristic is never the best schedule**: it ranks third of four in **11 of 12 corpora** across all four model families, where a one-token window had made it look best on every one of them.
 - **Payoff (2026-12-16).** A schedule built **only** from this statistic was run at an **identical byte budget** on all three families (`benchmarks/run_m4_predicted_schedule.py`, analyzer `research/analyze_predicted_schedule.py`). Against its own **inverted-ranking control** it is **14.12x / 264.00x / 5.07x** better in logit divergence, worse in **3 of 3 passages on all three models** - so the predictor carries real information. It also **beats the byte-matched Pyramid heuristic** on logit divergence in **3 of 3 models** (2.11x / 3.21x / 5.02x). **Two things stop it short of being the recommended schedule**: the simpler intra-layer key/value asymmetry is still ahead on logit divergence, and **the perplexity measurement in these experiments was taken over a single token** - at a proper window (144-429 tokens) the perplexity ordering **matches** the logit-divergence ordering on both Qwen models (`research/RESULTS.md` §3.6.19), so there is no metric disagreement. The honest contribution is therefore **the predictor and the measurement, not a winning schedule**.
-
-## H10 — Reporting Both Managed Ledger and OS RSS Changes Conclusions
-
-**Statement.** Rank order or relative memory conclusions can differ when reports use managed ledger bytes versus OS peak working set, and when using single runs versus repeated-trial statistics.
-
-- **Motivation:** `MemoryLedger` tracks managed buffers, not allocator metadata/stack/OS overhead; prior sessions observed RSS differences due to load-time behavior and allocator effects. Many papers report only one metric.
-- **Operationalization:** For existing runs and additional repeats, record both metrics; compare method rankings and variance; report coefficient of variation and worst-case values.
-- **Falsification:** If rankings and conclusions are invariant across metrics and repetition statistics, a simpler reporting convention suffices for this benchmark.
-- **Current evidence:** Partial: existing bench JSONs include both managed peak and OS peak RSS; formal cross-metric rank analysis pending.
-- **Status:** Planned (meta-analysis).
 
 ## What Would Make a Hypothesis Uninteresting or Invalid
 
