@@ -2027,14 +2027,15 @@ fn run_kv_stats_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         );
     } else {
         println!(
-            "layer  precision     k_scale_mean    k_scale_max     v_scale_mean    v_scale_max   k_outlier  v_outlier"
+            "layer  precision     k_scale_mean   k_scale_sq_mean    k_scale_max     v_scale_mean    v_scale_max   k_outlier  v_outlier"
         );
         for r in &ranges {
             println!(
-                "{:>5}  {:<12} {:>13.6} {:>13.6} {:>14.6} {:>13.6} {:>10.3} {:>10.3}",
+                "{:>5}  {:<12} {:>13.6} {:>15.6} {:>13.6} {:>14.6} {:>13.6} {:>10.3} {:>10.3}",
                 r.layer,
                 format!("{:?}", r.precision),
                 r.k_scale_mean,
+                r.k_scale_sq_mean,
                 r.k_scale_max,
                 r.v_scale_mean,
                 r.v_scale_max,

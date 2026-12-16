@@ -53,6 +53,7 @@ MODELS = [
 
 CANDIDATES = [
     ("k_scale_mean", "outlier + magnitude (the project statistic)"),
+    ("k_scale_sq_mean", "**squared scale** (mean of s^2, proportional to the MSE)"),
     ("k_scale_max", "outlier (purest maximum)"),
     ("k_p90_max", "outlier + magnitude (90th pct of channel maxima)"),
     ("k_trimmed_max", "**magnitude only** (median of channel maxima)"),

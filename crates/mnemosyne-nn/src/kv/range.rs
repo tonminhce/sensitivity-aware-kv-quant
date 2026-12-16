@@ -17,6 +17,17 @@ pub struct LayerKvRange {
     pub precision: KvPrecision,
     /// Mean quantization scale over all Key tokens and heads.
     pub k_scale_mean: f64,
+    /// Mean of the **squared** quantization scale over all Key tokens and heads.
+    ///
+    /// For a symmetric uniform quantizer the per-token rounding error is
+    /// uniform on `[-Delta/2, Delta/2]` with `Delta = 2 * max_abs / qmax`, so
+    /// the expected squared error of a token is proportional to
+    /// `max_abs^2 / qmax^2` - that is, to the **square** of the scale. This
+    /// statistic therefore predicts the *accumulated* quantization error of a
+    /// layer, whereas [`Self::k_scale_mean`] predicts its *worst-case* error.
+    /// Comparing the two separates "which layer is worst" from "which layer
+    /// loses the most energy".
+    pub k_scale_sq_mean: f64,
     /// Maximum quantization scale over all Key tokens and heads.
     pub k_scale_max: f64,
     /// Mean quantization scale over all Value tokens and heads.
@@ -149,6 +160,10 @@ pub enum KvSelectionStatistic {
     /// The median of the per-channel maxima: magnitude with the outlier
     /// channels discarded.
     TrimmedMax,
+    /// The mean of the **squared** per-token scale: proportional to the
+    /// expected squared quantization error of the layer under a symmetric
+    /// uniform quantizer.
+    ScaleSq,
 }
 
 impl KvSelectionStatistic {
@@ -158,6 +173,7 @@ impl KvSelectionStatistic {
             Self::Scale => range.k_scale_mean,
             Self::Rms => range.k_rms,
             Self::TrimmedMax => range.k_trimmed_max,
+            Self::ScaleSq => range.k_scale_sq_mean,
         }
     }
 
@@ -167,6 +183,7 @@ impl KvSelectionStatistic {
             Self::Scale => "scale",
             Self::Rms => "rms",
             Self::TrimmedMax => "trimmed-max",
+            Self::ScaleSq => "scale-sq",
         }
     }
 
@@ -176,6 +193,7 @@ impl KvSelectionStatistic {
             "scale" | "k-scale" => Ok(Self::Scale),
             "rms" | "k-rms" => Ok(Self::Rms),
             "trimmed-max" | "k-trimmed-max" | "trimmed" => Ok(Self::TrimmedMax),
+            "scale-sq" | "k-scale-sq" | "scale-sq-mean" => Ok(Self::ScaleSq),
             other => Err(format!(
                 "unknown KV selection statistic `{other}`; expected scale, rms or trimmed-max"
             )),
@@ -469,5 +487,42 @@ fn the_default_schedule_uses_the_scale_statistic() {
     assert_eq!(
         selected_layers(&default, KvPrecision::Int8),
         selected_layers(&explicit, KvPrecision::Int8)
+    );
+}
+
+#[test]
+fn scale_sq_statistic_is_the_mean_of_the_squared_scales() {
+    // The squared-scale statistic must rank by the mean of the SQUARES, not
+    // by the square of the mean: the two differ whenever the scales vary.
+    let ranges = vec![
+        LayerKvRange {
+            layer: 0,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 1.0,
+            k_scale_sq_mean: 1.0,
+            ..LayerKvRange::default()
+        },
+        LayerKvRange {
+            layer: 1,
+            precision: KvPrecision::Int8,
+            k_scale_mean: 2.0,
+            k_scale_sq_mean: 9.0,
+            ..LayerKvRange::default()
+        },
+    ];
+    let by_sq = schedule_from_statistic(
+        &ranges,
+        KvSelectionStatistic::ScaleSq,
+        KvPrecision::Int8,
+        KvPrecision::Int4,
+        0.5,
+    )
+    .expect("schedule");
+    // The squared statistic must select the layer with the larger mean square.
+    assert_eq!(selected_layers(&by_sq, KvPrecision::Int8), vec![1]);
+    assert_eq!(KvSelectionStatistic::ScaleSq.as_str(), "scale-sq");
+    assert_eq!(
+        KvSelectionStatistic::parse("scale-sq"),
+        Ok(KvSelectionStatistic::ScaleSq)
     );
 }

@@ -729,6 +729,34 @@ impl QuantizedLayerKvCache {
         let max = |s: &[f32]| s.iter().fold(0.0_f64, |m, &x| m.max(f64::from(x)));
         Some((mean(k), max(k), mean(v), max(v)))
     }
+    /// The mean of the **squared** per-token Key quantization scale.
+    ///
+    /// For a symmetric uniform quantizer the expected squared rounding error
+    /// of a token is proportional to the **square** of that token's scale, so
+    /// this statistic is proportional to the layer's accumulated quantization
+    /// error - whereas [`Self::kv_range`]'s mean scale is proportional to its
+    /// *worst-case* error. The two therefore answer different questions, and
+    /// comparing them is what separates "which layer is worst" from "which
+    /// layer loses the most energy".
+    ///
+    /// Returns `None` for precisions that do not store a per-token scale, or
+    /// for an empty cache.
+    pub fn kv_scale_sq_mean(&self) -> Option<f64> {
+        let k = match &self.storage {
+            QuantStorage::Int8 { k_scale, .. }
+            | QuantStorage::Int8KInt4V { k_scale, .. }
+            | QuantStorage::Int4 { k_scale, .. } => k_scale,
+            QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
+                return None;
+            }
+        };
+        if k.is_empty() {
+            return None;
+        }
+        let denom = f64::from(u32::try_from(k.len()).unwrap_or(u32::MAX));
+        Some(k.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / denom)
+    }
+
     /// Per-layer KV **outlier factor**: `max_abs / RMS` of the Keys and Values.
     ///
     /// The quantization scale alone confounds two different things: a layer

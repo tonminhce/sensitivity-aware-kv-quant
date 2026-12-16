@@ -1,32 +1,35 @@
-feat(workshop): goal-v2 W4 deliverables - generated tables, configs, reproduce script, exec summary
+feat(research): W3 - head-to-head against the one-pass competitor proxies
 
-Goal v2 (research/WORKSHOP_PLAN.md v2) work item W4.
+The central question of the workshop paper cannot be answered by the rank
+correlation of the project statistic alone: two families of one-pass
+competitors exist, and neither had been measured against it on the same
+ground truth.
 
-- research/workshop_tables.py: generates the LaTeX tables from the committed
-  artifacts, with no hand-typed numbers, so a table cannot disagree with a
-  figure or with the results document. paper/workshop_draft.tex now
-  \input-s the mechanism table instead of carrying its own copy.
-- paper/configs/workshop_experiments.json + research/reproduce_workshop.py:
-  the exact configuration of every experiment behind the paper, as data, and
-  one script that executes exactly that list and then checks that the
-  artifact each configuration promises exists.
-- research/RESULTS.md section 0a: the Workshop Executive Summary - the seven
-  claims that answer the paper's single central question, each with its
-  artifact and section, plus an explicit statement of what is NOT claimed.
-- research/references.bib: the five required entries verified against their
-  publishers (done by a subagent). Substantive correction: **ARKV was
-  published at IEEE CCGrid 2026, not CCGrid 2025** - the arXiv comments field
-  is stale, and the IEEE-deposited Crossref record (doi
-  10.1109/ccgrid68966.2026.00015, pp. 54-63) contradicts it. The
-  corresponding sentences in research/NOVELTY_ANALYSIS.md and
-  research/LITERATURE_REVIEW.md are corrected in place.
-- research/RESULTS.md section 3.6.25: **another defect found and fixed.** The
-  summary hits row of the mechanism table disagreed with the per-model rows
-  immediately above it: k_scale_max identifies the most sensitive layer in
-  1 of 4 models, not 2, and k_trimmed_max in 2 of 4, not 3. The per-model
-  rows were correct; the summary row and the prose that repeated it were not.
-  Both are corrected, with a REVISED marker naming the cause.
-- paper/workshop_draft.tex: retitled to the goal-v2 working title
-  ("Where Should the Bits Go?"), restructured around the single central
-  question, with the one-equation method and the five-line pseudocode, the
-  prior-art positioning table, and the newly verified AutoQuant KV citation.
+- research/probe_attention_proxies.py: a PyTorch probe that measures, per
+  layer and on the SAME calibration passages the Rust mechanism test uses,
+  (a) the ARKV-style attention entropy / variance / kurtosis,
+  (b) the RateQuant-style generic Q and V activation norms, and
+  (c) the project statistic itself, re-derived independently from the
+  post-RoPE Keys that PyTorch produces.
+- research/analyze_proxy_probes.py: correlates every proxy against the
+  measured per-layer KL sensitivity, and cross-checks the Rust and PyTorch
+  implementations of the statistic against each other.
+- crates: k_scale_sq_mean - the mean of the SQUARED per-token Key scale, which
+  is proportional to the expected squared rounding error of a symmetric
+  uniform quantizer (the mean scale is proportional to the worst-case error).
+  It is a selectable statistic (--kv-auto-statistic scale-sq) and is
+  reported by kv-stats.
+
+Result on Qwen2.5-0.5B (24 layers): the project statistic reaches +0.657 in
+Rust and +0.658 in the independent PyTorch re-derivation, against +0.455
+for the best ARKV-style attention statistic and +0.274 for the
+RateQuant-style Q activation norm. The RateQuant-style V activation norm is
+strongly ANTI-predictive at -0.545, and two ARKV-style statistics are
+negatively correlated (-0.260 variance, -0.359 kurtosis). The Rust and
+PyTorch implementations of the statistic agree at Spearman +0.990 with a
+mean ratio of 1.002, so the statistic is not an artefact of one
+implementation.
+
+research/RESULTS.md section 3.6.28 records the measurement, and states
+plainly that it covers ONE model and does not settle the gradient half of
+the RateQuant objection.

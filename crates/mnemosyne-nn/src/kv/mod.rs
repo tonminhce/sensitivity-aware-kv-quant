@@ -625,6 +625,7 @@ impl ManagedKvCache {
                     layer,
                     precision: KvPrecision::F32,
                     k_scale_mean: 0.0,
+                    k_scale_sq_mean: 0.0,
                     k_scale_max: 0.0,
                     v_scale_mean: 0.0,
                     v_scale_max: 0.0,
@@ -645,11 +646,13 @@ impl ManagedKvCache {
                     let (k_mean, k_max, v_mean, v_max) =
                         l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
                     let (k_of, v_of) = l.kv_outlier_factor().ok().flatten().unwrap_or((0.0, 0.0));
+                    let k_sq = l.kv_scale_sq_mean().unwrap_or(0.0);
                     let profile = l.kv_channel_profile().ok().flatten().unwrap_or_default();
                     LayerKvRange {
                         layer,
                         precision: l.precision(),
                         k_scale_mean: k_mean,
+                        k_scale_sq_mean: k_sq,
                         k_scale_max: k_max,
                         v_scale_mean: v_mean,
                         v_scale_max: v_max,

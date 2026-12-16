@@ -38,8 +38,8 @@ MODELS = [
 
 SLUG = {"0.5B": "0.5b", "1.5B": "1.5b", "SmolLM2-360M": "smollm2_360m", "7B": "7b"}
 
-STATS = ["k_scale_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"]
-STATS_HEADER = ["S_l", "RMS", "trim. med.", "outlier factor"]
+STATS = ["k_scale_mean", "k_scale_sq_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"]
+STATS_HEADER = ["S_l", "S_l^2", "RMS", "trim. med.", "outlier factor"]
 
 
 def _need(path: Path) -> dict:

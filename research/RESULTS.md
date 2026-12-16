@@ -1610,6 +1610,92 @@ this pilot does not have.
 **(passkey, depth)** rather than by their position in the result list, because
 the powered runs vary the passkey as well as the depth and positional pairing
 would silently compare different needles.
+
+#### 3.6.28 Head-to-head against the one-pass competitor proxies (W3)
+
+The central question of the workshop paper is *can existing quantization
+metadata predict layer-wise KV-cache sensitivity without gradients,
+attention-map extraction, or configuration search?* The ranking correlation
+alone does not answer it, because two families of one-pass competitors exist
+and neither had been measured against the project statistic on the same
+ground truth. This section measures them.
+
+**The competitors.**
+
+- **ARKV-style attention statistics** (`arXiv:2603.08727`): per-layer
+  attention **entropy, variance and kurtosis**. These are one-pass and
+  gradient-free, but they require the attention probabilities, which is the
+  $O(T^2)$ materialization the project claims to avoid.
+- **RateQuant-style generic activation proxy** (`arXiv:2605.06675`): per-layer
+  `Q` and `V` activation norms. This is the generic proxy the project must
+  beat, and it is the honest form of the RateQuant objection in the
+  zero-backward regime.
+
+**The measurement is in PyTorch, independently of the Rust engine.** The probe
+(`research/probe_attention_proxies.py`) loads the same safetensors checkpoint
+with `transformers` and `attn_implementation="eager"`, runs the **same three
+calibration passages** the Rust mechanism test uses, and records per layer:
+the attention statistics, the `Q` and `V` activation norms, and the
+per-token Key `max_abs / qmax` computed from the **post-RoPE** Keys that
+PyTorch itself produces. The last one is the project statistic, re-derived
+from scratch by a second implementation.
+
+**The result** (`Qwen2.5-0.5B`, 24 layers, against the measured per-layer KL
+sensitivity of §3.6.25):
+
+| Proxy | Spearman rho | identifies the peak layer |
+| :--- | ---: | :---: |
+| **`S_l` (Rust, the project statistic)** | **+0.657** | **yes** |
+| `S_l` (PyTorch, independent re-derivation) | **+0.658** | **yes** |
+| Key RMS (Rust) | +0.498 | yes |
+| Key RMS (PyTorch) | +0.516 | yes |
+| ARKV-style max attention variance | +0.455 | no |
+| ARKV-style max attention entropy | +0.381 | yes |
+| ARKV-style attention entropy | +0.267 | no |
+| ARKV-style attention variance | -0.260 | no |
+| ARKV-style attention kurtosis | -0.359 | no |
+| ARKV-style max attention kurtosis | -0.169 | no |
+| RateQuant-style `Q` activation norm | +0.274 | yes |
+| **RateQuant-style `V` activation norm** | **-0.545** | no |
+| outlier factor (Rust, `max_abs / RMS`) | +0.139 | no |
+
+**The reading.**
+
+1. **The project statistic beats every competitor proxy on this model**, and
+   the margin is not marginal: +0.657 against +0.455 for the best attention
+   statistic and +0.274 for the best generic activation norm.
+2. **The Value activation norm is strongly ANTI-predictive** (-0.545). The
+   layers with the largest Value activation norm are the *least* fragile
+   ones. This is the sharpest form of the generic-proxy objection and it
+   points the same way as the earlier `v_scale_mean` result in this project
+   (-0.560 to -0.127): a generic activation norm is not merely a weaker
+   proxy, it can point the wrong way. A quantizer-specific statistic cannot
+   do that, because it is defined by the quantizer.
+3. **Two of the ARKV-style statistics are negatively correlated** with
+   fragility (-0.260 variance, -0.359 kurtosis). Attention concentration and
+   fragility under KV quantization are not the same thing, which is a reason
+   not to expect an attention-shape probe to substitute for a
+   quantizer-specific one.
+
+**The cross-implementation check.** The Rust engine and the PyTorch reference
+implement the statistic independently, from different code, different tensor
+layouts and different RoPE handling, and they agree at **Spearman +0.990**
+with a mean ratio of **1.002**. The statistic is therefore not an artefact of
+one implementation, and the comparison against the competitor proxies - which
+were measured only in PyTorch - is not biased in favour of the project
+statistic by the implementation.
+
+**What this section does not establish.** It is **one model**. The 1.5B,
+SmolLM2 and 7B proxy probes are not yet measured, and until they are, the
+claim is "on `Qwen2.5-0.5B` the metadata statistic dominates the one-pass
+competitors", not "the metadata statistic dominates the one-pass competitors".
+It also does not settle the **gradient** half of the RateQuant objection, which
+remains unmeasured here.
+
+**Artifacts.** `benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`
+(raw PyTorch probe), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
+(paired analysis). Probe: `research/probe_attention_proxies.py`. Analyzer:
+`research/analyze_proxy_probes.py`.
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 
 ## Exp 1 — SIMD quantized KV throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk 256)
