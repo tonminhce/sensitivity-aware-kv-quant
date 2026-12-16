@@ -95,8 +95,8 @@
 - **Prediction:** Fixed edge protection helps on some tasks but is not consistently optimal; sensitivity rankings vary by model size at least.
 - **Falsification:** If fixed edge-interior schedules beat or tie sensitivity-aware schedules at matched bytes across models/tasks, the calibration burden of sensitivity-aware allocation is not justified for our setting.
 - **Confounds:** noisy PPL estimates on short passages; calibration cost; only Qwen2.5 small models tested; precision ladder granularity.
-- **Current evidence:** No local sensitivity sweep yet; M4 includes only fixed pyramid schedules. Literature provides motivation, not evidence for our implementation.
-- **Status:** Planned.
+- **Current evidence (the sweep was executed 2026-12-16).** Two new experiments, both on `Qwen2.5-0.5B-Q4_0` (24 layers), 3 passages. **(1) Per-layer sensitivity sweep** (`benchmarks/run_m4_layer_sensitivity.py`, artifact `benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json`): degrade exactly one layer at a time, using the new `KvPrecisionSchedule::Single { layer, precision }`. Layer 0 degraded to Int4 gives mean KL **0.207951** against an all-`int8` baseline of **0.019842** (**+10.5x**); the **last layer gives 0.018884, i.e. *below* the baseline**. A variance decomposition shows the between-layer variance (0.001637) is no larger than the within-layer passage-to-passage variance (0.001918), so **only layer 0 sits outside the 2-SD noise band (0.087594)**. **(2) Byte-matched protection test** (`benchmarks/run_m4_layer_confirm.py`, artifact `benchmarks/baselines/m4_layer_confirm_windows_x86_64.json`): at an identical **3584 B/token**, protecting layer 0 gives mean KL **0.551522** / PPL **8.3859**, while protecting layer 23 gives **1.159221** / **22.6139** — **2.10x better in KL, 2.70x better in PPL**, winning in all three passages. At an identical 3712 B/token, protecting layers 0 and 2 (**0.213756**, PPL 4.6866) beats the Pyramid choice of layers 0 and 23 (**0.517717**, PPL 8.4390) by **2.42x** in KL and **1.80x** in PPL. **(3) The ranking is not usable directly:** building schedules from the measured ranking at an identical 4992 B/token gives `measured_top12` 0.063833 vs the inverted control `measured_bottom12` 0.969471 (**15.2x**, so the ranking carries real information), but re-deriving them from the second, at-chance-level sweep *reverses* the result (0.818308 vs 0.178632), and the best measured ranking still loses to the uniform `int8k4v` intra-layer asymmetry (0.044605).
+- **Status:** **Supported, with a precise negative scope.** The fixed edge-protection schedule is **not** optimal: it protects the wrong layer. Layer sensitivity across depth is real but concentrated in layer 0, and the last layer is not measurably sensitive. However, the full per-layer ranking is not measurable with three passages, and even a correctly-measured ranking does not beat intra-layer key/value asymmetry at equal bytes. See `research/RESULTS.md` §3.6.
 
 ## H7 — Weight-Dominated Budgets Need Headroom-Relative Pressure Signals
 
@@ -161,7 +161,7 @@
 | H3 | E6 + unit tests | ≥3 per model run; deterministic unit tests | Unit-level support; real-model analysis pending |
 | H4 | E1, E2, E7 | ≥3 per ctx/config | Provisional M4 Exp 1 rows; pending completion |
 | H5 | E4 | ≥3 passages; model-size sweep | Synthetic exploratory support |
-| H6 | E4 | Sensitivity calibration + repeated passages | Planned |
+| H6 | E4 | Sensitivity calibration + repeated passages | **Measured — supported with a negative scope** (see below) |
 | H7 | E8 | ≥3 per config | Supported (exploratory) via ablation A8; quality half pending |
 | H8 | E6 | ≥3 per config | Planned |
 | H9 | E9 | ≥3 per config | Not implemented |

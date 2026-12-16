@@ -763,6 +763,100 @@ Both equal-byte rungs pass every needle probe (`int8k4v` 4/4, `interleaved_int8_
 
 `pyramid_int8_4v` and `int8k4v` differ only in the precision of the two edge layers, and they land within each other on quality. This is consistent with (but does not prove) the reading that on this 0.5B model the interior layers dominate the error budget, so protecting the edges buys little. A per-layer sensitivity sweep (E4/A3) is required to answer H6.
 
+### 3.6 Per-layer sensitivity (RQ4 / H6 / E4 / A3) — the edge-protection assumption is half wrong
+
+#### 3.6.1 The measurement, and why it needed a second experiment
+
+The `Pyramid` schedules protect layers 0 and L-1 (Int8) on the assumption that the *edges* are the sensitive ones. H6 was recorded as inconclusive because nothing had measured that assumption. It has now been measured, twice.
+
+The first experiment is a **per-layer sensitivity sweep** (`benchmarks/run_m4_layer_sensitivity.py`): for each layer `k`, run the model with **only** layer `k` degraded to a cheap precision and every other layer at the baseline, and measure the logit divergence from the F32 reference. This needed a new code path — `KvPrecisionSchedule::Single { layer, precision }` (`crates/mnemosyne-nn/src/kv/mod.rs`) — which overrides exactly one layer and leaves the rest at the base precision (unit-tested in `tests/phase12_adaptive_memory.rs`: 17 tests, all passing).
+
+Artifact: `benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json`; analysis `research/analyze_layer_sensitivity.py`. Model `Qwen2.5-0.5B-Q4_0` (24 layers), 3 passages, baseline `int8`.
+
+**The sweep produced a clear signal at layer 0 and noise everywhere else.** Mean KL per degraded layer (Int4 degradation, mean over 3 passages; the all-`int8` baseline is 0.019842):
+
+| Layer | 0 | 1 | 2 | 4 | 8 | 12 | 14 | 19 | 23 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mean KL | **0.207951** | 0.056856 | 0.106049 | 0.049866 | 0.081833 | 0.029334 | 0.034453 | 0.033062 | 0.018884 |
+
+**Layer 0 is 10.5x the baseline; the last layer is *below* it.** A variance decomposition confirms this is the only robust signal: the between-layer variance (0.001637) is comparable to the within-layer, passage-to-passage variance (0.001918), so most of the per-layer *ordering* is noise, and **only layer 0 falls outside the two-standard-deviation noise band** (0.087594). The pairwise rank concordance across passages is 0.68-0.74 for the Int4 sweep (well above the 0.5 chance level) but only 0.41-0.55 for the Int8KInt4V sweep — i.e. the Int8KInt4V sweep is at chance.
+
+**This is exactly why a ranking must not be trusted on its own.** Ranking the layers by the Int4 sweep and then building a schedule from that ranking gives a *worse* result than the ranking built from the Int8KInt4V sweep — the two rankings disagree at Spearman rho = **+0.135**, i.e. essentially not at all, and the two derived schedules land on opposite sides of the uniform reference (§3.6.3).
+
+#### 3.6.2 The confirmation experiment, with the noise removed
+
+Rather than ranking 24 noisy numbers, the second experiment (`benchmarks/run_m4_layer_confirm.py`) asks a small number of **large** questions whose answers cannot be buried in noise. Artifact: `benchmarks/baselines/m4_layer_confirm_windows_x86_64.json`.
+
+**Q1/Q2 — one-layer degradation against the uniform Int8 baseline** (all at 6400 B/token):
+
+| Schedule | mean KL | vs `int8` baseline (0.019842) |
+| :--- | ---: | ---: |
+| `only_L0_int4` (layer 0 degraded) | **0.207951** | **+10.5x** |
+| `only_L2_int4` | 0.106049 | +5.3x |
+| `only_L1_int4` | 0.056856 | +2.9x |
+| `only_L12_int4` | 0.029334 | +1.5x |
+| `only_L11_int4` | 0.022763 | +1.1x |
+| `only_L23_int4` (last layer degraded) | **0.018884** | **-4.8%** |
+
+**Degrading the last layer is free. Degrading layer 0 costs an order of magnitude more than degrading any other single layer.**
+
+#### 3.6.3 The decisive, byte-matched test of the Pyramid assumption
+
+On this model one layer at Int8 costs 272 B/token and one at Int4 costs 144 B/token, so a schedule that puts Int8 on **one** layer and Int4 on the other 23 costs **272 + 23 x 144 = 3584 B/token whichever layer is protected**. Four arms at that identical budget differ only in *which* layer is protected. This is the sharpest available test of the edge-protection assumption.
+
+| Schedule (all at 3584 B/token) | mean KL | mean PPL |
+| :--- | ---: | ---: |
+| `protect_L0` (Int8 on layer 0, Int4 elsewhere) | **0.551522** | **8.3859** |
+| `protect_L23` (Int8 on layer 23, Int4 elsewhere) | 1.159221 | 22.6139 |
+| `protect_L1` | 0.813234 | 14.1916 |
+| `protect_L12` | 1.094324 | 18.8145 |
+| `uniform_int4` (3456 B/token, for reference) | 1.170990 | 22.6423 |
+
+**Protecting layer 0 is 2.10x better in mean KL and 2.70x better in mean perplexity than protecting the last layer, at exactly the same byte budget.** The consistency is complete: `protect_L0` beats `protect_L23` in **all three passages** (KL ratios 2.37x, 3.49x, 1.14x).
+
+Adding a second protected layer at a matched 3712 B/token makes the point sharper still:
+
+| Schedule (all at 3712 B/token) | mean KL | mean PPL |
+| :--- | ---: | ---: |
+| `protect_L0_L2` (layers 0 and 2) | **0.213756** | **4.6866** |
+| `protect_L0_L23` (layers 0 and 23 — the Pyramid choice) | 0.517717 | 8.4390 |
+
+**`protect_L0_L2` beats the Pyramid choice by 2.42x in mean KL and 1.80x in mean perplexity at the same byte budget**, and it wins in all three passages (KL ratios 2.99x, 2.33x, 2.20x).
+
+#### 3.6.4 The verdict on the edge-protection assumption
+
+> **The Pyramid schedule protects the wrong layer.** It spends Int8 on layers 0 **and** L-1. The measurement says layer 0 is by far the most sensitive layer (10.5x the baseline when degraded), while the last layer is **not measurably sensitive at all** (degrading it alone is *below* the uniform baseline, i.e. within noise). A two-layer protection budget spent on layers 0 and 2 is **2.42x better in mean KL and 1.80x better in mean perplexity** than the same budget spent on layers 0 and 23.
+
+This is a **negative result for the edge-protection heuristic as implemented, and a positive result for the measurement that replaces it**. The `Pyramid` schedule was adopted from the intuition that early and late layers have outlying activation statistics; the measurement confirms the *early* half of that intuition with a large effect and **refutes the late half**.
+
+#### 3.6.5 Why the measured ranking could not be used directly
+
+The natural next step is to build the schedule from the measured ranking rather than from the heuristic. That was done, at an exactly iso-byte budget of **4992 B/token** for all four arms (12 Int8 layers + 12 Int4 layers = 24 layers, on this model exactly matching the `int8k4v` budget of 4992):
+
+| Arm (all at 4992 B/token) | ranking source | mean KL | mean PPL |
+| :--- | :--- | ---: | ---: |
+| `uniform_int8k4v` (intra-layer asymmetry, §3.5 winner) | — | **0.044605** | **3.8988** |
+| `measured_top12` | Int4 sweep | 0.063833 | 5.5349 |
+| `interleaved_int8_int4` | none (even/odd) | 0.121135 | 6.8445 |
+| `measured_bottom12` (control) | Int4 sweep, inverted | 0.969471 | 20.3357 |
+
+Two things follow, and they point in opposite directions:
+
+1. **The control arm works.** `measured_bottom12` — the same construction using the *inverted* ranking — is **15.2x worse** in mean KL than `measured_top12` at the same byte budget. The ranking therefore carries **real information**; the good result for `measured_top12` is not noise.
+2. **But the ranking is not stable enough to be worth acting on.** Re-deriving the arms from the Int8KInt4V ranking (whose sweep is at chance level) *reverses* the result: `measured_top12` becomes 0.818308 and `measured_bottom12` becomes 0.178632. A schedule that flips depending on which noisy sweep is used is not a usable schedule.
+3. **And the winner is still the intra-layer asymmetry.** `uniform_int8k4v` (0.044605) beats the best measured ranking (0.063833) at the same byte budget. This is the **same conclusion as §3.5**, now reached through a completely different route: *protecting the right layers* is worth less than *protecting the right tensor component*.
+
+**The honest summary of RQ4 is therefore a negative result with a precise scope:**
+
+> **Layer sensitivity across depth is real but concentrated.** Layer 0 is an order of magnitude more sensitive than any other single layer, and the last layer is not measurably sensitive at all. But (a) the full per-layer ranking is not measurable with three passages — its between-layer variance is no larger than its within-layer variance — and (b) even a correctly-measured ranking does not beat the intra-layer key/value asymmetry at an equal byte budget. **The practical consequence is that the edge-protection heuristic should protect layer 0 (and possibly 2), not layer L-1, and that "which layer" is a second-order decision compared with "which component of the KV tensor".**
+
+#### 3.6.6 Caveats
+
+- **One model (0.5B, 24 layers), three passages, one repetition per configuration.** The KL path is deterministic given the model and the prompt.
+- **The baseline for the sensitivity sweep is `int8`, not F32.** A layer-degradation KL is measured *against F32*, so it includes the baseline `int8` error; that is why some per-layer values sit below the all-baseline mean. The *differences* between layers are the signal, and the layer-0 effect (+0.188) is an order of magnitude larger than the noise band (0.088).
+- **The byte-matched protection arms use Int8/Int4, not Int8/Int8KInt4V.** The comparison is internally consistent (all arms at 3584 or 3712 B/token) but is not directly comparable to the `int8k4v` numbers in §3.5.
+- **The measured-ranking result (§3.6.5) is a negative result about the *stability* of the ranking, not about the existence of the sensitivity structure.** The control arm proves the structure is real.
+- **Only the first and last layers were probed individually in the confirmation experiment**, plus layers 1, 2, 11 and 12 as controls. The full sweep suggests layer 2 may be the second most sensitive, but that is at the edge of the noise band.
 ### 3.7 A measurement-hygiene observation from the discarded pilot
 
 The discarded first attempt produced the following Exp 1 rows on the same machine, same binary, same protocol, while web-search/literature-retrieval activity was running concurrently:

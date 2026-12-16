@@ -18,6 +18,11 @@ pub use prefix::{PrefixCache, PrefixCacheStats};
 pub use quantized::{KvPrecision, QuantizedKvBytes, QuantizedLayerKvCache};
 pub use snapkv::{CompressionTelemetry, SnapKvConfig, SnapKvLayerKvCache};
 
+/// Maximum number of layers a [`KvPrecisionSchedule::LayerList`] can describe.
+///
+/// The list is stored inline so that the schedule enum stays `Copy`.
+pub const MAX_TRACKED_LAYERS: usize = 64;
+
 /// High-level KV cache management policy for [`ManagedKvCache`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum KvMode {
@@ -104,6 +109,20 @@ pub enum KvPrecisionSchedule {
         /// Precision used for that one layer.
         precision: KvPrecision,
     },
+    /// An explicit per-layer precision list.
+    ///
+    /// This schedule exists so that a schedule **derived from a measured
+    /// sensitivity profile** can be compared against the fixed hand-designed
+    /// schedules at a controlled byte budget. The list is indexed by layer;
+    /// if it is shorter than the model's layer count the remaining layers
+    /// use the base precision.
+    LayerList {
+        /// One entry per layer, in layer order. Fixed-size so that the enum
+        /// stays `Copy`.
+        list: [KvPrecision; MAX_TRACKED_LAYERS],
+        /// Number of entries actually used in `list`.
+        len: usize,
+    },
 }
 
 impl KvPrecisionSchedule {
@@ -131,6 +150,47 @@ impl KvPrecisionSchedule {
                 even: KvPrecision::Int4,
                 odd: KvPrecision::Int8,
             }),
+            // `layers-<p0>,<p1>,...`: an explicit per-layer precision list.
+            // Used to compare a measured sensitivity profile against the
+            // hand-designed schedules at a controlled byte budget.
+            raw if raw.starts_with("layers-") => {
+                let body = raw.trim_start_matches("layers-");
+                if body.is_empty() {
+                    return Err(MnemosyneError::InvalidParameter {
+                        name: "kv_precision_schedule",
+                        reason: "layer-list schedule 'layers-' has no entries".to_string(),
+                    });
+                }
+                let mut list = [KvPrecision::Int8; MAX_TRACKED_LAYERS];
+                let mut len = 0usize;
+                for tag in body.split(',') {
+                    let tag = tag.trim();
+                    if len >= MAX_TRACKED_LAYERS {
+                        return Err(MnemosyneError::InvalidParameter {
+                            name: "kv_precision_schedule",
+                            reason: format!(
+                                "layer-list schedule has more than {MAX_TRACKED_LAYERS} entries"
+                            ),
+                        });
+                    }
+                    list[len] = match tag {
+                        "int4" => KvPrecision::Int4,
+                        "int8k4v" => KvPrecision::Int8KInt4V,
+                        "int8" => KvPrecision::Int8,
+                        "f16" => KvPrecision::F16,
+                        "f32" => KvPrecision::F32,
+                        "kivi2" => KvPrecision::Kivi2Bit,
+                        _ => {
+                            return Err(MnemosyneError::InvalidParameter {
+                                name: "kv_precision_schedule",
+                                reason: format!("unknown layer-list precision '{tag}'"),
+                            });
+                        }
+                    };
+                    len += 1;
+                }
+                Ok(Self::LayerList { list, len })
+            }
             // `single-<precision>@<layer>`: one layer uses <precision> and the
             // rest use the base precision. Used by the per-layer sensitivity
             // sweep (H6 / RQ4).
@@ -198,6 +258,7 @@ impl KvPrecisionSchedule {
                 _ => "interleaved-custom",
             },
             Self::Single { .. } => "single-layer",
+            Self::LayerList { .. } => "layer-list",
         }
     }
 
@@ -242,6 +303,13 @@ impl KvPrecisionSchedule {
             Self::Single { layer, precision } => {
                 if layer_idx == layer {
                     precision
+                } else {
+                    default_precision
+                }
+            }
+            Self::LayerList { list, len } => {
+                if layer_idx < len {
+                    list[layer_idx]
                 } else {
                     default_precision
                 }

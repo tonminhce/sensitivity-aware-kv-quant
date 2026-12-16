@@ -52,6 +52,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+def _tool_version(argv: list[str]) -> str:
+    """Version string for a tool, or "unknown" if it is not on PATH.
+
+    The rustc binary lives in the user cargo bin directory, which is not on
+    the default PATH in some shells. A missing tool must not abort a
+    measurement run; it must be recorded as missing.
+    """
+    try:
+        return subprocess.check_output(argv, cwd=ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown (tool not found on PATH)"
+
+
 BENCH = ROOT / "target" / "release" / "mnemosyne-bench.exe"
 OUT_JSON = ROOT / "benchmarks" / "baselines" / "m4_roofline_profile_windows_x86_64.json"
 
@@ -151,9 +164,7 @@ def main() -> None:
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_rev,
         "git_status_porcelain": git_status,
-        "rustc_version": subprocess.check_output(
-            ["rustc", "--version"], cwd=ROOT, text=True
-        ).strip(),
+        "rustc_version": _tool_version(["rustc", "--version"]),
         "host": {
             "os": platform.platform(),
             "arch": platform.machine(),

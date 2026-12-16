@@ -2502,6 +2502,1430 @@
       ],
       "scenario": "7B_ctx1024_4288mb",
       "n_prompt": 1024
+    },
+    {
+      "label": "f16",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 32,
+      "floor_peak_tracked_bytes": 4492808192,
+      "floor_kv_bytes_per_token": 57344.0,
+      "target_runs": [
+        {
+          "label": "f16",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 7.05,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 18952192 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 35.85,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 9699328 bytes, available 9515008 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 4288,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 51.22,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 4849664 bytes, available 4796416 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 4288,
+          "prefill_chunk": 32,
+          "exit_code": 0,
+          "wall_s": 57.17,
+          "succeeded": true,
+          "peak_tracked_bytes": 4492808192,
+          "kv_cache_bytes": 59179008,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 57344.0,
+          "pp_tok_s_median": 20.305697476704374,
+          "tg_tok_s_median": 6.906148889663912,
+          "final_kv": "f16",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "f16",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 5.34,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 3.5,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 3.32,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 3.6,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 3.6,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 2.04,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.98,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.94,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 1.52,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.16,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.05,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.09,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.86,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.8,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.77,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "f16",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.87,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "int8",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 128,
+      "floor_peak_tracked_bytes": 4490317824,
+      "floor_kv_bytes_per_token": 29568.0,
+      "target_runs": [
+        {
+          "label": "int8",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 6.34,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 19156992 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 0,
+          "wall_s": 59.54,
+          "succeeded": true,
+          "peak_tracked_bytes": 4490317824,
+          "kv_cache_bytes": 30514176,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 29568.0,
+          "pp_tok_s_median": 19.4809599565672,
+          "tg_tok_s_median": 6.91060527400118,
+          "final_kv": "int8",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "int8",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 4.71,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 2.91,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 2.35,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 2.81,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 3.08,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.74,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.59,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.55,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 1.44,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.08,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.1,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.16,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.84,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.77,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.79,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.86,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "int8k4v",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 128,
+      "floor_peak_tracked_bytes": 4482977792,
+      "floor_kv_bytes_per_token": 22400.0,
+      "target_runs": [
+        {
+          "label": "int8k4v",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 7.87,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 19206144 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 0,
+          "wall_s": 62.21,
+          "succeeded": true,
+          "peak_tracked_bytes": 4482977792,
+          "kv_cache_bytes": 23116800,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 22400.0,
+          "pp_tok_s_median": 18.64057518174306,
+          "tg_tok_s_median": 6.831681959244406,
+          "final_kv": "int8k4v",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "int8k4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 4.8,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 4.31,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 3.96,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 3.98,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 3.43,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.77,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 2.01,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.84,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 1.33,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.1,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.14,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.14,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.84,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.81,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.76,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int8k4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.86,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "pyramid_int8_4v",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 128,
+      "floor_peak_tracked_bytes": 4483502080,
+      "floor_kv_bytes_per_token": 22912.0,
+      "target_runs": [
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 7.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 19345408 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 0,
+          "wall_s": 62.86,
+          "succeeded": true,
+          "peak_tracked_bytes": 4483502080,
+          "kv_cache_bytes": 23645184,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 22912.0,
+          "pp_tok_s_median": 18.525296419803567,
+          "tg_tok_s_median": 6.791354232537497,
+          "final_kv": "int8k4v",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 5.05,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 3.68,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 3.66,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 3.81,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 2.89,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.63,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.59,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.88,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 1.46,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.05,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.02,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.13,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.74,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "pyramid_int8_4v",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.77,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "int4",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 128,
+      "floor_peak_tracked_bytes": 4475637760,
+      "floor_kv_bytes_per_token": 15232.0,
+      "target_runs": [
+        {
+          "label": "int4",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 8.66,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 19378176 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 0,
+          "wall_s": 58.19,
+          "succeeded": true,
+          "peak_tracked_bytes": 4475637760,
+          "kv_cache_bytes": 15719424,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 15232.0,
+          "pp_tok_s_median": 19.844863246683037,
+          "tg_tok_s_median": 7.150068497656207,
+          "final_kv": "int4",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "int4",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 4.56,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 2.62,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 2.8,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 2.96,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 2.0,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.45,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.27,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.41,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 1.02,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.02,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.95,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.97,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.7,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.72,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.7,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "int4",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.69,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "kivi2",
+      "adaptive": false,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 128,
+      "floor_peak_tracked_bytes": 4471967744,
+      "floor_kv_bytes_per_token": 12446.75968992248,
+      "target_runs": [
+        {
+          "label": "kivi2",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 10.35,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for activations: requested 19398656 bytes, available 19345408 bytes (hard limit 4496293888 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 4288,
+          "prefill_chunk": 128,
+          "exit_code": 0,
+          "wall_s": 62.66,
+          "succeeded": true,
+          "peak_tracked_bytes": 4471967744,
+          "kv_cache_bytes": 12845056,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 12446.75968992248,
+          "pp_tok_s_median": 18.40702648402072,
+          "tg_tok_s_median": 6.791757828328643,
+          "final_kv": "kivi2",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "kivi2",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 4.82,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 2.56,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 2.58,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 2.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 2.02,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.27,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.22,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.23,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.95,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.98,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.04,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.97,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.76,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.75,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.69,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "kivi2",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.7,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
+    },
+    {
+      "label": "adaptive_lossy",
+      "adaptive": true,
+      "target_budget_mb": 4288,
+      "survived_at_target": true,
+      "floor_budget_mb": 4288,
+      "floor_prefill_chunk": 256,
+      "floor_peak_tracked_bytes": 4447326208,
+      "floor_kv_bytes_per_token": 13577.621726479147,
+      "target_runs": [
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 4288,
+          "prefill_chunk": 256,
+          "exit_code": 0,
+          "wall_s": 61.64,
+          "succeeded": true,
+          "peak_tracked_bytes": 4447326208,
+          "kv_cache_bytes": 0,
+          "weights_bytes": 4425437184,
+          "kv_bytes_per_logical_token": 13577.621726479147,
+          "pp_tok_s_median": 17.83758873022398,
+          "tg_tok_s_median": 6.796592926222595,
+          "final_kv": "kivi2",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "probes": [
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3645,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 4.86,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3645,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 2.8,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3645,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 2.67,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3645,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 2.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 35737600 bytes (hard limit 3822059520 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3002,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 2.01,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3002,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 1.27,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3002,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 1.29,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 3002,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.25,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 17180672 bytes (hard limit 3147825152 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 2358,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.97,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 2358,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.99,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 2358,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.98,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 2358,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 1.04,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 7225344 bytes, available 4814848 bytes (hard limit 2472542208 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 1715,
+          "prefill_chunk": 32,
+          "exit_code": 1,
+          "wall_s": 0.83,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 1715,
+          "prefill_chunk": 64,
+          "exit_code": 1,
+          "wall_s": 0.7,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 1715,
+          "prefill_chunk": 128,
+          "exit_code": 1,
+          "wall_s": 0.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        },
+        {
+          "label": "adaptive_lossy",
+          "budget_mb": 1715,
+          "prefill_chunk": 256,
+          "exit_code": 1,
+          "wall_s": 0.73,
+          "succeeded": false,
+          "error": "FAIL: memory budget exceeded for weights: requested 38191104 bytes, available 33771520 bytes (hard limit 1798307840 bytes)",
+          "scenario_budget_mb": 4288
+        }
+      ],
+      "scenario": "7B_ctx1024_4288mb",
+      "n_prompt": 1024
     }
   ],
   "verdicts": []

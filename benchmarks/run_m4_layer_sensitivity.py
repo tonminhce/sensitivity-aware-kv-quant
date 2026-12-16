@@ -43,6 +43,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+def _tool_version(argv: list[str]) -> str:
+    """Version string for a tool, or "unknown" if it is not on PATH.
+
+    The rustc binary lives in the user cargo bin directory, which is not on
+    the default PATH in some shells. A missing tool must not abort a
+    measurement run; it must be recorded as missing.
+    """
+    try:
+        return subprocess.check_output(argv, cwd=ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown (tool not found on PATH)"
+
+
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from run_m3_long_context_eval import logit_metrics, read_f32_bin  # noqa: E402
@@ -82,10 +95,12 @@ PASSAGES = {
     ),
 }
 
-# (label, kv_dtype, schedule prefix) for the degraded precision.
+# (label, base kv_dtype, schedule prefix) for the degraded precision.
+# The **base** dtype is the baseline precision for every layer except the one
+# being degraded; the schedule then overrides exactly that one layer.
 DEGRADED = [
-    ("int4", "int4", "single-int4"),
-    ("int8k4v", "int8k4v", "single-int8k4v"),
+    ("int4", "int8", "single-int4"),
+    ("int8k4v", "int8", "single-int8k4v"),
 ]
 
 BASE_PRECISION = "int8"
@@ -167,9 +182,7 @@ def main() -> None:
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_rev,
         "git_status_porcelain": git_status,
-        "rustc_version": subprocess.check_output(
-            ["rustc", "--version"], cwd=ROOT, text=True
-        ).strip(),
+        "rustc_version": _tool_version(["rustc", "--version"]),
         "host": {
             "os": platform.platform(),
             "arch": platform.machine(),
@@ -213,14 +226,14 @@ def main() -> None:
         )
         print(f"    base({BASE_PRECISION}) kl={div['kl_ref_got']:.6f}", flush=True)
 
-    for label, kv_dtype, prefix in degraded:
+    for label, base_dtype, prefix in degraded:
         for layer in layers:
             profile = f"{prefix}@{layer}"
             for p_name, text in PASSAGES.items():
                 if p_name not in ref_kl:
                     continue
                 dump = WORK_DIR / f"{p_name}_{label}_{layer}.bin"
-                res = run_passage(text, dump, kv_dtype, profile)
+                res = run_passage(text, dump, base_dtype, profile)
                 if not res.get("ok"):
                     print(f"  layer {layer} {label} {p_name}: FAILED {res.get('error')}")
                     continue
