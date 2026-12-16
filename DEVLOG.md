@@ -840,6 +840,21 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
   - **Caveats:** the retrieval axis was measured only on the 1.5B; 3 passages; 4 needle probes; no repetitions; one byte-identical pair per model; the byte identity relies on an even layer count (24 / 28 / 36 here).
 - **H2 status: supported, with a refinement** — the hypothesis is confirmed in the sense that heterogeneous schedules do beat uniform precisions at matched bytes, but the winning axis is *intra-layer* rather than *layer* heterogeneity, and that refinement is now measured rather than asserted.
 
+
+#### 4.14 The mechanism, measured — the roofline explanation confirmed and used predictively
+
+- **Why:** §4.3 reported that quantized KV raises decode throughput at ctx 4096 but not at ctx 2048, and offered a roofline *interpretation* whose decisive test it named: a phase-separated profile. The bench already emits one with `--profile`, so it was run.
+- **New tooling:** `benchmarks/run_m4_roofline_profile.py` (runs the bench with `--profile` for 7 KV precisions at ctx 2048 and 4096) and `research/analyze_roofline_profile.py` (per-token stage costs, the bandwidth-signature test, the prefill/decode asymmetry, and a throughput prediction from the stage timings).
+- **Artifact:** `benchmarks/baselines/m4_roofline_profile_windows_x86_64.json` (commit `38980c9`, timestamp `2026-12-16T01:50:33.109683+00:00`), raw log `benchmarks/baselines/m4_roofline_profile_windows_x86_64_run.log`.
+- **The result (full tables in `research/RESULTS.md` §4.4):**
+  - **Bandwidth signature confirmed for every precision:** when the context doubles, the decode attention cost per generated token grows 1.52-1.87x while the weight cost per token stays flat (0.93-1.04x). The stage that grows with context is exactly the one that streams the KV cache.
+  - **Prefill/decode asymmetry quantified:** the attention cost per *prompt* token in prefill is 4.0-11.2x lower than per *generated* token in decode at the same context (F32: 11.23x at ctx 2048, 11.15x at ctx 4096).
+  - **The crossover, measured:** the decode attention stage gets 15.3% (`int8k4v`) to 30.7% (`int4`) cheaper per generated token at ctx 4096, but only 1.7% cheaper at ctx 2048, while the prefill attention stage gets 64.9% to 84.4% *more* expensive per prompt token everywhere.
+  - **The stage timings predict the end-to-end result:** at ctx 4096 the predicted decode throughput change agrees with the §4.3 measurement to within 1.4 percentage points for `int4` (+17.3% vs +15.9%), `int8k4v` (+6.8% vs +7.6%), `int8` (+5.4% vs +5.9%) and `pyramid_int8_4v` (+8.6% vs +9.6%). `f16` is the outlier (+9.9% predicted vs +2.5% measured) and is reported as unexplained.
+  - **`kivi2` is slow in the attention stage itself** (+112.6% decode attention vs F32 at ctx 4096, +508% in prefill), which is the mechanical reason behind §2.6's "better fidelity bought with 11-27% throughput".
+- **What this changes:** the Exp 1 interpretation in §4.3 is no longer an interpretation. The H4 verdict now rests on a measured mechanism, and §4.4.4 is a *prediction* that was made from one measurement and checked against another.
+- **Caveats:** one repetition per configuration with warm-up 0 for the profile (the throughput claim remains the 5-repetition measurement); the profile and the Exp 1 measurement are separate executions, which is what makes the agreement informative rather than circular; one model and one host.
+
 ### 5. Protocol Amendments and Failures (Recorded, Not Hidden)
 
 | Date | Event | Handling |

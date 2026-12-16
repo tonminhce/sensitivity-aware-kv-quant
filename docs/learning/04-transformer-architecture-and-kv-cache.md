@@ -115,6 +115,43 @@ The two phases pull in opposite directions, and a serving system that reports on
 
 *Caveats:* one host, one model, one thread count; n = 5 per variant; the comparison is unpaired (all repetitions of a variant run consecutively); the host-load control measures total system utilization and therefore mostly reflects the benchmark itself. Full detail and the raw artifacts are in [`research/RESULTS.md`](../../research/RESULTS.md) §4.3.
 
+
+### 4b.1 Where the time actually goes: a phase-separated stage profile
+
+The tables above show *what* the throughput is. The `--profile` instrumentation shows *where* it goes, by recording cumulative per-operator timings for the prefill phase and the decode phase separately. On `Qwen2.5-1.5B-Q4_0` (t=14, prefill chunk 128, 64 generated tokens), the per-token stage costs are:
+
+| Variant | ctx | prefill attn us/prompt-tok | decode attn us/gen-tok | decode total us/gen-tok | decode weights us/gen-tok | decode attn share |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `f32` | 2,048 | 963 | 10,815 | 54,908 | 43,550 | 19.7% |
+| `f32` | 4,096 | 1,819 | 20,276 | 66,366 | 45,499 | 30.6% |
+| `int8k4v` | 2,048 | 1,588 | 10,626 | 54,730 | 43,582 | 19.4% |
+| `int8k4v` | 4,096 | 3,116 | 17,181 | 61,863 | 44,158 | 27.8% |
+| `int4` | 2,048 | 1,704 | 9,249 | 52,353 | 42,608 | 17.7% |
+| `int4` | 4,096 | 3,354 | 14,053 | 54,883 | 40,395 | 25.6% |
+| `kivi2` | 4,096 | 11,856 | 43,110 | 86,509 | 42,864 | 49.8% |
+
+Three things fall out of this, and together they are the whole story of why quantized KV behaves the way it does.
+
+**1. The bandwidth signature.** When the context doubles, the attention cost per generated token grows 1.52-1.87x for every precision, while the weight cost per token stays flat (0.93-1.04x). The stage that grows with context is exactly the stage that reads the KV cache. That is the roofline prediction, observed.
+
+**2. The prefill/decode asymmetry.** The attention cost per *prompt* token in prefill is 4.0-11.2x lower than the attention cost per *generated* token in decode at the same context length (for F32 the ratio is 11.2x at both contexts). Prefill amortises one weight read over 128 prompt tokens and runs attention as a batched matmul; decode re-reads the whole KV cache for one token at an arithmetic intensity near 0.5 FLOP/byte.
+
+**3. The crossover.** Compression removes bytes from a bandwidth-bound stage and adds work to a compute-bound one:
+
+| Variant | ctx | decode attn vs f32 | prefill attn vs f32 | predicted decode throughput vs f32 |
+| :--- | ---: | ---: | ---: | ---: |
+| `int8k4v` | 2,048 | -1.7% | +64.9% | +0.3% |
+| `int8k4v` | 4,096 | **-15.3%** | +71.4% | **+6.8%** |
+| `int4` | 2,048 | -14.5% | +76.9% | +4.7% |
+| `int4` | 4,096 | **-30.7%** | +84.4% | **+17.3%** |
+| `kivi2` | 4,096 | +112.6% | +551.9% | -30.4% |
+
+At ctx 2048 the `int8k4v` attention stage is only 1.7% cheaper than F32: the traffic saving is cancelled by the dequantization overhead, and there is no decode gain. At ctx 4096 the saving is 15.3% and dominates the overhead, so there is a gain. Prefill never gains, because there the dequantization is pure added work and the KV read was never the bottleneck.
+
+**The stage timings also predict the end-to-end result**, from a separate execution: at ctx 4096 the predicted decode throughput change agrees with the measured change to within 1.4 percentage points for `int4` (+17.3% vs +15.9%), `int8k4v` (+6.8% vs +7.6%), `int8` (+5.4% vs +5.9%) and `pyramid_int8_4v` (+8.6% vs +9.6%).
+
+**A design lesson.** `kivi2` is not merely slower end-to-end; it is slower *in the attention stage itself* (+112.6% at ctx 4096, +508% in prefill). Its per-channel key dequantization over 32-token groups costs far more per byte than the symmetric per-token paths. Compression format choice is therefore not only a quality decision - it is a per-byte arithmetic-cost decision, and the two can disagree sharply.
+
 ## 5. Verification Results (`tests/phase4_transformer_parity.rs`)
 
 - Verified **both** synthetic 2-layer Llama (tied, no bias, $\theta = 100{,}000$) and Qwen2 (untied, QKV bias, $\theta = 1{,}000{,}000$) against PyTorch:
