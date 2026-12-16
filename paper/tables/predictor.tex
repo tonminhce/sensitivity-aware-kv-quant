@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+model & rho & measured peak & predicted peak & match \\
+\midrule
+0.5B & +0.657 & 0 & 0 & yes \\
+1.5B & +0.699 & 0 & 0 & yes \\
+SmolLM2-360M & +0.551 & 13 & 13 & yes \\
+7B & +0.418 & 0 & 0 & yes \\
+\bottomrule
+\end{tabular}
+\caption{The one-pass statistic against the measured per-layer fragility: the rank correlation, and whether the identified peak layer is the measured peak layer.}
+\label{tab:predictor}
+\end{table}

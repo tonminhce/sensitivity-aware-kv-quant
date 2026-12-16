@@ -5,6 +5,41 @@
 > **Raw artifacts:** `benchmarks/baselines/m4_adaptive_memory_windows_x86_64.json`, `benchmarks/baselines/m4_adaptive_memory_windows_x86_64_run.log`, `benchmarks/baselines/m4_adaptive_memory_windows_x86_64_tables.md`, and the dumped logit tensors under `benchmarks/.m4_work/` (gitignored).
 > **Companions:** [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md), [`HYPOTHESES.md`](HYPOTHESES.md), [`LIMITATIONS.md`](LIMITATIONS.md), [`BASELINES.md`](BASELINES.md).
 
+## 0a. Workshop Executive Summary
+
+> The deliverable is **one** 4-page workshop paper, scoped by
+> [`WORKSHOP_PLAN.md`](WORKSHOP_PLAN.md) (v2). Its **central question** is:
+> *Can existing quantization metadata predict layer-wise KV-cache sensitivity
+> without gradients, attention-map extraction, or configuration search?*
+> This table points to the sections that answer it. Every number below is
+> reproduced from the artifact named in the same row.
+
+| Pillar | Claim | Evidence | Section |
+| :--- | :--- | :--- | :--- |
+| **1. Empirical** | The per-token Key quantization scale $S_l = T^{-1}\sum_t s_{l,t}$, read from KV-cache metadata the runtime already writes, ranks the measured per-layer fragility at $\rho \in [0.418, 0.699]$ and identifies the single most sensitive layer in **4 of 4** models. | `m4_mechanism_test_*.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn), [§3.6.23](#3623-is-the-predictor-stable-prompt-sequence-length-and-quantizer) |
+| **1a. Stability** | The selection is stable across eight heterogeneous prompts (minimum pairwise $\rho \ge +0.872$), across a 227-2207 token ladder, and across quantizers. **Negative result:** on `SmolLM2-360M` the exact top-1 splits 15:16 across prompts, so the headline is restated as *3 of 3 Qwen models are prompt-stable*. | `m4_predictor_robustness_*.json` | [§3.6.23](#3623-is-the-predictor-stable-prompt-sequence-length-and-quantizer) |
+| **2. Mechanistic** | The signal is **absolute magnitude**, not outlier structure: `k_rms` (no maximum in it) still reaches +0.490..+0.547, while `k_outlier_factor` reaches only +0.018..+0.337 and selects the wrong layer in **0 of 4** models. | `m4_mechanism_test_*.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn) |
+| **2a. Scope boundary** | Depth heuristics are model-dependent: the Pyramid heuristic is best on `Qwen2.5-7B` and worst on the other three; the measured peak is layer 0 on all three Qwen models and layer 13 on `SmolLM2-360M`, which an edge heuristic cannot produce. | `m4_layer_sensitivity_*.json` | [§3.6.14](#36-per-layer-sensitivity-rq4--h6--e4--a3--the-edge-protection-assumption-is-half-wrong), [§3.6.20](#3620-the-7b-the-predictor-holds-at-scale-and-it-falsifies-the-projects-own-last-layer-claim-revised-2026-12-16---the-7b-observation-itself-was-already-published) |
+| **3. Task-level** | At a **measured** 4224 B/logical token the predicted schedule passes 9/9 needle trials where the byte-matched inverted control passes 1/9 and the byte-matched Pyramid heuristic 3/9. | `m4_needle_payoff_0.5b_k6_ctx4096_windows_x86_64.json` | [§3.6.27](#3627-de-saturating-the-probe-the-tight-budget-pilot-w1-step-1) |
+| **3a. Systems** | `--kv-profile auto` derives the schedule at runtime and is **bit-identical** to the hand-written schedule (perplexity 2.830750019040 / 2.444096429855 / 1.861403051370 at 4992 / 11200 / 16640 B/token). | `m4_auto_schedule_equivalence_windows_x86_64.json` | [§3.6.24](#3624-the-engineering-contribution-a-runtime-derived-per-layer-schedule) |
+
+**What is explicitly NOT claimed.** Not "keys matter more than values" or any
+weight-norm principle (`Quantize What Counts`, Findings of ACL 2026; `KIVI`;
+`KVQuant`); not "automated per-layer KV precision allocation" as a concept
+(`KVTuner`; `KVmix`; NVIDIA AutoQuant KV); and not the 7B last-layer
+observation, which `KVTuner` published first. The scoped claim is: within
+**per-token symmetric** KV quantization, in the **deployment-time,
+zero-backward** regime, existing KV quantization scales are a practical,
+FlashAttention-safe sensitivity proxy.
+
+**Open objections, answered in place rather than omitted.** `RateQuant` reports
+that gradient-based selection beats activation-based selection by 1.07 PPL;
+no gradient comparison has been run here, so no claim is made about the two.
+`ARKV` is a one-pass attention-shape competitor that needs $O(T^2)$ attention
+probabilities; no head-to-head implementation has been run, so only the
+**cost** distinction is asserted. See
+[§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn)
+and the Threats to Validity section of the paper.
 ## 0. How to Read This Document
 
 Every measurement here is **exploratory**. The measurements were made on one machine, with one model family, and mostly with one repetition per configuration. Two protocol upgrades have since been applied and are reported separately:
@@ -1424,13 +1459,13 @@ Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json
 | `Qwen2.5-1.5B` | 0 | **0** | **0** | **0** | **0** | **0** | 7 |
 | `SmolLM2-360M` | 13 | **13** | 2 | 14 | 17 | **13** | 0 |
 | `Qwen2.5-7B` | 0 | **0** | 27 | 1 | 27 | 27 | 19 |
-| **hits** | | **4 / 4** | 2 / 4 | **3 / 4** | 2 / 4 | **3 / 4** | **0 / 4** |
+| **hits** | | **4 / 4** | 1 / 4 | 2 / 4 | 2 / 4 | **3 / 4** | **0 / 4** |
 
-**The reading, which is sharper than the withdrawn version and rests on the corrected numbers.**
+**The reading, which is sharper than the withdrawn version and rests on the corrected numbers.** *(REVISED 2026-12-16: the summary **hits** row of the table above disagreed with the per-model rows immediately above it, which the raw artifacts confirm. `k_scale_max` identifies the most sensitive layer in **1 of 4** models, not 2, and `k_trimmed_max` in **2 of 4**, not 3. The per-model rows were correct; the summary row and the prose that repeated it were wrong. Both are corrected here, and the workshop tables are now generated directly from the artifacts so that they cannot disagree with them again.)*
 
 1. **The outlier-structure statistic is useless, and that is a separating result rather than a correlational one.** `k_outlier_factor` ranks at **+0.018 to +0.337** and identifies the most sensitive layer in **0 of 4** models. It is not that the outlier structure is weakly correlated - it points at the wrong layer every time.
 2. **A statistic that cannot see an outlier still describes the profile.** `k_rms` is the RMS of the Keys: it contains **no maximum**, so it has **no outlier information whatsoever**, and it still reaches **+0.490 to +0.547** and identifies the most sensitive layer in **3 of 4** models. **On the 7B it is the best statistic of all (+0.490 against +0.418).** So the layer-to-layer shape of the fragility profile is carried by **how large the Keys are**, not by the presence of a few extreme channels.
-3. **But the *single largest* channel is what identifies the peak, and intermediate quantiles of the channel-maximum distribution are not informative.** The raw maximum (`k_scale_mean`) is **4 of 4**; the median of the channel maxima is **3 of 4**; and the **90th percentile is the worst of the magnitude statistics** (+0.243 / +0.156 / +0.090 / +0.456, **2 of 4**) even though it sits *between* the median and the maximum in the ordering. The reason is visible in the raw numbers: layer 0 of the 0.5B has a per-channel-maximum median of **11.29**, a 90th percentile of **72.74** and a maximum of **130.45** - a very heavy tail. The **p90 is therefore the statistic most contaminated by the outlier channel**, and it is correspondingly the least useful.
+3. **But the *single largest* channel is what identifies the peak, and intermediate quantiles of the channel-maximum distribution are not informative.** The raw maximum (`k_scale_mean`) is **4 of 4**; the median of the channel maxima is **2 of 4**; the largest single channel over all tokens (`k_scale_max`) is **1 of 4**; and the **90th percentile is the worst of the magnitude statistics** (+0.243 / +0.156 / +0.090 / +0.456, **2 of 4**) even though it sits *between* the median and the maximum in the ordering. The reason is visible in the raw numbers: layer 0 of the 0.5B has a per-channel-maximum median of **11.29**, a 90th percentile of **72.74** and a maximum of **130.45** - a very heavy tail. The **p90 is therefore the statistic most contaminated by the outlier channel**, and it is correspondingly the least useful.
 
 > **The corrected mechanism claim.** Layer fragility under **per-token symmetric** KV quantization is driven by the layer's **absolute magnitude**, and the **outlier structure is not the mechanism** - the separating test confirms it, and the outlier statistic points at the wrong layer in every model tested. The refinement is that **magnitude and the extreme tail play different roles**: the *typical* magnitude (`k_rms`, `k_trimmed_max`) describes the fragility **profile**, while the **largest single channel** - which is exactly what sets a per-token symmetric quantizer's scale - is what identifies the single **worst** layer. **The project's statistic is therefore well chosen, and now for a reason that was not previously established**: it is the only statistic that is simultaneously the scale a real quantizer would use and a reliable indicator of the worst layer.
 >

@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+model & S\_l & RMS & trim. med. & outlier factor \\
+\midrule
+0.5B & +0.657 & +0.498 & +0.491 & +0.139 \\
+1.5B & +0.699 & +0.547 & +0.359 & +0.337 \\
+SmolLM2-360M & +0.551 & +0.529 & +0.470 & +0.077 \\
+7B & +0.418 & +0.490 & +0.400 & +0.018 \\
+top-1 hit & 4/4 & 3/4 & 2/4 & 0/4 \\
+\bottomrule
+\end{tabular}
+\caption{Spearman rho against the measured per-layer fragility, and the hit rate for identifying the single most sensitive layer. The magnitude statistics track the fragility profile; the outlier statistic points at the wrong layer in every model.}
+\label{tab:mech}
+\end{table}

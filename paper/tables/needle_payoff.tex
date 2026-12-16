@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+configuration & control & paired & wins & losses & two-sided p \\
+\midrule
+0.5b k=6 ctx=4096 & predicted\_bottom6 & 9 & 8 & 0 & 0.008 \\
+0.5b k=6 ctx=4096 & pyramid\_edges6 & 9 & 6 & 0 & 0.031 \\
+0.5b k=12 ctx=4096 & predicted\_bottom12 & 3 & 2 & 0 & 0.500 \\
+0.5b k=12 ctx=4096 & pyramid\_edges12 & 3 & 2 & 0 & 0.500 \\
+1.5b k=14 ctx=4096 & predicted\_bottom14 & 3 & 3 & 0 & 0.250 \\
+1.5b k=14 ctx=4096 & pyramid\_edges14 & 3 & 0 & 0 & 1.000 \\
+\bottomrule
+\end{tabular}
+\caption{Paired task-level comparison: the predicted schedule against each control at identical measured bytes per logical token.}
+\label{tab:payoff}
+\end{table}

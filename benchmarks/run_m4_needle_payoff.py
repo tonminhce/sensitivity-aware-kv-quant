@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -103,6 +104,74 @@ def byte_budget(model: Path, tok_dir: Path | None, kv_dtype: str, kv_profile: st
     return float(payload["kv_stats"]["kv_bytes_per_logical_token"])
 
 
+def load_oracle_sensitivity(model_size: str, num_layers: int) -> dict[int, float]:
+    """The measured per-layer sensitivity, read from the KL sweep artifact.
+
+    The oracle arm is the **upper bound** for layer selection: it uses the
+    measured sensitivity of every layer, which is exactly the information the
+    free predictor is trying to estimate without paying for it. It is
+    therefore an upper bound and not a competitor.
+
+    The sensitivity of a layer is the geometric mean over passages of the
+    ratio of the KL divergence with that layer degraded to `int4` to the KL
+    divergence with no layer degraded. A geometric mean rather than an
+    arithmetic mean is deliberate: the ratio is a scale factor on a
+    divergence, and the arithmetic mean is dominated by the single largest
+    ratio.
+    """
+    slug = model_size.replace("-", "_")
+    root = Path(__file__).resolve().parents[1]
+    path = (
+        root
+        / "benchmarks"
+        / "baselines"
+        / f"m4_layer_sensitivity_{slug}_windows_x86_64.json"
+    )
+    if not path.exists():
+        # The 0.5B artifact predates the per-model naming convention.
+        path = root / "benchmarks" / "baselines" / "m4_layer_sensitivity_windows_x86_64.json"
+    if not path.exists():
+        raise SystemExit(f"no layer-sensitivity artifact for {model_size}")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    base: dict[str, float] = {}
+    cells: dict[int, dict[str, float]] = {}
+    for row in doc["rows"]:
+        passage = row["passage"]
+        if row["degraded"] == "none":
+            base[passage] = float(row["kl_ref_got"])
+        elif row["degraded"] == "int4":
+            cells.setdefault(int(row["layer"]), {})[passage] = float(row["kl_ref_got"])
+    out: dict[int, float] = {}
+    for layer, cell in cells.items():
+        ratios = [
+            cell[p] / base[p]
+            for p in base
+            if base[p] > 0.0 and cell.get(p, 0.0) > 0.0
+        ]
+        if len(ratios) == len(base) and ratios:
+            out[layer] = math.exp(sum(math.log(x) for x in ratios) / len(ratios))
+    if not out:
+        raise SystemExit(f"the layer-sensitivity artifact for {model_size} has no usable rows")
+    return out
+
+
+def random_layer_sets(num_layers: int, k: int, seeds: list[int]) -> list[tuple[int, list[int]]]:
+    """Deterministic random `k`-layer draws, as a null baseline.
+
+    The seed is fixed so the draw is **reproducible**: the null baseline must
+    be the same baseline every time the experiment is re-run, otherwise the
+    comparison against it is not reproducible. A draw that happens to equal the
+    oracle set or the predicted set is allowed and is recorded, because
+    silently redrawing would bias the null towards the method under test.
+    """
+    import random
+
+    out: list[tuple[int, list[int]]] = []
+    for seed in seeds:
+        rng = random.Random(seed)
+        out.append((seed, sorted(rng.sample(range(num_layers), k))))
+    return out
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-size", default="1.5b", choices=list(ps.MODELS))
@@ -118,6 +187,27 @@ def main() -> None:
         "--arms",
         default="",
         help="comma-separated subset of arms to run (default: all)",
+    )
+    parser.add_argument(
+        "--random-seeds",
+        default="1,2,3",
+        help="comma-separated seeds for the random null baseline",
+    )
+    parser.add_argument(
+        "--anchor-passkeys",
+        type=int,
+        default=1,
+        help=(
+            "how many passkeys the uniform_* anchor arms are run at. The anchors "
+            "establish the budget envelope and are saturated or broken by "
+            "construction, so they do not need the full power of the compared "
+            "arms."
+        ),
+    )
+    parser.add_argument(
+        "--label",
+        default="",
+        help="run label embedded in the artifact name (default: p<passkeys>d<depths>)",
     )
     args = parser.parse_args()
 
@@ -140,6 +230,19 @@ def main() -> None:
         protect = set(range(half)) | set(range(num_layers - (k - half), num_layers))
         return "layers-" + ",".join("int8" if i in protect else "int4" for i in range(num_layers))
 
+    # The oracle arm: the layers the MEASURED per-layer sensitivity says are
+    # the most fragile. It is an upper bound for layer selection rather than a
+    # competitor, and it is included so the free predictor can be placed
+    # between the oracle and the random null.
+    oracle_sens = load_oracle_sensitivity(args.model_size, num_layers)
+    oracle_ranked = sorted(oracle_sens, key=lambda layer: -oracle_sens[layer])
+    oracle_top_k = sorted(oracle_ranked[:k])
+
+    # The null baseline: deterministic random k-layer draws. The seeds are
+    # fixed so the baseline is reproducible.
+    seeds = [int(s.strip()) for s in args.random_seeds.split(",") if s.strip()]
+    random_sets = random_layer_sets(num_layers, k, seeds)
+
     arms = [
         ("uniform_int8k4v", "int8k4v", "uniform"),
         ("uniform_int8", "int8", "uniform"),
@@ -147,7 +250,12 @@ def main() -> None:
         ("predicted_top" + str(k), "int4", layer_list(top_k)),
         ("predicted_bottom" + str(k), "int4", layer_list(bottom_k)),
         ("pyramid_edges" + str(k), "int4", edge_list()),
+        ("kl_oracle_top" + str(k), "int4", layer_list(oracle_top_k)),
     ]
+    for seed, layers in random_sets:
+        arms.append(
+            ("random_top" + str(k) + "_s" + str(seed), "int4", layer_list(layers))
+        )
     if args.arms:
         wanted = {a.strip() for a in args.arms.split(",") if a.strip()}
         # The per-layer arm labels carry the `k` suffix (for example
@@ -159,6 +267,11 @@ def main() -> None:
         ]
         if not arms:
             raise SystemExit(f"no arm matched --arms {sorted(wanted)}")
+
+    # The run label is part of the artifact name: two runs at the same
+    # (model, k, ctx) with different trial designs are different experiments
+    # and must not overwrite each other.
+    run_label = args.label or ("p" + str(len(passkeys)) + "d" + str(len(depths)))
 
     doc = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -178,13 +291,25 @@ def main() -> None:
         "passkeys": passkeys,
         "predicted_top_layers": top_k,
         "predicted_bottom_layers": bottom_k,
+        "kl_oracle_top_layers": oracle_top_k,
+        "oracle_sensitivity": {str(layer): oracle_sens[layer] for layer in sorted(oracle_sens)},
+        "random_layer_sets": {str(seed): layers for seed, layers in random_sets},
+        "run_label": run_label,
         "arms": [],
     }
 
     for label, kv_dtype, kv_profile in arms:
         budget = byte_budget(model, tok_dir, kv_dtype, kv_profile)
         results = []
-        for passkey in passkeys:
+        # The uniform anchors establish the budget envelope and are saturated
+        # or broken by construction, so they are run at fewer passkeys than
+        # the arms that are actually compared.
+        arm_passkeys = (
+            passkeys[: max(1, args.anchor_passkeys)]
+            if label.startswith("uniform_")
+            else passkeys
+        )
+        for passkey in arm_passkeys:
             for depth in depths:
                 r = ev.run_needle_variant(
                     target_ctx_tokens=args.ctx_tokens,
@@ -230,10 +355,20 @@ def main() -> None:
     # The `k` and the context length are part of the artifact name, because the
     # arms differ at different budgets and overwriting one with another would
     # destroy a measurement.
-    # The powered runs are written to a distinct, non-overwriting artifact name
-    # so that the earlier single-passkey artifacts are preserved.
-    prefix = "m4_needle_payoff_powered_" if len(passkeys) > 1 else "m4_needle_payoff_"
-    stem = prefix + suffix + "_k" + str(k) + "_ctx" + str(args.ctx_tokens)
+    # Every run is written to a **distinct, non-overwriting** artifact name.
+    # The design (number of passkeys and depths) is part of the name, because
+    # two runs at the same (model, k, ctx) with different trial designs are
+    # different experiments and must not overwrite each other.
+    stem = (
+        "m4_needle_payoff_"
+        + suffix
+        + "_k"
+        + str(k)
+        + "_ctx"
+        + str(args.ctx_tokens)
+        + "_"
+        + run_label
+    )
     out = ROOT / "benchmarks" / "baselines" / (stem + "_windows_x86_64.json")
     out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print("Saved " + str(out))

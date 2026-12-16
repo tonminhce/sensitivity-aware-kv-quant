@@ -1,7 +1,8 @@
 # Research Questions — Project Mnemosyne
 
-> **Status:** Working research questions, not results. Last updated 2026-12-15.
+> **Status:** Working research questions, not results. Last updated 2026-12-16 (goal-v2 sync against [`WORKSHOP_PLAN.md`](WORKSHOP_PLAN.md) v2).
 > **Purpose:** Define falsifiable questions that can be answered with the Mnemosyne artifact and public models, separating engineering milestones from scientific claims.
+> **Scope lock:** [`WORKSHOP_PLAN.md`](WORKSHOP_PLAN.md) (v2) is authoritative. The deliverable is **one 4-page workshop paper** built around a **single central question** (§0.1), and the questions below are re-scoped by it. Stale answers are marked `REVISED` / `WITHDRAWN` **in place** with a pointer to the section that supersedes them; nothing is silently deleted.
 
 ## 0. System Model and Boundary Conditions
 
@@ -12,6 +13,26 @@ $$B_{\text{live}} = W + K(p, \pi, S) + A(c, S) + R,$$
 where $W$ is weight bytes, $K$ is KV bytes determined by precision(s) $p$, per-layer schedule $\pi$, and retained tokens $S$; $A$ is activation/scratch bytes for prefill chunk size $c$ and sequence state; and $R$ is other managed buffers. The controller may take actions from a finite ladder (switch attention mode, shrink prefill chunk, reclaim free paged blocks, transcode KV precision layer-by-layer, tighten SnapKV retention). Lossy KV compression and eviction require explicit authorization (`allow_lossy_kv`, `allow_eviction`); otherwise the controller must fail explicitly rather than silently degrade.
 
 This boundary matters for interpreting all questions: Mnemosyne’s `MemoryLedger` accounts for managed backing allocations, not every byte of OS process memory. OS resident-set measurements are reported separately. Unless stated otherwise, “budget compliance” means `peak_tracked_bytes <= hard_limit_bytes`; “survival” means the workload completes and the budget is compliant.
+
+## 0.1 The Goal-v2 Central Question (Workshop Plan v2, 2026-12-16)
+
+The active scope lock ([`WORKSHOP_PLAN.md`](WORKSHOP_PLAN.md) v2) replaces the Milestone-4 question list with **one** central question and three pillars. The questions below are retained — with their revision history — and are re-scoped by it:
+
+> **Central question.** *Can existing quantization metadata predict layer-wise KV-cache sensitivity without gradients, attention-map extraction, or configuration search?*
+
+**The three pillars and the questions they answer.**
+
+| Pillar | Content | Question | Backlog |
+| :--- | :--- | :--- | :--- |
+| Empirical | The stored per-token Key scale ranks the measured per-layer fragility and identifies its peak — and where it fails | `RQ4` | `W1`, `W2` |
+| Mechanistic | Absolute magnitude, not the relative outlier factor (`max_abs / RMS`), carries the fragility profile under per-token symmetric quantization | `RQ4` | `W3`, `W6` |
+| Systems | One forward pass over 128–512 tokens; no gradients, no attention probabilities, no configuration search | `RQ5` | `W5` |
+
+**The strict novelty boundary that governs every answer below.**
+
+- **Not claimed as novel:** *“keys matter more than values”*; weight-norm / magnitude principles in general; *“automated per-layer KV precision allocation”* **as a concept** (KIVI, KVQuant, `Quantize What Counts`, KVTuner, KVmix).
+- **Not claimed as novel:** the 7B layer-0 / last-layer observation, which **KVTuner (ICML 2025) already published** (Appendix F, Figure 16 caption, PDF p. 31). This project reproduces its **failure on other models**; that is an independent confirmation plus a model-dependence finding, **not** a discovery.
+- **The scoped claim:** within **per-token symmetric** KV quantization, in the **deployment-time, zero-backward** regime, **existing KV quantization scales act as a practical sensitivity proxy** — with its failure modes reported rather than smoothed over.
 
 ## RQ1 — Hard-Budget Survival and Guardrail Integrity
 
@@ -107,4 +128,3 @@ This boundary matters for interpreting all questions: Mnemosyne’s `MemoryLedge
 2. Negative results are reported as outcomes. A failed hypothesis is not hidden by changing the metric after seeing the data; any change to metrics/thresholds must be recorded as a protocol amendment with timestamp and reason.
 3. No causal claim is made from a one-factor comparison unless confounders (memory footprint, thread count, prompt token IDs, attention mode, prefill chunk, background load) are controlled and reported.
 4. Findings are scoped to the tested models, hardware, budgets, and tasks until replicated on additional models and on Apple Silicon.
-

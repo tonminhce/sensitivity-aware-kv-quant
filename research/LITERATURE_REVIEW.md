@@ -105,7 +105,7 @@ The justification in the `vLLM` code is a **single-model, single-task anecdote i
 
 #### 3.8.3 The near-misses that must be cited, and what they rule out
 
-**ARKV** ([arXiv:2603.08727](https://arxiv.org/abs/2603.08727), **accepted at ACM/IEEE CCGRID 2025** - venue verified from the arXiv comments field) is the closest structural match to "a per-layer statistic from one forward pass, no labels, no evaluation":
+**ARKV** ([arXiv:2603.08727](https://arxiv.org/abs/2603.08727), **published at IEEE CCGrid 2026** (doi 10.1109/ccgrid68966.2026.00015, pp. 54-63) - **the arXiv comments field still claims CCGRID 2025, which the publisher record contradicts** (venue corrected 2026-12-16)) is the closest structural match to "a per-layer statistic from one forward pass, no labels, no evaluation":
 
 > "During a short prefill phase, ARKV estimates the original quantization (OQ) ratio of each layer by computing statistical scores such as attention entropy, variance and kurtosis."
 

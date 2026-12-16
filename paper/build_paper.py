@@ -53,6 +53,7 @@ def main() -> None:
     args = parser.parse_args()
 
     run([sys.executable, str(ROOT / "research" / "make_workshop_figures.py")])
+    run([sys.executable, str(ROOT / "research" / "workshop_tables.py")])
 
     FIG_DST.mkdir(parents=True, exist_ok=True)
     copied = 0

@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "description": "Exact configurations of every experiment behind the workshop paper. research/reproduce_workshop.py executes exactly this list, so the configurations in the repository and the configurations that produced the artifacts cannot drift apart. A configuration whose artifact does not exist is status=pending and is NOT a claimed result.",
+  "configs": [
+    {
+      "key": "mechanism_test_0.5b",
+      "results_section": "3.6.25",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "0.5b"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "mechanism_test_1.5b",
+      "results_section": "3.6.25",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "1.5b"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "mechanism_test_smollm2",
+      "results_section": "3.6.25",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "smollm2_360m"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "mechanism_test_7b",
+      "results_section": "3.6.25",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "7b"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "mechanism_test_0.5b_q8_0",
+      "results_section": "3.6.29",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "0.5b-q8_0"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_q8_0_windows_x86_64.json",
+      "status": "pending",
+      "note": "W2a weight-format control: the same model at Q8_0 weights."
+    },
+    {
+      "key": "mechanism_test_0.5b_bf16",
+      "results_section": "3.6.29",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "0.5b-bf16"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_bf16_windows_x86_64.json",
+      "status": "pending",
+      "note": "W2a weight-format control: the same model at BF16 weights."
+    },
+    {
+      "key": "layer_sensitivity_0.5b",
+      "results_section": "3.6.15",
+      "command": [
+        "python",
+        "benchmarks/run_m4_layer_sensitivity.py",
+        "--model-size",
+        "0.5b"
+      ],
+      "artifact": "benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json",
+      "status": "measured",
+      "note": "The per-layer KL sweep that defines the oracle arm and the ground truth."
+    },
+    {
+      "key": "needle_payoff_0.5b_k6_ctx4096",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "benchmarks/run_m4_needle_payoff.py",
+        "--model-size",
+        "0.5b",
+        "--k",
+        "6",
+        "--ctx-tokens",
+        "4096",
+        "--depths",
+        "0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95",
+        "--passkeys",
+        "ALPHA-7492-MNEMO,BRAVO-1357-KILO,CHARLIE-8642-SIERRA",
+        "--random-seeds",
+        "1,2,3",
+        "--anchor-passkeys",
+        "1"
+      ],
+      "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "status": "pending",
+      "note": "W1 powered paired task-level evaluation at the tight, non-saturated budget."
+    },
+    {
+      "key": "needle_payoff_0.5b_k6_ctx2048",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "benchmarks/run_m4_needle_payoff.py",
+        "--model-size",
+        "0.5b",
+        "--k",
+        "6",
+        "--ctx-tokens",
+        "2048",
+        "--depths",
+        "0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95",
+        "--passkeys",
+        "ALPHA-7492-MNEMO,BRAVO-1357-KILO,CHARLIE-8642-SIERRA",
+        "--random-seeds",
+        "1,2,3",
+        "--anchor-passkeys",
+        "1"
+      ],
+      "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx2048_p3d10_windows_x86_64.json",
+      "status": "pending",
+      "note": "W1 second context length."
+    },
+    {
+      "key": "needle_payoff_0.5b_k12_ctx4096",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "benchmarks/run_m4_needle_payoff.py",
+        "--model-size",
+        "0.5b",
+        "--k",
+        "12",
+        "--ctx-tokens",
+        "4096",
+        "--depths",
+        "0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95",
+        "--passkeys",
+        "ALPHA-7492-MNEMO,BRAVO-1357-KILO,CHARLIE-8642-SIERRA",
+        "--random-seeds",
+        "1,2,3",
+        "--anchor-passkeys",
+        "1"
+      ],
+      "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k12_ctx4096_p3d10_windows_x86_64.json",
+      "status": "pending",
+      "note": "W1 budget matched to uniform_int8k4v; expected to be saturated."
+    },
+    {
+      "key": "analyze_needle_payoff",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "research/analyze_needle_payoff.py"
+      ],
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "workshop_figures",
+      "results_section": "all",
+      "command": [
+        "python",
+        "research/make_workshop_figures.py"
+      ],
+      "artifact": "research/figures/",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "workshop_tables",
+      "results_section": "all",
+      "command": [
+        "python",
+        "research/workshop_tables.py"
+      ],
+      "artifact": "paper/tables/",
+      "status": "measured",
+      "note": ""
+    },
+    {
+      "key": "workshop_paper",
+      "results_section": "all",
+      "command": [
+        "python",
+        "paper/build_paper.py"
+      ],
+      "artifact": "paper/build/workshop_draft.pdf",
+      "status": "measured",
+      "note": ""
+    }
+  ]
+}

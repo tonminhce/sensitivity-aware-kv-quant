@@ -23,6 +23,26 @@
 %
 %   Abstracts only were read for most entries; full-text verification remains
 %   outstanding (see research/NOVELTY_ANALYSIS.md section 6).
+%
+%   Verification status (2026-12-16, third pass - the five works required by
+%   research/WORKSHOP_PLAN.md v2 item W4):
+%     - hariri2026quantizewhatcounts: ACL Anthology record 2026.findings-acl.1314,
+%       Findings of the Association for Computational Linguistics: ACL 2026,
+%       pp. 26393-26420, doi 10.18653/v1/2026.findings-acl.1314. The author list
+%       is the one published by the Anthology (7 authors); arXiv:2502.15075 lists
+%       two additional authors (Shaochen Zhong, Xia Hu).
+%     - li2026kvmix: AAAI 2026, Proceedings of the AAAI Conference on Artificial
+%       Intelligence, vol. 40, no. 37, pp. 31563-31572,
+%       doi 10.1609/aaai.v40i37.40422 (AAAI-deposited Crossref record; the OJS
+%       article page returned HTTP 520 while the record was being checked).
+%     - lei2025arkv: the published version is IEEE CCGrid 2026 (26th IEEE/ACM
+%       International Symposium on Cluster, Cloud and Internet Computing, Sydney,
+%       18-21 May 2026), pp. 54-63, doi 10.1109/ccgrid68966.2026.00015. The arXiv
+%       comments field still claims CCGRID 2025; the publisher record contradicts
+%       that claim and no CCGrid 2025 or ACM-hosted version exists.
+%     - zuo2026ratequant: arXiv:2605.06675 only. No published venue was found.
+%     - nvidia2026autoquantkv: NVIDIA Model Optimizer documentation announcement
+%       dated 2026-10-08. NOT peer reviewed; no DOI and no arXiv identifier.
 
 @inproceedings{liu2024kivi,
   author    = {Liu, Zirui and Yuan, Jiayi and Jin, Hongye and Zhong, Shaochen and Xu, Zhaozhuo and Braverman, Vladimir and Chen, Beidi and Hu, Xia},
@@ -319,36 +339,61 @@
   url           = {https://arxiv.org/abs/2405.14366}
 }
 
-@misc{hariri2026quantizewhatcounts,
-  title         = {Quantize What Counts: More for Keys, Less for Values},
-  author        = {Hariri, Mohsen and Luo, Alan and Chen, Weicong and Zhong, Shaochen and Zhang, Tianyi and Wang, Qifan and Hu, Xia and Han, Xiaotian and Chaudhary, Vipin},
-  year          = {2026},
-  note          = {arXiv:2502.15075, The 64th Annual Meeting of the ACL (ACL 2026)},
-  url           = {https://arxiv.org/abs/2502.15075}
+@inproceedings{hariri2026quantizewhatcounts,
+  author    = {Hariri, Mohsen and Luo, Alan and Chen, Weicong and Zhang, Tianyi and Wang, Qifan and Han, Xiaotian and Chaudhary, Vipin},
+  title     = {Quantize What Counts: More for Keys, Less for Values},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2026},
+  year      = {2026},
+  pages     = {26393--26420},
+  publisher = {Association for Computational Linguistics},
+  address   = {San Diego, California, United States},
+  doi       = {10.18653/v1/2026.findings-acl.1314},
+  note      = {arXiv:2502.15075. Anthology id 2026.findings-acl.1314; the author list is the one published by the ACL Anthology, which lists 7 authors, while arXiv v3 lists two additional authors (Shaochen Zhong, Xia Hu). Verified on 2026-12-16.},
+  url       = {https://aclanthology.org/2026.findings-acl.1314/}
 }
 
-@misc{lei2025arkv,
-  title         = {{ARKV}: Adaptive and Resource-Efficient {KV} Cache Management under Limited Memory Budget for Long-Context Inference in {LLM}s},
-  author        = {Lei, Jianlong and Ilager, Shashikant},
-  year          = {2025},
-  note          = {arXiv:2603.08727, Accepted in ACM/IEEE CCGRID 2025. Venue verified from the arXiv comments field on 2026-12-16.},
-  url           = {https://arxiv.org/abs/2603.08727}
+@inproceedings{lei2025arkv,
+  author    = {Lei, Jianlong and Ilager, Shashikant},
+  title     = {{ARKV}: Adaptive and Resource-Efficient {KV} Cache Management under Limited Memory Budget for Long-Context Inference in {LLM}s},
+  booktitle = {2026 IEEE 26th International Symposium on Cluster, Cloud and Internet Computing (CCGrid)},
+  year      = {2026},
+  pages     = {54--63},
+  publisher = {IEEE},
+  doi       = {10.1109/ccgrid68966.2026.00015},
+  note      = {arXiv:2603.08727. Venue corrected on 2026-12-16: the published version is IEEE CCGrid 2026 (26th IEEE/ACM International Symposium on Cluster, Cloud and Internet Computing, Sydney, Australia, 18-21 May 2026), pp. 54-63, doi 10.1109/ccgrid68966.2026.00015, verified against the IEEE-deposited Crossref record. The arXiv comments field still claims CCGRID 2025; that claim is contradicted by the publisher record and no CCGrid 2025 or ACM-hosted version exists. The IEEE deposit renders the title with a capital U in Under, while the paper title line uses lower case under. The bib key retains 2025 so that the existing citation in paper/workshop_draft.tex keeps resolving.},
+  url       = {https://arxiv.org/abs/2603.08727}
 }
 
 @misc{zuo2026ratequant,
-  title         = {{RateQuant}: Optimal Mixed-Precision {KV} Cache Quantization via Rate-Distortion Theory},
   author        = {Zuo, Fei and Zhou, Zikang and Cong, Hao and Xi, Xiaoyan and Leung, Ho Fai},
+  title         = {{RateQuant}: Optimal Mixed-Precision {KV} Cache Quantization via Rate-Distortion Theory},
   year          = {2026},
-  note          = {arXiv:2605.06675 preprint. Venue UNVERIFIED; cited as a preprint.},
+  howpublished  = {arXiv preprint arXiv:2605.06675},
+  note          = {arXiv:2605.06675 (v2, 26 June 2026). Venue UNVERIFIED; cited as a preprint: the arXiv comments field claims no venue and a Crossref title search on 2026-12-16 found no published record.},
   url           = {https://arxiv.org/abs/2605.06675}
 }
 
-@misc{li2026kvmix,
-  title         = {{KVmix}: Gradient-Based Layer Importance-Aware Mixed-Precision Quantization for {KV} Cache},
-  author        = {Li, Fei and Liu, Song and Wu, Weiguo and Nie, Shiqiang and Wang, Jinyu},
+@inproceedings{li2026kvmix,
+  author    = {Li, Fei and Liu, Song and Wu, Weiguo and Nie, Shiqiang and Wang, Jinyu},
+  title     = {{KVmix}: Gradient-Based Layer Importance-Aware Mixed-Precision Quantization for {KV} Cache},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  volume    = {40},
+  number    = {37},
+  pages     = {31563--31572},
+  year      = {2026},
+  publisher = {Association for the Advancement of Artificial Intelligence},
+  doi       = {10.1609/aaai.v40i37.40422},
+  note      = {arXiv:2506.08018; AAAI 2026 Oral (from the arXiv comments field). Volume, issue, pages and DOI verified on 2026-12-16 against the AAAI-deposited Crossref record; the AAAI OJS article page returned HTTP 520 at the time of the check.},
+  url       = {https://arxiv.org/abs/2506.08018}
+}
+
+@misc{nvidia2026autoquantkv,
+  author        = {{Model Optimizer Team}},
+  title         = {{AutoQuant} {KV}: Automatic Mixed-Precision {KV} Cache Quantization},
   year          = {2026},
-  note          = {arXiv:2506.08018, AAAI 2026 Oral},
-  url           = {https://arxiv.org/abs/2506.08018}
+  howpublished  = {NVIDIA Model Optimizer documentation announcement (announcements/20261008-autoquant-kv), Model Optimizer 0.0.1.dev1+g040c7ec54},
+  note          = {Dated October 8, 2026. NOT peer reviewed: a vendor documentation announcement, not a conference paper. No DOI and no arXiv identifier exist; an arXiv API search for AutoQuant on 2026-12-16 returned no AutoQuant KV preprint. Title, author line and date verified on 2026-12-16 from the NVIDIA Model Optimizer documentation page and from the matching source file in the NVIDIA/Model-Optimizer repository.},
+  url           = {https://nvidia.github.io/Model-Optimizer/announcements/20261008-autoquant-kv.html}
 }
 
 @misc{dong2024qaq,
