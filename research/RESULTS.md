@@ -874,6 +874,19 @@ Two things follow, and they point in opposite directions:
 
 > **Layer sensitivity across depth is real but concentrated.** Layer 0 is an order of magnitude more sensitive than any other single layer, and the last layer is not measurably sensitive at all. But (a) the full per-layer ranking is not measurable with three passages — its between-layer variance is no larger than its within-layer variance — and (b) even a correctly-measured ranking does not beat the intra-layer key/value asymmetry at an equal byte budget. **The practical consequence is that the edge-protection heuristic should protect layer 0 (and possibly 2), not layer L-1, and that "which layer" is a second-order decision compared with "which component of the KV tensor".**
 
+
+**A paired cross-check of this comparison** (`research/analyze_measured_schedule.py`) confirms it with unanimous sign tests:
+
+| ranking source | comparison | geo KL ratio | sign test | per-passage ratios |
+| :--- | :--- | ---: | :---: | :--- |
+| `int4` sweep | `measured_bottom12` / `measured_top12` | **15.678x** | **3/3** | 9.98, 36.59, 10.55 |
+| `int4` sweep | `measured_top12` / `uniform_int8k4v` | 1.847x | 2/3 | 2.41, 2.88, 0.91 |
+| `int4` sweep | `measured_bottom12` / `uniform_int8k4v` | 28.958x | 3/3 | 24.09, 105.35, 9.57 |
+| `int8k4v` sweep | `measured_bottom12` / `measured_top12` | **0.251x** | **0/3** | 0.18, 0.14, 0.63 |
+| `int8k4v` sweep | `measured_top12` / `uniform_int8k4v` | 21.730x | 3/3 | 34.98, 87.91, 3.34 |
+| `int8k4v` sweep | `measured_bottom12` / `uniform_int8k4v` | 5.459x | 3/3 | 6.45, 11.98, 2.10 |
+
+So the two claims in this subsection are both confirmed: the ranking **does** carry real information (the inverted control is 15.7x worse, on **every** passage), and the two rankings of the same model **do** disagree so completely that the derived schedules swap places (**0/3** the other way).
 #### 3.6.6 Replication on a second model size — the effect is larger, not smaller
 
 The confirmation experiment was re-run on `Qwen2.5-1.5B-Q4_0` (28 layers, same 3 passages, same protocol). Artifact: `benchmarks/baselines/m4_layer_confirm_1.5b_windows_x86_64.json`; raw log `benchmarks/baselines/m4_layer_confirm_1.5b_run.log`. The 0.5B run was repeated with the identical script and **reproduced every number exactly** (`benchmarks/baselines/m4_layer_confirm_0.5b_windows_x86_64.json`).
