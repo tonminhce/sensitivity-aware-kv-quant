@@ -80,6 +80,15 @@ MODELS = {
         ROOT / "models/Qwen2.5-0.5B-Instruct",
         "m4_layer_sensitivity_1.5b_windows_x86_64.json",
     ),
+    # **TinyLlama** (workshop plan W2b): the first **non-Qwen** model in the
+    # corpus, a **Llama-architecture** Q4_0 GGUF. It is what makes the claim
+    # "the mechanism is not a Qwen artifact" testable.
+    "tinyllama-1.1b": (
+        ROOT
+        / "models/TinyLlama-1.1B-Chat-v1.0-GGUF/tinyllama-1.1b-chat-v1.0.Q4_0.gguf",
+        ROOT / "models/TinyLlama-1.1B-Chat-v1.0",
+        "m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json",
+    ),
     "smollm2-360m": (
         ROOT / "models/SmolLM2-360M-Instruct",
         ROOT / "models/SmolLM2-360M-Instruct",

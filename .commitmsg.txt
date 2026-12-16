@@ -1,0 +1,22 @@
+feat(models): TinyLlama-1.1B as the first non-Qwen, Llama-architecture Q4_0 model
+
+Workshop plan W2b. Until now every Q4_0 model in the corpus was a Qwen2.5,
+so the claim "the mechanism is not a Qwen artifact" was untestable. TinyLlama
+is a Llama-architecture checkpoint: 22 layers, GQA 32x4 (head_dim 64), tied
+embeddings false, attention bias false, and a 2048-token position embedding
+that bounds its context.
+
+- models/TinyLlama-1.1B-Chat-v1.0-GGUF/tinyllama-1.1b-chat-v1.0.Q4_0.gguf
+  (637,699,456 B, sha256 da3087fb...b556), pinned in models.manifest.json
+  against revision 52e7645ba7c309695bec7ac98f4f005b139cf465.
+- models/TinyLlama-1.1B-Chat-v1.0/: the tokenizer and config, pinned against
+  revision fe8a4ea1ffedaf415f4da2f062534de366a451e6.
+- The GGUF was inspected with the project's own `mnemosyne inspect-model`
+  before use: architecture Llama, 22 layers, 32 Q / 4 KV heads, head_dim 64,
+  no attention bias, 155 Q4_0 tensors and one Q6_K tensor.
+- benchmarks/run_m4_layer_sensitivity.py and benchmarks/run_m4_mechanism_test.py
+  accept it as `tinyllama-1.1b`.
+
+The measurements are NOT yet run: the release binary must not be rebuilt while
+the W1 task-level measurement is in flight, and the model-sensitivity sweep is
+a long run. The model is registered and pinned; the measurements follow.
