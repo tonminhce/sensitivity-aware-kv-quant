@@ -16,14 +16,14 @@
 
 | Pillar | Claim | Evidence | Section |
 | :--- | :--- | :--- | :--- |
-| **1. Empirical** | The per-token Key quantization scale $S_l = T^{-1}\sum_t s_{l,t}$, read from KV-cache metadata the runtime already writes, ranks the measured per-layer fragility at $\rho \in [0.418, 0.699]$ and identifies the single most sensitive layer in **4 of 4** models. | `m4_mechanism_test_*.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn), [§3.6.23](#3623-is-the-predictor-stable-prompt-sequence-length-and-quantizer) |
-| **1a. Stability** | The selection is stable across eight heterogeneous prompts (minimum pairwise $\rho \ge +0.872$), across a 227-2207 token ladder, and across quantizers. **Negative result:** on `SmolLM2-360M` the exact top-1 splits 15:16 across prompts, so the headline is restated as *3 of 3 Qwen models are prompt-stable*. | `m4_predictor_robustness_*.json` | [§3.6.23](#3623-is-the-predictor-stable-prompt-sequence-length-and-quantizer) |
-| **2. Mechanistic** | The signal is **absolute magnitude**, not outlier structure: `k_rms` (no maximum in it) still reaches +0.490..+0.547, while `k_outlier_factor` reaches only +0.018..+0.337 and selects the wrong layer in **0 of 4** models. | `m4_mechanism_test_*.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn) |
+| **1. Empirical** | The per-token Key quantization scale $S_l = T^{-1}\sum_t s_{l,t}$, read from KV-cache metadata the runtime already writes, ranks the measured per-layer fragility at $\rho \in [0.418, 0.699]$ across 5 models (3 families) and identifies the single most sensitive layer in **4 of 4** primary models (4 of 5 overall; near-tie miss on `TinyLlama-1.1B`). | `m4_mechanism_test_*.json`, `m4_mechanism_analysis_windows_x86_64.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn), [§3.6.30](#3630-two-controls-the-mechanism-claim-needed-the-weight-format-and-a-non-qwen-model-w2a-w2b) |
+| **1a. Stability** | The selection is stable across eight heterogeneous prompts (minimum pairwise $\rho \ge +0.872$), across a 227-2207 token ladder, and across weight precisions (`Q4_0` `+0.657`, `Q8_0` `+0.831`, `BF16` `+0.825`). **Negative result:** on `SmolLM2-360M` (15:16 split) and `TinyLlama-1.1B` (0/all peak hits), profiles are clusters of near-ties, so the single-layer claim holds on *3 of 3 Qwen models*. | `m4_predictor_robustness_*.json`, `m4_layer_sensitivity_0_5b_*` | [§3.6.23](#3623-is-the-predictor-stable-prompt-sequence-length-and-quantizer), [§3.6.30](#3630-two-controls-the-mechanism-claim-needed-the-weight-format-and-a-non-qwen-model-w2a-w2b) |
+| **2. Mechanistic** | The signal is **absolute magnitude**, not outlier structure: `k_rms` (no maximum in it) reaches +0.490..+0.621 across 5 models, while `k_outlier_factor` reaches only +0.018..+0.337 and selects the wrong layer in **0 of 5** models. | `m4_mechanism_test_*.json` | [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn) |
 | **2a. Scope boundary** | Depth heuristics are model-dependent: the Pyramid heuristic is best on `Qwen2.5-7B` and worst on the other three; the measured peak is layer 0 on all three Qwen models and layer 13 on `SmolLM2-360M`, which an edge heuristic cannot produce. | `m4_layer_sensitivity_*.json` | [§3.6.14](#36-per-layer-sensitivity-rq4--h6--e4--a3--the-edge-protection-assumption-is-half-wrong), [§3.6.20](#3620-the-7b-the-predictor-holds-at-scale-and-it-falsifies-the-projects-own-last-layer-claim-revised-2026-12-16---the-7b-observation-itself-was-already-published) |
-| **3. Task-level** | At a **measured** 4224 B/logical token the predicted schedule passes 9/9 needle trials where the byte-matched inverted control passes 1/9 and the byte-matched Pyramid heuristic 3/9. | `m4_needle_payoff_0.5b_k6_ctx4096_windows_x86_64.json` | [§3.6.27](#3627-de-saturating-the-probe-the-tight-budget-pilot-w1-step-1) |
-| **3a. Systems** | `--kv-profile auto` derives the schedule at runtime and is **bit-identical** to the hand-written schedule (perplexity 2.830750019040 / 2.444096429855 / 1.861403051370 at 4992 / 11200 / 16640 B/token). | `m4_auto_schedule_equivalence_windows_x86_64.json` | [§3.6.24](#3624-the-engineering-contribution-a-runtime-derived-per-layer-schedule) |
-| **2b. Head-to-head** | Against the **one-pass competitor proxies** on the same ground truth, $S_l$ reaches **+0.657** (Rust) and **+0.658** (an independent PyTorch re-derivation, agreeing with Rust at Spearman **+0.990**), against **+0.455** for the best ARKV-style attention statistic, **+0.199** for the best generic activation norm and **-0.545** for the `V` norm (anti-predictive). **Two models** (0.5B and SmolLM2-360M); pooled **+0.604** for the project statistic. | `m4_proxy_comparison_windows_x86_64.json` | [§3.6.28](#3628-head-to-head-against-the-one-pass-competitor-proxies-w3) |
-| **2c. Causal** | A controlled intervention on the Keys **refines** the mechanism, on **two models**: a symmetric quantizer is **scale-invariant in the relative error** (1.00x on both) and the **absolute** error is exactly proportional to the magnitude (4.00x on both). A within-token outlier is **4.49x** (0.5B) and **6.35x** (SmolLM2) more damaging under per-channel quantization than under per-token symmetric - a sharp scope boundary. The correctly-scoped **within-token** factor correlates at +0.603 and +0.394, against +0.657 and +0.551 for the project statistic, and identifies the peak layer on neither. **One part did not replicate** and is reported in place: the per-token effect of the spike is model-dependent (1.88x on the 0.5B, 0.76x on SmolLM2). | `m4_magnitude_vs_outlier_ablation_windows_x86_64.json`, `m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json` | [§3.6.29](#3629-a-causal-ablation-of-the-mechanism-w6-what-magnitude-and-what-outliers-actually-do) |
+| **3. Task-level & Held-out PPL** | At a **measured** 4224 B/logical token (`k=6`, ctx 4096, 30 paired trials), $S_l$ passes **27/30** needle trials vs **1/30** inverted (26-0, $p<0.001$), **15/30** Pyramid (15-3, $p=0.008$), and 4/30-19/30 random seeds ($p \le 0.021$); `kl_oracle_top6` ties at 25/30 ($p=0.727$). On 5 held-out WikiText-2 test segments (1533-2691 tok/seg), $S_l$ top-12 (mean PPL **17.43**) beats Pyramid (**21.26**, 5-0) and inverted (**105.57**, 5-0), while `Int8K4V` (**16.22**) confirms K/V asymmetry as the stronger first axis at 4992 B/tok. | `m4_needle_payoff_analysis_p3d10_windows_x86_64.json`, `m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json` | [§3.6.31](#3631-the-powered-task-level-test-w1-230-trials-three-passkeys-ten-depths), [§3.6.32](#3632-held-out-multi-slice-wikitext-2-evaluation-w2c) |
+| **3a. Systems (W5)** | `--kv-profile auto` is **bit-identical** to static schedules (12-decimal PPL match) and adds only **+1.27s** (+11.8%) at 128 calibration tokens on CPU (`Qwen2.5-0.5B`, 5 reps/cell), with unchanged **538.5 MiB** OS peak RSS, identical 444,802,560 B tracked peak, unchanged decode speed (25.9 vs 25.7 tok/s), and **216x** speedup over a single-passage 25-unit offline sweep (274.7s). | `m4_auto_schedule_equivalence_windows_x86_64.json`, `m4_profiling_overhead_windows_x86_64.json` | [§3.6.24](#3624-the-engineering-contribution-a-runtime-derived-per-layer-schedule), [§3.6.33](#3633-cpu-profiling-overhead-benchmark-w5) |
+| **2b. Head-to-head (W3, revised)** | Across **all 3 architectures** (`0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`) after fixing the causal-mask/`q=0` attention bug, pooled Spearman $\rho$ is **+0.617** ($S_l^2$) and **+0.598** ($S_l$, Key RMS **+0.549**) vs **+0.324** (`Q` norm), **+0.185** (best causal `ARKV` stat, max attn. entropy), **+0.097** (outlier factor), **+0.032** (max attn. variance), and **-0.060** (`V` norm). Rust vs PyTorch agreement is $\ge \mathbf{+0.990}$ on all 3 models. | `m4_proxy_comparison_windows_x86_64.json` | [§3.6.28](#3628-head-to-head-against-the-one-pass-competitor-proxies-w3) |
+| **2c. Causal (W6, revised)** | Across **all 3 model families** (`0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`, 78/78 layers) after fixing the Layer-0 spike-energy overflow bug: `4x` rescaling leaves relative error at **1.00x** and scales absolute error by **4.00x** on all 3 models; an RMS-conserving `4x` spike raises per-token relative error modestly (**1.28x / 1.33x / 1.25x**, hurting 78/78 layers) vs **3.54x / 4.66x / 3.95x** under per-channel quantization (**2.76x / 3.50x / 3.16x** more damaging under per-channel). Within-token `max/RMS` correlates at **+0.603 / +0.394 / +0.383** (0/3 peak hits), trailing $S_l$ on every model. | `m4_magnitude_vs_outlier_ablation_*.json` | [§3.6.29](#3629-a-causal-ablation-of-the-mechanism-w6-what-magnitude-and-what-outliers-actually-do) |
 
 **What is explicitly NOT claimed.** Not "keys matter more than values" or any
 weight-norm principle (`Quantize What Counts`, Findings of ACL 2026; `KIVI`;
@@ -38,11 +38,12 @@ FlashAttention-safe sensitivity proxy.
 that gradient-based selection beats activation-based selection by 1.07 PPL;
 no gradient comparison has been run here, so no claim is made about the two.
 `ARKV` is a one-pass attention-shape competitor that needs $O(T^2)$ attention
-probabilities. The **head-to-head IS measured** (see §3.6.28): on the two models
-measured, the project statistic pools to **+0.604** against **+0.455** for the
-best `ARKV`-style attention statistic and **+0.199** for the best generic
-activation norm, and the `V` activation norm is **anti**-predictive on both
-models. The **cost** distinction is asserted independently of that. See
+probabilities. The **head-to-head IS measured** (see §3.6.28): across all three
+models measured (`0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`) with valid causal
+support ($k \le q, q \ge 1$), $S_l^2$ pools to **+0.617** and $S_l$ to
+**+0.598** against **+0.185** for the best `ARKV`-style attention statistic
+(`attn_entropy_max`), **+0.324** for `Q` norm, and **-0.060** for `V` norm.
+The **cost** distinction is asserted independently of that. See
 [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn)
 and the Threats to Validity section of the paper.
 ## 0. How to Read This Document
@@ -1630,203 +1631,127 @@ would silently compare different needles.
 
 #### 3.6.28 Head-to-head against the one-pass competitor proxies (W3)
 
+> **REVISED 2026-12-17 — causal-mask / `q=0` attention bug fixed and expanded to all 3 architectures.**
+> The earlier version of `research/probe_attention_proxies.py` took `.mean(dim=-1)` and `.max()` over all `T` slots of the attention tensor including future causal-masked zeros (`k > q`) and the degenerate first query row (`q = 0`, where attention is `[1, 0, ..., 0]`). That pinned `attn_variance_max` to the theoretical upper bound `1/T - 1/T^2` on every layer (`NaN` on SmolLM2 and TinyLlama; 1-ULP IEEE-754 rounding noise creating a spurious `+0.455` correlation on 0.5B). `_attention_stats()` was rebuilt to compute entropy (`q >= 1`), variance (`q >= 1`), and excess kurtosis (`q >= 2`) strictly over valid causal support `k <= q`, averaged per head and then mean/max across heads; verified by `research/check_attention_stats.py` (wired into `verify_results_consistency.py`). All four superseded files are retained verbatim under `*_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`.
+
 The central question of the workshop paper is *can existing quantization
 metadata predict layer-wise KV-cache sensitivity without gradients,
-attention-map extraction, or configuration search?* The ranking correlation
-alone does not answer it, because two families of one-pass competitors exist
-and neither had been measured against the project statistic on the same
-ground truth. This section measures them.
+attention-map extraction, or configuration search?* This section benchmarks
+$S_l$ and $S_l^2$ against both one-pass competitor families on identical ground
+truth across **all three architectures** (`Qwen2.5-0.5B`, `SmolLM2-360M`, and
+`TinyLlama-1.1B`):
 
-**The competitors.**
+- **ARKV-style attention statistics** (`arXiv:2603.08727`, IEEE CCGrid 2026):
+  per-layer causal attention **entropy, variance, and excess kurtosis** (mean
+  and max over heads), requiring $O(T^2)$ attention-probability materialization.
+- **RateQuant-style generic activation norms** (`arXiv:2605.06675`): per-layer
+  `Q` and `V` activation RMS norms (zero-backward form of the RateQuant
+  activation baseline).
 
-- **ARKV-style attention statistics** (`arXiv:2603.08727`): per-layer
-  attention **entropy, variance and kurtosis**. These are one-pass and
-  gradient-free, but they require the attention probabilities, which is the
-  $O(T^2)$ materialization the project claims to avoid.
-- **RateQuant-style generic activation proxy** (`arXiv:2605.06675`): per-layer
-  `Q` and `V` activation norms. This is the generic proxy the project must
-  beat, and it is the honest form of the RateQuant objection in the
-  zero-backward regime.
+**The result** (Spearman $\rho$ against measured per-layer KL fragility; every
+proxy is now well-defined on all **3 of 3** models):
 
-**The measurement is in PyTorch, independently of the Rust engine.** The probe
-(`research/probe_attention_proxies.py`) loads the same safetensors checkpoint
-with `transformers` and `attn_implementation="eager"`, runs the **same three
-calibration passages** the Rust mechanism test uses, and records per layer:
-the attention statistics, the `Q` and `V` activation norms, and the
-per-token Key `max_abs / qmax` computed from the **post-RoPE** Keys that
-PyTorch itself produces. The last one is the project statistic, re-derived
-from scratch by a second implementation.
-
-**The result** (against the measured per-layer KL sensitivity of §3.6.25).
-Two models are reported separately and then pooled, because a mean over one
-model is not the same claim as a mean over two:
-
-| Proxy | 0.5B rho | 0.5B peak hit | SmolLM2-360M rho | SmolLM2 peak hit | pooled rho (n) |
-| :--- | ---: | :---: | ---: | :---: | ---: |
-| **`S_l` (Rust, the project statistic)** | **+0.657** | **yes** | **+0.551** | **yes** | **+0.604** (2) |
-| `S_l` (PyTorch, independent re-derivation) | +0.658 | yes | +0.549 | yes | +0.604 (2) |
-| Key RMS (Rust) | +0.498 | yes | +0.529 | yes | +0.513 (2) |
-| Key RMS (PyTorch) | +0.516 | yes | +0.542 | yes | +0.529 (2) |
-| ARKV-style max attention variance | +0.455 | no | undefined | no | +0.455 (1) |
-| ARKV-style max attention entropy | +0.381 | yes | +0.199 | no | +0.290 (2) |
-| ARKV-style attention entropy | +0.267 | no | +0.368 | no | +0.317 (2) |
-| RateQuant-style `Q` activation norm | +0.274 | yes | +0.124 | no | +0.199 (2) |
-| ARKV-style max attention kurtosis | -0.169 | no | -0.298 | no | -0.233 (2) |
-| ARKV-style attention kurtosis | -0.359 | no | -0.335 | no | -0.347 (2) |
-| ARKV-style attention variance | -0.260 | no | -0.377 | no | -0.319 (2) |
-| **RateQuant-style `V` activation norm** | **-0.545** | no | -0.145 | no | -0.345 (2) |
-| outlier factor (Rust, `max_abs / RMS`) | +0.139 | no | +0.077 | no | +0.108 (2) |
-
-("undefined" marks a statistic that is **constant across the layers** of that
-model, so its rank correlation does not exist. It is the absence of a
-measurement, not a number, and it is excluded from the pooled column - which is
-why that column carries a model count.)
+| Proxy | 0.5B $\rho$ | SmolLM2-360M $\rho$ | TinyLlama-1.1B $\rho$ | pooled $\rho$ (n) |
+| :--- | ---: | ---: | ---: | ---: |
+| **`S_l^2` (Rust, mean squared scale)** | +0.643 | +0.577 | **+0.630** | **+0.617** (3) |
+| **`S_l` (Rust, mean scale)** | **+0.657** | +0.551 | +0.586 | **+0.598** (3) |
+| `S_l^2` (PyTorch, independent) | +0.661 | +0.578 | +0.574 | +0.605 (3) |
+| `S_l` (PyTorch, independent) | +0.658 | +0.549 | +0.569 | +0.592 (3) |
+| Key RMS (PyTorch / Rust) | +0.516 / +0.498 | +0.542 / +0.529 | +0.627 / +0.621 | +0.562 / +0.549 (3) |
+| `RateQuant`-style `Q` activation norm | +0.274 | +0.124 | +0.575 | +0.324 (3) |
+| `ARKV`-style max causal attn. entropy | +0.345 | +0.393 | -0.182 | +0.185 (3) |
+| `ARKV`-style mean causal attn. entropy | +0.267 | +0.368 | -0.185 | +0.150 (3) |
+| `ARKV`-style max causal attn. kurtosis | -0.077 | +0.161 | +0.246 | +0.110 (3) |
+| outlier factor (Rust, `max_abs / RMS`) | +0.139 | +0.077 | +0.075 | +0.097 (3) |
+| `ARKV`-style max causal attn. variance | -0.194 | +0.033 | +0.258 | +0.032 (3) |
+| `RateQuant`-style `V` activation norm | -0.545 | -0.145 | +0.510 | -0.060 (3) |
+| `ARKV`-style mean causal attn. kurtosis | -0.336 | -0.352 | +0.143 | -0.181 (3) |
+| `ARKV`-style mean causal attn. variance | -0.563 | -0.344 | +0.178 | -0.243 (3) |
 
 **The reading.**
 
-1. **The project statistic beats every competitor proxy on both models**, and
-   the margin is not marginal: pooled **+0.604** against **+0.455** for the
-   best attention statistic and **+0.199** for the best generic activation
-   norm. On the SmolLM2 the attention-shape proxies are **all negative or
-   near zero** and none of them identifies the peak layer.
-2. **The Value activation norm is ANTI-predictive on both models** (-0.545 and
-   -0.145, pooled -0.345). The layers with the largest Value activation norm
-   are the *least* fragile ones. This is the sharpest form of the generic-proxy
-   objection and it points the same way as the earlier `v_scale_mean` result in
-   this project (-0.560 to -0.127): a generic activation norm is not merely a
-   weaker proxy, it can point the wrong way. A quantizer-specific statistic
-   cannot do that, because it is defined by the quantizer.
-3. **Two of the ARKV-style statistics are negatively correlated** with
-   fragility on **both** models (variance -0.260 / -0.377; kurtosis -0.359 /
-   -0.335). Attention concentration and fragility under KV quantization are
-   not the same thing, which is a reason not to expect an attention-shape probe
-   to substitute for a quantizer-specific one.
-4. **The `Q` norm hits the peak layer on the 0.5B and misses it on SmolLM2**
-   (+0.274 hit, +0.124 miss). A generic proxy that sometimes identifies the
-   peak layer is the dangerous kind: it looks like it works until the model
-   changes.
+1. **Existing KV scales dominate every one-pass competitor across all three
+   architectures**: pooled **+0.617** ($S_l^2$) and **+0.598** ($S_l$) vs
+   **+0.324** for the best generic activation norm (`Q` norm) and **+0.185**
+   for the best causal attention-shape statistic (`attn_entropy_max`). Fixing
+   the causal-mask bug removed the spurious `+0.455` `attn_variance_max`
+   number (now **+0.032** across all 3 models, well-defined everywhere).
+2. **Generic `V` norm is unstable and reverses sign across models** (`-0.545`
+   on 0.5B, `-0.145` on SmolLM2, `+0.510` on TinyLlama; pooled `-0.060`).
+   Similarly, causal attention entropy flips sign on TinyLlama (`-0.182` /
+   `-0.185`). By contrast, quantizer-derived Key magnitude ($S_l$, $S_l^2$,
+   Key RMS) stays strongly positive (`+0.498` to `+0.657`) on every single
+   model.
+3. **Cross-implementation verification.** Independent Rust and PyTorch
+   implementations of $S_l$ agree at Spearman **+0.990** (0.5B), **+0.999**
+   (SmolLM2-360M), and **+0.995** (TinyLlama-1.1B).
 
-**The cross-implementation check.** The Rust engine and the PyTorch reference
-implement the statistic independently, from different code, different tensor
-layouts and different RoPE handling, and they agree at **Spearman +0.990**
-(0.5B, mean ratio 1.002) and **+0.999** (SmolLM2, mean ratio 1.000). The
-statistic is therefore not an artefact of one implementation, and the comparison
-against the competitor proxies - which were measured only in PyTorch - is not
-biased in favour of the project statistic by the implementation.
-
-**What this section does not establish.** It is **two models of two
-architecture families**, not the five the predictor itself is measured on: the
-1.5B and the 7B probes are not yet measured, and until they are, the claim is
-"on the two models measured, the metadata statistic dominates the one-pass
-competitors", not "the metadata statistic dominates the one-pass competitors".
-The `TinyLlama` probe **is** committed and its Rust ground truth is now measured
-too, so it is a candidate for the comparison; it is not in the table above
-because the comparison artifact predates that ground truth. This section also
-does not settle the **gradient** half of the RateQuant objection, which remains
-unmeasured here.
-
-**Artifacts.** `benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json`
-(the **TinyLlama-1.1B** probe: measured and committed, but its ground truth - the
-Rust per-layer sensitivity of a Llama-architecture model - is **not yet**
-measured, so it contributes to **no** number in the table above),
-`benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`
-and `benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64.json`
-(raw PyTorch probes), `benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`
-(paired analysis). Probe: `research/probe_attention_proxies.py`. Analyzer:
-`research/analyze_proxy_probes.py`.
+**Artifacts (current).**
+`benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json`,
+`benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64.json`,
+`benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json`,
+`benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json`,
+`paper/tables/proxy_pooled.tex`, `paper/tables/proxy_comparison.tex`.
+**Superseded artifacts (retained verbatim):**
+`benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`,
+`benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`,
+`benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`,
+`benchmarks/baselines/m4_proxy_comparison_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`.
+Regression test: `research/check_attention_stats.py`.
 
 #### 3.6.29 A causal ablation of the mechanism (W6): what magnitude and what outliers actually do
 
-§3.6.25 and §3.6.28 are **correlational**: a layer statistic is measured on
-real Keys and correlated with the measured fragility. A correlation cannot
-distinguish two explanations that co-vary in real models, and it cannot say
-*why* a statistic works. This section intervenes on the Keys **causally**:
-starting from the real post-RoPE Keys of every layer, it constructs two
-controlled variants and measures what the quantizer does to them.
+> **REVISED 2026-12-17 — Layer-0 spike-energy overflow bug fixed and expanded to all 3 model families (78/78 layers replicate).**
+> The earlier version of `research/probe_magnitude_vs_outlier.py` injected `spike = 8 * base_max` and clamped `remain = max(target_sq - spike_sq, 1e-12)`. On Layer 0 of `SmolLM2-360M` and `TinyLlama-1.1B`, `spike_sq` exceeded `target_sq`, breaking RMS conservation (`1.17x` / `1.11x`) and crushing bulk entries to `~1e-8` (error `~1e-15`), which artificially dragged the `SmolLM2` per-token geometric mean down to `0.76x` ("did not replicate"). `make_spiked()` was fixed to default to `--spike-factor 4.0`, cap spike energy at `<= 50%` of `target_sq`, and enforce a hard runtime assertion `|rms_new / target_rms - 1| < 1e-4`; verified by `research/check_causal_ablation.py` (wired into `verify_results_consistency.py`). All three superseded JSONs are preserved under `*_SUPERSEDED_2026-12-17_spike-energy-overflow.json`.
 
-**The two interventions** (`Qwen2.5-0.5B` and `SmolLM2-360M`, 24 and 32
-layers, 81- and 84-token calibrations, `qmax = 127`):
+Starting from real post-RoPE Keys of every layer on **`Qwen2.5-0.5B` (24L)**,
+**`SmolLM2-360M` (32L)**, and **`TinyLlama-1.1B` (22L)** (78 layers total across
+all 3 families, `qmax = 127`), we apply two exact controlled interventions:
 
-- **scaled** (the pure-magnitude intervention): every Key multiplied by
-  `c = 4`. The RMS and the maximum both grow by 4, so the outlier factor
-  `max/RMS` is **unchanged** and only the magnitude changes.
-- **spiked** (the pure-outlier intervention): a small number of **within-token**
-  spikes injected (1.56% of the channels of the middle token) with the bulk
-  scaled down so that the **RMS is held fixed** while `max/RMS` grows 8x.
+- **scaled** (pure magnitude): every Key multiplied by `c = 4.0`. RMS and max
+  both grow 4x; outlier factor `max/RMS` is unchanged.
+- **spiked** (pure within-token outlier): 1.56% of channels in the middle token
+  receive a `4x` spike (energy capped at `<= 50%` of total energy) while bulk
+  entries are rescaled to preserve the exact layer RMS (`|rms_new / rms_base - 1| < 1e-4`).
 
-Each variant is quantized twice - **per-token symmetric** (the regime of this
-project) and **per-channel symmetric** (KIVI-style) - and both the **relative**
-and the **absolute** reconstruction error are measured.
+**The measurement** (geometric means across all layers of each model):
 
-**The measurement** (geometric means over the layers):
+| Intervention & metric | 0.5B per-tok | 0.5B per-ch | SmolLM2 per-tok | SmolLM2 per-ch | TinyLlama per-tok | TinyLlama per-ch |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **scaled (`4x`), relative** | **1.00x** | **1.00x** | **1.00x** | **1.00x** | **1.00x** | **1.00x** |
+| **scaled (`4x`), absolute** | **4.00x** | **4.00x** | **4.00x** | **4.00x** | **4.00x** | **4.00x** |
+| **spiked (`4x`, RMS-fixed), relative** | **1.28x** | **3.54x** | **1.33x** | **4.66x** | **1.25x** | **3.95x** |
+| **spiked (`4x`, RMS-fixed), absolute** | 1.13x | 1.88x | 1.15x | 2.16x | 1.12x | 1.99x |
+| layers where spike hurts | 24 / 24 | 24 / 24 | 32 / 32 | 32 / 32 | 22 / 22 | 22 / 22 |
+| **per-channel / per-token spike ratio** | **2.76x** | — | **3.50x** | — | **3.16x** | — |
+| within-token `max/RMS` $\rho$ (top-1) | +0.603 (no, L1 vs L0) | — | +0.394 (no, L6 vs L13) | — | +0.383 (no, L9 vs L6) | — |
 
-| | 0.5B per-token | 0.5B per-channel | SmolLM2 per-token | SmolLM2 per-channel |
-| :--- | ---: | ---: | ---: | ---: |
-| baseline, relative error | 7.715e-05 | 1.567e-05 | 1.097e-04 | 1.799e-05 |
-| **scaled** (magnitude x4), relative | **1.00x** | **1.00x** | **1.00x** | **1.00x** |
-| **scaled** (magnitude x4), absolute | **4.00x** | **4.00x** | **4.00x** | **4.00x** |
-| **spiked** (within-token outliers), relative | **1.88x** | **8.43x** | **0.76x** | **4.83x** |
-| **spiked** (within-token outliers), absolute | 1.37x | 2.90x | 0.88x | 2.21x |
+**The reading — EVERY part replicates cleanly across all 3 families (78/78 layers):**
 
-**The reading. It refines the claim, and one part of it does not replicate.**
+1. **Exact scale invariance of relative error (`1.00x`) and exact proportionality
+   of absolute error (`4.00x`)** across all 3 models and both quantizers: a
+   large-magnitude layer injects a proportionally larger absolute perturbation
+   into the network's fixed-scale residual stream.
+2. **Quantization-granularity boundary replicates cleanly across all 3 families:**
+   an RMS-conserving `4x` spike raises per-token relative error modestly on all
+   78/78 layers (**1.28x / 1.33x / 1.25x**), whereas under per-channel
+   (`KIVI`-style) quantization it raises relative error by **3.54x / 4.66x / 3.95x**
+   — **2.76x (0.5B), 3.50x (SmolLM2), and 3.16x (TinyLlama) more damaging under
+   per-channel quantization**, because one spike inflates the scale for every
+   token in that channel.
+3. **Properly scoped within-token `max/RMS` still trails $S_l$ on every model**
+   (`+0.603`, `+0.394`, `+0.383`, **0/3** peak hits vs `+0.657`, `+0.551`,
+   `+0.586` for $S_l$).
 
-1. **A symmetric quantizer is scale-invariant in the relative error, exactly.**
-   Multiplying the Keys by 4 leaves the relative reconstruction error at
-   **1.00x** on both models and under both quantizers, because both the step
-   size and the signal scale by 4. The absolute magnitude of a layer does
-   **not** make its own Keys relatively more damaged. Any mechanism story of
-   the form "big numbers are damaged" is wrong as stated.
-2. **The absolute error is exactly proportional to the magnitude** (4.00x on
-   both models), and the absolute error is what enters the residual stream,
-   whose scale is set by the whole network rather than by this layer. **That**
-   is why the layer-level magnitude statistic predicts layer-level fragility:
-   a large-magnitude layer injects a large **absolute** error into a
-   fixed-scale residual stream. The correlational study could not have
-   distinguished this from "big numbers are relatively more damaged"; the
-   intervention can.
-3. **A within-token outlier is far worse for a per-channel quantizer, and that
-   part replicates.** The spike raises the relative error **4.49x** more under
-   per-channel quantization than under per-token symmetric on the 0.5B, and
-   **6.35x** more on SmolLM2. The mechanism is structural: a per-channel scale
-   must absorb the spike for **every token** in that channel, while a per-token
-   scale absorbs it for **one token**.
-4. **The per-token effect itself does NOT replicate, and the reason is the
-   intervention.** Under per-token symmetric quantization the spike raises
-   the relative error on the 0.5B (**1.88x**) but *lowers* it on SmolLM2
-   (**0.76x**). That is not a contradiction but an artefact of holding the RMS
-   fixed: the spike forces a coarser step on the one spiked token, while the
-   compensation scales every **other** token down, and by scale invariance a
-   smaller token has a smaller absolute error. Which effect dominates depends
-   on how many tokens are affected, so the per-token factor is
-   model-dependent and **is not** the claim. The robust statement is the
-   **ratio** in point 3, which replicates in direction and magnitude on both
-   models.
-5. **The candidate statistic does not beat the project statistic, on either
-   model.** The **within-token** `max_abs / RMS` - the quantity that actually
-   governs the relative error of a per-token symmetric quantizer, and which
-   this project had never measured - correlates at **+0.603** on the 0.5B and
-   **+0.394** on SmolLM2, against **+0.657** and **+0.551** for the project
-   statistic. It does not identify the peak layer on either model (it picks
-   layer 1 against a measured peak of 0, and layer 6 against a measured peak of
-   13). The layer-level outlier factor failed earlier because it measures
-   **between-token** dispersion; the within-token factor is the better-posed
-   statistic, and it is still **worse** than the magnitude statistic on both
-   models tested.
-
-**What this section does and does not establish.** It establishes the
-**causal** behaviour of the quantizer under two controlled interventions, and
-it explains the earlier negative result (the layer-level outlier factor
-measures between-token dispersion, not the within-token structure that
-matters). It does **not** close the loop to the measured per-layer KL
-fragility: the step from "this layer injects a larger absolute error" to
-"this layer degrades the logits more" is still a correlation. And the claim
-about the within-token factor covers **two models**, not four; the 1.5B and
-the 7B have not been measured with this probe.
-
-**Artifacts.** `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json`
-(0.5B) and `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json`
-(SmolLM2), each carrying the raw per-layer rows and the computed summary.
-Probe: `research/probe_magnitude_vs_outlier.py`.
+**Artifacts (current).**
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json`,
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json`,
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json`.
+**Superseded artifacts (retained verbatim):**
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64_SUPERSEDED_2026-12-17_spike-energy-overflow.json`,
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64_SUPERSEDED_2026-12-17_spike-energy-overflow.json`,
+`benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64_SUPERSEDED_2026-12-17_spike-energy-overflow.json`.
+Probe: `research/probe_magnitude_vs_outlier.py`. Regression test: `research/check_causal_ablation.py`.
 
 #### 3.6.30 Two controls the mechanism claim needed: the weight format, and a non-Qwen model (W2a, W2b)
 
@@ -1991,6 +1916,67 @@ pilot (9 trials, one passkey) is superseded by this run; the pilot's numbers
 are retained in
 `benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json`
 and are **not** quoted in the paper.
+
+#### 3.6.32 Held-out multi-slice WikiText-2 evaluation (W2c)
+
+To validate that $S_l$-ranked layer schedules generalize beyond short internal
+passages, we evaluated six schedules across **5 non-overlapping segments** of
+standard held-out `WikiText-2` test text (`benchmarks/corpora/wikitext2/wiki.test.raw`,
+1,533–2,691 evaluated tokens per segment) on `Qwen2.5-0.5B-Q4_0` using the
+native Rust `mnemosyne-eval` runner (`benchmarks/run_m4_wikitext2_slices.py`,
+analyzed by `research/analyze_wikitext2_slices.py`). An earlier degenerate-window
+draft run is retained verbatim as
+`benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_degenerate-window.json`.
+
+| Schedule | B/tok | mean PPL | wins-losses (`S_l` top-12 vs row) | two-sided p |
+| :--- | ---: | ---: | ---: | ---: |
+| `uniform_int8` (upper anchor) | 6528 | 16.05 | 0-5 | 0.062 |
+| `uniform_int8k4v` (intra-layer K/V) | 4992 | 16.22 | 0-5 | 0.062 |
+| **`predicted_top12` ($S_l$-ranked, ours)** | 4992 | **17.43** | — | — |
+| `pyramid_edges12` (depth heuristic) | 4992 | 21.26 | **5-0** | 0.062 |
+| `predicted_bottom12` (inverted) | 4992 | 105.57 | **5-0** | 0.062 |
+| `uniform_int4` (lower anchor) | 3456 | 130.49 | **5-0** | 0.062 |
+
+The ordering is **unanimous on 5 of 5 independent segments** (exact two-sided
+sign-test minimum for $n=5$ is $2 \cdot 2^{-5} = 0.0625$, printed as `0.062`):
+$S_l$-ranked top-12 cuts mean perplexity by 18% relative to byte-matched
+Pyramid edges-12 (`17.43` vs `21.26`) and by 6.06x relative to the inverted
+bottom-12 schedule (`105.57`), while confirming that intra-layer K/V asymmetry
+(`Int8K4V`, `16.22`) remains the stronger first precision axis at 4992 B/tok.
+
+**Artifacts.** `benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64.json`
+(raw), `benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json`
+(analysis), `paper/tables/wikitext2.tex`, and superseded
+`benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_degenerate-window.json`.
+
+#### 3.6.33 CPU profiling overhead benchmark (W5)
+
+To substantiate Pillar 3 quantitatively on commodity CPU hardware,
+`benchmarks/run_m4_profiling_overhead.py` measures end-to-end wall time,
+prefill/decode throughput, managed peak bytes, OS Peak RSS (Windows PSAPI
+`PeakWorkingSetSize`), and host-load busy fraction (`benchmarks/host_load.py`,
+27 windows, median busy 0.537) over **5 repetitions per cell** on
+`Qwen2.5-0.5B-Q4_0` with a 1,113-token WikiText-2 prompt, 32 generated tokens,
+and matched `k = 6` protected layers (`[0, 1, 2, 3, 4, 8]`, `4224 B/tok`):
+
+| Mode | Wall median | Overhead vs static | Prefill tok/s | Decode tok/s | OS Peak RSS MiB | Tracked peak B |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `static_layers` ($k=6$, no profiling) | 10.79s | — | 134.8 | 25.7 | 538.5 | 444,802,560 |
+| `auto_calib_128` (128 calib. tok) | 12.06s | **+1.27s** (+11.8%) | 130.4 | 25.9 | **538.5** | 444,802,560 |
+| `auto_calib_256` (256 calib. tok) | 12.85s | +2.06s (+19.1%) | 130.3 | 25.8 | 538.6 | 444,802,560 |
+| `auto_calib_512` (512 calib. tok) | 14.53s | +3.74s (+34.7%) | 131.1 | 25.4 | 538.9 | 444,802,560 |
+| `offline_sweep_1layer_unit` | 10.99s | $\times 25 \approx$ **274.7s** | 133.6 | 24.7 | 538.5 | 447,030,784 |
+
+At the default 128-token calibration window, one-pass profiling adds **+1.27s**
+(one-time cost amortized over the session), leaves OS Peak RSS unchanged at
+**538.5 MiB** (`-0.03 MiB`), leaves tracked peak bytes identical
+(`444,802,560 B`), leaves decode speed unchanged (`25.9` vs `25.7 tok/s`), and
+is **216.0x faster** than a single-passage $L+1=25$-unit offline sensitivity
+sweep (`274.7s`).
+
+**Artifacts.** `benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json`,
+`benchmarks/baselines/m4_profiling_overhead_run.log`, and
+`paper/tables/profiling_overhead.tex`.
 
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 

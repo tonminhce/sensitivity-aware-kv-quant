@@ -204,6 +204,115 @@ def fig1_layer_profiles(out: Path) -> list[Path]:
     return written
 
 
+def fig1_profiles_triptych(out: Path) -> list[Path]:
+    """Compact 2x3 triptych showing 0.5B, SmolLM2-360M, and 7B side-by-side.
+
+    Visually demonstrates why fixed depth heuristics are model-dependent
+    (0.5B peaks at L0+L8 with flat tail; SmolLM2 peaks in a mid-network
+    cluster around L13; 7B peaks at both edges L0 and L27) and how the
+    one-pass Key scale S_l tracks all three regimes without search.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    panel_specs = [
+        ("Qwen2.5-0.5B (L0 peak, flat tail)", "m4_layer_sensitivity_windows_x86_64.json", "m4_mechanism_test_0_5b_windows_x86_64.json"),
+        ("SmolLM2-360M (mid-layer cluster)", "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json", "m4_mechanism_test_smollm2_360m_windows_x86_64.json"),
+        ("Qwen2.5-7B (L0 & L27 edges)", "m4_layer_sensitivity_7b_windows_x86_64.json", "m4_mechanism_test_7b_windows_x86_64.json"),
+    ]
+    panels = []
+    for title, sens_file, mech_file in panel_specs:
+        if not (BASELINES / sens_file).exists() or not (BASELINES / mech_file).exists():
+            continue
+        truth = _paired_sensitivity(sens_file)
+        doc = _need(BASELINES / mech_file)
+        acc: dict[int, list[float]] = {}
+        for run in doc["runs"]:
+            for row in run["layers"]:
+                layer = int(row["layer"])
+                if "k_scale_mean" in row:
+                    acc.setdefault(layer, []).append(float(row["k_scale_mean"]))
+        layers = sorted(set(truth) & set(acc))
+        if len(layers) < 3:
+            continue
+        sens = [truth[l] for l in layers]
+        scale = [sum(acc[l]) / len(acc[l]) for l in layers]
+        rho = _spearman(scale, sens)
+        panels.append((title, layers, sens, scale, rho))
+    if len(panels) < 3:
+        return []
+
+    import matplotlib.ticker as mticker
+
+    fig, axes = plt.subplots(2, 3, figsize=(9.6, 2.75), sharex="col")
+    top_ticks = [
+        ([1, 2, 5, 10], ["1", "2", "5", "10"]),
+        ([1, 5, 20, 60], ["1", "5", "20", "60"]),
+        ([1, 10, 100, 1000], ["1", "10", "100", "1k"]),
+    ]
+    for col, (title, layers, sens, scale, rho) in enumerate(panels):
+        ax_top = axes[0, col]
+        ax_bot = axes[1, col]
+        peak_s = layers[max(range(len(sens)), key=lambda i: sens[i])]
+        peak_k = layers[max(range(len(scale)), key=lambda i: scale[i])]
+        scale_max = max(scale) if scale else 1.0
+        scale_norm = [v / scale_max for v in scale]
+
+        ax_top.axvline(peak_s, color=COLORS["primary"], ls="--", lw=0.8, alpha=0.35)
+        ax_top.plot(layers, sens, marker="o", ms=2.6, lw=1.2, color=COLORS["primary"])
+        ax_top.scatter(
+            [peak_s],
+            [sens[layers.index(peak_s)]],
+            s=36,
+            color="#f59e0b",
+            edgecolor=COLORS["primary"],
+            linewidth=0.7,
+            zorder=5,
+        )
+        ax_top.set_yscale("log")
+        yticks, ylabels = top_ticks[col]
+        ax_top.set_yticks(yticks)
+        ax_top.set_yticklabels(ylabels)
+        ax_top.yaxis.set_minor_formatter(mticker.NullFormatter())
+        ax_top.set_title(f"{title} ($\\rho={rho:+.2f}$)", fontsize=8.3)
+        ax_top.grid(True, which="major", color=COLORS["grid"], lw=0.5, alpha=0.8)
+        ax_top.set_axisbelow(True)
+
+        ax_bot.axvline(peak_k, color=COLORS["accent"], ls="--", lw=0.8, alpha=0.35)
+        ax_bot.plot(layers, scale_norm, marker="s", ms=2.3, lw=1.2, color=COLORS["accent"])
+        ax_bot.scatter(
+            [peak_k],
+            [scale_norm[layers.index(peak_k)]],
+            s=36,
+            color="#f59e0b",
+            edgecolor=COLORS["accent"],
+            linewidth=0.7,
+            zorder=5,
+        )
+        ax_bot.set_yscale("log")
+        ax_bot.set_ylim(0.035, 1.35)
+        ax_bot.set_yticks([0.05, 0.2, 1.0])
+        ax_bot.set_yticklabels(["0.05", "0.2", "1.0"] if col == 0 else ["", "", ""])
+        ax_bot.yaxis.set_minor_formatter(mticker.NullFormatter())
+        ax_bot.set_xlabel("layer index", fontsize=7.8)
+        ax_bot.grid(True, which="major", color=COLORS["grid"], lw=0.5, alpha=0.8)
+        ax_bot.set_axisbelow(True)
+
+        for ax in (ax_top, ax_bot):
+            ax.spines["top"].set_visible(False)
+            ax.spines["right"].set_visible(False)
+            ax.tick_params(labelsize=7.2)
+        if col == 0:
+            ax_top.set_ylabel("KL fragility\n(log ratio)", fontsize=7.8)
+            ax_bot.set_ylabel("Normalized $S_l$\n($S_l / \\max_j S_j$)", fontsize=7.8)
+    fig.tight_layout(h_pad=0.35, w_pad=0.7)
+    path = _save(fig, out / "fig1_profiles_triptych.pdf")
+    plt.close(fig)
+    return [path]
+
+
 def fig2_mechanism(out: Path) -> list[Path]:
     """The separating mechanism test: which statistic tracks the sensitivity."""
     import matplotlib
@@ -212,14 +321,22 @@ def fig2_mechanism(out: Path) -> list[Path]:
     import matplotlib.pyplot as plt
 
     stats_of_interest = [
-        ("k_scale_mean", "scale (max)", COLORS["primary"]),
-        ("k_rms", "RMS (no max)", COLORS["good"]),
+        ("k_scale_mean", "$S_l$ (mean scale)", COLORS["primary"]),
+        ("k_scale_sq_mean", "$S_l^2$ (mean sq.)", "#4b8bbe"),
+        ("k_rms", "Key RMS (no max)", COLORS["good"]),
         ("k_trimmed_max", "trimmed median", COLORS["muted"]),
         ("k_outlier_factor", "outlier factor", COLORS["accent"]),
     ]
+    mech_models = list(MODELS) + [
+        (
+            "TinyLlama-1.1B",
+            "m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json",
+            None,
+        ),
+    ]
     rows = []
-    for label, sens_file, range_file in MODELS:
-        mech = BASELINES / f"m4_mechanism_test_{_slug(label)}_windows_x86_64.json"
+    for label, sens_file, _range_file in mech_models:
+        mech = BASELINES / f"m4_mechanism_test_{_mech_slug(label)}_windows_x86_64.json"
         if not mech.exists():
             continue
         doc = _need(mech)
@@ -233,50 +350,71 @@ def fig2_mechanism(out: Path) -> list[Path]:
                 cell = acc.setdefault(layer, {"__n__": 0})
                 cell["__n__"] += 1
                 for name, _d, _c in stats_of_interest:
-                    cell[name] = cell.get(name, 0.0) + float(row.get(name, 0.0))
+                    if name in row and isinstance(row[name], (int, float)):
+                        cell[name] = cell.get(name, 0.0) + float(row[name])
         layers = sorted(acc)
+        present = [
+            (name, desc, color)
+            for name, desc, color in stats_of_interest
+            if all(name in acc[l] for l in layers)
+        ]
+        if not present:
+            continue
         means = {
             name: [acc[l][name] / acc[l]["__n__"] for l in layers]
-            for name, _c, _l in stats_of_interest
+            for name, _d, _c in present
         }
         y = [truth[l] for l in layers]
         rows.append(
             (
                 label,
-                {name: _spearman(means[name], y) for name, _d, _c in stats_of_interest},
+                {name: _spearman(means[name], y) for name, _d, _c in present},
             )
         )
     if not rows:
         return []
 
-    fig, ax = plt.subplots(figsize=(6.4, 3.0))
-    names = [n for n, _c, _l in stats_of_interest]
-    width = 0.8 / len(names)
+    active_stats = [
+        item for item in stats_of_interest if all(item[0] in r[1] for r in rows)
+    ]
+    fig, ax = plt.subplots(figsize=(6.8, 2.75))
+    width = 0.82 / len(active_stats)
     xs = list(range(len(rows)))
-    for i, (name, _desc, color) in enumerate(stats_of_interest):
+    for i, (name, desc, color) in enumerate(active_stats):
         vals = [r[1][name] for r in rows]
         ax.bar(
-            [x + i * width - 0.4 + width / 2 for x in xs],
+            [x + i * width - 0.41 + width / 2 for x in xs],
             vals,
-            width=width * 0.92,
+            width=width * 0.9,
             color=color,
-            label=name.replace("_", " "),
+            label=desc,
         )
     ax.axhline(0.0, color="black", lw=0.8)
     ax.set_xticks(xs)
-    ax.set_xticklabels([r[0] for r in rows])
-    ax.set_ylabel("Spearman rho vs. measured sensitivity")
-    ax.set_title("Magnitude predicts layer fragility; the outlier structure does not", fontsize=10)
+    ax.set_xticklabels([r[0] for r in rows], fontsize=8.5)
+    ax.set_ylim(0.0, 0.88)
+    ax.set_ylabel("Spearman $\\rho$ vs. KL fragility", fontsize=8.5)
     ax.grid(True, axis="y", color=COLORS["grid"], lw=0.6, alpha=0.8)
     ax.set_axisbelow(True)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.legend(frameon=False, fontsize=7.5, ncol=2)
+    ax.legend(frameon=False, fontsize=7.2, ncol=3, loc="upper right")
     fig.tight_layout()
     path = out / "fig2_mechanism.pdf"
     path = _save(fig, path)
     plt.close(fig)
     return [path]
+
+
+def _mech_slug(label: str) -> str:
+    """Artifact slug for m4_mechanism_test_* (underscores replace dots & hyphens)."""
+    return {
+        "0.5B": "0_5b",
+        "1.5B": "1_5b",
+        "SmolLM2-360M": "smollm2_360m",
+        "7B": "7b",
+        "TinyLlama-1.1B": "tinyllama_1_1b",
+    }.get(label, label.lower().replace(".", "_").replace("-", "_"))
 
 
 def _slug(label: str) -> str:
@@ -373,8 +511,11 @@ def fig4_needle_payoff(out: Path) -> list[Path]:
             continue
         names = [a["label"] for a in arms]
         succ = [a["passed_count"] for a in arms]
-        tot = [a["n_depths"] for a in arms]
-        fig, ax = plt.subplots(figsize=(6.0, 3.0))
+        tot = [len(a.get("results") or []) or a["n_depths"] for a in arms]
+        pred_arm = next((a for a in arms if a["label"].startswith("predicted_top")), arms[0])
+        iso_bytes = pred_arm["bytes_per_logical_token"]
+        iso_trials = len(pred_arm.get("results") or []) or pred_arm["n_depths"]
+        fig, ax = plt.subplots(figsize=(6.4, 2.8))
         xs = list(range(len(names)))
         rates = [s / t if t else 0.0 for s, t in zip(succ, tot)]
         errs_low = []
@@ -383,7 +524,19 @@ def fig4_needle_payoff(out: Path) -> list[Path]:
             lo, hi = _wilson(s, t)
             errs_low.append(rates[idx] - lo)
             errs_high.append(hi - rates[idx])
-        ax.bar(xs, rates, color=COLORS["primary"], width=0.6)
+        bar_colors = []
+        for n in names:
+            if n.startswith("predicted_top"):
+                bar_colors.append(COLORS["good"])
+            elif n.startswith("predicted_bottom"):
+                bar_colors.append(COLORS["accent"])
+            elif n.startswith("uniform_"):
+                bar_colors.append(COLORS["muted"])
+            elif n.startswith("kl_oracle"):
+                bar_colors.append("#4b8bbe")
+            else:
+                bar_colors.append(COLORS["primary"])
+        ax.bar(xs, rates, color=bar_colors, width=0.62)
         ax.errorbar(
             xs,
             rates,
@@ -393,17 +546,19 @@ def fig4_needle_payoff(out: Path) -> list[Path]:
             elinewidth=1.0,
             capsize=3,
         )
+        for x, r, hi, s, t in zip(xs, rates, errs_high, succ, tot):
+            ax.text(x, r + hi + 0.025, f"{s}/{t}", ha="center", va="bottom", fontsize=7.0)
         ax.set_xticks(xs)
-        ax.set_xticklabels([n.replace("_", " ") for n in names], fontsize=7.5, rotation=18, ha="right")
-        ax.set_ylim(0, 1.08)
-        ax.set_ylabel("needle retrieval pass rate")
+        ax.set_xticklabels([n.replace("_", " ") for n in names], fontsize=7.2, rotation=20, ha="right")
+        ax.set_ylim(0, 1.18)
+        ax.set_ylabel("needle pass rate", fontsize=8.5)
         ax.set_title(
-            "{model}: task-level payoff at {b:.0f} bytes/token ({n} paired trials)".format(
+            "{model}: iso-byte task payoff at {b:.0f} B/tok ({n} paired trials; grey = budget anchors)".format(
                 model=doc["model_size"],
-                b=arms[0]["bytes_per_logical_token"],
-                n=tot[0],
+                b=iso_bytes,
+                n=iso_trials,
             ),
-            fontsize=9.5,
+            fontsize=8.8,
         )
         ax.grid(True, axis="y", color=COLORS["grid"], lw=0.6, alpha=0.8)
         ax.set_axisbelow(True)
@@ -502,6 +657,7 @@ def main() -> None:
 
     written: list[Path] = []
     written += fig1_layer_profiles(out)
+    written += fig1_profiles_triptych(out)
     written += fig2_mechanism(out)
     written += fig3_iso_byte(out)
     written += fig4_needle_payoff(out)

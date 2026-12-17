@@ -29,6 +29,8 @@ PROXY = "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json"
 W6 = "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json"
 ROBUST = "benchmarks/baselines/m4_predictor_robustness_analysis_windows_x86_64.json"
 AUTO = "benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json"
+W2C = "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json"
+W5 = "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json"
 # The needle analysis is written PER RUN DESIGN, so the claims must name
 # the design the paper quotes. The powered design is preferred; the pilot is
 # the fallback while the powered run has not been analyzed yet.
@@ -75,11 +77,12 @@ TABLE_STATS = [
 
 TEXT_ONLY_STATS = ["k_p90_max"]
 
-# The causal ablation has been run on more than one model, and every model it
-# was run on must be covered by a claim.
+# The causal ablation has been run on all three model families, and every
+# model it was run on must be covered by a claim.
 W6_ARTIFACTS = {
     "0.5b": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
     "smollm2_360m": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+    "tinyllama_1_1b": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
 }
 
 # The numbers in the paper that are deliberately NOT measurements.
@@ -98,6 +101,8 @@ def main() -> None:
     robust = json.loads((ROOT / ROBUST).read_text(encoding="utf-8"))
     auto = json.loads((ROOT / AUTO).read_text(encoding="utf-8"))
     needle = json.loads((ROOT / _needle_artifact()).read_text(encoding="utf-8"))
+    w2c = json.loads((ROOT / W2C).read_text(encoding="utf-8"))
+    w5 = json.loads((ROOT / W5).read_text(encoding="utf-8"))
 
     claims: list[dict] = []
 
@@ -203,11 +208,11 @@ def main() -> None:
     # so the phrase is what the gate checks: a bare "2 of 4" would match
     # whichever statistic happened to print it first.
     hit_phrases = {
-        "k_scale_mean": ["sensitive layer in \\textbf{4 of 4} of the primary models"],
+        "k_scale_mean": ["sensitive layer in \\textbf{4 of 4} primary models"],
         "k_outlier_factor": ["sensitive layer in \\textbf{0 of 5} models"],
-        "k_rms": ["sensitive layer in 3 of 4 models"],
-        "k_trimmed_max": ["top layer in 2 of 4 models"],
-        "k_scale_max": ["peak in only 1 of 4"],
+        "k_rms": ["sensitive layer in 3 of 4 primary models"],
+        "k_trimmed_max": ["top layer in 2 of 4 primary models"],
+        "k_scale_max": ["peak in only 1 of 4 primary models"],
         "k_p90_max": [],
     }
     for name in ("k_scale_mean", "k_outlier_factor", "k_rms", "k_trimmed_max", "k_scale_max", "k_p90_max"):
@@ -335,12 +340,14 @@ def main() -> None:
     for name, key, strings in (
         ("project", "k_scale_mean", ["+0.598"]),
         ("project_sq", "k_scale_sq_mean", ["+0.617"]),
-        ("attn_best_defined", "attn_entropy_mean", ["+0.150"]),
-        ("attn_best_any", "attn_variance_max", ["+0.455"]),
+        ("rms", "k_rms", ["+0.549"]),
         ("act_best", "q_norm_mean", ["+0.324"]),
-        ("v_norm", "v_norm_mean", ["-0.060"]),
+        ("attn_entropy_max", "attn_entropy_max", ["+0.185"]),
+        ("attn_entropy_mean", "attn_entropy_mean", ["+0.150"]),
         ("outlier", "k_outlier_factor", ["+0.097"]),
-        ("rms", "k_rms", []),
+        ("attn_variance_max", "attn_variance_max", ["+0.032"]),
+        ("v_norm", "v_norm_mean", ["-0.060"]),
+        ("attn_variance_mean", "attn_variance_mean", ["-0.243"]),
     ):
         if key not in proxy["pooled"]:
             continue
@@ -366,8 +373,18 @@ def main() -> None:
             [],
         )
     if proxy["cross_implementation"]:
-        worst = min(e["spearman_rust_vs_pytorch"] for e in proxy["cross_implementation"])
-        add("proxy.crossimpl.min", PROXY, "/cross_implementation/0/spearman_rust_vs_pytorch", worst, ["+0.99"])
+        worst_idx = min(
+            range(len(proxy["cross_implementation"])),
+            key=lambda i: proxy["cross_implementation"][i]["spearman_rust_vs_pytorch"],
+        )
+        worst = proxy["cross_implementation"][worst_idx]["spearman_rust_vs_pytorch"]
+        add(
+            "proxy.crossimpl.min",
+            PROXY,
+            f"/cross_implementation/{worst_idx}/spearman_rust_vs_pytorch",
+            worst,
+            [f"{worst:+.3f}"],
+        )
 
     # --- The prompt-stability of the predictor. ---
     for model, entry in robust["models"].items():
@@ -413,8 +430,6 @@ def main() -> None:
             artifact,
             "/summary/per_token_symmetric/spiked_relative_ratio",
             w6_model["per_token_symmetric"]["spiked_relative_ratio"],
-            # The paper quotes the per-token effect of the spike, which is the
-            # part that does NOT replicate, so it must be artifact-backed too.
             [f"{w6_model['per_token_symmetric']['spiked_relative_ratio']:.2f}"],
         )
         add(
@@ -422,7 +437,7 @@ def main() -> None:
             artifact,
             "/summary/per_channel_symmetric/spiked_relative_ratio",
             w6_model["per_channel_symmetric"]["spiked_relative_ratio"],
-            [],
+            [f"{w6_model['per_channel_symmetric']['spiked_relative_ratio']:.2f}"],
         )
         ratio = w6_model["outlier_effect_per_channel_over_per_token"]
         add(
@@ -440,6 +455,117 @@ def main() -> None:
             within["rho"],
             [f"{within['rho']:+.3f}"],
         )
+
+    # --- Held-out multi-slice WikiText-2 evaluation (W2c). ---
+    if w2c.get("comparisons"):
+        add(
+            "w2c.mean_ppl.predicted_top12",
+            W2C,
+            "/comparisons/0/mean_ppl_predicted",
+            w2c["comparisons"][0]["mean_ppl_predicted"],
+            [f"{w2c['comparisons'][0]['mean_ppl_predicted']:.2f}"],
+            tol=0.01,
+        )
+    for index, comp in enumerate(w2c.get("comparisons", [])):
+        other = comp["other"]
+        add(
+            f"w2c.mean_ppl.{other}",
+            W2C,
+            f"/comparisons/{index}/mean_ppl_other",
+            comp["mean_ppl_other"],
+            [f"{comp['mean_ppl_other']:.2f}"],
+            tol=0.01,
+        )
+        add(
+            f"w2c.p.{other}",
+            W2C,
+            f"/comparisons/{index}/sign_test_p_two_sided",
+            comp["sign_test_p_two_sided"],
+            [f"{comp['sign_test_p_two_sided']:.3f}"],
+        )
+        add(
+            f"w2c.wins.{other}",
+            W2C,
+            f"/comparisons/{index}/wins",
+            comp["wins"],
+            [f"{comp['wins']}-{comp['losses']}"],
+            tol=0,
+        )
+
+    # --- CPU profiling overhead (W5). ---
+    for index, cell in enumerate(w5.get("cells", [])):
+        cname = cell["cell"]
+        add(
+            f"w5.{cname}.wall_s",
+            W5,
+            f"/cells/{index}/wall_clock_s/median",
+            cell["wall_clock_s"]["median"],
+            [f"{cell['wall_clock_s']['median']:.2f}"],
+            tol=0.01,
+        )
+        add(
+            f"w5.{cname}.pp_tok_s",
+            W5,
+            f"/cells/{index}/prefill_tok_per_sec/median",
+            cell["prefill_tok_per_sec"]["median"],
+            [f"{cell['prefill_tok_per_sec']['median']:.1f}"],
+            tol=0.1,
+        )
+        add(
+            f"w5.{cname}.tg_tok_s",
+            W5,
+            f"/cells/{index}/decode_tok_per_sec/median",
+            cell["decode_tok_per_sec"]["median"],
+            [f"{cell['decode_tok_per_sec']['median']:.1f}"],
+            tol=0.1,
+        )
+        rss = cell.get("os_peak_rss_mib", {}).get("median")
+        if isinstance(rss, (int, float)):
+            add(
+                f"w5.{cname}.rss_mib",
+                W5,
+                f"/cells/{index}/os_peak_rss_mib/median",
+                rss,
+                [f"{rss:.1f}"],
+                tol=0.1,
+            )
+    w5_summary = w5.get("summary") or {}
+    if isinstance(w5_summary.get("offline_sweep_25unit_est_s"), (int, float)):
+        est = w5_summary["offline_sweep_25unit_est_s"]
+        add(
+            "w5.offline_sweep_25unit_est_s",
+            W5,
+            "/summary/offline_sweep_25unit_est_s",
+            est,
+            [f"{est:.1f}"],
+            tol=0.1,
+        )
+    for cname, delta in (w5_summary.get("deltas") or {}).items():
+        add(
+            f"w5.{cname}.overhead_s",
+            W5,
+            f"/summary/deltas/{cname}/overhead_s",
+            delta["overhead_s"],
+            [f"{delta['overhead_s']:+.2f}"],
+            tol=0.01,
+        )
+        if cname == "auto_calib_128":
+            add(
+                f"w5.{cname}.overhead_pct",
+                W5,
+                f"/summary/deltas/{cname}/overhead_pct",
+                delta["overhead_pct"],
+                [f"{delta['overhead_pct']:+.1f}"],
+                tol=0.1,
+            )
+            add(
+                f"w5.{cname}.speedup_vs_sweep",
+                W5,
+                f"/summary/deltas/{cname}/speedup_vs_single_passage_sweep",
+                delta["speedup_vs_single_passage_sweep"],
+                [],
+                tol=0.1,
+            )
 
     spec = {
         "paper": "paper/workshop_draft.tex",
@@ -461,6 +587,8 @@ def main() -> None:
             {"path": "paper/tables/proxy_pooled.tex"},
             {"path": "paper/tables/needle_payoff.tex"},
             {"path": "paper/tables/needle_task.tex"},
+            {"path": "paper/tables/wikitext2.tex"},
+            {"path": "paper/tables/profiling_overhead.tex"},
         ],
         "allowed_numbers": ALLOWED,
     }

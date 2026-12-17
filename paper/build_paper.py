@@ -95,6 +95,9 @@ def main() -> None:
         raise SystemExit(f"latex failed with exit code {result.returncode}")
     pdf = BUILD / "workshop_draft.pdf"
     print(f"built {pdf.relative_to(ROOT)} ({pdf.stat().st_size // 1024} KiB)")
+    # Re-run the claim gate AFTER compilation so unresolved `??` cross-references
+    # in the freshly built PDF are caught immediately rather than one build late.
+    run([sys.executable, str(ROOT / "research" / "check_paper_claims.py")])
 
 
 if __name__ == "__main__":

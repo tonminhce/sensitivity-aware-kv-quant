@@ -518,7 +518,7 @@
       "value": 4.0,
       "tolerance": 0,
       "paper_strings": [
-        "sensitive layer in \\textbf{4 of 4} of the primary models"
+        "sensitive layer in \\textbf{4 of 4} primary models"
       ]
     },
     {
@@ -538,7 +538,7 @@
       "value": 3.0,
       "tolerance": 0,
       "paper_strings": [
-        "sensitive layer in 3 of 4 models"
+        "sensitive layer in 3 of 4 primary models"
       ]
     },
     {
@@ -548,7 +548,7 @@
       "value": 2.0,
       "tolerance": 0,
       "paper_strings": [
-        "top layer in 2 of 4 models"
+        "top layer in 2 of 4 primary models"
       ]
     },
     {
@@ -558,7 +558,7 @@
       "value": 1.0,
       "tolerance": 0,
       "paper_strings": [
-        "peak in only 1 of 4"
+        "peak in only 1 of 4 primary models"
       ]
     },
     {
@@ -650,9 +650,19 @@
       ]
     },
     {
-      "id": "proxy.row.0.5b.k_rms_py",
+      "id": "proxy.row.0.5b.k_scale_sq_mean_py",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
       "path": "/models/0/proxies/5/rho",
+      "value": 0.660869565217,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.661"
+      ]
+    },
+    {
+      "id": "proxy.row.0.5b.k_rms_py",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/models/0/proxies/6/rho",
       "value": 0.515652173913,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -662,7 +672,7 @@
     {
       "id": "proxy.row.0.5b.attn_entropy_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/6/rho",
+      "path": "/models/0/proxies/7/rho",
       "value": 0.266956521739,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -672,57 +682,57 @@
     {
       "id": "proxy.row.0.5b.attn_entropy_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/7/rho",
-      "value": 0.380869565217,
+      "path": "/models/0/proxies/8/rho",
+      "value": 0.345217391304,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.381"
+        "+0.345"
       ]
     },
     {
       "id": "proxy.row.0.5b.attn_variance_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/8/rho",
-      "value": -0.26,
+      "path": "/models/0/proxies/9/rho",
+      "value": -0.56347826087,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.260"
+        "-0.563"
       ]
     },
     {
       "id": "proxy.row.0.5b.attn_variance_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/9/rho",
-      "value": 0.45510537329,
+      "path": "/models/0/proxies/10/rho",
+      "value": -0.193913043478,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.455"
+        "-0.194"
       ]
     },
     {
       "id": "proxy.row.0.5b.attn_kurtosis_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/10/rho",
-      "value": -0.359130434783,
+      "path": "/models/0/proxies/11/rho",
+      "value": -0.335652173913,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.359"
+        "-0.336"
       ]
     },
     {
       "id": "proxy.row.0.5b.attn_kurtosis_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/11/rho",
-      "value": -0.168939131693,
+      "path": "/models/0/proxies/12/rho",
+      "value": -0.077391304348,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.169"
+        "-0.077"
       ]
     },
     {
       "id": "proxy.row.0.5b.q_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/12/rho",
+      "path": "/models/0/proxies/13/rho",
       "value": 0.273913043478,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -732,7 +742,7 @@
     {
       "id": "proxy.row.0.5b.v_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/0/proxies/13/rho",
+      "path": "/models/0/proxies/14/rho",
       "value": -0.545217391304,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -790,9 +800,19 @@
       ]
     },
     {
-      "id": "proxy.row.smollm2_360m.k_rms_py",
+      "id": "proxy.row.smollm2_360m.k_scale_sq_mean_py",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
       "path": "/models/1/proxies/5/rho",
+      "value": 0.578445747801,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.578"
+      ]
+    },
+    {
+      "id": "proxy.row.smollm2_360m.k_rms_py",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/models/1/proxies/6/rho",
       "value": 0.54215542522,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -802,7 +822,7 @@
     {
       "id": "proxy.row.smollm2_360m.attn_entropy_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/6/rho",
+      "path": "/models/1/proxies/7/rho",
       "value": 0.367668621701,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -812,47 +832,57 @@
     {
       "id": "proxy.row.smollm2_360m.attn_entropy_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/7/rho",
-      "value": 0.199046920821,
+      "path": "/models/1/proxies/8/rho",
+      "value": 0.393328445748,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.199"
+        "+0.393"
       ]
     },
     {
       "id": "proxy.row.smollm2_360m.attn_variance_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/8/rho",
-      "value": -0.37719941349,
+      "path": "/models/1/proxies/9/rho",
+      "value": -0.344208211144,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.377"
+        "-0.344"
+      ]
+    },
+    {
+      "id": "proxy.row.smollm2_360m.attn_variance_max",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/models/1/proxies/10/rho",
+      "value": 0.032991202346,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.033"
       ]
     },
     {
       "id": "proxy.row.smollm2_360m.attn_kurtosis_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/10/rho",
-      "value": -0.334677419355,
+      "path": "/models/1/proxies/11/rho",
+      "value": -0.351539589443,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.335"
+        "-0.352"
       ]
     },
     {
       "id": "proxy.row.smollm2_360m.attn_kurtosis_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/11/rho",
-      "value": -0.297737606963,
+      "path": "/models/1/proxies/12/rho",
+      "value": 0.160557184751,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.298"
+        "+0.161"
       ]
     },
     {
       "id": "proxy.row.smollm2_360m.q_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/12/rho",
+      "path": "/models/1/proxies/13/rho",
       "value": 0.123900293255,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -862,7 +892,7 @@
     {
       "id": "proxy.row.smollm2_360m.v_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/1/proxies/13/rho",
+      "path": "/models/1/proxies/14/rho",
       "value": -0.145161290323,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -920,9 +950,19 @@
       ]
     },
     {
-      "id": "proxy.row.tinyllama_1_1b.k_rms_py",
+      "id": "proxy.row.tinyllama_1_1b.k_scale_sq_mean_py",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
       "path": "/models/2/proxies/5/rho",
+      "value": 0.574251835121,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.574"
+      ]
+    },
+    {
+      "id": "proxy.row.tinyllama_1_1b.k_rms_py",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/models/2/proxies/6/rho",
       "value": 0.627329192547,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -932,7 +972,7 @@
     {
       "id": "proxy.row.tinyllama_1_1b.attn_entropy_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/6/rho",
+      "path": "/models/2/proxies/7/rho",
       "value": -0.184641445511,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -942,47 +982,57 @@
     {
       "id": "proxy.row.tinyllama_1_1b.attn_entropy_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/7/rho",
-      "value": -0.642010163749,
+      "path": "/models/2/proxies/8/rho",
+      "value": -0.182382834557,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.642"
+        "-0.182"
       ]
     },
     {
       "id": "proxy.row.tinyllama_1_1b.attn_variance_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/8/rho",
-      "value": 0.172219085263,
+      "path": "/models/2/proxies/9/rho",
+      "value": 0.177865612648,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.172"
+        "+0.178"
+      ]
+    },
+    {
+      "id": "proxy.row.tinyllama_1_1b.attn_variance_max",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/models/2/proxies/10/rho",
+      "value": 0.258046301525,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.258"
       ]
     },
     {
       "id": "proxy.row.tinyllama_1_1b.attn_kurtosis_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/10/rho",
-      "value": 0.146245059289,
+      "path": "/models/2/proxies/11/rho",
+      "value": 0.142857142857,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.146"
+        "+0.143"
       ]
     },
     {
       "id": "proxy.row.tinyllama_1_1b.attn_kurtosis_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/11/rho",
-      "value": 0.361029688746,
+      "path": "/models/2/proxies/12/rho",
+      "value": 0.245623941276,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.361"
+        "+0.246"
       ]
     },
     {
       "id": "proxy.row.tinyllama_1_1b.q_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/12/rho",
+      "path": "/models/2/proxies/13/rho",
       "value": 0.575381140599,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -992,7 +1042,7 @@
     {
       "id": "proxy.row.tinyllama_1_1b.v_norm_mean",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/models/2/proxies/13/rho",
+      "path": "/models/2/proxies/14/rho",
       "value": 0.509881422925,
       "tolerance": 0.0005,
       "paper_strings": [
@@ -1370,23 +1420,13 @@
       ]
     },
     {
-      "id": "proxy.pooled.attn_best_defined",
+      "id": "proxy.pooled.rms",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/pooled/attn_entropy_mean/mean_rho",
-      "value": 0.149994565976,
+      "path": "/pooled/k_rms/mean_rho",
+      "value": 0.549135534872,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.150"
-      ]
-    },
-    {
-      "id": "proxy.pooled.attn_best_any",
-      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/pooled/attn_variance_max/mean_rho",
-      "value": 0.45510537329,
-      "tolerance": 0.0005,
-      "paper_strings": [
-        "+0.455"
+        "+0.549"
       ]
     },
     {
@@ -1400,13 +1440,23 @@
       ]
     },
     {
-      "id": "proxy.pooled.v_norm",
+      "id": "proxy.pooled.attn_entropy_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/pooled/v_norm_mean/mean_rho",
-      "value": -0.060165752901,
+      "path": "/pooled/attn_entropy_max/mean_rho",
+      "value": 0.185387667498,
       "tolerance": 0.0005,
       "paper_strings": [
-        "-0.060"
+        "+0.185"
+      ]
+    },
+    {
+      "id": "proxy.pooled.attn_entropy_mean",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/pooled/attn_entropy_mean/mean_rho",
+      "value": 0.149994565976,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.150"
       ]
     },
     {
@@ -1420,12 +1470,34 @@
       ]
     },
     {
-      "id": "proxy.pooled.rms",
+      "id": "proxy.pooled.attn_variance_max",
       "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
-      "path": "/pooled/k_rms/mean_rho",
-      "value": 0.549135534872,
+      "path": "/pooled/attn_variance_max/mean_rho",
+      "value": 0.032374820131,
       "tolerance": 0.0005,
-      "paper_strings": []
+      "paper_strings": [
+        "+0.032"
+      ]
+    },
+    {
+      "id": "proxy.pooled.v_norm",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/pooled/v_norm_mean/mean_rho",
+      "value": -0.060165752901,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "-0.060"
+      ]
+    },
+    {
+      "id": "proxy.pooled.attn_variance_mean",
+      "artifact": "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json",
+      "path": "/pooled/attn_variance_mean/mean_rho",
+      "value": -0.243273619788,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "-0.243"
+      ]
     },
     {
       "id": "proxy.pooled.project.n_models",
@@ -1466,7 +1538,7 @@
       "value": 0.990434782609,
       "tolerance": 0.0005,
       "paper_strings": [
-        "+0.99"
+        "+0.990"
       ]
     },
     {
@@ -1557,28 +1629,30 @@
       "id": "w6.0.5b.spike_per_token",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_token_symmetric/spiked_relative_ratio",
-      "value": 1.878963785554,
+      "value": 1.280381936846,
       "tolerance": 0.0005,
       "paper_strings": [
-        "1.88"
+        "1.28"
       ]
     },
     {
       "id": "w6.0.5b.spike_per_channel",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/per_channel_symmetric/spiked_relative_ratio",
-      "value": 8.434647812856,
+      "value": 3.535418117422,
       "tolerance": 0.0005,
-      "paper_strings": []
+      "paper_strings": [
+        "3.54"
+      ]
     },
     {
       "id": "w6.0.5b.outlier_effect_ratio",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
       "path": "/summary/outlier_effect_per_channel_over_per_token",
-      "value": 4.488989025603,
+      "value": 2.761221488434,
       "tolerance": 0.0005,
       "paper_strings": [
-        "4.49"
+        "2.76"
       ]
     },
     {
@@ -1611,28 +1685,30 @@
       "id": "w6.smollm2_360m.spike_per_token",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
       "path": "/summary/per_token_symmetric/spiked_relative_ratio",
-      "value": 0.760338235745,
+      "value": 1.332230391891,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.76"
+        "1.33"
       ]
     },
     {
       "id": "w6.smollm2_360m.spike_per_channel",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
       "path": "/summary/per_channel_symmetric/spiked_relative_ratio",
-      "value": 4.826295082896,
+      "value": 4.662514989606,
       "tolerance": 0.0005,
-      "paper_strings": []
+      "paper_strings": [
+        "4.66"
+      ]
     },
     {
       "id": "w6.smollm2_360m.outlier_effect_ratio",
       "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
       "path": "/summary/outlier_effect_per_channel_over_per_token",
-      "value": 6.34756330275,
+      "value": 3.499781282566,
       "tolerance": 0.0005,
       "paper_strings": [
-        "6.35"
+        "3.50"
       ]
     },
     {
@@ -1643,6 +1719,480 @@
       "tolerance": 0.0005,
       "paper_strings": [
         "+0.394"
+      ]
+    },
+    {
+      "id": "w6.tinyllama_1_1b.scale_invariance",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/scaled_relative_ratio",
+      "value": 1.0,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.tinyllama_1_1b.absolute_ratio",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/scaled_absolute_ratio",
+      "value": 4.0,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "w6.tinyllama_1_1b.spike_per_token",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/per_token_symmetric/spiked_relative_ratio",
+      "value": 1.250898255606,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "1.25"
+      ]
+    },
+    {
+      "id": "w6.tinyllama_1_1b.spike_per_channel",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/per_channel_symmetric/spiked_relative_ratio",
+      "value": 3.953317923951,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "3.95"
+      ]
+    },
+    {
+      "id": "w6.tinyllama_1_1b.outlier_effect_ratio",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/outlier_effect_per_channel_over_per_token",
+      "value": 3.160383273566,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "3.16"
+      ]
+    },
+    {
+      "id": "w6.tinyllama_1_1b.within_token_rho",
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "path": "/summary/within_token_outlier_factor_vs_fragility/rho",
+      "value": 0.383399209486,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.383"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.predicted_top12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/0/mean_ppl_predicted",
+      "value": 17.430061259646,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "17.43"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.uniform_int8k4v",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/0/mean_ppl_other",
+      "value": 16.216314517731,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "16.22"
+      ]
+    },
+    {
+      "id": "w2c.p.uniform_int8k4v",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/0/sign_test_p_two_sided",
+      "value": 0.0625,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "0.062"
+      ]
+    },
+    {
+      "id": "w2c.wins.uniform_int8k4v",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/0/wins",
+      "value": 0.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "0-5"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.uniform_int8",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/1/mean_ppl_other",
+      "value": 16.050222740292,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "16.05"
+      ]
+    },
+    {
+      "id": "w2c.p.uniform_int8",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/1/sign_test_p_two_sided",
+      "value": 0.0625,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "0.062"
+      ]
+    },
+    {
+      "id": "w2c.wins.uniform_int8",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/1/wins",
+      "value": 0.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "0-5"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.uniform_int4",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/2/mean_ppl_other",
+      "value": 130.494227018648,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "130.49"
+      ]
+    },
+    {
+      "id": "w2c.p.uniform_int4",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/2/sign_test_p_two_sided",
+      "value": 0.0625,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "0.062"
+      ]
+    },
+    {
+      "id": "w2c.wins.uniform_int4",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/2/wins",
+      "value": 5.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "5-0"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.predicted_bottom12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/3/mean_ppl_other",
+      "value": 105.571542203394,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "105.57"
+      ]
+    },
+    {
+      "id": "w2c.p.predicted_bottom12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/3/sign_test_p_two_sided",
+      "value": 0.0625,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "0.062"
+      ]
+    },
+    {
+      "id": "w2c.wins.predicted_bottom12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/3/wins",
+      "value": 5.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "5-0"
+      ]
+    },
+    {
+      "id": "w2c.mean_ppl.pyramid_edges12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/4/mean_ppl_other",
+      "value": 21.260443104068,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "21.26"
+      ]
+    },
+    {
+      "id": "w2c.p.pyramid_edges12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/4/sign_test_p_two_sided",
+      "value": 0.0625,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "0.062"
+      ]
+    },
+    {
+      "id": "w2c.wins.pyramid_edges12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/comparisons/4/wins",
+      "value": 5.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "5-0"
+      ]
+    },
+    {
+      "id": "w5.static_layers.wall_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/0/wall_clock_s/median",
+      "value": 10.7869968,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "10.79"
+      ]
+    },
+    {
+      "id": "w5.static_layers.pp_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/0/prefill_tok_per_sec/median",
+      "value": 134.817235432683,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "134.8"
+      ]
+    },
+    {
+      "id": "w5.static_layers.tg_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/0/decode_tok_per_sec/median",
+      "value": 25.687369139427,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "25.7"
+      ]
+    },
+    {
+      "id": "w5.static_layers.rss_mib",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/0/os_peak_rss_mib/median",
+      "value": 538.51171875,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "538.5"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.wall_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/1/wall_clock_s/median",
+      "value": 12.058854499999,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "12.06"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.pp_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/1/prefill_tok_per_sec/median",
+      "value": 130.417284103062,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "130.4"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.tg_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/1/decode_tok_per_sec/median",
+      "value": 25.876795567889,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "25.9"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.rss_mib",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/1/os_peak_rss_mib/median",
+      "value": 538.484375,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "538.5"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_256.wall_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/2/wall_clock_s/median",
+      "value": 12.8469513,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "12.85"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_256.pp_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/2/prefill_tok_per_sec/median",
+      "value": 130.322915360852,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "130.3"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_256.tg_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/2/decode_tok_per_sec/median",
+      "value": 25.842057181137,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "25.8"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_256.rss_mib",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/2/os_peak_rss_mib/median",
+      "value": 538.55859375,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "538.6"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_512.wall_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/3/wall_clock_s/median",
+      "value": 14.528403900002,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "14.53"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_512.pp_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/3/prefill_tok_per_sec/median",
+      "value": 131.145375992556,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "131.1"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_512.tg_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/3/decode_tok_per_sec/median",
+      "value": 25.355981623293,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "25.4"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_512.rss_mib",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/3/os_peak_rss_mib/median",
+      "value": 538.8515625,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "538.9"
+      ]
+    },
+    {
+      "id": "w5.offline_sweep_1layer_unit.wall_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/4/wall_clock_s/median",
+      "value": 10.987623499999,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "10.99"
+      ]
+    },
+    {
+      "id": "w5.offline_sweep_1layer_unit.pp_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/4/prefill_tok_per_sec/median",
+      "value": 133.614540921146,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "133.6"
+      ]
+    },
+    {
+      "id": "w5.offline_sweep_1layer_unit.tg_tok_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/4/decode_tok_per_sec/median",
+      "value": 24.653340237329,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "24.7"
+      ]
+    },
+    {
+      "id": "w5.offline_sweep_1layer_unit.rss_mib",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/cells/4/os_peak_rss_mib/median",
+      "value": 538.50390625,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "538.5"
+      ]
+    },
+    {
+      "id": "w5.offline_sweep_25unit_est_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/offline_sweep_25unit_est_s",
+      "value": 274.690587499981,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "274.7"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.overhead_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/deltas/auto_calib_128/overhead_s",
+      "value": 1.2718577,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "+1.27"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.overhead_pct",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/deltas/auto_calib_128/overhead_pct",
+      "value": 11.790656135169,
+      "tolerance": 0.1,
+      "paper_strings": [
+        "+11.8"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_128.speedup_vs_sweep",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/deltas/auto_calib_128/speedup_vs_single_passage_sweep",
+      "value": 215.975881185503,
+      "tolerance": 0.1,
+      "paper_strings": []
+    },
+    {
+      "id": "w5.auto_calib_256.overhead_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/deltas/auto_calib_256/overhead_s",
+      "value": 2.0599545,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "+2.06"
+      ]
+    },
+    {
+      "id": "w5.auto_calib_512.overhead_s",
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "path": "/summary/deltas/auto_calib_512/overhead_s",
+      "value": 3.741407100002,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "+3.74"
       ]
     }
   ],
@@ -1677,6 +2227,12 @@
     },
     {
       "path": "paper/tables/needle_task.tex"
+    },
+    {
+      "path": "paper/tables/wikitext2.tex"
+    },
+    {
+      "path": "paper/tables/profiling_overhead.tex"
     }
   ],
   "allowed_numbers": {

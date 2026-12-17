@@ -61,7 +61,7 @@ SLUG = {
 }
 
 STATS = ["k_scale_mean", "k_scale_sq_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"]
-STATS_HEADER = ["$S_l$", "$S_l^2$", "RMS", "trim. med.", "outlier factor"]
+STATS_HEADER = ["$S_l$", "$S_l^2$", "RMS", "trim.", "outlier"]
 
 
 def _need(path: Path) -> dict:
@@ -149,7 +149,8 @@ def _table(rows: list[list[str]], header: list[str], caption: str, label: str) -
     lines = [
         BS + "begin{table}[t]",
         BS + "centering",
-        BS + "small",
+        BS + "footnotesize",
+        BS + "setlength{" + BS + "tabcolsep}{3pt}",
         BS + "begin{tabular}{" + "l" + "r" * (len(header) - 1) + "}",
         BS + "toprule",
         " & ".join(_esc(h) for h in header) + " " + BS + BS,
@@ -362,8 +363,8 @@ def _needle_task_table(out: Path) -> Path | None:
     path.write_text(
         _table(
             rows,
-            ["arm", "bytes/token", "pass", "wins-losses", "ties", "two-sided p"],
-            "The task-level result at a measured iso-byte budget (%s, k=%d, ctx=%d, %d trials), with a paired sign test over the discordant trials. The two reference arms are the saturated and broken byte budgets, not paired controls." % (
+            ["arm", "B/tok", "pass", "W-L", "ties", "two-sided p"],
+            "Paired needle retrieval at iso-byte budget (%s, $k=%d$, ctx %d, %d trials; two-sided sign test over discordant trials). Saturated (4992 B/tok) and broken (3456 B/tok) reference arms are reported in text." % (
                 first["model"], first["k"], first["ctx_tokens"], first["n_paired_trials"]),
             "tab:needle-task",
         ),
@@ -424,6 +425,7 @@ _SHORT_PROXY = {
     "k_rms": "Key RMS (Rust)",
     "k_outlier_factor": "outlier factor (Rust)",
     "k_scale_mean_py": "$S_l$ (PyTorch)",
+    "k_scale_sq_mean_py": "$S_l^2$ (PyTorch)",
     "k_rms_py": "Key RMS (PyTorch)",
     "attn_entropy_mean": "attn. entropy",
     "attn_entropy_max": "attn. entropy (max)",
@@ -443,7 +445,9 @@ def _proxy_table(out: Path) -> Path | None:
         return None
     doc = _need(path)
     rows = []
-    for entry in doc["models"]:
+    for idx, entry in enumerate(doc["models"]):
+        if idx > 0:
+            rows.append([BS + "midrule"])
         for proxy in entry["proxies"]:
             # A statistic that is CONSTANT across layers has an undefined
             # rank correlation. It is the absence of a measurement, so it is
@@ -473,14 +477,16 @@ def _proxy_table(out: Path) -> Path | None:
 # is explicit so that a proxy is never added to the published table by
 # accident: the table is a claim about named competitors.
 _POOLED_ORDER = [
-    "k_scale_mean",
     "k_scale_sq_mean",
+    "k_scale_mean",
     "k_rms",
-    "k_outlier_factor",
-    "attn_entropy_mean",
-    "attn_variance_max",
     "q_norm_mean",
+    "attn_entropy_max",
+    "attn_entropy_mean",
+    "k_outlier_factor",
+    "attn_variance_max",
     "v_norm_mean",
+    "attn_variance_mean",
 ]
 
 
@@ -513,9 +519,123 @@ def _proxy_pooled_table(out: Path) -> Path | None:
     target.write_text(
         _table(
             rows,
-            ["one-pass proxy", "mean rho", "models"],
-            "Every one-pass proxy against the measured per-layer fragility, pooled over the models on which its rank correlation is defined. A statistic constant across a models layers has an UNDEFINED correlation there, which is why the counts differ.",
+            ["one-pass proxy", "mean $\\rho$", "models"],
+            "One-pass proxies against measured per-layer KL fragility, pooled across Qwen2.5-0.5B, SmolLM2-360M, and TinyLlama-1.1B. All attention statistics are computed over valid causal support ($k \\le q$, $q \\ge 1$).",
             "tab:proxies-pooled",
+        ),
+        encoding="utf-8",
+    )
+    return target
+
+
+def _wikitext2_table(out: Path) -> Path | None:
+    """Held-out multi-slice WikiText-2 evaluation (W2c)."""
+    path = BASELINES / "m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json"
+    if not path.exists():
+        return None
+    doc = _need(path)
+    comps = {c["other"]: c for c in doc.get("comparisons", [])}
+    bmap = doc.get("bytes_per_logical_token") or {}
+    segs = doc.get("segments") or []
+    if not segs:
+        return None
+    pred_name = next((c["predicted"] for c in doc.get("comparisons", [])), "predicted_top12")
+    order = [
+        ("uniform_int8", "uniform Int8 (upper)"),
+        ("uniform_int8k4v", "uniform Int8K4V"),
+        (pred_name, "$S_l$ top-12 (ours)"),
+        ("pyramid_edges12", "Pyramid edges-12"),
+        ("predicted_bottom12", "inverted bottom-12"),
+        ("uniform_int4", "uniform Int4 (lower)"),
+    ]
+    rows: list[list[str]] = []
+    for key, label in order:
+        vals = [s["perplexity"][key] for s in segs if key in s.get("perplexity", {})]
+        if not vals:
+            continue
+        mean_ppl = sum(vals) / len(vals)
+        b_str = "%.0f" % bmap[key] if key in bmap else "--"
+        if key == pred_name:
+            wl = "--"
+            pval = "--"
+        elif key in comps:
+            c = comps[key]
+            wl = "%d-%d" % (c["wins"], c["losses"])
+            pval = _fmt_p(c["sign_test_p_two_sided"])
+        else:
+            wl = "--"
+            pval = "--"
+        rows.append([label, b_str, "%.2f" % mean_ppl, wl, pval])
+    if not rows:
+        return None
+    target = out / "wikitext2.tex"
+    min_st = doc.get("min_eval_steps") or 0
+    max_st = doc.get("max_eval_steps") or 0
+    target.write_text(
+        _table(
+            rows,
+            ["schedule", "B/tok", "mean PPL", "W-L", "two-sided p"],
+            (
+                "Held-out WikiText-2 test perplexity over %d non-overlapping segments "
+                "(%d--%d evaluated tokens/segment) on Qwen2.5-0.5B. W-L compares "
+                "$S_l$ top-12 against each row."
+            ) % (len(segs), min_st, max_st),
+            "tab:wikitext2",
+        ),
+        encoding="utf-8",
+    )
+    return target
+
+
+def _profiling_overhead_table(out: Path) -> Path | None:
+    """Single CPU profiling-overhead benchmark table (W5)."""
+    path = BASELINES / "m4_profiling_overhead_windows_x86_64.json"
+    if not path.exists():
+        return None
+    doc = _need(path)
+    cells = {c["cell"]: c for c in doc.get("cells", [])}
+    summary = doc.get("summary") or {}
+    deltas = summary.get("deltas") or {}
+    order = [
+        ("static_layers", "static $k=6$"),
+        ("auto_calib_128", "auto (128 tok)"),
+        ("auto_calib_256", "auto (256 tok)"),
+        ("auto_calib_512", "auto (512 tok)"),
+        ("offline_sweep_1layer_unit", "sweep (1 layer)"),
+    ]
+    rows: list[list[str]] = []
+    for key, label in order:
+        c = cells.get(key)
+        if not c:
+            continue
+        wall = c["wall_clock_s"]["median"]
+        pp = c["prefill_tok_per_sec"]["median"]
+        tg = c["decode_tok_per_sec"]["median"]
+        rss = c["os_peak_rss_mib"].get("median")
+        rss_s = "%.1f" % rss if isinstance(rss, (int, float)) else "--"
+        if key in deltas:
+            delta_s = "%+.2fs" % deltas[key]["overhead_s"]
+        elif key == "offline_sweep_1layer_unit":
+            est = summary.get("offline_sweep_25unit_est_s")
+            delta_s = "$\\times 25\\approx\\,$%.1fs" % est if isinstance(est, (int, float)) else "--"
+        else:
+            delta_s = "--"
+        rows.append([label, "%.2fs" % wall, delta_s, "%.1f" % pp, "%.1f" % tg, rss_s])
+    if not rows:
+        return None
+    target = out / "profiling_overhead.tex"
+    reps = doc.get("repetitions", 5)
+    ptok = doc.get("prompt_tokens", 0)
+    target.write_text(
+        _table(
+            rows,
+            ["mode", "wall", "overhead", "pp", "tg", "RSS"],
+            (
+                "CPU profiling cost on Qwen2.5-0.5B (%d prompt, 32 gen. tokens, "
+                "%d reps/cell, matched 4224 B/tok $k=6$ schedule; pp/tg in tok/s, RSS in MiB). "
+                "Offline sweep requires $L+1=25$ units per calibration passage."
+            ) % (ptok, reps),
+            "tab:profiling",
         ),
         encoding="utf-8",
     )
@@ -526,7 +646,16 @@ def main() -> None:
     out = ROOT / "paper" / "tables"
     out.mkdir(parents=True, exist_ok=True)
     written = []
-    for fn in (_mechanism_table, _needle_payoff_table, _needle_task_table, _predictor_table, _proxy_table, _proxy_pooled_table):
+    for fn in (
+        _mechanism_table,
+        _needle_payoff_table,
+        _needle_task_table,
+        _predictor_table,
+        _proxy_table,
+        _proxy_pooled_table,
+        _wikitext2_table,
+        _profiling_overhead_table,
+    ):
         path = fn(out)
         if path is None:
             print("skipped " + fn.__name__ + ": the artifact is missing")

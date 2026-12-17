@@ -1,12 +1,11 @@
 \documentclass[10pt,twocolumn]{article}
 
-% Project Mnemosyne - workshop paper draft (goal v2 scope lock).
-% Every number here must be traceable to a committed artifact under
-% benchmarks/baselines/. The build is paper/build_paper.py, which regenerates
-% the figures from those artifacts and the bibliography from
-% research/references.bib before compiling.
+% Workshop paper draft (goal v2 scope lock).
+% Every number here is traceable to a committed artifact under
+% benchmarks/baselines/. Build via `python paper/build_paper.py`, which
+% regenerates all figures, tables, bibliography, and claim checks before
+% compiling with tectonic.
 
-\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage[hidelinks]{hyperref}
 % hyperref must be loaded BEFORE natbib, or natbib citations break.
@@ -15,351 +14,371 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{microtype}
-\usepackage[margin=1.85cm]{geometry}
+\usepackage[top=1.62cm,bottom=1.62cm,left=1.70cm,right=1.70cm]{geometry}
 
-\newcommand{\mnemo}{Mnemosyne}
-\newcommand{\kscale}{\texttt{k\_scale\_mean}}
-\newcommand{\Sl}{\mathcal{S}_l}
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
 
-\title{Where Should the Bits Go?\\
+\newcommand{\Sl}{S_l}
+
+\title{\vspace{-1.2em}Where Should the Bits Go?\\
 One-Pass Layer Sensitivity Estimation from Existing KV-Cache Quantization Scales}
 
-% **No affiliation may name a commercial entity on this draft.** The
-% paper is prepared for double-blind submission, so the author block is
-% anonymous and carries no institution at all.
-\author{Project Mnemosyne\\
-Anonymous Authors \\
+% Prepared for double-blind submission: anonymous author block, no institution
+% or commercial entity named anywhere in the manuscript.
+\author{Anonymous Authors\\
 \texttt{anonymous@example.invalid}}
+\date{\vspace{-4.5ex}}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Which layers of a transformer deserve the extra bits in a quantized KV cache
-is usually settled by an expensive search: a per-layer sensitivity sweep, a
-gradient criterion, or an attention-map statistic. We ask whether the answer is
-already in metadata the runtime computes anyway. Under symmetric per-token KV
-quantization the quantizer must derive a scale $s_{l,t}$ for every layer $l$
-and token $t$; we show that the layer mean $\Sl = T^{-1}\sum_t s_{l,t}$ predicts
-which layers are fragile. Across five models of three families, $\Sl$ ranks the
-fragility profile of every one at Spearman $\rho \in [0.42, 0.70]$ and identifies
-the single most sensitive layer in 4 of 5. The three Qwen models have sharp,
-prompt-stable peaks; the two whose profile is a cluster of near-ties
-(SmolLM2 and TinyLlama) are where the single-layer decision does not hold, and
-on TinyLlama no statistic identifies the peak. The signal is stable across
-eight prompt domains, context lengths and weight formats. A separating
-experiment identifies the mechanism: the signal is the layer's absolute
-magnitude rather than its outlier dispersion --- a statistic containing no
-maximum still reaches $\rho = 0.49$--$0.62$, while the outlier factor reaches only
-$0.02$--$0.34$ and selects the wrong layer in every model. A causal intervention
-shows why: the magnitude sets the \emph{absolute} error that enters the
-residual stream, and a within-token outlier matters 4.49x (0.5B) and 6.35x
-(SmolLM2) more under per-channel quantization. Against the one-pass competitor
-proxies on the same ground truth it leads by a wide margin (pooled $+0.598$
-for $S_l$ and $+0.617$ for $S_l^2$, against $+0.150$ for the best attention-shape
-statistic and $+0.324$ for the best generic activation norm), and an independent
-second implementation reproduces it at Spearman $+0.99$. At a tight byte budget
-the schedule retrieves a needle in 27 of 30 trials, where an inverted control
-retrieves it in 1, at identical managed bytes. The method costs one forward
-pass over 128 tokens, no gradients, no attention probabilities and no
-configuration search, so it stays compatible with tiled and FlashAttention-style
-execution. We also report where it fails.
+Deciding which transformer layers deserve extra precision in a quantized KV
+cache usually requires a per-layer sensitivity sweep, a gradient criterion, or
+an attention-map statistic. We ask whether this decision is already encoded in
+metadata the runtime computes anyway. Under symmetric per-token KV quantization
+the quantizer derives a scale $s_{l,t}$ for every layer $l$ and token $t$; we
+show that its layer mean $\Sl = T^{-1}\sum_{t=1}^{T} s_{l,t}$ predicts
+measured per-layer KL fragility. Across five models from three architecture
+families, $\Sl$ ranks the fragility profile of every model at Spearman
+$\rho \in [0.42, 0.70]$ and identifies the single most sensitive layer in 4 of
+5 models (all 4 primary models; failing only on \texttt{TinyLlama-1.1B}, where
+no statistic hits the peak). The ranking is stable across eight prompt domains,
+context lengths, and weight formats. A separating experiment identifies the
+mechanism: the signal is the layer\textquotesingle s \emph{absolute magnitude}
+rather than relative outlier dispersion --- Key RMS contains no maximum yet
+reaches $\rho = 0.49$--$0.62$, whereas the outlier factor reaches only
+$0.02$--$0.34$ and misses the peak in every model. A controlled causal
+intervention across all three model families explains why: magnitude scales the
+\emph{absolute} quantization error injected into a fixed-scale residual stream
+($4.00\times$ under $4\times$ rescaling with $1.00\times$ relative error),
+while an RMS-conserving spike is $2.76\times$--$3.50\times$ more damaging under
+per-channel quantization than under per-token symmetric quantization. Against
+one-pass competitor proxies on the same ground truth, $\Sl$ ($+0.598$) and
+$\Sl^2$ ($+0.617$) outperform both \texttt{ARKV}-style causal attention
+statistics (best $+0.185$) and \texttt{RateQuant}-style generic activation
+norms (best $+0.324$), with cross-implementation agreement $+0.990$. At tight
+iso-byte budgets, $\Sl$-ranked schedules retrieve a needle in 27 of 30 trials
+versus 1 of 30 inverted and 15 of 30 Pyramid, and beat Pyramid 5--0 across
+held-out WikiText-2 segments. Profiling costs one 128-token forward pass
+($+1.27$s, unchanged 538.5 MiB RSS, 216$\times$ faster than an offline sweep)
+with no gradients, no attention probabilities, and full FlashAttention
+compatibility.
 \end{abstract}
 
 \section{Introduction}
 
-KV-cache quantization is the standard way to serve a long-context LLM on
-commodity hardware. The bit budget is not the problem; the \emph{allocation}
-is. Give the same number of bits to every layer and the layers that carry
-the model lose the precision they need; give them to the right layers and the
-same budget carries a longer context.
+KV-cache quantization enables long-context LLM inference on commodity hardware,
+but uniform bit-widths waste capacity: layers differ sharply in sensitivity to
+low-bit Keys and Values. Deciding \emph{where} to spend extra precision is
+currently expensive along three axes. Per-layer sensitivity sweeps require
+$L+1$ full evaluations; gradient criteria require backward passes and weight
+gradients~\citep{li2026kvmix,zuo2026ratequant}; and attention-shape
+statistics~\citep{lei2025arkv} require materializing $O(T^2)$ attention
+probabilities, breaking the FlashAttention-style tiled kernels that make long
+contexts practical. Industrial calibration tools such as NVIDIA AutoQuant
+KV~\citep{nvidia2026autoquantkv} likewise rely on offline KL calibration sweeps
+and integer programming. Conversely, fixed depth heuristics (protecting edge
+layers) cost nothing but are architecture-dependent: protecting the first and
+last layers excels on \texttt{Qwen2.5-7B} yet misses the middle-layer peak of
+\texttt{SmolLM2-360M}.
 
-Choosing those layers is harder than it looks, and the three obvious routes
-all cost something the deployment setting cannot pay. A per-layer sensitivity
-sweep is one full evaluation per layer. A gradient criterion needs a backward
-pass. An attention-shape statistic needs the attention probabilities, which the
-FlashAttention-style kernels that make long context affordable never
-materialize. The commercial tools take the calibration-search route too: NVIDIA
-AutoQuant KV~\citep{nvidia2026autoquantkv} solves a mixed-precision allocation
-offline from a calibration sweep, which is the search cost this paper removes.
-Fixed depth heuristics cost nothing but are model-dependent: protecting the
-first and last layers is the best schedule for one model and the worst for
-another.
+This paper investigates a single question:
 
-This paper asks one question:
+\paragraph{Central question.} \emph{Can existing quantization metadata predict
+layer-wise KV-cache sensitivity without gradients, attention-map extraction, or
+configuration search?}
 
-\paragraph{Central question.} \emph{Can existing quantization metadata
-predict layer-wise KV-cache sensitivity without gradients, attention-map
-extraction, or configuration search?}
-
-The answer is yes, in the deployment-time regime, and the reason it works is
-not obvious enough to be assumed. Our contributions are three pillars under
-that one question.
-
+We provide an affirmative answer scoped explicitly to deployment-time,
+symmetric per-token KV quantization, supported by three pillars:
 \begin{enumerate}
 \itemsep1pt
-\item \textbf{Empirical.} The per-token Key quantization scale that the
-runtime already stores ranks the measured per-layer fragility, identifies
-its peak in 4 of 5 models, and is stable across prompts, context lengths and
-weight formats. We also record where it fails.
-\item \textbf{Mechanistic.} Under symmetric per-token quantization the
-signal is the layer\textquotesingle s \emph{absolute magnitude}, not its
-outlier structure. A statistic with no maximum in it still tracks the
-profile, and the outlier statistic points at the wrong layer in every model.
-\item \textbf{Systems.} The predictor reads metadata the quantizer writes
-anyway, so profiling costs one forward pass over 128 tokens, adds no
-attention-kernel instrumentation, and is FlashAttention-safe by
-construction.
+\item \textbf{Empirical.} The per-token Key scale $\Sl$ already stored by the
+quantizer ranks measured layer fragility across five models (three families),
+survives domain, length, and weight-precision controls, and improves iso-byte
+needle retrieval and held-out WikiText-2 perplexity. We explicitly report where
+single-layer selection fails.
+\item \textbf{Mechanistic.} Under symmetric per-token quantization, sensitivity
+is driven by \emph{absolute Key magnitude}, not relative outlierness. Both a
+separating correlation study and a 3-family causal intervention establish this
+mechanism and its per-token vs.\ per-channel boundary.
+\item \textbf{Systems.} Profiling reads metadata already emitted by the KV
+quantizer during a 128-token prefill: zero attention-kernel instrumentation,
+zero peak-RSS overhead, FlashAttention-safe by construction, and 216$\times$
+faster than a single-passage offline sweep on CPU.
 \end{enumerate}
 
-\subsection{KV-cache quantization}
+\subsection{Related work and positioning}
 
-KVQuant introduced 4-bit Key quantization with per-channel scales and
-per-token Value quantization~\citep{hooper2024kvquant}; KIVI pushed the same
-asymmetry further~\citep{liu2024kivi}; Ada-KV makes the budget conditional on the
-head~\citep{feng2025adakv}; mzCache~\citep{yu2026mzcache} and TierKV~\citep{shu2026tierkv} address
-migration and tiering. All of them decide \emph{where} to spend bits along the token
-or head axis; none decides \emph{which layers} are fragile, our question.
+\paragraph{Intra-layer KV compression.}
+KVQuant~\citep{hooper2024kvquant} and KIVI~\citep{liu2024kivi} established
+asymmetric per-channel Key / per-token Value quantization;
+\citet{hariri2026quantizewhatcounts} formalized why Keys require more bits than
+Values; Ada-KV~\citep{feng2025adakv} allocates eviction budgets across heads;
+mzCache~\citep{yu2026mzcache} and TierKV~\citep{shu2026tierkv} address
+multi-tier migration. These methods allocate bits along the K/V, token, or head
+axes; our question is orthogonal: allocating precision across \emph{layers}
+without offline search.
 
-\subsection{Deciding which layers to protect}
+\paragraph{Layer-wise sensitivity estimation.}
+KVTuner~\citep{li2025kvtuner} searches offline for mixed-precision layer
+schedules. KVmix~\citep{li2026kvmix} and RateQuant~\citep{zuo2026ratequant} use
+gradients; RateQuant reports that gradient-based selection beats generic
+activation norms by 1.07 perplexity points --- a strong challenge to training-free
+proxies that we confront directly by testing both generic \texttt{Q}/\texttt{V}
+norms and quantizer-specific scales. ARKV~\citep{lei2025arkv} computes one-pass
+attention entropy and variance, requiring materialized attention maps;
+MixKVQ~\citep{zhang2025mixkvq} notes that per-layer dynamic range correlates
+with quantization sensitivity, while \citet{li2026spendbytes} reports negative
+results for offline attention-error probes. Table~\ref{tab:position} situates
+our approach.
 
-KVTuner searches for the layers that must stay in floating
-point~\citep{li2025kvtuner} and reports that only the first and the last
-matter on a 7B model. RateQuant instead selects layers by a rate--distortion
-criterion~\citep{zuo2026ratequant} and reports that it beats activation-based
-selection by 1.07 perplexity points. That is the strongest argument against a
-cheap proxy, and we do not dismiss it: gradient methods operate in a
-training-time regime our deployment-time predictor does not target, and we
-have not run that comparison. We confront the proxy half directly, comparing
-$\Sl$ against generic \texttt{Q} and \texttt{V} activation norms. ARKV selects
-layers by attention entropy and variance~\citep{lei2025arkv}, a legitimate one-pass
-alternative that requires the $O(T^2)$ attention probabilities; we measure it
-head-to-head below. MixKVQ objects that per-head correlation-based selection is
-unreliable~\citep{zhang2025mixkvq}, and independently notes that per-layer
-dynamic range is a direct proxy for quantization sensitivity --- the
-observation our experiments turn into a mechanism.
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+method class & 1-pass & no grad. & FA-safe & 0 hooks \\
+\midrule
+Fixed depth heuristic & \checkmark & \checkmark & \checkmark & \checkmark \\
+Offline KL / search & $\times$ & \checkmark & $\checkmark/\times$ & $\times$ \\
+Gradient / Fisher & $\times$ & $\times$ & $\times$ & $\times$ \\
+1-pass attn.\ (ARKV) & \checkmark & \checkmark & $\times$ & $\times$ \\
+\midrule
+\textbf{Existing KV scales ($\Sl$)} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} \\
+\bottomrule
+\end{tabular}
+\caption{Positioning of layer-sensitivity estimators (FA-safe =
+FlashAttention-safe; 0 hooks = no attention-kernel hooks). Reading existing
+quantizer scales is the only adaptive row satisfying all four criteria.}
+\label{tab:position}
+\end{table}
 
-\subsection{Positioning}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig1_profiles_triptych.pdf}
+\caption{Measured per-layer KL fragility (top row) vs.\ one-pass Key
+quantization scale $\Sl$ (bottom row) across three architectures:
+\texttt{Qwen2.5-0.5B} (early L0+L8 peaks, flat tail), \texttt{SmolLM2-360M}
+(mid-layer cluster peaking at L13), and \texttt{Qwen2.5-7B} (L0 and L27 edges).
+Fixed edge heuristics fail on mid-layer peaks, whereas $\Sl$ adapts directly
+from one prefill pass.}
+\label{fig:triptych}
+\end{figure*}
 
 \section{Method}
 
-Under symmetric per-token KV quantization the runtime must derive, for each
-layer $l$ and token $t$, a scale $s_{l,t}$ that maps the layer\textquotesingle s
-Keys into the quantizer range. That scale is written into the KV-cache
-metadata whether or not anyone looks at it. We read it.
-
+Under symmetric per-token KV quantization, writing token $t$ into layer $l$
+computes a scale $s_{l,t} = \max_c |K_{l,t,c}| / q_{\max}$ and stores it in
+cache metadata. We aggregate that existing scale over a short calibration
+prefill of $T$ tokens ($T = 128$ by default):
 \begin{equation}
-\Sl \;=\; \frac{1}{T}\sum_{t=1}^{T} s_{l,t}
+\Sl \;=\; \frac{1}{T}\sum_{t=1}^{T} s_{l,t}.
 \label{eq:score}
 \end{equation}
-
-
-
+We also evaluate the second-moment variant $\Sl^2 = T^{-1}\sum_{t=1}^{T}
+s_{l,t}^2$. Given a target protected count $k$, the runtime sorts layers by
+$\Sl$, assigns the top-$k$ layers to \texttt{Int8} and the remaining $L - k$
+layers to \texttt{Int4}, and executes static mixed-precision inference:
+{\footnotesize
 \begin{verbatim}
-1. prefill 128 tokens with the existing quantizer
-2. read s[l,t] from the KV-cache metadata
-3. Sl = mean_t s[l,t]            # one scalar per layer
-4. rank layers by Sl; top-k -> Int8, rest -> Int4
+1. prefill T=128 tokens with KV quantizer
+2. read stored Key scales s[l,t] from cache
+3. S_l = mean_t s[l,t]       # scalar/layer
+4. sort by S_l; top-k -> Int8, rest -> Int4
 5. run static mixed-precision inference
 \end{verbatim}
-
-The method is one forward pass over a short calibration prompt, one mean per
-layer, and one sort. There is no attention-map extraction, no backward pass,
-and no search over schedules.
-
+}
+No backward pass, no $O(T^2)$ attention matrix, and no configuration search are
+needed; the cache layout and attention kernel remain untouched.
 
 \section{Results}
 
-\subsection{Pillar 1: the metadata predicts fragility}
+\subsection{Pillar 1: existing scales predict fragility}
 
-Layer fragility is measured as the paired, per-passage Kullback--Leibler
-divergence of the output logits when one layer alone is degraded to 4 bits,
-relative to the undegraded model, aggregated as a geometric mean over
-passages. It is a ground truth in the sense that it measures the thing we care
-about rather than a proxy.
+\paragraph{Ground truth and cross-family accuracy.}
+We define layer $l$\textquotesingle s ground-truth fragility as the geometric
+mean across passages of the paired logit KL-divergence ratio when only layer
+$l$ is degraded to 4-bit KV relative to the undegraded cache. Across five
+models from three families (\texttt{Qwen2.5-0.5B/1.5B/7B},
+\texttt{SmolLM2-360M}, \texttt{TinyLlama-1.1B}), $\Sl$ ranks every model at
+Spearman $\rho \in [0.418, 0.699]$ and identifies the single most sensitive
+layer in \textbf{4 of 5} models (all \textbf{4 of 4} primary models;
+Figure~\ref{fig:triptych}). Across eight heterogeneous domains (code, legal,
+poetry, algebra, shell, biology, JSON, history), the minimum pairwise rank
+correlation of $\Sl$ profiles is $+0.872$; selections are invariant across
+227--2207 tokens and across quantizer bit-widths.
 
-Across five models of three model families, $\Sl$ ranks the fragility
-profile of every one at $\rho \in [0.418, 0.699]$ and identifies the single most
-sensitive layer in \textbf{4 of 5} models. It is also stable where a deployment
-policy needs it to be stable: across eight deliberately heterogeneous prompts
-(source code, a legal contract, poetry, a group-theory proof, a shell session,
-a biology exposition, a JSON configuration, a history essay) the minimum pairwise
-rank correlation between prompt-specific profiles is $+0.872$; the selection
-does not move between 227 and 2207 tokens, and does not move when the quantizer
-changes.
+\paragraph{Where single-layer selection fails.}
+Two models exhibit \emph{clusters of near-tied layers} rather than a sharp
+peak. On \texttt{SmolLM2-360M}, the empirical peak splits 15:16 across prompts
+between two adjacent middle layers. On \texttt{TinyLlama-1.1B}, \emph{no}
+statistic hits the single peak (layer 6; $\Sl$ picks layer 9, Key RMS picks
+layer 8), even though magnitude statistics rank the overall profile strongly
+($\rho = +0.586$ to $+0.682$). We therefore claim \emph{3 of 3 Qwen models are
+peak-stable}, while on near-tie profiles $\Sl$ identifies the sensitive
+\emph{region} rather than a unique peak.
 
-\paragraph{Where the single-layer decision does not hold.} Two models have a
-fragility profile that is a \emph{cluster of near-ties} rather than a sharp peak.
-On \texttt{SmolLM2-360M} the top layer is not uniquely determined: the profile
-splits 15:16 across prompts between two near-tied layers. On
-\texttt{TinyLlama-1.1B} \emph{no} statistic identifies the peak: the measured peak
-is layer 6, the project statistic picks layer 9, the Key RMS picks layer 8. We
-therefore restate the headline as \emph{3 of 3 Qwen models are prompt-stable},
-not as 4 of 4 or 5 of 5.
-
-\paragraph{Against the one-pass competitors.} A correlation is only a method
-if it beats the cheap alternatives, so we measured them on the \emph{same}
-ground truth: the \texttt{ARKV}-style attention-shape statistics, which need the
-$O(T^2)$ attention probabilities, and the \texttt{RateQuant}-style generic activation
-norms. Table~\ref{tab:proxies-pooled} pools them over the three models on which
-every proxy is defined; Table~\ref{tab:proxies} in the appendix gives every model
-separately. The project statistic leads: $+0.598$ for $S_l$ and $+0.617$ for
-$S_l^2$, against $+0.150$ for the best attention-shape statistic defined on every
-model and $+0.324$ for the best generic activation norm. The largest
-attention-shape number anywhere, $+0.455$, belongs to a statistic that is
-\emph{constant} across the layers of the other two models, so its rank correlation
-there is undefined rather than small.
+\paragraph{Head-to-head against one-pass competitors.}
+We benchmarked $\Sl$ and $\Sl^2$ against \texttt{ARKV}-style attention-shape
+statistics (entropy, variance, excess kurtosis; mean and max across heads,
+computed strictly over valid causal support $k \le q$, $q \ge 1$) and
+\texttt{RateQuant}-style generic \texttt{Q} and \texttt{V} activation norms on
+identical ground truth across three architectures (\texttt{Qwen2.5-0.5B},
+\texttt{SmolLM2-360M}, \texttt{TinyLlama-1.1B}). Table~\ref{tab:proxies-pooled}
+reports pooled Spearman $\rho$ (per-model breakdown in Table~\ref{tab:proxies},
+Appendix). Existing quantizer scales dominate: $\Sl^2$ reaches $+0.617$ and
+$\Sl$ reaches $+0.598$ (Key RMS $+0.549$), far ahead of the best generic
+activation norm ($Q$ norm $+0.324$; $V$ norm $-0.060$) and the best causal
+attention-shape statistic (max attention entropy $+0.185$; mean entropy
+$+0.150$; max attention variance $+0.032$; mean variance $-0.243$). An
+independent PyTorch implementation reproduces Rust $\Sl$ at Spearman
+$\ge +0.990$ on all three models.
 
 \input{tables/proxy_pooled.tex}
 
-\subsection{Pillar 2: the mechanism is magnitude, not outlier structure}
+\subsection{Pillar 2: the mechanism is magnitude, not outliers}
 
-Table~\ref{tab:mech} is the experiment that turns a correlation into a
-method. The Key scale is $\max_c |K|/q_{\max}$, so it \emph{contains} the
-largest channel, and a correlation with fragility could therefore be an
-outlier effect. We measure candidate statistics designed to separate the two
-explanations and correlate each against the same ground truth.
+Because $s_{l,t} = \max_c |K_{l,t,c}|/q_{\max}$ includes a maximum, its
+predictive power could reflect either \emph{absolute Key magnitude} or
+\emph{outlier dispersion}. Table~\ref{tab:mech} separates the two hypotheses on
+the same KL ground truth.
 
 \input{tables/mechanism.tex}
 
-\paragraph{The outlier explanation is refuted.} The outlier factor
-$\max|K| / \mathrm{RMS}$ ranks at $+0.018$ to $+0.337$ and identifies the
-most sensitive layer in \textbf{0 of 5} models. It is not weakly correlated;
-it points at the wrong layer every time.
+\paragraph{Outliers are refuted; magnitude survives.}
+The layer-level outlier factor $\max|K|/\mathrm{RMS}$ achieves only $+0.018$ to
+$+0.337$ and identifies the most sensitive layer in \textbf{0 of 5} models. By
+contrast, Key RMS contains \emph{no maximum whatsoever}, yet reaches
+$+0.490$ to $+0.621$ across all five models and identifies the most sensitive
+layer in 3 of 4 primary models (and wins outright on \texttt{Qwen2.5-7B}).
+Meanwhile, $\Sl$ averages per-token maxima and identifies the most sensitive
+layer in \textbf{4 of 4} primary models, outperforming the per-channel-max
+median (top layer in 2 of 4 primary models), the heavy-tailed 90th percentile
+($+0.243 / +0.156 / +0.090 / +0.456$; Appendix), and the global single-channel
+max (peak in only 1 of 4 primary models).
 
-\paragraph{The magnitude explanation survives.} The RMS of the Keys contains
-\emph{no maximum at all}, and therefore no outlier information whatsoever,
-and it still reaches $+0.490$ to $+0.621$ and identifies the most sensitive
-layer in 3 of 4 models. On the 7B it is the best statistic of all. The shape of
-the fragility profile is carried by how large the Keys are, not by the presence
-of a few extreme channels.
+\paragraph{Causal intervention across three families.}
+To test causality rather than correlation, we intervene directly on real Key
+tensors from \texttt{Qwen2.5-0.5B} (24 layers), \texttt{SmolLM2-360M} (32
+layers), and \texttt{TinyLlama-1.1B} (22 layers), comparing $4\times$ uniform
+rescaling against an RMS-conserving $4\times$ single-element spike under both
+per-token symmetric and per-channel (\texttt{KIVI}-style) symmetric
+quantization:
 
-\paragraph{But the single largest channel does not identify the peak.} The
-project statistic \emph{does} contain the maximum --- its scale is the largest
-channel of each token, averaged over tokens --- and it identifies the most
-sensitive layer in \textbf{4 of 4} of the primary models. The \emph{median} of
-the per-channel maxima identifies the top layer in 2 of 4 models; the
-\emph{90th percentile} is the \emph{worst} of the magnitude statistics
-($+0.243 / +0.156 / +0.090 / +0.456$, 2 of 4); and the largest single channel
-over all tokens identifies the peak in only 1 of 4 models. The p90 is precisely
-the statistic most contaminated by the outlier channel (appendix).
+\emph{(i) Scale invariance vs.\ residual-stream error.} Scaling Keys by
+$4\times$ leaves relative quantization error strictly invariant at
+\textbf{1.00$\times$} across all three models, but multiplies \emph{absolute}
+reconstruction error by \textbf{4.00$\times$}. Because attention outputs enter
+a residual stream whose scale is fixed by the network, large-magnitude layers
+inject larger absolute perturbations.
 
-\emph{(i)} A symmetric quantizer is \textbf{scale-invariant in the relative
-error}: scaling the Keys by 4 leaves the relative reconstruction error at
-\textbf{1.00$\times$} on both models tested. The absolute magnitude does not
-make a layer relatively more damaged. But the \textbf{absolute} error is
-exactly proportional to the magnitude (\textbf{4.00$\times$}), and the absolute
-error is what enters the residual stream, whose scale is set by the whole
-network rather than by this layer. That is the mechanism: a large-magnitude
-layer injects a large absolute error into a fixed-scale residual stream.
+\emph{(ii) Per-token vs.\ per-channel granularity boundary.} Under RMS-conserving
+$4\times$ spike injection, per-token symmetric quantization suffers modest
+relative error increases across all 78 of 78 layers (\textbf{1.28$\times$} on
+0.5B, \textbf{1.33$\times$} on SmolLM2, \textbf{1.25$\times$} on TinyLlama),
+whereas per-channel quantization suffers \textbf{3.54$\times$},
+\textbf{4.66$\times$}, and \textbf{3.95$\times$} --- making within-token
+outliers \textbf{2.76$\times$} (0.5B), \textbf{3.50$\times$} (SmolLM2), and
+\textbf{3.16$\times$} (TinyLlama) more damaging under per-channel quantization,
+where one spike inflates the scale of every token in that channel. Finally,
+even the properly scoped within-token outlier factor $\max/\mathrm{RMS}$
+correlates at $+0.603$ (0.5B), $+0.394$ (SmolLM2), and $+0.383$ (TinyLlama)
+with 0 of 3 peak hits --- trailing $\Sl$ on every model.
 
-\emph{(ii)} Outliers are not irrelevant: the layer-level factor measured the
-wrong granularity, and the correctly-scoped statistic is still worse. The
-within-token $\max/\mathrm{RMS}$, which this work had not previously measured,
-correlates at $+0.603$ and $+0.394$ on the two models, against $+0.657$ and
-$+0.551$ for $\Sl$, and identifies the peak layer on neither. What the
-intervention does show is a sharp scope boundary: a within-token outlier is
-\textbf{4.49$\times$} (0.5B) and \textbf{6.35$\times$} (SmolLM2) more
-damaging under per-channel (KIVI-style) quantization than under per-token
-symmetric, because a per-channel scale must absorb the spike for every token
-in that channel. The magnitude argument is about \emph{per-token
-symmetric} quantization and does not transfer to the per-channel regime.
+\paragraph{Weight-precision and cross-family controls.}
+In the lower block of Table~\ref{tab:mech}, removing weight quantization makes
+the signal \emph{stronger}: on \texttt{Qwen2.5-0.5B}, $\Sl$ rises from $+0.657$
+(\texttt{Q4\_0}) to $+0.831$ (\texttt{Q8\_0}) and $+0.825$ (\texttt{BF16}),
+and Key RMS rises from $+0.498$ to $+0.683$ and $+0.684$, while the outlier
+factor remains weakest at every precision. Thus \texttt{Q4\_0} estimates are a
+lower bound. On \texttt{TinyLlama-1.1B}, magnitude statistics again track
+fragility ($+0.586$ / $+0.621$ / $+0.682$) while outlier factor fails
+($+0.075$).
 
-\emph{(iii)} One part did not replicate and we report it: the \emph{per-token}
-effect of the spike is model-dependent --- it raises the relative error by
-$1.88\times$ on the 0.5B but \emph{lowers} it by $0.76\times$ on SmolLM2, because
-holding the RMS fixed shrinks every other token and hence its absolute error.
-The statement that replicates is the ratio in (ii), not the per-token effect.
-\paragraph{Two controls the mechanism claim needed.} The claim is about an
-architecture and a weight format, so it was tested against both; the lower
-block of Table~\ref{tab:mech} is the result. The signal is \emph{cleaner}
-when the weights are not quantized: $S_l$ reaches $+0.657$ at \texttt{Q4\_0}
-but $+0.831$ at \texttt{Q8\_0} and $+0.825$ at \texttt{BF16}, and the Key RMS
-from $+0.498$ to $+0.683$ and $+0.684$, while the outlier factor stays the
-weakest statistic at every precision and picks the wrong layer in all three.
-The \texttt{Q4\_0} numbers above are therefore a \emph{lower bound} on the
-signal. On \texttt{TinyLlama-1.1B} --- a Llama-architecture model, so not a
-Qwen artefact --- the magnitude statistics still rank the profile well while
-the outlier factor fails again.
-\paragraph{Depth heuristics are model-dependent.} The Pyramid heuristic ---
-protect the first and last $k$ layers --- is the best schedule on
-\texttt{Qwen2.5-7B} and the worst on the other three models: the most sensitive
-layer is layer 0 on the Qwen models and layer 13 on \texttt{SmolLM2-360M}, which no
-edge heuristic can reach.
+\paragraph{Supporting evidence: intra-layer K/V asymmetry.}
+Consistent with \citet{hariri2026quantizewhatcounts}, our iso-byte ablations
+confirm that intra-layer K/V asymmetry (\texttt{Int8K4V}) is a stronger first
+axis than pure inter-layer allocation at 4992 B/tok (WikiText-2 mean PPL 16.22
+vs.\ 17.43; Table~\ref{tab:wikitext2}, Appendix). Layer selection via $\Sl$
+therefore complements K/V asymmetry and becomes decisive once budgets tighten
+below uniform \texttt{Int8K4V} (e.g.\ 4224 B/tok below).
 
-A correlation is only interesting if it changes what the model can do. We
-therefore run a needle-retrieval task at a budget at which the arms are no
-longer saturated: three distinct passkeys, ten insertion depths, 30 trials,
-and controls at \emph{identical} managed bytes per logical token --- the
-\emph{inverted control} (the $k$ least sensitive layers), the byte-matched
-Pyramid heuristic, an arm ranked by the measured per-layer KL sweep, and a
-three-seed \emph{random} null. The budget was found by measurement, not
-arithmetic: at $k = 6$ protected \texttt{Int8} layers over an \texttt{Int4} base every
-byte-matched arm measures 4224 B/logical token --- below the 4992 B/token of
-\texttt{uniform\_int8k4v} (saturated) and above the 3456 B/token of \texttt{uniform\_int4} (broken).
+\subsection{Task-level payoff and held-out perplexity}
 
-Table~\ref{tab:needle-task} gives every arm and the paired sign test over the
-discordant trials. The predicted schedule passes 27 of 30 trials; the inverted
-control 1 of 30 and the byte-matched depth heuristic 15 of 30. The two
-differences that matter are significant under the paired test (26 wins and 0
-losses against the inverted control; 15 and 3 against Pyramid), and the
-schedule also beats each of the three random draws.
-
-\paragraph{One arm does not fit the expected order, and we report it rather
-than drop it.} The KL-ranked arm passes 25 of 30 --- numerically below the
-predicted schedule, and statistically indistinguishable from it (5 wins, 3
-losses, two-sided $p = 0.727$). That is not a claim that a cheap predictor
-beats an oracle: the KL ranking is measured on a different corpus, so it is a
-schedule chosen by a proxy measured elsewhere, not an oracle for this task. It
-says the generic-passage KL ranking is a worse guide to needle robustness
-than the Key scale. The random null is also thin: three seeds spanning 4 to
-19 passes out of 30, so the test against the strongest draw is only $p = 0.021$.
+\paragraph{Powered iso-byte needle retrieval.}
+On \texttt{Qwen2.5-0.5B} (ctx 4096, 3 passkeys $\times$ 10 depths = 30 paired
+trials), we evaluate at measured iso-byte budget 4224 B/logical token ($k=6$
+\texttt{Int8} layers over \texttt{Int4}), strictly between saturated
+\texttt{uniform\_int8k4v} (4992 B/tok) and broken \texttt{uniform\_int4} (3456
+B/tok). Table~\ref{tab:needle-task} reports every arm and two-sided paired sign
+tests over discordant trials. The $\Sl$-predicted schedule retrieves 27 of 30
+passkeys, beating the inverted control (1 of 30, 26--0, $p < 0.001$), the
+byte-matched Pyramid edge heuristic (15 of 30, 15--3, $p = 0.008$), and all
+three random seeds (4/30 to 19/30, $p \le 0.021$). The KL-ranked arm
+(\texttt{kl\_oracle\_top6}) passes 25 of 30 (5--3, $p = 0.727$): rather than
+claiming a proxy beats an oracle, this reflects cross-corpus transfer ---
+generic-passage KL ranks slightly worse for needle retrieval than $\Sl$.
 
 \input{tables/needle_task.tex}
 
-\subsection{Pillar 3: the cost is one short forward pass}
+\paragraph{Held-out multi-slice WikiText-2.}
+Over 5 non-overlapping WikiText-2 test segments (1533--2691 evaluated
+tokens/segment; Table~\ref{tab:wikitext2}, Appendix), the schedule ordering is
+unanimous on 5 of 5 segments: uniform \texttt{Int8} (mean PPL 16.05) $<$
+\texttt{Int8K4V} (16.22) $<$ $\Sl$ top-12 (17.43) $<$ Pyramid edges-12 (21.26,
+5--0) $\ll$ inverted bottom-12 (105.57, 5--0) $<$ uniform \texttt{Int4}
+(130.49, 5--0); exact two-sided sign-test $p = 0.062$ (minimum possible for
+$n=5$).
 
-The schedule need not be written by hand. \texttt{-\,-\,kv-profile auto}
-derives it from a single calibration pass and is \emph{bit-identical} to the
-hand-written schedule for the same selection: perplexity agrees to the last
-printed digit (\texttt{2.830750019040}, \texttt{2.444096429855},
-\texttt{1.861403051370} at 4992, 11200 and 16640 bytes per token). Because
-$\Sl$ reads a quantity the quantizer computes anyway, the method needs no
-change to the attention kernel and remains compatible with tiled and
-FlashAttention-style execution.
+\subsection{Pillar 3: systems overhead on commodity CPU}
 
-\section{Threats to Validity}
+In our Rust runtime, \texttt{{-}{-}kv-profile auto} derives the schedule from a
+single calibration pass and is bit-identical to the hand-written static
+schedule (perplexity matches to 12 decimal places: \texttt{2.830750019040},
+\texttt{2.444096429855}, \texttt{1.861403051370} at 4992, 11200, and 16640
+B/tok). Table~\ref{tab:profiling} quantifies end-to-end CPU cost across 5
+repetitions per cell on a matched $k=6$ (4224 B/tok) workload. At $T=128$
+calibration tokens, one-pass profiling adds only $+1.27$s ($+11.8\%$ over
+10.79s static), leaves OS peak RSS unchanged at 538.5 MiB (identical tracked
+peak 444,802,560 bytes), preserves decode speed (25.9 vs.\ 25.7 tok/s), and is
+216$\times$ faster than a single-passage $L+1=25$-unit offline sweep (274.7s).
 
-\paragraph{Regime.} The mechanism claim covers \emph{per-token symmetric}
-quantization only: the causal intervention reverses under per-channel
-(KIVI-style) quantization. The evidence is five models of three families and
-three weight precisions of one architecture; it is evidence, not a law. The
-\emph{single-layer} half of the claim fails on two models (\texttt{SmolLM2} and
-\texttt{TinyLlama}), whose profiles are clusters of near-ties, so on those it
-is a claim about the region.
+\input{tables/profiling_overhead.tex}
 
-\paragraph{Gradient proxies and attention-shape competitors.} RateQuant
-reports that a gradient-based criterion beats activation-based selection by
-1.07 perplexity points; we have not run that comparison, so we make no claim
-about the two. The \emph{attention-shape} half we have run: against the
-\texttt{ARKV}-style statistics on the same ground truth the project
-statistic leads (Table~\ref{tab:proxies-pooled}). What remains architectural
-is the cost: $\Sl$ needs no attention probabilities, so it preserves tiled and
-FlashAttention-style execution, whereas an attention-shape probe must
-materialize $O(T^2)$ attention probabilities. All results are on one Windows
-x86-64 CPU, and we have not measured a second 7B-class model, so we cannot
-distinguish whether the 7B result reflects scale or that particular checkpoint.
-The task-level comparison is a paired sign test over discordant trials, so
-its power depends on the number of discordant pairs rather than the number of
-trials.
+\section{Threats to Validity and Scope}
+
+\paragraph{Quantization regime and near-tie profiles.}
+Our mechanism applies specifically to \emph{per-token symmetric} quantization;
+our causal intervention demonstrates that outliers dominate under per-channel
+(\texttt{KIVI}-style) quantization. Evidence spans five models (three families)
+and three weight precisions; single-layer peak identification fails on
+near-tie profiles (\texttt{SmolLM2}, \texttt{TinyLlama}), where $\Sl$ selects a
+sensitive region rather than a unique peak.
+
+\paragraph{Gradient methods and hardware scope.}
+RateQuant~\citep{zuo2026ratequant} reports a 1.07 PPL advantage for
+gradient-based selection over activation norms; we did not run gradient
+profiling and restrict our claim to the gradient-free deployment regime. All
+experiments run on one Windows x86-64 CPU host and include one 7B-class
+checkpoint; ARM64/Metal and multi-7B generalization remain future work.
+Sign-test power is bounded by discordant trial counts (needle) and segment
+count ($n=5$, WikiText-2).
 
 \section{Conclusion}
 
-Under a hard KV budget, the layers that deserve the extra bits can be read
-out of metadata the runtime already writes. The signal is the layer\textquotesingle s Key
-magnitude --- not its outlier structure --- and a causal intervention says why:
-the magnitude sets the absolute error that enters the residual stream.
+Under a hard KV-cache budget, layer sensitivity can be read directly from the
+per-token Key scales the quantizer already writes. The signal reflects absolute
+Key magnitude injecting proportional error into a fixed-scale residual stream,
+beats one-pass attention and generic activation proxies without kernel hooks,
+improves iso-byte retrieval and perplexity, and runs in one 128-token CPU pass.
 
+\clearpage
 \input{generated_references}
 
 \appendix
@@ -368,70 +387,47 @@ the magnitude sets the absolute error that enters the residual stream.
 
 All measurements were produced on a single host: Windows 11 (build
 \texttt{10.0.26300}), Intel Core i5-14600K (20 logical cores, 30 MiB LLC),
-15.77 GiB RAM, tier \texttt{x86\_64-avx2-fma}, 14 worker threads. Models
-are Qwen2.5~\citep{qwen2024qwen25} (0.5B, 1.5B, 3B, 7B), SmolLM2 (135M,
-360M) and TinyLlama-1.1B; weights are GGUF \texttt{q4\_0} unless stated
-otherwise, and the 7B is two shards with an embedded tokenizer. The
-weight-format control re-measures the 0.5B at \texttt{q8\_0} and \texttt{bf16}.
+15.77 GiB RAM, tier \texttt{x86\_64-avx2-fma}, 14 worker threads. Models are
+Qwen2.5~\citep{qwen2024qwen25} (0.5B, 1.5B, 3B, 7B), SmolLM2 (135M, 360M), and
+TinyLlama-1.1B; weights are GGUF \texttt{q4\_0} unless stated otherwise, with
+0.5B weight-format controls at \texttt{q8\_0} and \texttt{bf16}. Each raw JSON
+artifact records its timestamp, git commit, host metadata, and exact command;
+prior baselines are preserved under explicit \texttt{SUPERSEDED} filenames.
 
-Each artifact records the timestamp, the git commit, the host description and
-the exact command that produced it. The artifact naming convention is
-\texttt{m4\_<experiment>...}, and prior baselines are never overwritten: a
-superseded artifact is kept under an explicit \texttt{SUPERSEDED} name.
+\subsection*{Raw channel-maximum tail of Layer 0}
 
-\subsection*{The raw channel-maximum tail of layer 0}
-
-The per-channel maxima of layer 0 of the 0.5B are heavy-tailed, which is why the
-90th percentile is a worse statistic than either the median or the maximum:
-the per-channel-maximum median is \texttt{11.29}, the 90th percentile is
-\texttt{72.74} and the maximum is \texttt{130.45}. A statistic that sits at the
-90th percentile therefore sits where the tail is heaviest.
-
-\subsection*{The separating experiment, per model}
+Per-channel maxima of Layer 0 on \texttt{Qwen2.5-0.5B} are heavy-tailed: the
+per-channel-maximum median is \texttt{11.29}, the 90th percentile is
+\texttt{72.74}, and the maximum is \texttt{130.45}, explaining why the 90th
+percentile is the noisiest magnitude statistic.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.66\columnwidth]{figures/fig2_mechanism.pdf}
-\caption{The separating experiment. Each bar is the Spearman rank correlation
-between a candidate per-layer statistic and the \emph{measured} per-layer
-fragility, across the four primary models. The magnitude statistics track
-the fragility profile; the outlier factor points at the wrong layer in every
-model.}
+\includegraphics[width=0.98\columnwidth]{figures/fig2_mechanism.pdf}
+\caption{Separating experiment across all five models (three families):
+magnitude statistics ($S_l$, $S_l^2$, Key RMS) track fragility across every
+model, while the outlier factor fails everywhere.}
 \label{fig:mechanism}
 \end{figure}
 
-\subsection*{Positioning}
-
-\begin{table}[t]
+\begin{figure}[t]
 \centering
-\small
-\begin{tabular}{lcccc}
-\toprule
-& 1-pass & no grad. & no attn. matrix & no new code \\
-\midrule
-Fixed depth heuristic & \checkmark & \checkmark & \checkmark & \checkmark \\
-Calibration search & $\times$ & \checkmark & $\checkmark/\times$ & $\times$ \\
-Gradient / Fisher & $\times$ & $\times$ & $\times$ & $\times$ \\
-1-pass attention probe & \checkmark & \checkmark & $\times$ & $\times$ \\
-\midrule
-\textbf{Existing KV scales} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} \\
-\bottomrule
-\end{tabular}
-\caption{Positioning. Existing KV quantization scales are the only row that
-is one-pass, gradient-free, FlashAttention-safe and free of new
-instrumentation.}
-\label{tab:position}
-\end{table}
+\includegraphics[width=0.98\columnwidth]{figures/fig4_needle_payoff_m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.pdf}
+\caption{Iso-byte needle retrieval (30 paired trials, Wilson 95\% CIs) at
+4224 B/tok on \texttt{Qwen2.5-0.5B}, showing the $\Sl$-predicted schedule
+against inverted, Pyramid, KL-ranked, and random controls.}
+\label{fig:needle}
+\end{figure}
 
-
+\input{tables/wikitext2.tex}
 \input{tables/proxy_comparison.tex}
 
 \section*{Limitations of the Artifact}
 
-The repository contains the engine, the benchmark harness, the raw JSON
-artifacts, the analysis scripts, and a consistency checker that fails if a
-number in the results document stops matching its artifact. The
-cross-platform (ARM64) and GPU measurements are deliberately absent rather
-than estimated.
+The repository contains the Rust inference engine, benchmark harnesses, raw
+JSON artifacts, figure/table generators, and an automated consistency checker
+that rejects any drift between reported numbers and artifacts. Cross-platform
+(ARM64/NEON) and GPU (Metal) measurements are deliberately absent rather than
+estimated.
 
 \end{document}

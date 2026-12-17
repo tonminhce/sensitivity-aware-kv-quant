@@ -1497,3 +1497,183 @@ This finding drove two concrete changes (both implemented, unit-tested, and meas
   new entry was added.
 - **AI usage:** all code, analysis and prose in this session were produced by an AI
   assistant (MiniMax-M3.1-Flash). The prose has **not** been independently audited.
+
+## Session 13 (continued) — 2026-12-17, afternoon
+
+### 1. Completed work
+
+- **The author block no longer names a commercial entity.** `paper/workshop_draft.tex`
+  carried `\textsc{Anthropic}` as the affiliation; it is now `Anonymous Authors`,
+  which is what a double-blind submission needs.
+- **The paper's ARKV contradiction is gone.** The abstract and the appendix reported
+  the W3 head-to-head while Threats to Validity and `research/RESULTS.md` §0a still
+  said the probe had not been implemented head-to-head. Both now report the
+  measurement, and the pooled W3 result is in the four-page body.
+- **The model count is consistent.** Five models of three families: the statistic
+  ranks the fragility profile on **5 of 5** and identifies the measured peak layer
+  on **4 of 5**. The two models whose profile is a cluster of near-ties
+  (`SmolLM2-360M` and `TinyLlama-1.1B`) are named explicitly as the models where
+  the single-layer decision does not hold.
+- **The stray `\\\` in the positioning table is fixed.** It was a LaTeX
+  control symbol, not a row break.
+- **The sign test is fixed.** `research/analyze_needle_payoff.py::sign_test` returned
+  `0.5**n if wins == n else 0.0` for the one-sided p-value, so every non-unanimous
+  comparison printed `p = 0.000` (a 5-against-3 comparison reported 0.000 when its
+  true value is 0.363). The two-sided values were correct and are what the paper
+  quotes. `research/check_sign_test.py` now checks the closed form on every case and
+  was **verified by re-introducing the defect and confirming that it fails**.
+- **The claims gate matches numbers as tokens, not substrings.** A claim for `0.55`
+  was satisfied by the paper containing `0.551`. The match is now boundary-aware, and
+  a sentence-ending period after a number is not read as a decimal point. A new check
+  reports any unresolved `\ref` in the built PDF (`??`).
+- **W1, the powered task-level run**: 230 trials (3 passkeys x 10 depths x 9 arms).
+  `predicted_top6` 27/30, `predicted_bottom6` 1/30, `pyramid_edges6` 15/30,
+  `kl_oracle_top6` 25/30, random 19/4/10 of 30. Paired sign tests: 26-0 (p < 0.001)
+  against the inverted control, 15-3 (p = 0.008) against Pyramid, and a **tie** with
+  the KL-ranked arm (5-3, p = 0.727). The tie is reported as a tie, with the
+  explanation that the KL ranking is measured on a different corpus and is therefore
+  **not** an oracle for this task.
+- **W2a, the weight-format control**: `Q4_0` +0.657, `Q8_0` +0.831, `BF16` +0.825.
+  The signal is **cleaner** when the weights are not quantized, so the `Q4_0` numbers
+  are a **lower bound** on the signal rather than an artefact of it, and the outlier
+  factor stays the weakest statistic at every precision.
+- **W2b, the cross-family control**: `TinyLlama-1.1B` (a Llama-architecture model)
+  is now measured end to end. The magnitude statistics still rank the profile well
+  (+0.586, +0.621, +0.682) and the outlier factor fails again (+0.075), but **no**
+  statistic identifies its peak (measured peak layer 6, the project statistic picks
+  layer 9, the Key RMS picks layer 8): the second model on which the single-layer
+  decision fails.
+- **The mechanism artifacts were re-measured** with a binary that also reports the
+  mean squared scale. The superseded artifacts are kept under an explicit
+  `SUPERSEDED_2026-12-17_missing-scale-sq` name, and the analysis now pools **per
+  group**, so the paper's `4 of 4` stays a statement about the four primary models.
+
+### 2. A defective measurement found and NOT published
+
+The first `W2c` run (multi-slice WikiText-2) produced perplexities of 2669 for the
+predicted schedule against 79 for uniform `int4` — which is backwards, and the tell
+was `eval_steps = 1` on every row. The cause: the harness used a 6000-character
+segment against a 2048-token evaluation prefix, so there was **no evaluation window
+at all** and every perplexity was computed from a single token. The artifact is kept
+under the explicit name
+`benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_degenerate-window.json`
+and is **not**
+quoted anywhere. The harness now uses a 16000-character segment and **refuses to
+record** a row whose evaluation window is shorter than `--min-eval-steps` (default
+128); a run that produces one exits non-zero rather than writing a plausible number.
+
+### 3. Tests executed and observed results
+
+- `python research/verify_results_consistency.py` — **PASS**.
+- `python research/check_paper_claims.py` — **PASS**, 168 claims.
+- `python research/check_markdown_anchors.py` — **PASS**.
+- `python research/check_references_bib.py` — **PASS**.
+- `python research/check_sign_test.py` — **PASS**.
+- `python paper/build_paper.py` — exit 0; the main body is exactly **four** pages and
+  the References start on page five.
+
+### 4. Known bugs and caveats
+
+- The `V`-activation norm is **anti**-predictive on the two models measured earlier
+  (**-0.545** / **-0.145**) but **+0.510** on `TinyLlama-1.1B`. The earlier
+  `anti-predictive on both` claim is **withdrawn** and the pooled value is now
+  **-0.060**.
+- The `--kv-profile auto` path of the CLI prints **two** JSON objects on stdout (the
+  calibration result and the run result), so `json.loads` on the whole stream fails
+  with `Extra data`. `benchmarks/run_m4_profiling_overhead.py` now parses the stream
+  and takes the last object as the run payload.
+- The causal ablation still covers **two** of the five models; the 1.5B and the 7B
+  carry no causal evidence.
+- The `W3` proxy comparison covers **three** models (0.5B, SmolLM2, TinyLlama); the
+  1.5B and the 7B probes are not measured, because no safetensors directory exists
+  for them.
+
+### 5. Next recommended task
+
+- Finish `W5` (the CPU profiling-overhead table) on a **quiet** host, after `W2c`
+  completes; it needs five repetitions per cell and a host-load control.
+- Write up `W2c` once the re-run completes, and decide what the paper says about it.
+- Extend the `W3` probe and the causal ablation to the 1.5B and the 7B.
+- An **independent human audit** of the paper before submission; the prose in this
+  session is AI-authored and **not** independently reviewed.
+
+### 6. Research updates
+
+- **Negative results reported with equal prominence:** the tie with the KL-ranked arm
+  (5-3, p = 0.727), the `TinyLlama` peak that no statistic identifies, the
+  anti-predictive `V` norm that does **not** stay anti-predictive on the third
+  model, and the degenerate `W2c` measurement that was found and discarded.
+- **Raw artifacts added:** `m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json`,
+  `m4_needle_payoff_analysis_p3d10_windows_x86_64.json`,
+  `m4_layer_sensitivity_0_5b_q8_0_windows_x86_64.json`,
+  `m4_layer_sensitivity_0_5b_bf16_windows_x86_64.json`,
+  `m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json`,
+  `m4_mechanism_test_0_5b_q8_0_windows_x86_64.json`,
+  `m4_mechanism_test_0_5b_bf16_windows_x86_64.json`,
+  `m4_mechanism_test_tinyllama_1_1b_windows_x86_64.json`.
+- **AI usage:** all code, analysis and prose in this session were produced by an AI
+  assistant (MiniMax-M3.1-Flash). The prose has **not** been independently audited.
+
+---
+
+## Session 14 — 2026-12-17 (Google Antigravity): Full Workshop Plan v2 Completion, Scientific Bug Audit, and Camera-Ready 4-Page Paper
+
+### 1. Completed work
+
+- **Critical scientific & pipeline bug audit (6 bugs fixed):**
+  1. **`research/probe_attention_proxies.py` (`W3` causal-mask / `q=0` bug):** old `_attention_stats()` reduced over all `T` slots including future causal zeros (`k > q`) and `q = 0` (`[1, 0, ..., 0]`), pinning `attn_variance_max` to `1/T - 1/T^2` (`NaN` on SmolLM2 & TinyLlama; 1-ULP float32 noise yielding a spurious `+0.455` on 0.5B). Rebuilt over valid causal support `k <= q` (`q >= 1` entropy/variance, `q >= 2` excess kurtosis), added `k_scale_sq_mean_py`, added `research/check_attention_stats.py` (wired into `verify_results_consistency.py`), archived all 4 prior JSONs under `*_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`, and re-ran all 3 architectures.
+  2. **`research/probe_magnitude_vs_outlier.py` (`W6` Layer-0 spike-energy overflow):** old `make_spiked()` injected `8x` spikes that exceeded `target_sq` on Layer 0 of `SmolLM2-360M` and `TinyLlama-1.1B`, breaking RMS conservation (`1.17x`/`1.11x`) and crushing bulk values to `~1e-8` (artificially dragging SmolLM2 per-token geomean to `0.76x`). Fixed with `--spike-factor 4.0`, `<= 50%` energy cap, and hard runtime assertion `|rms_new / target - 1| < 1e-4`; added `research/check_causal_ablation.py` (wired into `verify_results_consistency.py`), archived all 3 prior JSONs under `*_SUPERSEDED_2026-12-17_spike-energy-overflow.json`, and re-ran all 3 model families (78/78 layers replicate).
+  3. **`paper/make_bibliography.py` & `research/references.bib`:** fixed literal `\{...\}` BibTeX case-protection braces in PDF, fixed `\bibitem[Author(Year)]` `natbib` comma spacing, fixed empty-venue punctuation and added `howpublished` to `li2026spendbytes`, fixed raw docstring `\c` `SyntaxWarning`, added hard brace guard.
+  4. **`research/make_workshop_figures.py`:** fixed dot-vs-underscore slug bug in `fig2_mechanism` (now renders all 5 models + `$S_l^2$`), fixed `fig4_needle_payoff` wrong title and error-bar label placement, and added publication-grade 2×3 `fig1_profiles_triptych.pdf` (`0.5B`, `SmolLM2-360M`, `7B` side-by-side with shared normalized `$S_l / \max S_j$` y-axis and peak markers).
+  5. **`benchmarks/run_m4_profiling_overhead.py` (`W5`):** rebuilt to load deterministic 1,113-token WikiText-2 prompt (asserting `calibration_tokens == n`), match exact `k = 6` protected layers (`[0, 1, 2, 3, 4, 8]`, `4224 B/tok`), and capture Windows PSAPI `PeakWorkingSetSize`.
+  6. **`research/analyze_wikitext2_slices.py`, `research/workshop_tables.py`, `paper/configs/workshop_experiments.json`, `paper/build_paper.py`:** fixed backwards `int8k4v` comment and analysis output slug, added `wikitext2.tex` and `profiling_overhead.tex` generators with compact `\footnotesize` / `3pt` column spacing (zero overfull `\hbox`), added post-compile `check_paper_claims.py` check to `build_paper.py`, and synced `workshop_experiments.json`.
+
+- **Completed remaining Workshop Plan v2 experiments:**
+  - **`W2c` Held-out multi-slice WikiText-2 (`Qwen2.5-0.5B-Q4_0`, 5 non-overlapping segments, 1,533–2,691 eval tokens/segment):** unanimous 5/5 ordering — `uniform_int8` `16.05` < `uniform_int8k4v` `16.22` < **`predicted_top12` `17.43`** < `pyramid_edges12` `21.26` (`5-0`, $p=0.062$) << `predicted_bottom12` `105.57` (`5-0`, $p=0.062$) < `uniform_int4` `130.49` (`5-0`, $p=0.062$).
+  - **`W3` Clean 3-model one-pass proxy comparison (`0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`, ALL proxies defined on `n=3`):** `$S_l^2$` **`+0.617`**, `$S_l$` **`+0.598`**, Key RMS **`+0.549`** vs `Q` norm `+0.324`, `attn_entropy_max` `+0.185`, `attn_entropy_mean` `+0.150`, `outlier_factor` `+0.097`, `attn_variance_max` `+0.032`, `V` norm `-0.060`, `attn_variance_mean` `-0.243`. Rust-vs-PyTorch agreement: `+0.990 / +0.999 / +0.995`.
+  - **`W6` Clean 3-family causal ablation (78/78 layers replicate):** `1.00x` relative / `4.00x` absolute error on `4x` rescaling across all 3 models; RMS-conserving `4x` spike raises per-token relative error modestly (`1.28x / 1.33x / 1.25x`, hurts 78/78 layers) vs per-channel (`3.54x / 4.66x / 3.95x`, ratio **`2.76x / 3.50x / 3.16x`**); within-token `max/RMS` correlates at `+0.603 / +0.394 / +0.383` (`0/3` peak hits), trailing `$S_l$` everywhere.
+  - **`W5` CPU profiling overhead (`Qwen2.5-0.5B-Q4_0`, 1,113 prompt tokens, 32 gen tokens, 5 reps/cell, matched `4224 B/tok`, host-load median busy `0.537`):** `static_layers` `10.79s` (`134.8` pp, `25.7` tg, `538.5 MiB` RSS), `auto_calib_128` `12.06s` (`+1.27s` / `+11.8%`, `130.4` pp, `25.9` tg, `538.5 MiB` RSS, `216.0x` faster than 25-unit offline sweep `274.7s`), `auto_calib_256` `12.85s` (`+2.06s`, `538.6 MiB`), `auto_calib_512` `14.53s` (`+3.74s`, `538.9 MiB`).
+
+- **Camera-ready 4-page Workshop Paper (`paper/workshop_draft.tex` -> `paper/build/workshop_draft.pdf`):**
+  - Strictly double-blind (`Anonymous Authors`), strictly **4.0 pages main body** (Pages 1–4 Title through Conclusion; Page 5 References + Reproducibility Notes + Fig. 2; Page 6 Fig. 3 + Table 6 + Limitations + Table 7), **0 LaTeX warnings**, **0 overfull hboxes**, **223/223 artifact-backed paper claims PASS**, visually audited on all 6 rendered pages.
+
+### 2. Important decisions
+
+- Replaced the defective `W3` and `W6` measurements in place with `REVISED 2026-12-17` disclosures while preserving all 7 superseded JSONs verbatim under `*_SUPERSEDED_2026-12-17_*.json` per `AGENTS.md` §3.10.
+- Wired `check_attention_stats.py` and `check_causal_ablation.py` permanently into `research/verify_results_consistency.py` so neither bug can ever regress.
+
+### 3. Tests & verification commands executed
+
+- `python paper/build_paper.py`: **PASS** (15 figures, 8 tables, 14 citations, 223/223 claims PASS pre- and post-compile, 0 LaTeX warnings/overfull, strictly 4-page main body + 2-page refs/appendix).
+- `python research/verify_results_consistency.py`: **PASS** (tables, quoted numbers, provenance, artifact refs, artifact adoption across all baselines including 7 superseded JSONs, `check_references_bib.py`, `check_markdown_anchors.py`, `check_sign_test.py`, `check_attention_stats.py`, `check_causal_ablation.py`, `check_paper_claims.py`).
+- `python research/reproduce_workshop.py --check-only`: **PASS** (`21/21 artifact(s) present`).
+- `cargo fmt --all -- --check`: **PASS**.
+- `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**.
+- `cargo test -p mnemosyne-nn`: **PASS** (`16 passed; 0 failed`).
+- `cargo test -p mnemosyne-integration-tests --test phase12_adaptive_memory`: **PASS** (`20 passed; 0 failed`).
+
+### 4. Known limitations & technical debt
+
+- `W3` and `W6` cover 3 model families (`0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`); `1.5B` and `7B` lack local safetensors weights.
+- `W1` powered needle, `W2c` WikiText-2, and `W5` CPU overhead are single-model (`Qwen2.5-0.5B`) on one Windows x86-64 CPU host.
+- No gradient-based `RateQuant` comparison has been executed.
+- All AI-authored prose and analysis require independent human review prior to workshop submission.
+
+### 5. Research updates
+
+- **New raw/analysis artifacts:**
+  - `benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64.json`
+  - `benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json`
+  - `benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json` (`m4_profiling_overhead_run.log`)
+  - `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json`
+  - Refreshed `m4_proxy_probes_{0.5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64.json`, `m4_proxy_comparison_windows_x86_64.json`, and `m4_magnitude_vs_outlier_ablation_{windows,smollm2_360m_windows}_x86_64.json`
+- **Superseded artifacts retained verbatim:**
+  - `m4_proxy_probes_{0.5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`
+  - `m4_proxy_comparison_windows_x86_64_SUPERSEDED_2026-12-17_causal-mask-q0-bug.json`
+  - `m4_magnitude_vs_outlier_ablation_{windows,smollm2_360m_windows,tinyllama_1_1b_windows}_x86_64_SUPERSEDED_2026-12-17_spike-energy-overflow.json`
+  - `m4_wikitext2_slices_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_degenerate-window.json`
+- **Documentation synced:** `research/RESULTS.md` (`§0a`, `§3.6.28`, `§3.6.29`, `§3.6.32`, `§3.6.33`), `research/LIMITATIONS.md`, `research/NOVELTY_ANALYSIS.md`, `research/AI_USAGE_DISCLOSURE.md`, `paper/workshop_draft.tex`, `paper/claims.json`, `paper/configs/workshop_experiments.json`.
+
+### 6. Next recommended task
+
+- Independent human review of `paper/build/workshop_draft.pdf`, citations, and raw JSON artifacts prior to workshop submission (plus optional `git push` once the user reviews and explicitly authorizes pushing).

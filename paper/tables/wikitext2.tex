@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+schedule & B/tok & mean PPL & W-L & two-sided p \\
+\midrule
+uniform Int8 (upper) & 6528 & 16.05 & 0-5 & 0.062 \\
+uniform Int8K4V & 4992 & 16.22 & 0-5 & 0.062 \\
+$S_l$ top-12 (ours) & 4992 & 17.43 & -- & -- \\
+Pyramid edges-12 & 4992 & 21.26 & 5-0 & 0.062 \\
+inverted bottom-12 & 4992 & 105.57 & 5-0 & 0.062 \\
+uniform Int4 (lower) & 3456 & 130.49 & 5-0 & 0.062 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out WikiText-2 test perplexity over 5 non-overlapping segments (1533--2691 evaluated tokens/segment) on Qwen2.5-0.5B. W-L compares $S_l$ top-12 against each row.}
+\label{tab:wikitext2}
+\end{table}

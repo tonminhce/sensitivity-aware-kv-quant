@@ -1,20 +1,23 @@
 \begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrr}
 \toprule
-one-pass proxy & mean rho & models \\
+one-pass proxy & mean $\rho$ & models \\
 \midrule
-$S_l$ (Rust) & +0.598 & 3 \\
 $S_l^2$ (Rust) & +0.617 & 3 \\
+$S_l$ (Rust) & +0.598 & 3 \\
 Key RMS (Rust) & +0.549 & 3 \\
-outlier factor (Rust) & +0.097 & 3 \\
-attn. entropy & +0.150 & 3 \\
-attn. variance (max) & +0.455 & 1 \\
 $Q$ norm & +0.324 & 3 \\
+attn. entropy (max) & +0.185 & 3 \\
+attn. entropy & +0.150 & 3 \\
+outlier factor (Rust) & +0.097 & 3 \\
+attn. variance (max) & +0.032 & 3 \\
 $V$ norm & -0.060 & 3 \\
+attn. variance & -0.243 & 3 \\
 \bottomrule
 \end{tabular}
-\caption{Every one-pass proxy against the measured per-layer fragility, pooled over the models on which its rank correlation is defined. A statistic constant across a models layers has an UNDEFINED correlation there, which is why the counts differ.}
+\caption{One-pass proxies against measured per-layer KL fragility, pooled across Qwen2.5-0.5B, SmolLM2-360M, and TinyLlama-1.1B. All attention statistics are computed over valid causal support ($k \le q$, $q \ge 1$).}
 \label{tab:proxies-pooled}
 \end{table}

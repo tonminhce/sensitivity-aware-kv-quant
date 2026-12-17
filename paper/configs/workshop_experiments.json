@@ -11,9 +11,9 @@
         "--model-size",
         "0.5b"
       ],
-      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0_5b_windows_x86_64.json",
       "status": "measured",
-      "note": ""
+      "note": "Primary model 1 of 4 (Qwen2.5-0.5B Q4_0)."
     },
     {
       "key": "mechanism_test_1.5b",
@@ -24,9 +24,9 @@
         "--model-size",
         "1.5b"
       ],
-      "artifact": "benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_mechanism_test_1_5b_windows_x86_64.json",
       "status": "measured",
-      "note": ""
+      "note": "Primary model 2 of 4 (Qwen2.5-1.5B Q4_0)."
     },
     {
       "key": "mechanism_test_smollm2",
@@ -39,7 +39,7 @@
       ],
       "artifact": "benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json",
       "status": "measured",
-      "note": ""
+      "note": "Primary model 3 of 4 (SmolLM2-360M BF16)."
     },
     {
       "key": "mechanism_test_7b",
@@ -52,33 +52,46 @@
       ],
       "artifact": "benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json",
       "status": "measured",
-      "note": ""
+      "note": "Primary model 4 of 4 (Qwen2.5-7B Q4_0)."
     },
     {
       "key": "mechanism_test_0.5b_q8_0",
-      "results_section": "3.6.29",
+      "results_section": "3.6.30",
       "command": [
         "python",
         "benchmarks/run_m4_mechanism_test.py",
         "--model-size",
         "0.5b-q8_0"
       ],
-      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_q8_0_windows_x86_64.json",
-      "status": "pending",
-      "note": "W2a weight-format control: the same model at Q8_0 weights."
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0_5b_q8_0_windows_x86_64.json",
+      "status": "measured",
+      "note": "W2a weight-format control: Qwen2.5-0.5B at Q8_0 weights."
     },
     {
       "key": "mechanism_test_0.5b_bf16",
-      "results_section": "3.6.29",
+      "results_section": "3.6.30",
       "command": [
         "python",
         "benchmarks/run_m4_mechanism_test.py",
         "--model-size",
         "0.5b-bf16"
       ],
-      "artifact": "benchmarks/baselines/m4_mechanism_test_0.5b_bf16_windows_x86_64.json",
-      "status": "pending",
-      "note": "W2a weight-format control: the same model at BF16 weights."
+      "artifact": "benchmarks/baselines/m4_mechanism_test_0_5b_bf16_windows_x86_64.json",
+      "status": "measured",
+      "note": "W2a weight-format control: Qwen2.5-0.5B at BF16 weights."
+    },
+    {
+      "key": "mechanism_test_tinyllama_1.1b",
+      "results_section": "3.6.30",
+      "command": [
+        "python",
+        "benchmarks/run_m4_mechanism_test.py",
+        "--model-size",
+        "tinyllama-1.1b"
+      ],
+      "artifact": "benchmarks/baselines/m4_mechanism_test_tinyllama_1_1b_windows_x86_64.json",
+      "status": "measured",
+      "note": "W2b cross-family control: TinyLlama-1.1B (Llama architecture, Q4_0 weights)."
     },
     {
       "key": "layer_sensitivity_0.5b",
@@ -91,11 +104,109 @@
       ],
       "artifact": "benchmarks/baselines/m4_layer_sensitivity_windows_x86_64.json",
       "status": "measured",
-      "note": "The per-layer KL sweep that defines the oracle arm and the ground truth."
+      "note": "Per-layer KL sensitivity sweep ground truth (Qwen2.5-0.5B)."
+    },
+    {
+      "key": "proxy_probes_0.5b",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "research/probe_attention_proxies.py",
+        "--model-dir",
+        "models/Qwen2.5-0.5B-Instruct",
+        "--model-size",
+        "0.5b"
+      ],
+      "artifact": "benchmarks/baselines/m4_proxy_probes_0.5b_windows_x86_64.json",
+      "status": "measured",
+      "note": "W3 causal-masked ARKV attention proxies and RateQuant Q/V activation norms (Qwen2.5-0.5B)."
+    },
+    {
+      "key": "proxy_probes_smollm2_360m",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "research/probe_attention_proxies.py",
+        "--model-dir",
+        "models/SmolLM2-360M-Instruct",
+        "--model-size",
+        "smollm2_360m"
+      ],
+      "artifact": "benchmarks/baselines/m4_proxy_probes_smollm2_360m_windows_x86_64.json",
+      "status": "measured",
+      "note": "W3 causal-masked ARKV attention proxies and RateQuant Q/V activation norms (SmolLM2-360M)."
+    },
+    {
+      "key": "proxy_probes_tinyllama_1.1b",
+      "results_section": "3.6.28",
+      "command": [
+        "python",
+        "research/probe_attention_proxies.py",
+        "--model-dir",
+        "models/TinyLlama-1.1B-Chat-v1.0",
+        "--model-size",
+        "tinyllama_1_1b"
+      ],
+      "artifact": "benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json",
+      "status": "measured",
+      "note": "W3 causal-masked ARKV attention proxies and RateQuant Q/V activation norms (TinyLlama-1.1B)."
+    },
+    {
+      "key": "causal_ablation_0.5b",
+      "results_section": "3.6.29",
+      "command": [
+        "python",
+        "research/probe_magnitude_vs_outlier.py",
+        "--model-dir",
+        "models/Qwen2.5-0.5B-Instruct",
+        "--model-size",
+        "0.5b"
+      ],
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json",
+      "status": "measured",
+      "note": "W6 causal magnitude-vs-outlier ablation (Qwen2.5-0.5B)."
+    },
+    {
+      "key": "causal_ablation_smollm2_360m",
+      "results_section": "3.6.29",
+      "command": [
+        "python",
+        "research/probe_magnitude_vs_outlier.py",
+        "--model-dir",
+        "models/SmolLM2-360M-Instruct",
+        "--model-size",
+        "smollm2_360m",
+        "--sensitivity",
+        "benchmarks/baselines/m4_layer_sensitivity_smollm2_360m_windows_x86_64.json",
+        "--out",
+        "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json"
+      ],
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json",
+      "status": "measured",
+      "note": "W6 causal magnitude-vs-outlier ablation (SmolLM2-360M)."
+    },
+    {
+      "key": "causal_ablation_tinyllama_1.1b",
+      "results_section": "3.6.29",
+      "command": [
+        "python",
+        "research/probe_magnitude_vs_outlier.py",
+        "--model-dir",
+        "models/TinyLlama-1.1B-Chat-v1.0",
+        "--model-size",
+        "tinyllama_1_1b",
+        "--sensitivity",
+        "benchmarks/baselines/m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json",
+        "--out",
+        "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json"
+      ],
+      "artifact": "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_tinyllama_1_1b_windows_x86_64.json",
+      "status": "measured",
+      "note": "W6 causal magnitude-vs-outlier ablation on 3rd architecture family (TinyLlama-1.1B)."
     },
     {
       "key": "needle_payoff_0.5b_k6_ctx4096",
-      "results_section": "3.6.28",
+      "results_section": "3.6.31",
       "command": [
         "python",
         "benchmarks/run_m4_needle_payoff.py",
@@ -115,67 +226,43 @@
         "1"
       ],
       "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
-      "status": "pending",
-      "note": "W1 powered paired task-level evaluation at the tight, non-saturated budget."
+      "status": "measured",
+      "note": "W1 powered paired task-level evaluation (230 trials) at tight non-saturated 4224 B/tok budget."
     },
     {
-      "key": "needle_payoff_0.5b_k6_ctx2048",
-      "results_section": "3.6.28",
+      "key": "wikitext2_slices_0.5b",
+      "results_section": "3.6.32",
       "command": [
         "python",
-        "benchmarks/run_m4_needle_payoff.py",
-        "--model-size",
-        "0.5b",
-        "--k",
-        "6",
-        "--ctx-tokens",
-        "2048",
-        "--depths",
-        "0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95",
-        "--passkeys",
-        "ALPHA-7492-MNEMO,BRAVO-1357-KILO,CHARLIE-8642-SIERRA",
-        "--random-seeds",
-        "1,2,3",
-        "--anchor-passkeys",
-        "1"
+        "benchmarks/run_m4_wikitext2_slices.py",
+        "--segments",
+        "5"
       ],
-      "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx2048_p3d10_windows_x86_64.json",
-      "status": "pending",
-      "note": "W1 second context length."
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0.5b_windows_x86_64.json",
+      "status": "measured",
+      "note": "W2c multi-slice held-out WikiText-2 perplexity (5 non-overlapping segments, 1533-2691 eval_steps each)."
     },
     {
-      "key": "needle_payoff_0.5b_k12_ctx4096",
-      "results_section": "3.6.28",
+      "key": "profiling_overhead_0.5b",
+      "results_section": "3.6.33",
       "command": [
         "python",
-        "benchmarks/run_m4_needle_payoff.py",
-        "--model-size",
-        "0.5b",
-        "--k",
-        "12",
-        "--ctx-tokens",
-        "4096",
-        "--depths",
-        "0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95",
-        "--passkeys",
-        "ALPHA-7492-MNEMO,BRAVO-1357-KILO,CHARLIE-8642-SIERRA",
-        "--random-seeds",
-        "1,2,3",
-        "--anchor-passkeys",
-        "1"
+        "benchmarks/run_m4_profiling_overhead.py",
+        "--repetitions",
+        "5"
       ],
-      "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k12_ctx4096_p3d10_windows_x86_64.json",
-      "status": "pending",
-      "note": "W1 budget matched to uniform_int8k4v; expected to be saturated."
+      "artifact": "benchmarks/baselines/m4_profiling_overhead_windows_x86_64.json",
+      "status": "measured",
+      "note": "W5 single CPU profiling-overhead table (5 reps/cell, matched k=6 schedule, OS Peak RSS + host load)."
     },
     {
       "key": "analyze_needle_payoff",
-      "results_section": "3.6.28",
+      "results_section": "3.6.31",
       "command": [
         "python",
         "research/analyze_needle_payoff.py"
       ],
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
       "status": "measured",
       "note": ""
     },

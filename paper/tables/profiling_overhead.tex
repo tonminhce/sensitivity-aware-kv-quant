@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+mode & wall & overhead & pp & tg & RSS \\
+\midrule
+static $k=6$ & 10.79s & -- & 134.8 & 25.7 & 538.5 \\
+auto (128 tok) & 12.06s & +1.27s & 130.4 & 25.9 & 538.5 \\
+auto (256 tok) & 12.85s & +2.06s & 130.3 & 25.8 & 538.6 \\
+auto (512 tok) & 14.53s & +3.74s & 131.1 & 25.4 & 538.9 \\
+sweep (1 layer) & 10.99s & $\times 25\approx\,$274.7s & 133.6 & 24.7 & 538.5 \\
+\bottomrule
+\end{tabular}
+\caption{CPU profiling cost on Qwen2.5-0.5B (1113 prompt, 32 gen. tokens, 5 reps/cell, matched 4224 B/tok $k=6$ schedule; pp/tg in tok/s, RSS in MiB). Offline sweep requires $L+1=25$ units per calibration passage.}
+\label{tab:profiling}
+\end{table}

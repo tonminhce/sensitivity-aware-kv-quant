@@ -1,9 +1,10 @@
 \begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrrrrr}
 \toprule
-arm & bytes/token & pass & wins-losses & ties & two-sided p \\
+arm & B/tok & pass & W-L & ties & two-sided p \\
 \midrule
 predicted\_top6 & 4224 & 27/30 & -- & -- & -- \\
 predicted\_bottom6 & 4224 & 1/30 & 26-0 & 4 & $<0.001$ \\
@@ -14,6 +15,6 @@ random\_top6\_s2 & 4224 & 4/30 & 23-0 & 7 & $<0.001$ \\
 random\_top6\_s3 & 4224 & 10/30 & 18-1 & 11 & $<0.001$ \\
 \bottomrule
 \end{tabular}
-\caption{The task-level result at a measured iso-byte budget (0.5b, k=6, ctx=4096, 30 trials), with a paired sign test over the discordant trials. The two reference arms are the saturated and broken byte budgets, not paired controls.}
+\caption{Paired needle retrieval at iso-byte budget (0.5b, $k=6$, ctx 4096, 30 trials; two-sided sign test over discordant trials). Saturated (4992 B/tok) and broken (3456 B/tok) reference arms are reported in text.}
 \label{tab:needle-task}
 \end{table}

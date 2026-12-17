@@ -1,6 +1,7 @@
 \begin{table}[t]
 \centering
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrrr}
 \toprule
 model & proxy & rho & peak hit \\
@@ -10,41 +11,46 @@ model & proxy & rho & peak hit \\
 0.5b & Key RMS (Rust) & +0.498 & yes \\
 0.5b & outlier factor (Rust) & +0.139 & no \\
 0.5b & $S_l$ (PyTorch) & +0.658 & yes \\
+0.5b & $S_l^2$ (PyTorch) & +0.661 & no \\
 0.5b & Key RMS (PyTorch) & +0.516 & yes \\
 0.5b & attn. entropy & +0.267 & no \\
-0.5b & attn. entropy (max) & +0.381 & yes \\
-0.5b & attn. variance & -0.260 & no \\
-0.5b & attn. variance (max) & +0.455 & no \\
-0.5b & attn. kurtosis & -0.359 & no \\
-0.5b & attn. kurtosis (max) & -0.169 & no \\
+0.5b & attn. entropy (max) & +0.345 & no \\
+0.5b & attn. variance & -0.563 & no \\
+0.5b & attn. variance (max) & -0.194 & no \\
+0.5b & attn. kurtosis & -0.336 & no \\
+0.5b & attn. kurtosis (max) & -0.077 & no \\
 0.5b & $Q$ norm & +0.274 & yes \\
 0.5b & $V$ norm & -0.545 & no \\
+\midrule
 smollm2\_360m & $S_l$ (Rust) & +0.551 & yes \\
 smollm2\_360m & $S_l^2$ (Rust) & +0.577 & yes \\
 smollm2\_360m & Key RMS (Rust) & +0.529 & yes \\
 smollm2\_360m & outlier factor (Rust) & +0.077 & no \\
 smollm2\_360m & $S_l$ (PyTorch) & +0.549 & yes \\
+smollm2\_360m & $S_l^2$ (PyTorch) & +0.578 & yes \\
 smollm2\_360m & Key RMS (PyTorch) & +0.542 & yes \\
 smollm2\_360m & attn. entropy & +0.368 & no \\
-smollm2\_360m & attn. entropy (max) & +0.199 & no \\
-smollm2\_360m & attn. variance & -0.377 & no \\
-smollm2\_360m & attn. variance (max) & -- & no \\
-smollm2\_360m & attn. kurtosis & -0.335 & no \\
-smollm2\_360m & attn. kurtosis (max) & -0.298 & no \\
+smollm2\_360m & attn. entropy (max) & +0.393 & no \\
+smollm2\_360m & attn. variance & -0.344 & no \\
+smollm2\_360m & attn. variance (max) & +0.033 & no \\
+smollm2\_360m & attn. kurtosis & -0.352 & no \\
+smollm2\_360m & attn. kurtosis (max) & +0.161 & no \\
 smollm2\_360m & $Q$ norm & +0.124 & no \\
 smollm2\_360m & $V$ norm & -0.145 & no \\
+\midrule
 tinyllama\_1\_1b & $S_l$ (Rust) & +0.586 & no \\
 tinyllama\_1\_1b & $S_l^2$ (Rust) & +0.630 & no \\
 tinyllama\_1\_1b & Key RMS (Rust) & +0.621 & no \\
 tinyllama\_1\_1b & outlier factor (Rust) & +0.075 & no \\
 tinyllama\_1\_1b & $S_l$ (PyTorch) & +0.569 & no \\
+tinyllama\_1\_1b & $S_l^2$ (PyTorch) & +0.574 & no \\
 tinyllama\_1\_1b & Key RMS (PyTorch) & +0.627 & no \\
 tinyllama\_1\_1b & attn. entropy & -0.185 & no \\
-tinyllama\_1\_1b & attn. entropy (max) & -0.642 & no \\
-tinyllama\_1\_1b & attn. variance & +0.172 & no \\
-tinyllama\_1\_1b & attn. variance (max) & -- & no \\
-tinyllama\_1\_1b & attn. kurtosis & +0.146 & no \\
-tinyllama\_1\_1b & attn. kurtosis (max) & +0.361 & no \\
+tinyllama\_1\_1b & attn. entropy (max) & -0.182 & no \\
+tinyllama\_1\_1b & attn. variance & +0.178 & no \\
+tinyllama\_1\_1b & attn. variance (max) & +0.258 & no \\
+tinyllama\_1\_1b & attn. kurtosis & +0.143 & no \\
+tinyllama\_1\_1b & attn. kurtosis (max) & +0.246 & no \\
 tinyllama\_1\_1b & $Q$ norm & +0.575 & no \\
 tinyllama\_1\_1b & $V$ norm & +0.510 & no \\
 \bottomrule

@@ -1,4 +1,4 @@
-"""Generate a LaTeX bibliography from `research/references.bib`.
+r"""Generate a LaTeX bibliography from `research/references.bib`.
 
 Why
 ---
@@ -53,12 +53,24 @@ def parse_bib(text: str) -> dict[str, dict[str, str]]:
     return entries
 
 
+def strip_bib_braces(text: str) -> str:
+    """Remove BibTeX case-protection / corporate-author braces `{...}`.
+
+    `references.bib` uses `{KV}`, `{LLM}`, `{Model Optimizer Team}`, etc. to
+    prevent BibTeX from lowercasing acronyms. When we emit direct LaTeX
+    `\\bibitem` entries instead of running BibTeX, escaping `{` to `\\{`
+    would print literal curly braces in the PDF. Stripping unescaped braces
+    first preserves clean typography.
+    """
+    return text.replace("{", "").replace("}", "")
+
+
 def latex_escape(text: str) -> str:
-    out = text.replace("\\", "\\textbackslash{}")
+    cleaned = strip_bib_braces(text)
+    out = cleaned.replace("\\", "\\textbackslash{}")
     for a, b in [("&", "\\&"), ("%", "\\%"), ("$", "\\$"), ("#", "\\#"),
-                 ("_", "\\_"), ("{", "\\{"), ("}", "\\}")]:
+                 ("_", "\\_")]:
         out = out.replace(a, b)
-    out = out.replace("\\textbackslash{}", "\\textbackslash{}")
     out = re.sub(r"\s+", " ", out).strip()
     return out
 
@@ -136,20 +148,24 @@ def main() -> None:
         # provenance, author-list discrepancies, not-peer-reviewed markers).
         # That belongs in the repository, not in a printed reference list, so it
         # is deliberately NOT rendered here.
-        label = latex_escape(short_author(author)) + " (" + latex_escape(year) + ")"
+        label = latex_escape(short_author(author)) + "(" + latex_escape(year) + ")"
+        venue_part = latex_escape(venue)
+        tail = (venue_part + ", " + latex_escape(year)) if venue_part else latex_escape(year)
         lines.append(
             "\\bibitem[" + label + "]{" + key + "} "
             + latex_escape(author)
             + ". "
             + latex_escape(title)
             + ". "
-            + latex_escape(venue)
-            + ", "
-            + latex_escape(year)
+            + tail
             + ".",
         )
     lines.append("\\end{thebibliography}")
-    OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    rendered = "\n".join(lines) + "\n"
+    if "\\{" in rendered or "\\}" in rendered:
+        print("ERROR: generated bibliography contains literal escaped braces (\\{ or \\})", file=sys.stderr)
+        sys.exit(1)
+    OUT.write_text(rendered, encoding="utf-8")
     print("Wrote " + str(OUT.relative_to(ROOT)))
 
 
