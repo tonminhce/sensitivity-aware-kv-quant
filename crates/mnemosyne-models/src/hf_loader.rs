@@ -47,6 +47,11 @@ struct HfConfigJson {
     attention_bias: Option<bool>,
     bos_token_id: Option<i32>,
     eos_token_id: Option<EosTokenSpec>,
+    partial_rotary_factor: Option<f32>,
+    no_rope_layers: Option<Vec<u8>>,
+    no_rope_layer_interval: Option<usize>,
+    original_max_position_embeddings: Option<usize>,
+    rope_scaling: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,11 +100,14 @@ pub fn parse_hf_config(model_dir: &Path) -> Result<TransformerConfig> {
     let architecture = match parsed.model_type.as_str() {
         "llama" => ModelArchitecture::Llama,
         "qwen2" => ModelArchitecture::Qwen2,
+        "qwen3" => ModelArchitecture::Qwen3,
+        "smollm3" => ModelArchitecture::SmolLm3,
+        "phi3" => ModelArchitecture::Phi3,
         other => {
             return Err(MnemosyneError::InvalidParameter {
                 name: "model_type",
                 reason: format!(
-                    "unsupported Hugging Face model_type `{other}` (expected llama or qwen2)"
+                    "unsupported Hugging Face model_type `{other}` (expected llama, qwen2, qwen3, smollm3, or phi3)"
                 ),
             });
         }
@@ -141,6 +149,70 @@ pub fn parse_hf_config(model_dir: &Path) -> Result<TransformerConfig> {
         .attention_bias
         .unwrap_or(matches!(architecture, ModelArchitecture::Qwen2));
 
+    let rotary_dim = if let Some(factor) = parsed.partial_rotary_factor {
+        if !factor.is_finite() || factor <= 0.0 || factor > 1.0 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "partial_rotary_factor",
+                reason: format!("partial_rotary_factor must be in (0, 1], got {factor}"),
+            });
+        }
+        #[allow(
+            clippy::cast_precision_loss,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss
+        )]
+        {
+            ((head_dim as f32) * factor).round() as usize
+        }
+    } else {
+        head_dim
+    };
+
+    let qk_norm = matches!(architecture, ModelArchitecture::Qwen3);
+    let no_rope_layers = if let Some(mask) = parsed.no_rope_layers {
+        // HuggingFace SmolLM3 convention: 1 = apply RoPE, 0 = NoPE (skip RoPE).
+        mask.into_iter().map(|v| v == 0).collect()
+    } else if let Some(interval) = parsed.no_rope_layer_interval
+        && interval > 0
+    {
+        (0..parsed.num_hidden_layers)
+            .map(|i| (i + 1) % interval == 0)
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let rope_attention_scaling = if let Some(rs) = &parsed.rope_scaling {
+        let rtype = rs
+            .get("type")
+            .or_else(|| rs.get("rope_type"))
+            .and_then(serde_json::Value::as_str);
+        if rtype == Some("longrope") {
+            let orig = parsed
+                .original_max_position_embeddings
+                .or_else(|| {
+                    rs.get("original_max_position_embeddings")
+                        .and_then(serde_json::Value::as_u64)
+                        .and_then(|v| usize::try_from(v).ok())
+                })
+                .unwrap_or(4096);
+            if orig > 1 && parsed.max_position_embeddings > orig {
+                #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+                let scale = {
+                    let ratio = (parsed.max_position_embeddings as f64) / (orig as f64);
+                    (1.0 + ratio.ln() / (orig as f64).ln()).sqrt() as f32
+                };
+                scale
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        }
+    } else {
+        1.0
+    };
+
     let cfg = TransformerConfig {
         architecture,
         vocab_size: parsed.vocab_size,
@@ -157,6 +229,10 @@ pub fn parse_hf_config(model_dir: &Path) -> Result<TransformerConfig> {
         attention_bias,
         bos_token_id,
         eos_token_ids,
+        rotary_dim,
+        qk_norm,
+        no_rope_layers,
+        rope_attention_scaling,
     };
     cfg.validate()?;
     Ok(cfg)
@@ -268,7 +344,8 @@ pub fn load_hf_llama_or_qwen2_with_precision(
 
     let q_dim = cfg.num_attention_heads * cfg.head_dim;
     let kv_dim = cfg.num_key_value_heads * cfg.head_dim;
-    let rope_config = RopeConfig::split_half(cfg.head_dim, cfg.rope_theta);
+    let rope_config = RopeConfig::split_half(cfg.effective_rotary_dim(), cfg.rope_theta)
+        .with_attention_scaling(cfg.effective_rope_attention_scaling());
 
     let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
     for idx in 0..cfg.num_hidden_layers {
@@ -284,54 +361,92 @@ pub fn load_hf_llama_or_qwen2_with_precision(
             cfg.rms_norm_eps,
         )?;
 
-        let q_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.self_attn.q_proj.weight"),
-            q_dim,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let q_b = load_optional_bias(
-            &archive,
-            &format!("{p}.self_attn.q_proj.bias"),
-            q_dim,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let k_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.self_attn.k_proj.weight"),
-            kv_dim,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let k_b = load_optional_bias(
-            &archive,
-            &format!("{p}.self_attn.k_proj.bias"),
-            kv_dim,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let v_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.self_attn.v_proj.weight"),
-            kv_dim,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let v_b = load_optional_bias(
-            &archive,
-            &format!("{p}.self_attn.v_proj.bias"),
-            kv_dim,
-            ledger,
-            &mut tensors_loaded,
-        )?;
+        let fused_qkv_name = format!("{p}.self_attn.qkv_proj.weight");
+        let (q_w, q_b, k_w, k_b, v_w, v_b) = if archive.contains(&fused_qkv_name) {
+            let total_qkv = q_dim + 2 * kv_dim;
+            let qw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                0,
+                q_dim,
+                cfg.hidden_size,
+                precision,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let kw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                q_dim,
+                kv_dim,
+                cfg.hidden_size,
+                precision,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let vw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                q_dim + kv_dim,
+                kv_dim,
+                cfg.hidden_size,
+                precision,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            (qw, None, kw, None, vw, None)
+        } else {
+            let qw = load_weight_matrix_checked(
+                &archive,
+                &format!("{p}.self_attn.q_proj.weight"),
+                q_dim,
+                cfg.hidden_size,
+                precision,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let qb = load_optional_bias(
+                &archive,
+                &format!("{p}.self_attn.q_proj.bias"),
+                q_dim,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let kw = load_weight_matrix_checked(
+                &archive,
+                &format!("{p}.self_attn.k_proj.weight"),
+                kv_dim,
+                cfg.hidden_size,
+                precision,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let kb = load_optional_bias(
+                &archive,
+                &format!("{p}.self_attn.k_proj.bias"),
+                kv_dim,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let vw = load_weight_matrix_checked(
+                &archive,
+                &format!("{p}.self_attn.v_proj.weight"),
+                kv_dim,
+                cfg.hidden_size,
+                precision,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let vb = load_optional_bias(
+                &archive,
+                &format!("{p}.self_attn.v_proj.bias"),
+                kv_dim,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            (qw, qb, kw, kb, vw, vb)
+        };
         let o_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.self_attn.o_proj.weight"),
@@ -349,6 +464,37 @@ pub fn load_hf_llama_or_qwen2_with_precision(
             &mut tensors_loaded,
         )?;
 
+        let q_norm_name = format!("{p}.self_attn.q_norm.weight");
+        let k_norm_name = format!("{p}.self_attn.k_norm.weight");
+        let q_norm = if cfg.qk_norm || archive.contains(&q_norm_name) {
+            Some(RmsNorm::new(
+                load_checked(
+                    &archive,
+                    &q_norm_name,
+                    &[cfg.head_dim],
+                    ledger,
+                    &mut tensors_loaded,
+                )?,
+                cfg.rms_norm_eps,
+            )?)
+        } else {
+            None
+        };
+        let k_norm = if cfg.qk_norm || archive.contains(&k_norm_name) {
+            Some(RmsNorm::new(
+                load_checked(
+                    &archive,
+                    &k_norm_name,
+                    &[cfg.head_dim],
+                    ledger,
+                    &mut tensors_loaded,
+                )?,
+                cfg.rms_norm_eps,
+            )?)
+        } else {
+            None
+        };
+
         let post_norm = RmsNorm::new(
             load_checked(
                 &archive,
@@ -360,24 +506,52 @@ pub fn load_hf_llama_or_qwen2_with_precision(
             cfg.rms_norm_eps,
         )?;
 
-        let gate_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.mlp.gate_proj.weight"),
-            cfg.intermediate_size,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let up_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.mlp.up_proj.weight"),
-            cfg.intermediate_size,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
+        let fused_mlp_name = format!("{p}.mlp.gate_up_proj.weight");
+        let (gate_w, up_w) = if archive.contains(&fused_mlp_name) {
+            let total_gu = 2 * cfg.intermediate_size;
+            let gw = archive.load_weight_matrix_row_slice(
+                &fused_mlp_name,
+                total_gu,
+                0,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                precision,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let uw = archive.load_weight_matrix_row_slice(
+                &fused_mlp_name,
+                total_gu,
+                cfg.intermediate_size,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                precision,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            (gw, uw)
+        } else {
+            let gw = load_weight_matrix_checked(
+                &archive,
+                &format!("{p}.mlp.gate_proj.weight"),
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                precision,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            let uw = load_weight_matrix_checked(
+                &archive,
+                &format!("{p}.mlp.up_proj.weight"),
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                precision,
+                ledger,
+                &mut tensors_loaded,
+            )?;
+            (gw, uw)
+        };
         let down_w = load_weight_matrix_checked(
             &archive,
             &format!("{p}.mlp.down_proj.weight"),
@@ -399,6 +573,9 @@ pub fn load_hf_llama_or_qwen2_with_precision(
                 n_kv_heads: cfg.num_key_value_heads,
                 head_dim: cfg.head_dim,
                 rope_config,
+                q_norm,
+                k_norm,
+                apply_rope: cfg.layer_uses_rope(idx),
             },
             post_attention_layernorm: post_norm,
             mlp: SwiGluMlp {

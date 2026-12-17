@@ -39,25 +39,36 @@ pub struct RopeConfig {
     pub base_theta: f32,
     /// Channel pairing convention.
     pub pairing: RopePairing,
+    /// Multiplicative attention scaling (`mscale`) applied to `cos`/`sin` (`1.0` for standard `RoPE`, `>1.0` for `LongRoPE` e.g. `Phi-4-mini`).
+    pub attention_scaling: f32,
 }
 
 impl RopeConfig {
-    /// Creates a split-half `RoPE` configuration.
+    /// Creates a split-half `RoPE` configuration with unit attention scaling.
     pub const fn split_half(rotary_dim: usize, base_theta: f32) -> Self {
         Self {
             rotary_dim,
             base_theta,
             pairing: RopePairing::SplitHalf,
+            attention_scaling: 1.0,
         }
     }
 
-    /// Creates an adjacent-pair interleaved `RoPE` configuration (`(2j, 2j+1)`).
+    /// Creates an adjacent-pair interleaved `RoPE` configuration (`(2j, 2j+1)`) with unit attention scaling.
     pub const fn interleaved(rotary_dim: usize, base_theta: f32) -> Self {
         Self {
             rotary_dim,
             base_theta,
             pairing: RopePairing::Interleaved,
+            attention_scaling: 1.0,
         }
+    }
+
+    /// Returns a copy of this configuration with an explicit `LongRoPE`/`YaRN` `cos`/`sin` `attention_scaling` factor.
+    #[must_use]
+    pub const fn with_attention_scaling(mut self, attention_scaling: f32) -> Self {
+        self.attention_scaling = attention_scaling;
+        self
     }
 }
 
@@ -737,11 +748,16 @@ pub fn rope_into(
             let pos_f64 = pos_val as f64;
 
             // Evaluate cos/sin once per (batch, seq_len, j) and reuse across all heads.
+            let mscale = if config.attention_scaling > 0.0 && config.attention_scaling.is_finite() {
+                f64::from(config.attention_scaling)
+            } else {
+                1.0
+            };
             for j in 0..half {
                 let inv_freq = theta_f64.powf(-2.0 * (j as f64) / rotary_f64);
                 let angle = pos_f64 * inv_freq;
-                let cos = angle.cos() as f32;
-                let sin = angle.sin() as f32;
+                let cos = (angle.cos() * mscale) as f32;
+                let sin = (angle.sin() * mscale) as f32;
 
                 match config.pairing {
                     RopePairing::SplitHalf => {

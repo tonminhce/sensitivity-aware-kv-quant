@@ -40,6 +40,8 @@ pub enum GgmlType {
     F16,
     /// GGML 4-bit symmetric quantization (`id = 2`, 32 elems / 18 B).
     Q4_0,
+    /// GGML 4-bit asymmetric affine quantization (`id = 3`, 32 elems / 20 B).
+    Q4_1,
     /// GGML 8-bit symmetric quantization (`id = 8`, 32 elems / 34 B).
     Q8_0,
     /// GGML 6-bit K-quant super-block (`id = 14`, 256 elems / 210 B).
@@ -57,6 +59,7 @@ impl GgmlType {
             0 => Self::F32,
             1 => Self::F16,
             2 => Self::Q4_0,
+            3 => Self::Q4_1,
             8 => Self::Q8_0,
             14 => Self::Q6K,
             30 => Self::BF16,
@@ -70,11 +73,11 @@ impl GgmlType {
             Self::F32 => "F32",
             Self::F16 => "F16",
             Self::Q4_0 => "Q4_0",
+            Self::Q4_1 => "Q4_1",
             Self::Q8_0 => "Q8_0",
             Self::Q6K => "Q6_K",
             Self::BF16 => "BF16",
             Self::Unsupported(id) => match id {
-                3 => "Q4_1(unsupported)",
                 6 => "Q5_0(unsupported)",
                 7 => "Q5_1(unsupported)",
                 10 => "Q2_K(unsupported)",
@@ -92,6 +95,7 @@ impl GgmlType {
             Self::F32 => Some((1, 4)),
             Self::F16 | Self::BF16 => Some((1, 2)),
             Self::Q4_0 => Some((32, 18)),
+            Self::Q4_1 => Some((32, 20)),
             Self::Q8_0 => Some((32, 34)),
             Self::Q6K => Some((256, 210)),
             Self::Unsupported(_) => None,
@@ -716,11 +720,14 @@ impl GgufArchive {
         let architecture = match arch_str {
             "llama" => ModelArchitecture::Llama,
             "qwen2" => ModelArchitecture::Qwen2,
+            "qwen3" => ModelArchitecture::Qwen3,
+            "smollm3" => ModelArchitecture::SmolLm3,
+            "phi3" => ModelArchitecture::Phi3,
             other => {
                 return Err(MnemosyneError::InvalidParameter {
                     name: "general.architecture",
                     reason: format!(
-                        "unsupported GGUF architecture `{other}` (expected llama or qwen2)"
+                        "unsupported GGUF architecture `{other}` (expected llama, qwen2, qwen3, smollm3, or phi3)"
                     ),
                 });
             }
@@ -808,6 +815,36 @@ impl GgufArchive {
             }
         }
 
+        let rotary_dim = self
+            .meta
+            .get(&format!("{arch_str}.rope.dimension_count"))
+            .and_then(GgufMetaValue::as_usize)
+            .unwrap_or(head_dim);
+        let qk_norm = matches!(architecture, ModelArchitecture::Qwen3)
+            || self.tensors.contains_key("blk.0.attn_q_norm.weight");
+        let no_rope_layers = if let Some(interval) = self
+            .meta
+            .get(&format!("{arch_str}.rope.no_rope_layer_interval"))
+            .or_else(|| self.meta.get(&format!("{arch_str}.no_rope_layer_interval")))
+            .and_then(GgufMetaValue::as_usize)
+            && interval > 0
+        {
+            (0..num_hidden_layers)
+                .map(|i| (i + 1) % interval == 0)
+                .collect()
+        } else if matches!(architecture, ModelArchitecture::SmolLm3) {
+            // Default SmolLM3 3:1 RoPE/NoPE cadence when metadata interval is omitted.
+            (0..num_hidden_layers).map(|i| (i + 1) % 4 == 0).collect()
+        } else {
+            Vec::new()
+        };
+
+        let rope_attention_scaling = self
+            .meta
+            .get(&format!("{arch_str}.rope.scaling.attn_factor"))
+            .and_then(GgufMetaValue::as_f32)
+            .unwrap_or(1.0);
+
         let cfg = TransformerConfig {
             architecture,
             vocab_size,
@@ -824,6 +861,10 @@ impl GgufArchive {
             attention_bias,
             bos_token_id,
             eos_token_ids,
+            rotary_dim,
+            qk_norm,
+            no_rope_layers,
+            rope_attention_scaling,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -1079,11 +1120,27 @@ impl GgufArchive {
 
     /// Loads a 2D weight matrix `[rows, cols]` natively in its GGUF format without
     /// expanding low-precision/quantized blocks to `F32`.
-    #[allow(clippy::too_many_lines)]
     pub fn load_weight_matrix(
         &self,
         name: &str,
         rows: usize,
+        cols: usize,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<WeightMatrix> {
+        self.load_weight_matrix_row_slice(name, rows, 0, rows, cols, category, ledger)
+    }
+
+    /// Streams a contiguous row slice `[row_offset .. row_offset + slice_rows]` of a 2D
+    /// GGUF weight matrix `[total_rows, cols]` natively without dequantizing or loading
+    /// the full parent matrix (used for fused `attn_qkv` and `ffn_up` in `phi3`).
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn load_weight_matrix_row_slice(
+        &self,
+        name: &str,
+        total_rows: usize,
+        row_offset: usize,
+        slice_rows: usize,
         cols: usize,
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
@@ -1095,24 +1152,105 @@ impl GgufArchive {
                 name: "gguf_tensor",
                 reason: format!("missing tensor `{name}` in GGUF archive"),
             })?;
-        if info.shape != [rows, cols] {
+        if info.shape != [total_rows, cols] {
             return Err(MnemosyneError::IncompatibleShape {
                 from: info.shape.clone(),
-                to: vec![rows, cols],
+                to: vec![total_rows, cols],
                 reason: format!("GGUF weight `{name}` shape mismatch"),
             });
         }
+        let end_row = row_offset
+            .checked_add(slice_rows)
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "GGUF row slice end",
+            })?;
+        if end_row > total_rows {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "gguf_row_slice",
+                reason: format!(
+                    "row slice [{row_offset}..{end_row}) exceeds total_rows {total_rows} for `{name}`"
+                ),
+            });
+        }
+        let (blk_elems, blk_bytes) =
+            info.ggml_type
+                .block_layout()
+                .ok_or_else(|| MnemosyneError::InvalidParameter {
+                    name: "ggml_type",
+                    reason: format!(
+                        "tensor `{name}` uses unsupported GGUF quant type {}; supported: F32, F16, BF16, Q8_0, Q4_0, Q4_1, Q6_K",
+                        info.ggml_type.name()
+                    ),
+                })?;
+        if cols % blk_elems != 0 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "gguf_tensor_block_align",
+                reason: format!(
+                    "tensor `{name}` type {} requires cols divisible by {blk_elems}, got {cols}",
+                    info.ggml_type.name()
+                ),
+            });
+        }
+        let row_bytes =
+            (cols / blk_elems)
+                .checked_mul(blk_bytes)
+                .ok_or(MnemosyneError::SizeOverflow {
+                    context: "GGUF row_bytes",
+                })?;
+        let slice_start = info
+            .byte_start
+            .checked_add(
+                u64::try_from(row_offset)
+                    .ok()
+                    .and_then(|r| r.checked_mul(u64::try_from(row_bytes).ok()?))
+                    .ok_or(MnemosyneError::SizeOverflow {
+                        context: "GGUF row slice offset",
+                    })?,
+            )
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "GGUF row slice start",
+            })?;
+        let slice_bytes =
+            slice_rows
+                .checked_mul(row_bytes)
+                .ok_or(MnemosyneError::SizeOverflow {
+                    context: "GGUF row slice bytes",
+                })?;
         let shard_path = &self.shard_paths[info.shard_idx];
-        let byte_start = info.byte_start;
-        let total_bytes = info.nbytes;
 
         match info.ggml_type {
-            GgmlType::F32 => Ok(WeightMatrix::Tensor(self.load_f32_tensor(
-                name,
-                &[rows, cols],
-                category,
-                ledger,
-            )?)),
+            GgmlType::F32 => {
+                let t = Tensor::from_f32_writer(
+                    Shape::from([slice_rows, cols]),
+                    category,
+                    ledger,
+                    |out| {
+                        if out.is_empty() {
+                            return Ok(());
+                        }
+                        let mut file =
+                            File::open(shard_path).map_err(|e| io_err("open_gguf_shard", &e))?;
+                        file.seek(SeekFrom::Start(slice_start))
+                            .map_err(|e| io_err("seek_gguf_f32", &e))?;
+                        let max_chunk = (STREAM_CHUNK_BYTES / 4) * 4;
+                        let mut buf = vec![0_u8; max_chunk.min(slice_bytes)];
+                        let mut rem = slice_bytes;
+                        let mut cur = 0_usize;
+                        while rem > 0 {
+                            let n = rem.min(buf.len());
+                            file.read_exact(&mut buf[..n])
+                                .map_err(|e| io_err("read_gguf_f32", &e))?;
+                            for ch in buf[..n].chunks_exact(4) {
+                                out[cur] = f32::from_le_bytes([ch[0], ch[1], ch[2], ch[3]]);
+                                cur += 1;
+                            }
+                            rem -= n;
+                        }
+                        Ok(())
+                    },
+                )?;
+                Ok(WeightMatrix::Tensor(t))
+            }
             GgmlType::F16 | GgmlType::BF16 => {
                 let dtype = if info.ggml_type == GgmlType::F16 {
                     DType::F16
@@ -1121,17 +1259,20 @@ impl GgufArchive {
                 };
                 let t = Tensor::from_u16_bits_writer(
                     dtype,
-                    Shape::from([rows, cols]),
+                    Shape::from([slice_rows, cols]),
                     category,
                     ledger,
                     |out| {
+                        if out.is_empty() {
+                            return Ok(());
+                        }
                         let mut file =
                             File::open(shard_path).map_err(|e| io_err("open_gguf_shard", &e))?;
-                        file.seek(SeekFrom::Start(byte_start))
+                        file.seek(SeekFrom::Start(slice_start))
                             .map_err(|e| io_err("seek_gguf_16", &e))?;
                         let max_chunk = (STREAM_CHUNK_BYTES / 2) * 2;
-                        let mut buf = vec![0_u8; max_chunk.min(total_bytes)];
-                        let mut rem = total_bytes;
+                        let mut buf = vec![0_u8; max_chunk.min(slice_bytes)];
+                        let mut rem = slice_bytes;
                         let mut cur = 0_usize;
                         while rem > 0 {
                             let n = rem.min(buf.len());
@@ -1148,23 +1289,24 @@ impl GgufArchive {
                 )?;
                 Ok(WeightMatrix::Tensor(t))
             }
-            GgmlType::Q8_0 | GgmlType::Q4_0 | GgmlType::Q6K => {
+            GgmlType::Q8_0 | GgmlType::Q4_0 | GgmlType::Q4_1 | GgmlType::Q6K => {
                 let fmt = match info.ggml_type {
                     GgmlType::Q8_0 => QuantFormat::Q8_0,
                     GgmlType::Q4_0 => QuantFormat::Q4_0,
+                    GgmlType::Q4_1 => QuantFormat::Q4_1,
                     GgmlType::Q6K => QuantFormat::Q6K,
                     _ => unreachable!(),
                 };
                 let qt = QuantizedTensor::from_blocks_writer(
-                    rows,
+                    slice_rows,
                     cols,
                     fmt,
                     category,
                     ledger,
                     |dst, _| {
-                        if dst.len() != total_bytes {
+                        if dst.len() != slice_bytes {
                             return Err(MnemosyneError::IncompatibleShape {
-                                from: vec![total_bytes],
+                                from: vec![slice_bytes],
                                 to: vec![dst.len()],
                                 reason: format!(
                                     "GGUF `{name}` quantized block byte length mismatch"
@@ -1173,7 +1315,7 @@ impl GgufArchive {
                         }
                         let mut file =
                             File::open(shard_path).map_err(|e| io_err("open_gguf_shard", &e))?;
-                        file.seek(SeekFrom::Start(byte_start))
+                        file.seek(SeekFrom::Start(slice_start))
                             .map_err(|e| io_err("seek_gguf_quant", &e))?;
                         file.read_exact(dst)
                             .map_err(|e| io_err("read_gguf_quant", &e))?;
@@ -1185,7 +1327,7 @@ impl GgufArchive {
             GgmlType::Unsupported(id) => Err(MnemosyneError::InvalidParameter {
                 name: "ggml_type",
                 reason: format!(
-                    "tensor `{name}` uses unsupported GGUF quant type {} (id={id}); Phase 7 supports F32, F16, BF16, Q8_0, Q4_0, and Q6_K",
+                    "tensor `{name}` uses unsupported GGUF quant type {} (id={id}); supported: F32, F16, BF16, Q8_0, Q4_0, Q4_1, Q6_K",
                     info.ggml_type.name()
                 ),
             }),
@@ -1252,9 +1394,15 @@ pub fn load_gguf_llama_or_qwen2(
 
     let q_dim = cfg.num_attention_heads * cfg.head_dim;
     let kv_dim = cfg.num_key_value_heads * cfg.head_dim;
+    let rot_dim = cfg.effective_rotary_dim();
+    let rope_scale = cfg.effective_rope_attention_scaling();
     let rope_config = match cfg.architecture {
-        ModelArchitecture::Llama => RopeConfig::interleaved(cfg.head_dim, cfg.rope_theta),
-        ModelArchitecture::Qwen2 => RopeConfig::split_half(cfg.head_dim, cfg.rope_theta),
+        ModelArchitecture::Llama | ModelArchitecture::SmolLm3 => {
+            RopeConfig::interleaved(rot_dim, cfg.rope_theta).with_attention_scaling(rope_scale)
+        }
+        ModelArchitecture::Qwen2 | ModelArchitecture::Qwen3 | ModelArchitecture::Phi3 => {
+            RopeConfig::split_half(rot_dim, cfg.rope_theta).with_attention_scaling(rope_scale)
+        }
     };
 
     let load_opt_bias = |name: &str, len: usize, cnt: &mut usize| -> Result<Option<Tensor>> {
@@ -1284,35 +1432,101 @@ pub fn load_gguf_llama_or_qwen2(
         )?;
         tensors_loaded += 1;
 
-        let q_w = archive.load_weight_matrix(
-            &format!("{p}.attn_q.weight"),
-            q_dim,
-            cfg.hidden_size,
-            MemoryCategory::Weights,
-            ledger,
-        )?;
-        tensors_loaded += 1;
-        let q_b = load_opt_bias(&format!("{p}.attn_q.bias"), q_dim, &mut tensors_loaded)?;
+        let fused_qkv_name = format!("{p}.attn_qkv.weight");
+        let (q_w, q_b, k_w, k_b, v_w, v_b) = if archive.tensor(&fused_qkv_name).is_some() {
+            let total_qkv = q_dim + 2 * kv_dim;
+            let qw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                0,
+                q_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let kw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                q_dim,
+                kv_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let vw = archive.load_weight_matrix_row_slice(
+                &fused_qkv_name,
+                total_qkv,
+                q_dim + kv_dim,
+                kv_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            (qw, None, kw, None, vw, None)
+        } else {
+            let qw = archive.load_weight_matrix(
+                &format!("{p}.attn_q.weight"),
+                q_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            let qb = load_opt_bias(&format!("{p}.attn_q.bias"), q_dim, &mut tensors_loaded)?;
 
-        let k_w = archive.load_weight_matrix(
-            &format!("{p}.attn_k.weight"),
-            kv_dim,
-            cfg.hidden_size,
-            MemoryCategory::Weights,
-            ledger,
-        )?;
-        tensors_loaded += 1;
-        let k_b = load_opt_bias(&format!("{p}.attn_k.bias"), kv_dim, &mut tensors_loaded)?;
+            let kw = archive.load_weight_matrix(
+                &format!("{p}.attn_k.weight"),
+                kv_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            let kb = load_opt_bias(&format!("{p}.attn_k.bias"), kv_dim, &mut tensors_loaded)?;
 
-        let v_w = archive.load_weight_matrix(
-            &format!("{p}.attn_v.weight"),
-            kv_dim,
-            cfg.hidden_size,
-            MemoryCategory::Weights,
-            ledger,
-        )?;
-        tensors_loaded += 1;
-        let v_b = load_opt_bias(&format!("{p}.attn_v.bias"), kv_dim, &mut tensors_loaded)?;
+            let vw = archive.load_weight_matrix(
+                &format!("{p}.attn_v.weight"),
+                kv_dim,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            let vb = load_opt_bias(&format!("{p}.attn_v.bias"), kv_dim, &mut tensors_loaded)?;
+            (qw, qb, kw, kb, vw, vb)
+        };
+
+        let q_norm_name = format!("{p}.attn_q_norm.weight");
+        let k_norm_name = format!("{p}.attn_k_norm.weight");
+        let q_norm = if cfg.qk_norm || archive.tensor(&q_norm_name).is_some() {
+            tensors_loaded += 1;
+            Some(RmsNorm::new(
+                archive.load_f32_tensor(
+                    &q_norm_name,
+                    &[cfg.head_dim],
+                    MemoryCategory::Weights,
+                    ledger,
+                )?,
+                cfg.rms_norm_eps,
+            )?)
+        } else {
+            None
+        };
+        let k_norm = if cfg.qk_norm || archive.tensor(&k_norm_name).is_some() {
+            tensors_loaded += 1;
+            Some(RmsNorm::new(
+                archive.load_f32_tensor(
+                    &k_norm_name,
+                    &[cfg.head_dim],
+                    MemoryCategory::Weights,
+                    ledger,
+                )?,
+                cfg.rms_norm_eps,
+            )?)
+        } else {
+            None
+        };
 
         let o_w = archive.load_weight_matrix(
             &format!("{p}.attn_output.weight"),
@@ -1339,20 +1553,52 @@ pub fn load_gguf_llama_or_qwen2(
         )?;
         tensors_loaded += 1;
 
-        let gate_w = archive.load_weight_matrix(
-            &format!("{p}.ffn_gate.weight"),
-            cfg.intermediate_size,
-            cfg.hidden_size,
-            MemoryCategory::Weights,
-            ledger,
-        )?;
-        let up_w = archive.load_weight_matrix(
-            &format!("{p}.ffn_up.weight"),
-            cfg.intermediate_size,
-            cfg.hidden_size,
-            MemoryCategory::Weights,
-            ledger,
-        )?;
+        let gate_name = format!("{p}.ffn_gate.weight");
+        let up_name = format!("{p}.ffn_up.weight");
+        let (gate_w, up_w) = if archive.tensor(&gate_name).is_none()
+            && archive
+                .tensor(&up_name)
+                .is_some_and(|info| info.shape == [2 * cfg.intermediate_size, cfg.hidden_size])
+        {
+            let total_gu = 2 * cfg.intermediate_size;
+            let gw = archive.load_weight_matrix_row_slice(
+                &up_name,
+                total_gu,
+                0,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let uw = archive.load_weight_matrix_row_slice(
+                &up_name,
+                total_gu,
+                cfg.intermediate_size,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 1;
+            (gw, uw)
+        } else {
+            let gw = archive.load_weight_matrix(
+                &gate_name,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            let uw = archive.load_weight_matrix(
+                &up_name,
+                cfg.intermediate_size,
+                cfg.hidden_size,
+                MemoryCategory::Weights,
+                ledger,
+            )?;
+            tensors_loaded += 2;
+            (gw, uw)
+        };
         let down_w = archive.load_weight_matrix(
             &format!("{p}.ffn_down.weight"),
             cfg.hidden_size,
@@ -1360,7 +1606,7 @@ pub fn load_gguf_llama_or_qwen2(
             MemoryCategory::Weights,
             ledger,
         )?;
-        tensors_loaded += 3;
+        tensors_loaded += 1;
 
         layers.push(DecoderLayer {
             input_layernorm: in_norm,
@@ -1373,6 +1619,9 @@ pub fn load_gguf_llama_or_qwen2(
                 n_kv_heads: cfg.num_key_value_heads,
                 head_dim: cfg.head_dim,
                 rope_config,
+                q_norm,
+                k_norm,
+                apply_rope: cfg.layer_uses_rope(idx),
             },
             post_attention_layernorm: post_norm,
             mlp: SwiGluMlp {

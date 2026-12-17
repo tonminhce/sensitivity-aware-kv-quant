@@ -38,6 +38,10 @@ fn build_tiny_transformer(ledger: &Arc<MemoryLedger>) -> (TransformerConfig, Tra
         attention_bias: false,
         bos_token_id: Some(1),
         eos_token_ids: vec![2],
+        rotary_dim: 4,
+        qk_norm: false,
+        no_rope_layers: Vec::new(),
+        rope_attention_scaling: 1.0,
     };
     let w = |shape: [usize; 2], bias: f32| -> Linear {
         let len = shape[0] * shape[1];
@@ -105,7 +109,11 @@ fn build_tiny_transformer(ledger: &Arc<MemoryLedger>) -> (TransformerConfig, Tra
                     rotary_dim: cfg.head_dim,
                     base_theta: cfg.rope_theta,
                     pairing: RopePairing::SplitHalf,
+                    attention_scaling: 1.0,
                 },
+                q_norm: None,
+                k_norm: None,
+                apply_rope: true,
             },
             post_attention_layernorm: norm(-off),
             mlp: SwiGluMlp {

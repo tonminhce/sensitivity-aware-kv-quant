@@ -271,6 +271,10 @@ fn run_verify_tiny() -> Result<()> {
         attention_bias: false,
         bos_token_id: Some(1),
         eos_token_ids: vec![2],
+        rotary_dim: 8,
+        qk_norm: false,
+        no_rope_layers: Vec::new(),
+        rope_attention_scaling: 1.0,
     };
 
     let make_w = |rows: usize, cols: usize, salt: usize| -> Result<Tensor> {
@@ -307,6 +311,9 @@ fn run_verify_tiny() -> Result<()> {
                 n_kv_heads: cfg.num_key_value_heads,
                 head_dim: cfg.head_dim,
                 rope_config: RopeConfig::split_half(cfg.head_dim, cfg.rope_theta),
+                q_norm: None,
+                k_norm: None,
+                apply_rope: true,
             },
             post_attention_layernorm: RmsNorm::new(
                 Tensor::full([cfg.hidden_size], 1.0, MemoryCategory::Weights, &ledger)?,
@@ -1412,6 +1419,9 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             },
             &ledger,
         )?;
+        if auto.statistic.needs_query_stats() {
+            calib_cache.set_record_query_stats(true);
+        }
         let t_calib_prefill = std::time::Instant::now();
         loaded.model.prefill_chunked(
             &prompt_ids[..calib_len],
@@ -1425,7 +1435,11 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         let use_fast_scales = !auto.full_stats
             && matches!(
                 auto.statistic,
-                KvSelectionStatistic::Scale | KvSelectionStatistic::ScaleSq
+                KvSelectionStatistic::Scale
+                    | KvSelectionStatistic::ScaleSq
+                    | KvSelectionStatistic::QueryRms
+                    | KvSelectionStatistic::ScaleQueryRms
+                    | KvSelectionStatistic::ScaleSqQuerySq
             );
         let ranges: Vec<LayerKvRange> = if use_fast_scales {
             calib_cache.layer_kv_scales_only()
@@ -2106,6 +2120,7 @@ fn run_kv_stats_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         &ledger,
     )?;
 
+    kv_cache.set_record_query_stats(true);
     loaded.model.prefill_chunked(
         &prompt_ids,
         opts.prefill_chunk.unwrap_or(256),

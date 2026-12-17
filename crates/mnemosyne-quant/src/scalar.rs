@@ -12,6 +12,11 @@ pub const QK4_0: usize = 32;
 /// `Q4_0` block byte width: `2` (`f16` scale) + `16` (packed 4-bit nibbles) = `18` bytes.
 pub const Q4_0_BLOCK_BYTES: usize = 18;
 
+/// `Q4_1` block length in elements (`32` elements per block).
+pub const QK4_1: usize = 32;
+/// `Q4_1` block byte width: `2` (`f16` scale `d`) + `2` (`f16` min `m`) + `16` (packed 4-bit nibbles) = `20` bytes.
+pub const Q4_1_BLOCK_BYTES: usize = 20;
+
 /// GGML K-quant super-block length in elements (`256` elements per super-block).
 pub const QK_K: usize = 256;
 /// `Q6_K` super-block byte width: `ql[128] + qh[64] + scales[16] + d(f16)` = `210` bytes.
@@ -113,6 +118,88 @@ pub fn dequantize_row_q4_0(src: &[u8], dst: &mut [f32]) {
             out_blk[j + 16] = f32::from(q1) * d;
         }
     }
+}
+
+/// Quantizes `src` (`src.len() % 32 == 0`) into GGML `Q4_1` blocks in `dst`.
+///
+/// Each 20-byte block stores `[d: f16, m: f16, qs: [u8; 16]]` representing
+/// `x[j] = d * (qs[j] & 0x0F) + m` for `j in 0..16` and `x[j+16] = d * (qs[j] >> 4) + m`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub fn quantize_row_q4_1(src: &[f32], dst: &mut [u8]) {
+    debug_assert_eq!(src.len() % QK4_1, 0);
+    let n_blocks = src.len() / QK4_1;
+    debug_assert_eq!(dst.len(), n_blocks * Q4_1_BLOCK_BYTES);
+
+    for (blk_idx, src_blk) in src.chunks_exact(QK4_1).enumerate() {
+        let mut min_v = f32::INFINITY;
+        let mut max_v = f32::NEG_INFINITY;
+        for &v in src_blk {
+            min_v = min_v.min(v);
+            max_v = max_v.max(v);
+        }
+        let d = (max_v - min_v) / 15.0_f32;
+        let d_f16 = f16::from_f32(d);
+        let m_f16 = f16::from_f32(min_v);
+        let d_eff = d_f16.to_f32();
+        let m_eff = m_f16.to_f32();
+        let inv_d = if d_eff == 0.0 { 0.0 } else { 1.0_f32 / d_eff };
+
+        let out_blk = &mut dst[blk_idx * Q4_1_BLOCK_BYTES..(blk_idx + 1) * Q4_1_BLOCK_BYTES];
+        out_blk[0..2].copy_from_slice(&d_f16.to_le_bytes());
+        out_blk[2..4].copy_from_slice(&m_f16.to_le_bytes());
+        for j in 0..16 {
+            let q0 = (((src_blk[j] - m_eff) * inv_d + 0.5).floor() as i32).clamp(0, 15) as u8;
+            let q1 = (((src_blk[j + 16] - m_eff) * inv_d + 0.5).floor() as i32).clamp(0, 15) as u8;
+            out_blk[4 + j] = q0 | (q1 << 4);
+        }
+    }
+}
+
+/// Dequantizes GGML `Q4_1` blocks `src` into `dst` (`f32`).
+pub fn dequantize_row_q4_1(src: &[u8], dst: &mut [f32]) {
+    debug_assert_eq!(dst.len() % QK4_1, 0);
+    let n_blocks = dst.len() / QK4_1;
+    debug_assert_eq!(src.len(), n_blocks * Q4_1_BLOCK_BYTES);
+
+    for (blk_idx, out_blk) in dst.chunks_exact_mut(QK4_1).enumerate() {
+        let in_blk = &src[blk_idx * Q4_1_BLOCK_BYTES..(blk_idx + 1) * Q4_1_BLOCK_BYTES];
+        let d = f16::from_le_bytes([in_blk[0], in_blk[1]]).to_f32();
+        let m = f16::from_le_bytes([in_blk[2], in_blk[3]]).to_f32();
+        for j in 0..16 {
+            let byte = in_blk[4 + j];
+            let q0 = f32::from(byte & 0x0F);
+            let q1 = f32::from(byte >> 4);
+            out_blk[j] = q0 * d + m;
+            out_blk[j + 16] = q1 * d + m;
+        }
+    }
+}
+
+/// Computes the scalar dot product between `Q4_1` blocks (`w_blocks`) and `f32` vector `x`.
+pub fn dot_q4_1_f32(w_blocks: &[u8], x: &[f32]) -> f32 {
+    debug_assert_eq!(x.len() % QK4_1, 0);
+    let n_blocks = x.len() / QK4_1;
+    debug_assert_eq!(w_blocks.len(), n_blocks * Q4_1_BLOCK_BYTES);
+
+    let mut total = 0.0_f32;
+    for (blk_idx, x_blk) in x.chunks_exact(QK4_1).enumerate() {
+        let blk = &w_blocks[blk_idx * Q4_1_BLOCK_BYTES..(blk_idx + 1) * Q4_1_BLOCK_BYTES];
+        let d = f16::from_le_bytes([blk[0], blk[1]]).to_f32();
+        let m = f16::from_le_bytes([blk[2], blk[3]]).to_f32();
+        let mut qsum = 0.0_f32;
+        let mut xsum = 0.0_f32;
+        for j in 0..16 {
+            let byte = blk[4 + j];
+            let q0 = f32::from(byte & 0x0F);
+            let q1 = f32::from(byte >> 4);
+            let x0 = x_blk[j];
+            let x1 = x_blk[j + 16];
+            qsum += q0 * x0 + q1 * x1;
+            xsum += x0 + x1;
+        }
+        total += qsum * d + xsum * m;
+    }
+    total
 }
 
 /// Computes the scalar dot product between `F16` bits (`w_bits`) and `f32` vector `x`.
@@ -474,6 +561,29 @@ pub fn dot_q4_0_q8_act(w_blocks: &[u8], x_blocks: &[Q8ActBlock]) -> f32 {
         }
         acc -= 8 * (xb.sum_lo + xb.sum_hi);
         total += (acc as f32) * (dw * xb.d);
+    }
+    total
+}
+
+/// Computes the scalar dot product `Q4_1 · Q8ActBlock`.
+#[allow(clippy::cast_precision_loss)]
+pub fn dot_q4_1_q8_act(w_blocks: &[u8], x_blocks: &[Q8ActBlock]) -> f32 {
+    let n_blocks = x_blocks.len();
+    debug_assert_eq!(w_blocks.len(), n_blocks * Q4_1_BLOCK_BYTES);
+    let mut total = 0.0_f32;
+    for (blk_idx, xb) in x_blocks.iter().enumerate() {
+        let wb = &w_blocks[blk_idx * Q4_1_BLOCK_BYTES..(blk_idx + 1) * Q4_1_BLOCK_BYTES];
+        let dw = f16::from_le_bytes([wb[0], wb[1]]).to_f32();
+        let mw = f16::from_le_bytes([wb[2], wb[3]]).to_f32();
+        let mut acc = 0_i32;
+        for j in 0..16 {
+            let byte = wb[4 + j];
+            let q0 = i32::from(byte & 0x0F);
+            let q1 = i32::from(byte >> 4);
+            acc += q0 * i32::from(xb.qs[j]) + q1 * i32::from(xb.qs[j + 16]);
+        }
+        let xsum = (xb.sum_lo + xb.sum_hi) as f32;
+        total += ((acc as f32) * dw + xsum * mw) * xb.d;
     }
     total
 }

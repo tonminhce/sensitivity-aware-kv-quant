@@ -260,6 +260,23 @@ WikiText-2 PPL: `14.70` vs.\ `15.80`), the journal manuscript
 - **Explicit non-claims retained:** Not claiming novelty for Key>Value asymmetry
   itself (`KIVI`, `KVQuant`, `Quantize What Counts`), not claiming novelty for
   per-layer mixed precision as a concept (`KVTuner`, `KVmix`, `AutoQuant KV`),
-  not claiming transfer to per-channel quantization or `QK-Norm` architectures,
-  and not claiming GPU/Apple Silicon measurements yet.
+  not claiming transfer to per-channel quantization, and not claiming GPU/Apple
+  Silicon measurements yet.
+
+## 10. Modern 2025–2026 Journal Reframing Assessment (`J5–J6`, 2026-12-17)
+
+Following a second independent review confronting `MixKVQ` (ACL 2026), `TurboAttention` (MLSys 2025), `QFeM`, `FlattenQuant`, `LuWu` (CIKM 2026), and `MultiAlloc`, we reframed `paper/journal_draft.tex` around **"When Are Quantization Scales Enough?"** (RQ1, RQ2, RQ3) and expanded evaluation to **eight models spanning six architectural families (2024–2026)**, including `Qwen3-1.7B`, `Qwen3-4B-Instruct-2507`, `SmolLM3-3B`, `Phi-4-mini-instruct`, and `google/gemma-4-E2B-it`:
+
+### C8 (Modern Reframing — Empirical Envelope + Granularity Resolution)
+1. **RQ1 — Empirical Envelope & Two Exact Failure Boundaries:**
+   - **QK-Norm refutation (`Qwen3-1.7B/4B`):** Directly resolves the open `QK-Norm` limitation from §9: per-head `QK-Norm` does *not* flatten $S_l$ (`17.86x` / `19.90x` spreads; `P1` Spearman `+0.818` / `+0.627`; `top50` `93%` / `72%`) because learned `k_norm.weight` RMS (`4.08x` on `1.7B`, `+0.756` alone) and within-token crest factor (`+0.653` on `4B`) jointly preserve the multiplicative decomposition $S_l = \mathrm{RMS}(K)\cdot\kappa_l / q_{\max}$.
+   - **Automatic RoPE/NoPE separation (`SmolLM3-3B`):** $S_l$ separates 27 RoPE layers from 9 NoPE layers automatically (`2.54x` mean scale matching `2.77x` Key KL gap; selects 18/18 RoPE and 0/9 NoPE layers; `P1` wins #1 outright on held-out PPL at `15.43` vs `15.44` First, `15.51` `P4`, `15.87` Joint, and `16.40` Edges).
+   - **Boundary #1 (Flat-Scale Regime — `Phi-4-mini`, `Spread(S_l) = 2.29x`):** Explicitly documents that when calibration spread drops below `~2.5x`, `P1` degrades (`+0.190`; PPL `18.69` trailing `First` `18.38`) and Query-weighted `P4` becomes anti-correlated (`-0.177`, `0/8` top-25%; PPL `19.36`, worse than inverted `18.75`). Yielding a zero-cost runtime diagnostic (`Spread(S_l) < 2.5x => depth_first fallback`).
+   - **Boundary #2 (Heterogeneous Geometry + `V-Norm`/`K=V`/KV-Sharing — `Gemma-4-E2B`, 2026):** Explicitly documents that dual `head_dim` (`256` sliding vs `512` global) inverts raw per-coordinate $S_l$ (`-0.273`), flat sliding `k_norm.weight` (`1.10x`, sliding spread `1.44x`) confirms the flat-scale boundary (`depth_first = +0.643`), AND **`V-Norm` + `K=V` tying + 20/35 KV-sharing breaks the classical "Keys > Values" assumption itself** (`base_k8v4 = 1.59 nats` vs `k8v8 = 0.08 nats`, global `V_KL = 0.430 > K_KL = 0.330`, peaking at shared global source `L14` `V_KL = 0.511`).
+2. **RQ2 — Confronting `MixKVQ` (ACL 2026) Across Granularities:**
+   - Reproduces `MixKVQ`'s low within-layer channel Pearson correlation (`mean r = 0.008–0.231`) across all 8 models while demonstrating that at **layer** granularity, multiplying by Query (`P3`, GQA-aligned `P4`) *hurts* Spearman correlation on **6 of 8 models** (because layer-wise `P2_Q_rms` is weakly or negatively correlated with downstream KL on 7 of 8 models: `-0.399` to `+0.263`).
+3. **RQ3 — Cross-Generation Key-Only Allocation & Fair Systems Cost:**
+   - Key-only `2k × K8V4` beats byte-matched Joint `k × K8V8` on **9 of 9 model-budget cells across 8 models and 5 families**, while opt-in streaming GQA `P4` costs only `+2.20%–+2.95%` overhead over `auto_fast` (`29.35x–42.73x` matched speedup vs complete `L+2`-pass sweeps across 6 models, `22–85 µs` scoring, exact `f32::to_bits()` logit identity).
+- **Explicit non-claims:** Not claiming universal superiority over `MixKVQ` at channel granularity (different axes!), not claiming `Gemma-4` native Rust execution (PyTorch boundary probe only), not claiming `>= 7B` modern BF16 sweeps (exceed local `15.77 GiB` RAM), and not claiming GPU/Apple Silicon verification.
+
 

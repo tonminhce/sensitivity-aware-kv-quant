@@ -315,12 +315,14 @@
   url           = {https://arxiv.org/abs/2602.08585}
 }
 
-@misc{zhang2025mixkvq,
+@inproceedings{zhang2025mixkvq,
   author        = {Zhang, Tao and Zeng, Ziqian and Peng, Hao and Zhuang, Huiping and Chen, Cen},
   title         = {{MixKVQ}: Query-Aware Mixed-Precision {KV} Cache Quantization for Long-Context Reasoning},
-  year          = {2025},
-  howpublished  = {arXiv preprint arXiv:2512.19206},
-  url           = {https://arxiv.org/abs/2512.19206}
+  booktitle     = {Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  year          = {2026},
+  publisher     = {Association for Computational Linguistics},
+  note          = {arXiv:2512.19206, Anthology 2026.acl-long.326. Bib key retains 2025 for backward compatibility with workshop\_draft.tex. Verified on 2026-12-17.},
+  url           = {https://aclanthology.org/2026.acl-long.326/}
 }
 
 @misc{liu2023intactkv,
@@ -472,4 +474,84 @@
   pages         = {4246--4253},
   note          = {arXiv:2010.04245, Anthology 2020.findings-emnlp.379. Verified on 2026-12-17.},
   url           = {https://aclanthology.org/2020.findings-emnlp.379/},
+}
+
+@inproceedings{kang2025turboattention,
+  author        = {Kang, Hao and Bharadwaj, Srikant and Hensman, James and Krishna, Tushar and Ruhle, Victor and Rajmohan, Saravan},
+  title         = {{TurboAttention}: Efficient Attention Approximation for High Throughputs {LLM}s},
+  booktitle     = {Proceedings of Machine Learning and Systems (MLSys 2025)},
+  year          = {2025},
+  note          = {Uses dynamic range and standard deviation to assign head-level precision. Verified against MLSys 2025 proceedings PDF on 2026-12-17.},
+  url           = {https://proceedings.mlsys.org/paper_files/paper/2025/file/f4f55846501f3336f293fd8b6de10770-Paper-Conference.pdf},
+}
+
+@misc{yang2024qfem,
+  author        = {Yang, Jaewoo and Kim, Hayun and Kim, Younghoon},
+  title         = {Mitigating Quantization Errors Due to Activation Spikes in {GLU}-Based {LLM}s},
+  year          = {2024},
+  howpublished  = {arXiv preprint arXiv:2405.14428},
+  note          = {Introduces QFeM (Quantization-free Module) using activation scale ratios to isolate spike-prone FFN linear layers. Verified on 2026-12-17.},
+  url           = {https://arxiv.org/abs/2405.14428},
+}
+
+@inproceedings{zhang2024flattenquant,
+  author        = {Zhang, Yi and Yang, Fei and Peng, Shuang and Wang, Fangyu and Pan, Aimin},
+  title         = {{FlattenQuant}: Breaking Through the Inference Compute-bound for Large Language Models with Per-tensor Quantization},
+  booktitle     = {Proceedings of the 2024 Joint International Conference on Computational Linguistics, Language Resources and Evaluation (LREC-COLING 2024)},
+  year          = {2024},
+  note          = {arXiv:2402.17985, Anthology 2024.lrec-main.648. Verified on 2026-12-17.},
+  url           = {https://aclanthology.org/2024.lrec-main.648/},
+}
+
+@inproceedings{lv2026luwu,
+  author        = {Lv, Hexuan and Zhao, Yuhai and Li, Yuan},
+  title         = {{LuWu}: Adaptive Layer-wise Heterogeneous {KV} Cache Quantization},
+  booktitle     = {Proceedings of the ACM International Conference on Information and Knowledge Management (CIKM 2026)},
+  year          = {2026},
+  note          = {Adaptive layer-wise KV quantization via attention-output error, clustering, and Layer Activity Score. Verified against CIKM 2026 metadata on 2026-12-17.},
+}
+
+@misc{zhou2026multialloc,
+  author        = {Zhou, Yangchengyu and Wu, Zhiping and Jiang, Runchang and Ren, Dongdong and Han, Youfang and Zhao, Wei and Cai, Dongqi and Li, Wenbin},
+  title         = {{MultiAlloc}: Budget-Aware Precision Allocation for {KV} Cache Quantization},
+  year          = {2026},
+  howpublished  = {arXiv preprint arXiv:2610.18642},
+  note          = {arXiv:2610.18642. Offline quantization-error-guided budget allocation. Verified on 2026-12-17.},
+  url           = {https://arxiv.org/abs/2610.18642},
+}
+
+@misc{qwen2025qwen3,
+  author        = {{Qwen Team}},
+  title         = {{Qwen3} Technical Report},
+  year          = {2025},
+  howpublished  = {arXiv preprint arXiv:2505.09388},
+  note          = {Introduces Qwen3 dense and MoE models with per-head QK-Norm. Verified on 2026-12-17.},
+  url           = {https://arxiv.org/abs/2505.09388},
+}
+
+@misc{microsoft2025phi4mini,
+  author        = {{Microsoft Research}},
+  title         = {{Phi-4-Mini} Technical Report: Compact yet Powerful Multimodal Language Models via Mixture-of-{LoRA}s},
+  year          = {2025},
+  howpublished  = {arXiv preprint arXiv:2503.01743},
+  note          = {Introduces Phi-4-mini-instruct (3.8B, 32 layers, partial RoPE 0.75 + LongRoPE). Verified on 2026-12-17.},
+  url           = {https://arxiv.org/abs/2503.01743},
+}
+
+@misc{bakouch2025smollm3,
+  author        = {Bakouch, Elie and Ben Allal, Loubna and Lozhkov, Anton and Tazi, Nouamane and Tunstall, Lewis and Patino, Carlos Miguel and Beeching, Edward and Roucher, Aymeric and Reedi, Aksel Joonas and Gallouedec, Quentin and Rasul, Kashif and Habib, Nathan and Fourrier, Clementine and Kydlicek, Hynek and Penedo, Guilherme and Larcher, Hugo and Morlon, Mathieu and Srivastav, Vaibhav and Lochner, Joshua and Nguyen, Xuan-Son and Raffel, Colin and von Werra, Leandro and Wolf, Thomas},
+  title         = {{SmolLM3}: smol, multilingual, long-context reasoner},
+  year          = {2025},
+  howpublished  = {Hugging Face technical blog},
+  note          = {Introduces SmolLM3-3B (36 layers, 3:1 RoPE/NoPE hybrid). Verified on 2026-12-17.},
+  url           = {https://huggingface.co/blog/smollm3},
+}
+
+@misc{gemma2026gemma4,
+  author        = {{Gemma Team}},
+  title         = {{Gemma 4} Technical Report},
+  year          = {2026},
+  howpublished  = {arXiv preprint arXiv:2607.02770},
+  note          = {Introduces Gemma 4 models with QK-Norm, interleaved local/global attention, dual head dimensions, and cross-layer KV sharing. Verified on 2026-12-17.},
+  url           = {https://arxiv.org/abs/2607.02770},
 }

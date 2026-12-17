@@ -64,6 +64,12 @@ pub struct LayerKvRange {
     /// 90th percentile over channels of the per-channel maximum absolute Value
     /// value.
     pub v_p90_max: f64,
+    /// Layer-level Query RMS (`P2`), populated when query-aware calibration is enabled.
+    pub q_rms: f64,
+    /// Product of mean Key scale and Query RMS (`P3`).
+    pub scale_q_rms: f64,
+    /// GQA head-aligned expected squared Key scale times squared Query L2 norm (`P4`).
+    pub scale_sq_q_sq_mean: f64,
 }
 
 /// A percentile of a slice of values, sorted in place.
@@ -164,6 +170,12 @@ pub enum KvSelectionStatistic {
     /// expected squared quantization error of the layer under a symmetric
     /// uniform quantizer.
     ScaleSq,
+    /// Layer-level Query RMS (`P2`).
+    QueryRms,
+    /// Product of mean Key scale and Query RMS (`P3`).
+    ScaleQueryRms,
+    /// GQA head-aligned expected squared Key scale times squared Query L2 norm (`P4`).
+    ScaleSqQuerySq,
 }
 
 impl KvSelectionStatistic {
@@ -174,7 +186,18 @@ impl KvSelectionStatistic {
             Self::Rms => range.k_rms,
             Self::TrimmedMax => range.k_trimmed_max,
             Self::ScaleSq => range.k_scale_sq_mean,
+            Self::QueryRms => range.q_rms,
+            Self::ScaleQueryRms => range.scale_q_rms,
+            Self::ScaleSqQuerySq => range.scale_sq_q_sq_mean,
         }
+    }
+
+    /// Returns `true` when this statistic requires Query norms accumulated during calibration prefill.
+    pub const fn needs_query_stats(self) -> bool {
+        matches!(
+            self,
+            Self::QueryRms | Self::ScaleQueryRms | Self::ScaleSqQuerySq
+        )
     }
 
     /// The command-line identifier for this statistic.
@@ -184,6 +207,9 @@ impl KvSelectionStatistic {
             Self::Rms => "rms",
             Self::TrimmedMax => "trimmed-max",
             Self::ScaleSq => "scale-sq",
+            Self::QueryRms => "q-rms",
+            Self::ScaleQueryRms => "scale-q-rms",
+            Self::ScaleSqQuerySq => "scale-sq-q-sq",
         }
     }
 
@@ -194,8 +220,11 @@ impl KvSelectionStatistic {
             "rms" | "k-rms" => Ok(Self::Rms),
             "trimmed-max" | "k-trimmed-max" | "trimmed" => Ok(Self::TrimmedMax),
             "scale-sq" | "k-scale-sq" | "scale-sq-mean" => Ok(Self::ScaleSq),
+            "q-rms" | "p2" => Ok(Self::QueryRms),
+            "scale-q-rms" | "s-q-rms" | "p3" => Ok(Self::ScaleQueryRms),
+            "scale-sq-q-sq" | "s2-q2" | "p4" => Ok(Self::ScaleSqQuerySq),
             other => Err(format!(
-                "unknown KV selection statistic `{other}`; expected scale, rms or trimmed-max"
+                "unknown KV selection statistic `{other}`; expected scale, scale-sq, rms, trimmed-max, q-rms, scale-q-rms, or scale-sq-q-sq"
             )),
         }
     }

@@ -1,0 +1,102 @@
+{
+  "qwen3-1.7b": {
+    "model": "qwen3-1.7b",
+    "hf_dir": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen3-1.7B",
+    "prompt_tokens": 25,
+    "pt_top1": 11,
+    "pt_top5": [
+      11,
+      572,
+      320,
+      374,
+      323
+    ],
+    "rust_hf_bf16": {
+      "top1": 11,
+      "top1_match": true,
+      "cosine": 0.9999508231272296,
+      "max_abs_diff": 0.15511703491210938
+    },
+    "rust_gguf_q4_0": {
+      "top1": 11,
+      "top1_exact": true,
+      "in_pt_top5": true,
+      "cosine": 0.961528288128187
+    }
+  },
+  "smollm3-3b": {
+    "model": "smollm3-3b",
+    "hf_dir": "C:\\Users\\tonminh123\\Documents\\llm\\models\\SmolLM3-3B",
+    "prompt_tokens": 22,
+    "pt_top1": 574,
+    "pt_top5": [
+      574,
+      11,
+      374,
+      430,
+      323
+    ],
+    "rust_hf_bf16": {
+      "top1": 574,
+      "top1_match": true,
+      "cosine": 0.9998283792519072,
+      "max_abs_diff": 0.4880685806274414
+    },
+    "rust_gguf_q4_0": {
+      "top1": 574,
+      "top1_exact": true,
+      "in_pt_top5": true,
+      "cosine": 0.9925922391224723
+    }
+  },
+  "phi4-mini": {
+    "model": "phi4-mini",
+    "hf_dir": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Phi-4-mini-instruct",
+    "prompt_tokens": 22,
+    "pt_top1": 11,
+    "pt_top5": [
+      11,
+      673,
+      1458,
+      4849,
+      382
+    ],
+    "rust_hf_bf16": {
+      "top1": 11,
+      "top1_match": true,
+      "cosine": 0.9999970171691623,
+      "max_abs_diff": 0.292755126953125
+    },
+    "rust_gguf_q4_0": {
+      "top1": 673,
+      "top1_exact": false,
+      "in_pt_top5": true,
+      "cosine": 0.9998439998226235
+    }
+  },
+  "qwen3-4b": {
+    "model": "qwen3-4b",
+    "hf_dir": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen3-4B-Instruct-2507",
+    "prompt_tokens": 25,
+    "pt_top1": 11,
+    "pt_top5": [
+      11,
+      572,
+      374,
+      1030,
+      323
+    ],
+    "rust_hf_bf16": {
+      "top1": 11,
+      "top1_match": true,
+      "cosine": 0.9999892484495391,
+      "max_abs_diff": 0.15081310272216797
+    },
+    "rust_gguf_q4_0": {
+      "top1": 11,
+      "top1_exact": true,
+      "in_pt_top5": true,
+      "cosine": 0.9977387231072932
+    }
+  }
+}

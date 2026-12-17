@@ -605,6 +605,24 @@ impl SafetensorsArchive {
         category: MemoryCategory,
         ledger: &Arc<MemoryLedger>,
     ) -> Result<WeightMatrix> {
+        self.load_weight_matrix_row_slice(name, rows, 0, rows, cols, precision, category, ledger)
+    }
+
+    /// Streams a contiguous row slice `[row_offset .. row_offset + slice_rows]` of a 2D
+    /// safetensors matrix `[total_rows, cols]` directly into a [`WeightMatrix`] without
+    /// loading the full parent tensor into memory (used for fused `qkv_proj` / `gate_up_proj`).
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn load_weight_matrix_row_slice(
+        &self,
+        name: &str,
+        total_rows: usize,
+        row_offset: usize,
+        slice_rows: usize,
+        cols: usize,
+        precision: WeightLoadPrecision,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<WeightMatrix> {
         let entry = self
             .entries
             .get(name)
@@ -612,11 +630,24 @@ impl SafetensorsArchive {
                 name: "tensor_name",
                 reason: format!("missing tensor `{name}` in safetensors archive"),
             })?;
-        if entry.shape != [rows, cols] {
+        if entry.shape != [total_rows, cols] {
             return Err(MnemosyneError::IncompatibleShape {
                 from: entry.shape.clone(),
-                to: vec![rows, cols],
+                to: vec![total_rows, cols],
                 reason: format!("weight `{name}` shape mismatch"),
+            });
+        }
+        let end_row = row_offset
+            .checked_add(slice_rows)
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "safetensors row slice end",
+            })?;
+        if end_row > total_rows {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "row_slice",
+                reason: format!(
+                    "row slice [{row_offset}..{end_row}) exceeds total_rows {total_rows} for `{name}`"
+                ),
             });
         }
 
@@ -629,38 +660,264 @@ impl SafetensorsArchive {
             other => other,
         };
 
+        if row_offset == 0 && slice_rows == total_rows {
+            return match effective {
+                WeightLoadPrecision::F32 | WeightLoadPrecision::Auto => Ok(WeightMatrix::Tensor(
+                    self.load_f32_tensor(name, category, ledger)?,
+                )),
+                WeightLoadPrecision::BF16 => Ok(WeightMatrix::Tensor(self.load_u16_bits_tensor(
+                    name,
+                    DType::BF16,
+                    category,
+                    ledger,
+                )?)),
+                WeightLoadPrecision::F16 => Ok(WeightMatrix::Tensor(self.load_u16_bits_tensor(
+                    name,
+                    DType::F16,
+                    category,
+                    ledger,
+                )?)),
+                WeightLoadPrecision::Q8_0 => {
+                    Ok(WeightMatrix::Quantized(self.load_quantized_tensor(
+                        name,
+                        total_rows,
+                        cols,
+                        QuantFormat::Q8_0,
+                        category,
+                        ledger,
+                    )?))
+                }
+                WeightLoadPrecision::Q4_0 => {
+                    Ok(WeightMatrix::Quantized(self.load_quantized_tensor(
+                        name,
+                        total_rows,
+                        cols,
+                        QuantFormat::Q4_0,
+                        category,
+                        ledger,
+                    )?))
+                }
+            };
+        }
+
+        let shard_path = &self.shard_paths[entry.shard_idx];
+        let src_dtype = entry.dtype.clone();
+        let width = src_dtype
+            .byte_width()
+            .ok_or_else(|| MnemosyneError::InvalidParameter {
+                name: "safetensors_dtype",
+                reason: format!("unsupported dtype {src_dtype:?} for `{name}`"),
+            })?;
+        let row_byte_len = cols
+            .checked_mul(width)
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "safetensors row_byte_len",
+            })?;
+        let slice_byte_start = entry
+            .byte_start
+            .checked_add(
+                u64::try_from(row_offset)
+                    .ok()
+                    .and_then(|r| r.checked_mul(u64::try_from(row_byte_len).ok()?))
+                    .ok_or(MnemosyneError::SizeOverflow {
+                        context: "safetensors row slice byte offset",
+                    })?,
+            )
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "safetensors row slice byte start",
+            })?;
+        let slice_total_bytes =
+            slice_rows
+                .checked_mul(row_byte_len)
+                .ok_or(MnemosyneError::SizeOverflow {
+                    context: "safetensors row slice bytes",
+                })?;
+
         match effective {
-            WeightLoadPrecision::F32 | WeightLoadPrecision::Auto => Ok(WeightMatrix::Tensor(
-                self.load_f32_tensor(name, category, ledger)?,
-            )),
-            WeightLoadPrecision::BF16 => Ok(WeightMatrix::Tensor(self.load_u16_bits_tensor(
-                name,
-                DType::BF16,
-                category,
-                ledger,
-            )?)),
-            WeightLoadPrecision::F16 => Ok(WeightMatrix::Tensor(self.load_u16_bits_tensor(
-                name,
-                DType::F16,
-                category,
-                ledger,
-            )?)),
-            WeightLoadPrecision::Q8_0 => Ok(WeightMatrix::Quantized(self.load_quantized_tensor(
-                name,
-                rows,
-                cols,
-                QuantFormat::Q8_0,
-                category,
-                ledger,
-            )?)),
-            WeightLoadPrecision::Q4_0 => Ok(WeightMatrix::Quantized(self.load_quantized_tensor(
-                name,
-                rows,
-                cols,
-                QuantFormat::Q4_0,
-                category,
-                ledger,
-            )?)),
+            WeightLoadPrecision::F32 | WeightLoadPrecision::Auto => {
+                let t = Tensor::from_f32_writer(
+                    Shape::from([slice_rows, cols]),
+                    category,
+                    ledger,
+                    |out| {
+                        if out.is_empty() {
+                            return Ok(());
+                        }
+                        let mut file =
+                            File::open(shard_path).map_err(|e| io_err("open_shard", &e))?;
+                        file.seek(SeekFrom::Start(slice_byte_start))
+                            .map_err(|e| io_err("seek_slice", &e))?;
+                        let max_chunk = (STREAM_CHUNK_BYTES / width) * width;
+                        let mut raw_buf = vec![0_u8; max_chunk.min(slice_total_bytes)];
+                        let mut rem = slice_total_bytes;
+                        let mut cur = 0_usize;
+                        while rem > 0 {
+                            let n = rem.min(raw_buf.len());
+                            file.read_exact(&mut raw_buf[..n])
+                                .map_err(|e| io_err("read_slice", &e))?;
+                            match &src_dtype {
+                                SafetensorsDType::F32 => {
+                                    for b in raw_buf[..n].chunks_exact(4) {
+                                        out[cur] = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                                        cur += 1;
+                                    }
+                                }
+                                SafetensorsDType::BF16 => {
+                                    for b in raw_buf[..n].chunks_exact(2) {
+                                        out[cur] = bf16::from_le_bytes([b[0], b[1]]).to_f32();
+                                        cur += 1;
+                                    }
+                                }
+                                SafetensorsDType::F16 => {
+                                    for b in raw_buf[..n].chunks_exact(2) {
+                                        out[cur] = f16::from_le_bytes([b[0], b[1]]).to_f32();
+                                        cur += 1;
+                                    }
+                                }
+                                SafetensorsDType::Other(tag) => {
+                                    return Err(MnemosyneError::InvalidParameter {
+                                        name: "safetensors_dtype",
+                                        reason: format!("unsupported dtype {tag}"),
+                                    });
+                                }
+                            }
+                            rem -= n;
+                        }
+                        Ok(())
+                    },
+                )?;
+                Ok(WeightMatrix::Tensor(t))
+            }
+            WeightLoadPrecision::BF16 | WeightLoadPrecision::F16 => {
+                let target_dtype = if effective == WeightLoadPrecision::BF16 {
+                    DType::BF16
+                } else {
+                    DType::F16
+                };
+                let t = Tensor::from_u16_bits_writer(
+                    target_dtype,
+                    Shape::from([slice_rows, cols]),
+                    category,
+                    ledger,
+                    |out| {
+                        if out.is_empty() {
+                            return Ok(());
+                        }
+                        let mut file =
+                            File::open(shard_path).map_err(|e| io_err("open_shard", &e))?;
+                        file.seek(SeekFrom::Start(slice_byte_start))
+                            .map_err(|e| io_err("seek_slice", &e))?;
+                        let max_chunk = (STREAM_CHUNK_BYTES / width) * width;
+                        let mut raw_buf = vec![0_u8; max_chunk.min(slice_total_bytes)];
+                        let mut rem = slice_total_bytes;
+                        let mut cur = 0_usize;
+                        while rem > 0 {
+                            let n = rem.min(raw_buf.len());
+                            file.read_exact(&mut raw_buf[..n])
+                                .map_err(|e| io_err("read_slice", &e))?;
+                            match (&src_dtype, target_dtype) {
+                                (SafetensorsDType::BF16, DType::BF16)
+                                | (SafetensorsDType::F16, DType::F16) => {
+                                    for b in raw_buf[..n].chunks_exact(2) {
+                                        out[cur] = u16::from_le_bytes([b[0], b[1]]);
+                                        cur += 1;
+                                    }
+                                }
+                                (SafetensorsDType::BF16, DType::F16) => {
+                                    for b in raw_buf[..n].chunks_exact(2) {
+                                        let v = bf16::from_le_bytes([b[0], b[1]]).to_f32();
+                                        out[cur] = f16::from_f32(v).to_bits();
+                                        cur += 1;
+                                    }
+                                }
+                                (SafetensorsDType::F16, DType::BF16) => {
+                                    for b in raw_buf[..n].chunks_exact(2) {
+                                        let v = f16::from_le_bytes([b[0], b[1]]).to_f32();
+                                        out[cur] = bf16::from_f32(v).to_bits();
+                                        cur += 1;
+                                    }
+                                }
+                                (SafetensorsDType::F32, DType::BF16) => {
+                                    for b in raw_buf[..n].chunks_exact(4) {
+                                        let v = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                                        out[cur] = bf16::from_f32(v).to_bits();
+                                        cur += 1;
+                                    }
+                                }
+                                (SafetensorsDType::F32, DType::F16) => {
+                                    for b in raw_buf[..n].chunks_exact(4) {
+                                        let v = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                                        out[cur] = f16::from_f32(v).to_bits();
+                                        cur += 1;
+                                    }
+                                }
+                                (SafetensorsDType::Other(tag), _) => {
+                                    return Err(MnemosyneError::InvalidParameter {
+                                        name: "safetensors_dtype",
+                                        reason: format!("unsupported dtype {tag}"),
+                                    });
+                                }
+                                _ => unreachable!(),
+                            }
+                            rem -= n;
+                        }
+                        Ok(())
+                    },
+                )?;
+                Ok(WeightMatrix::Tensor(t))
+            }
+            WeightLoadPrecision::Q8_0 | WeightLoadPrecision::Q4_0 => {
+                let format = if effective == WeightLoadPrecision::Q8_0 {
+                    QuantFormat::Q8_0
+                } else {
+                    QuantFormat::Q4_0
+                };
+                let qt = QuantizedTensor::from_blocks_writer(
+                    slice_rows,
+                    cols,
+                    format,
+                    category,
+                    ledger,
+                    |dst, rb| {
+                        let mut file =
+                            File::open(shard_path).map_err(|e| io_err("open_shard", &e))?;
+                        file.seek(SeekFrom::Start(slice_byte_start))
+                            .map_err(|e| io_err("seek_slice", &e))?;
+                        let mut raw_row = vec![0_u8; row_byte_len];
+                        let mut f32_row = vec![0.0_f32; cols];
+                        for r in 0..slice_rows {
+                            file.read_exact(&mut raw_row)
+                                .map_err(|e| io_err("read_slice_quant", &e))?;
+                            match &src_dtype {
+                                SafetensorsDType::F32 => {
+                                    for (i, b) in raw_row.chunks_exact(4).enumerate() {
+                                        f32_row[i] = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                                    }
+                                }
+                                SafetensorsDType::BF16 => {
+                                    for (i, b) in raw_row.chunks_exact(2).enumerate() {
+                                        f32_row[i] = bf16::from_le_bytes([b[0], b[1]]).to_f32();
+                                    }
+                                }
+                                SafetensorsDType::F16 => {
+                                    for (i, b) in raw_row.chunks_exact(2).enumerate() {
+                                        f32_row[i] = f16::from_le_bytes([b[0], b[1]]).to_f32();
+                                    }
+                                }
+                                SafetensorsDType::Other(tag) => {
+                                    return Err(MnemosyneError::InvalidParameter {
+                                        name: "safetensors_dtype",
+                                        reason: format!("unsupported dtype {tag}"),
+                                    });
+                                }
+                            }
+                            quantize_row_dispatch(format, &f32_row, &mut dst[r * rb..(r + 1) * rb]);
+                        }
+                        Ok(())
+                    },
+                )?;
+                Ok(WeightMatrix::Quantized(qt))
+            }
         }
     }
 }

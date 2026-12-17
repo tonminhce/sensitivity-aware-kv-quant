@@ -90,6 +90,7 @@ fn fixture_path() -> PathBuf {
         .join("phase4_tiny_transformer_oracle.json")
 }
 
+#[allow(clippy::too_many_lines)]
 fn build_model(case: &ModelCase, ledger: &Arc<MemoryLedger>) -> TransformerModel {
     let arch = match case.config.architecture.as_str() {
         "llama" => ModelArchitecture::Llama,
@@ -112,6 +113,10 @@ fn build_model(case: &ModelCase, ledger: &Arc<MemoryLedger>) -> TransformerModel
         attention_bias: case.config.attention_bias,
         bos_token_id: None,
         eos_token_ids: Vec::new(),
+        rotary_dim: case.config.head_dim,
+        qk_norm: false,
+        no_rope_layers: Vec::new(),
+        rope_attention_scaling: 1.0,
     };
 
     let w_vec = |data: &[f32], shape: Vec<usize>| {
@@ -164,6 +169,9 @@ fn build_model(case: &ModelCase, ledger: &Arc<MemoryLedger>) -> TransformerModel
                 n_kv_heads: cfg.num_key_value_heads,
                 head_dim: cfg.head_dim,
                 rope_config: RopeConfig::split_half(cfg.head_dim, cfg.rope_theta),
+                q_norm: None,
+                k_norm: None,
+                apply_rope: true,
             },
             post_attention_layernorm: RmsNorm::new(
                 w_vec(&l.post_attention_layernorm, vec![cfg.hidden_size]),

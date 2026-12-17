@@ -2509,3 +2509,100 @@ Harness: `benchmarks/run_j3_fresh_retrieval_and_qa.py`. Evaluated on `Qwen2.5-0.
 - **Artifact:** `benchmarks/baselines/j3_fresh_retrieval_qa_0_5b_windows_x86_64.json`.
 
 
+
+
+---
+
+## 10. Modern 2025–2026 Journal Upgrade (`J5–J6`: "When Are Quantization Scales Enough?", 2026-12-17)
+
+Following a second independent review confronting `MixKVQ` (ACL 2026), `TurboAttention` (MLSys 2025), `QFeM`, `FlattenQuant`, `LuWu` (CIKM 2026), and `MultiAlloc`, we reframed the journal manuscript around three explicit research questions (**RQ1: Architectural Envelope**, **RQ2: Layer-Level Query Awareness**, **RQ3: Key-Only Allocation & Systems Cost**) and extended evaluation to **eight models spanning six architectural families (2024–2026)**: `Qwen3-1.7B` (`QK-Norm`), `Qwen3-4B-Instruct-2507` (`QK-Norm`), `SmolLM3-3B` ($3{:}1$ RoPE/NoPE hybrid), `Phi-4-mini-instruct` (Partial-RoPE $0.75$ + LongRoPE), `google/gemma-4-E2B-it` (`QKV-Norm` + dual `head_dim` $256/512$ + $K{=}V$ + $20/35$ KV-sharing), plus three 2024 controls (`Qwen2.5-0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`).
+
+### 10.1 Strict Rust-vs-PyTorch Modern Architecture Parity (`J5-Parity`)
+
+Script: `research/verify_modern_rust_parity.py`. Native Rust implementations of per-head `q_norm`/`k_norm`, `no_rope_layers`, Partial-RoPE + LongRoPE `attention_scaling` (`1.1902381`), zero-copy row-sliced fused `qkv_proj`/`gate_up_proj`, and GGML `QuantFormat::Q4_1` blocks were verified directly against PyTorch HF Transformers (`transformers 5.27.0`) before executing any Rust RQ3 runs:
+
+| Model | Rust HF BF16 vs PyTorch BF16 | Rust GGUF `Q4_0` vs PyTorch BF16 |
+| :--- | :--- | :--- |
+| `Qwen3-1.7B` (28L, `QK-Norm`) | cosine `0.999951`, exact top-1 | cosine `0.961528`, exact top-1 |
+| `SmolLM3-3B` (36L, $3{:}1$ RoPE/NoPE) | cosine `0.999828`, exact top-1 | cosine `0.992592`, exact top-1 |
+| `Phi-4-mini-instruct` (32L, Partial-RoPE + LongRoPE) | cosine `0.999997`, exact top-1 | cosine `0.999844`, top-1 in PyTorch top-5 (#2) |
+| `Qwen3-4B-Instruct-2507` (36L, `QK-Norm`) | cosine `0.999989`, exact top-1 | cosine `0.997739`, exact top-1 |
+
+- **Artifact:** `benchmarks/baselines/j5_modern_rust_parity_windows_x86_64.json`.
+
+### 10.2 `J5-RQ1/RQ2` — Unified 8-Model Regime & Query-Awareness Study
+
+Probe: `research/probe_modern_rq1_rq2.py`. Calibrated strictly on disjoint 128-token `wiki.valid.raw` (`calibration_128_v1.txt`); evaluated on held-out multi-domain multi-position conditional Key KL (`k_degrade_from_k8v4`) and Value KL (`v_degrade_from_k8v8`), 16 causal positions per document (6 docs = 96 positions on `<= 1.7B` FP32 models; 4 docs = 64 positions on `3B–4B` / `Gemma-4-E2B` BF16-storage FP32-GEMM models):
+
+| Model | Family / Feature | Active KV / $L$ | Spread($S_l$) | MixKVQ Ch. $r$ | $P_1(S_l)$ | $M_2$ | $P_2(\|Q\|)$ | $P_3$ | $P_4$(GQA) | First | Edges | R@50%($P_1$) |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Qwen3-1.7B` | `QK-Norm` (2025) | 28/28 | 17.86x | +0.008 | +0.818 | +0.834 | +0.628 | +0.874 | **+0.880** | +0.821 | +0.103 | 93% |
+| `Qwen3-4B-2507` | `QK-Norm` (2025) | 36/36 | 19.90x | +0.169 | **+0.627** | +0.626 | +0.263 | +0.554 | +0.549 | +0.608 | +0.132 | 72% |
+| `SmolLM3-3B` | 3:1 RoPE/NoPE (2025) | 36/36 | 4.73x | +0.129 | **+0.503** | +0.479 | +0.219 | +0.459 | +0.458 | +0.343 | -0.392 | 72% |
+| `Phi-4-mini` | Partial-RoPE (2025) | 32/32 | **2.29x** | +0.111 | +0.190 | +0.183 | -0.399 | -0.144 | -0.177 | **+0.622** | -0.046 | 56% |
+| `Gemma-4-E2B` | `QKV-Norm`+Share (2026) | 15/35 | 3.43x (1.44x slide) | +0.132 | -0.273 | -0.316 | -0.045 | -0.284 | -0.338 | **+0.643** | -0.025 | 43% |
+| `Qwen2.5-0.5B` | No `QK-Norm` (ctrl) | 24/24 | 23.44x | +0.212 | +0.682 | +0.667 | +0.095 | **+0.715** | +0.709 | +0.787 | +0.007 | 75% |
+| `SmolLM2-360M` | No `QK-Norm` (ctrl) | 32/32 | 3.18x | +0.231 | +0.565 | **+0.616** | -0.138 | +0.297 | +0.327 | +0.335 | -0.175 | 75% |
+| `TinyLlama-1.1B` | No `QK-Norm` (ctrl) | 22/22 | 3.89x | +0.072 | **+0.704** | +0.683 | +0.247 | +0.588 | +0.579 | -0.056 | -0.686 | 73% |
+
+- **Key mechanistic findings:**
+  1. **`QK-Norm` preserves $S_l$:** `Qwen3-1.7B` `k_norm.weight` RMS spans `4.08x` (`1.76 -> 7.18`, correlating `+0.868` with $S_l$ and `+0.756` with Key KL alone); `Qwen3-4B` `k_norm.weight` spans `2.69x` (`+0.184`) while within-token crest factor $\kappa_l$ correlates `+0.653` ($7/9$ top-25%), so $S_l = \mathrm{RMS}(K)\cdot\kappa_l / q_{\max}$ captures both (`+0.818` and `+0.627`).
+  2. **Automatic RoPE/NoPE separation:** On `SmolLM3-3B`, RoPE layers ($n{=}27$) have `2.77x` higher Key KL than NoPE layers ($n{=}9$: `0.007095` vs `0.002559`), and $S_l$ separates them automatically (`2.54x`: `0.0769` vs `0.0302`, selecting 18/18 RoPE and 0/9 NoPE).
+  3. **Two failure boundaries:** (a) Flat-scale regime (`Spread(S_l) < 2.5x`, `Phi-4-mini` `2.29x` -> `P1 = +0.190`, `P4 = -0.177`, `depth_first = +0.622`); (b) Heterogeneous `head_dim` (`256` sliding vs `512` global) + `V-Norm`/`K=V` + 20/35 KV-sharing (`Gemma-4-E2B`: global layers have `2.48x` smaller per-coordinate $S_l$ yet higher Key KL `0.330` vs `0.249` and `3.26x` higher Value KL `0.430` vs `0.132`; `base_k8v4 = 1.59 nats` vs `k8v8 = 0.08 nats`, peaking at shared global source `L14` `V_KL = 0.511 > K_KL = 0.250`, breaking Keys-over-Values).
+  4. **RQ2 (`MixKVQ` ACL 2026 confrontation):** Channel-level Key--Query Pearson is low on all 8 models (`+0.008` to `+0.231`), yet at **layer** granularity multiplying by Query (`P3`, `P4`) degrades Spearman on **6 of 8 models** (and gives identical top-25%/top-50% sets on the other 2).
+- **Artifacts:**
+  - `benchmarks/baselines/j5_modern_rq1_rq2_qwen3_1_7b_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_qwen3_4b_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_smollm3_3b_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_phi4_mini_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_gemma4_e2b_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_qwen2_5_0_5b_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_smollm2_360m_windows_x86_64.json`
+  - `benchmarks/baselines/j5_modern_rq1_rq2_tinyllama_1_1b_windows_x86_64.json`
+
+### 10.3 `J6-PPL` — Modern 2025 End-to-End Rust Iso-Byte WikiText-2 Perplexity
+
+Harness: `benchmarks/run_j6_modern_isobyte_and_query.py` (4 non-overlapping held-out `wiki.test.raw` segments, exact managed KV bytes/token asserted on every run):
+
+| Model (2025) | Iso B/tok (`2k`K/`k`J) | `K8V4` | `K4V4` | **Key $P_1$** | Key $P_4$ | Key $P_2$ | First K | Joint $P_1$ | Edges K | Rand K (3-seed) | Inv. K |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Qwen3-1.7B` (`N=2183`) | 37,632 (`14K/7J`) | 25.32 | 22,241.8 | **25.22** | 25.22 | 40.91 | **24.55** | 31.88 | 33.70 | 20,207.4 | 79,388.2 |
+| `SmolLM3-3B` (`N=1294`) | 24,192 (`18K/9J`) | 15.31 | 16.93 | **15.43** | 15.51 | 15.67 | 15.44 | 15.87 | 16.40 | 15.92 | 16.66 |
+| `Phi-4-mini` (`N=1292`) | 43,008 (`16K/8J`) | 17.51 | 20.14 | 18.69 | 19.36 | **18.13** | 18.38 | 19.22 | 18.43 | 18.95 | 18.75 |
+| `Qwen3-4B-2507` (`N=1336`) | 48,384 (`18K/9J`) | 15.48 | 4,540.4 | 16.45 | 16.39 | **16.20** | 16.54 | 17.10 | 16.73 | 3,631.0 | 4,603.1 |
+
+- **Key result:** Key-only `2k × K8V4` beats byte-matched Joint `k × K8V8` on **4/4 modern models** (**9/9 cells across 8 models total**); `SmolLM3-3B` `P1` ranks #1 outright (`15.43` vs `P4 15.51`); `Qwen3-1.7B` `P1` matches full `K8V4` (`25.22` vs `25.32`) at 16% less memory; and `Phi-4-mini` confirms our flat-scale boundary (`First` `18.38` beats `P1` `18.69`, while `P4` degrades to `19.36`, worse than inverted `18.75`!).
+- **Artifacts:**
+  - `benchmarks/baselines/j6_modern_isobyte_ppl_qwen3_1_7b_windows_x86_64.json`
+  - `benchmarks/baselines/j6_modern_isobyte_ppl_smollm3_3b_windows_x86_64.json`
+  - `benchmarks/baselines/j6_modern_isobyte_ppl_phi4_mini_windows_x86_64.json`
+  - `benchmarks/baselines/j6_modern_isobyte_ppl_qwen3_4b_windows_x86_64.json`
+
+### 10.4 `J6-Downstream` — `Qwen3-1.7B` Prospective Fresh Non-Repeating Retrieval & Extractive QA
+
+Harness: `benchmarks/run_j6_modern_retrieval_qa.py` (`Qwen3-1.7B`, `37,632 B/tok`, 16.0% below `K8V4`, 10 fresh `wiki.test.raw` docs × 10 new passkeys × 3 depths, mean `692` tokens, strict `full_key_v1` + 10,000-resample cluster bootstrap; 20 fresh extractive QA items, mean `372` tokens):
+
+| Schedule | B/tok | Full-Key Retrieval | Cluster Bootstrap Diff vs `scale_key_P1` [95% CI] | QA EM | QA F1 |
+| :--- | ---: | ---: | :---: | ---: | ---: |
+| `uniform_k8v4` (upper) | 44,800 | 26/30 (86.7%) | -3.3% [-23.3, +16.7] | 17/20 (85%) | 0.355 |
+| `uniform_k4v4` (lower) | 30,464 | 0/30 (0.0%) | +83.3% [+66.7, +96.7] (excl. 0) | 0/20 (0%) | 0.000 |
+| **`scale_key_P1` (`= P4`)** | **37,632** | **25/30 (83.3%)** | **(reference)** | **19/20 (95%)** | **0.301** |
+| `scale_joint_P1` (`= P4`) | 37,632 | 17/30 (56.7%) | +26.7% [+6.7, +46.7] (excl. 0) | 7/20 (35%) | 0.122 |
+| `first_key` | 37,632 | 17/30 (56.7%) | +26.7% [+0.0, +46.7] | 17/20 (85%) | 0.310 |
+| `edges_key` | 37,632 | 18/30 (60.0%) | +23.3% [-6.7, +50.0] | 5/20 (25%) | 0.055 |
+| `random_key_s1` | 37,632 | 0/30 (0.0%) | +83.3% [+66.7, +96.7] (excl. 0) | 0/20 (0%) | 0.000 |
+| `inverted_key` | 37,632 | 0/30 (0.0%) | +83.3% [+66.7, +96.7] (excl. 0) | 0/20 (0%) | 0.000 |
+
+- **Artifact:** `benchmarks/baselines/j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json`.
+
+### 10.5 `J6-Systems` — Fair In-RAM Calibration Bench on 3 Modern Models (incl. `auto_query_p4`)
+
+Harness: `benchmarks/run_j6_modern_calib_bench.py` invoking `mnemosyne-calib-bench` on a quiet host (5 reps + 5 complete actual $L{+}2$-pass offline KL sweeps per model, PSAPI RSS, host-load control, raw-bit `f32::to_bits()` identity check):
+
+| Model ($L$) | Load | `auto_fast` | `auto_query_p4` (`+Δ%`) | Score Fast vs Full | Actual Sweep ($L{+}2$) | **Fast Speedup** | **$P_4$ Speedup** | RSS (MiB) | Bit-Id |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `qwen3-1.7b` (28) | 1166.9 ms | 1494.8 ms | 1527.7 ms (+2.20%) | 0.068 vs 20.423 ms (298.1x) | 47.50 s (30p) | **31.77x** | **31.09x** | 1156.6 | exact |
+| `smollm3-3b` (36) | 1968.9 ms | 2895.7 ms | 2981.2 ms (+2.95%) | 0.062 vs 13.461 ms (217.5x) | 123.72 s (38p) | **42.73x** | **41.50x** | 1879.4 | exact |
+| `phi4-mini` (32) | 2807.6 ms | 3204.6 ms | 3282.0 ms (+2.41%) | 0.085 vs 25.698 ms (302.7x) | 110.43 s (34p) | **34.46x** | **33.65x** | 2394.7 | exact |
+
+- **Artifact:** `benchmarks/baselines/j6_modern_calib_bench_windows_x86_64.json`.

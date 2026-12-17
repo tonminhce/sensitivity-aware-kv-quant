@@ -19,10 +19,11 @@ pub mod simd_arm;
 pub mod simd_x86;
 
 use scalar::{
-    Q4_0_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, QK_K, QK4_0, QK8_0, dequantize_row_q4_0,
-    dequantize_row_q6_k, dequantize_row_q8_0, dot_bf16_f32, dot_f16_f32, dot_q4_0_f32,
-    dot_q4_0_q8_act, dot_q6_k_f32, dot_q6_k_q8_act, dot_q8_0_f32, dot_q8_0_q8_act,
-    quantize_row_q4_0, quantize_row_q6_k, quantize_row_q8_0,
+    Q4_0_BLOCK_BYTES, Q4_1_BLOCK_BYTES, Q6_K_BLOCK_BYTES, Q8_0_BLOCK_BYTES, QK_K, QK4_0, QK4_1,
+    QK8_0, dequantize_row_q4_0, dequantize_row_q4_1, dequantize_row_q6_k, dequantize_row_q8_0,
+    dot_bf16_f32, dot_f16_f32, dot_q4_0_f32, dot_q4_0_q8_act, dot_q4_1_f32, dot_q4_1_q8_act,
+    dot_q6_k_f32, dot_q6_k_q8_act, dot_q8_0_f32, dot_q8_0_q8_act, quantize_row_q4_0,
+    quantize_row_q4_1, quantize_row_q6_k, quantize_row_q8_0,
 };
 pub use scalar::{Q8ActBlock, quantize_row_q8_act};
 
@@ -49,6 +50,8 @@ pub enum QuantFormat {
     Q8_0,
     /// GGML 4-bit symmetric zero-point-8 block quantization (`32` elements, `18` bytes/block).
     Q4_0,
+    /// GGML 4-bit asymmetric affine block quantization (`32` elements, `20` bytes/block).
+    Q4_1,
     /// GGML 6-bit K-quant super-block quantization (`256` elements, `210` bytes/block).
     Q6K,
 }
@@ -59,6 +62,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => QK8_0,
             Self::Q4_0 => QK4_0,
+            Self::Q4_1 => QK4_1,
             Self::Q6K => QK_K,
         }
     }
@@ -68,6 +72,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => Q8_0_BLOCK_BYTES,
             Self::Q4_0 => Q4_0_BLOCK_BYTES,
+            Self::Q4_1 => Q4_1_BLOCK_BYTES,
             Self::Q6K => Q6_K_BLOCK_BYTES,
         }
     }
@@ -77,6 +82,7 @@ impl QuantFormat {
         match self {
             Self::Q8_0 => "q8_0",
             Self::Q4_0 => "q4_0",
+            Self::Q4_1 => "q4_1",
             Self::Q6K => "q6_k",
         }
     }
@@ -315,6 +321,7 @@ impl QuantizedTensor {
         match self.format() {
             QuantFormat::Q8_0 => dequantize_row_q8_0(src_row, dst),
             QuantFormat::Q4_0 => dequantize_row_q4_0(src_row, dst),
+            QuantFormat::Q4_1 => dequantize_row_q4_1(src_row, dst),
             QuantFormat::Q6K => dequantize_row_q6_k(src_row, dst),
         }
         Ok(())
@@ -326,6 +333,7 @@ pub fn quantize_row_dispatch(format: QuantFormat, src: &[f32], dst: &mut [u8]) {
     match format {
         QuantFormat::Q8_0 => quantize_row_q8_0(src, dst),
         QuantFormat::Q4_0 => quantize_row_q4_0(src, dst),
+        QuantFormat::Q4_1 => quantize_row_q4_1(src, dst),
         QuantFormat::Q6K => quantize_row_q6_k(src, dst),
     }
 }
@@ -375,6 +383,7 @@ pub fn dispatched_dot_f16_f32(w_bits: &[u16], x: &[f32], tier: KernelTier) -> f3
 fn dispatched_dot_quant_f32(format: QuantFormat, w_blk: &[u8], x: &[f32], tier: KernelTier) -> f32 {
     match (format, tier) {
         (QuantFormat::Q6K, _) => dot_q6_k_f32(w_blk, x),
+        (QuantFormat::Q4_1, _) => dot_q4_1_f32(w_blk, x),
         (QuantFormat::Q8_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
             dot_q8_0_f32(w_blk, x)
         }
@@ -602,6 +611,7 @@ fn dispatched_dot_q8_act(
         (QuantFormat::Q4_0, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
             dot_q4_0_q8_act(w_blk, x_blk)
         }
+        (QuantFormat::Q4_1, _) => dot_q4_1_q8_act(w_blk, x_blk),
         (QuantFormat::Q6K, KernelTier::ScalarReference | KernelTier::BlockedSafe) => {
             dot_q6_k_q8_act(w_blk, x_blk)
         }
@@ -695,6 +705,7 @@ fn dispatched_dot_q8_act_slab(
                     break;
                 }
             }
+            QuantFormat::Q4_1 => {}
             QuantFormat::Q6K => {
                 while r + 2 <= slab_rows {
                     let rows = [
@@ -774,6 +785,7 @@ fn dispatched_gemm_q8_act_slab(
                         &mut out_slab[m0..],
                         m_chunk,
                     ),
+                    QuantFormat::Q4_1 => false,
                     QuantFormat::Q6K => simd_x86::try_gemm_q6_k_q8_act_mr4(
                         raw_slab,
                         row_bytes,

@@ -729,6 +729,21 @@ impl QuantizedLayerKvCache {
         let max = |s: &[f32]| s.iter().fold(0.0_f64, |m, &x| m.max(f64::from(x)));
         Some((mean(k), max(k), mean(v), max(v)))
     }
+    /// Direct read-only view of the stored per-token, per-head Key quantization scales
+    /// (`layout: [tok * n_kv_heads + kv_h]`) for symmetric per-token quantizers.
+    ///
+    /// Returns `None` for precisions that do not store per-token Key scales.
+    pub fn k_scales_slice(&self) -> Option<&[f32]> {
+        match &self.storage {
+            QuantStorage::Int8 { k_scale, .. }
+            | QuantStorage::Int8KInt4V { k_scale, .. }
+            | QuantStorage::Int4 { k_scale, .. } => Some(k_scale.as_slice()),
+            QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
+                None
+            }
+        }
+    }
+
     /// The mean of the **squared** per-token Key quantization scale.
     ///
     /// For a symmetric uniform quantizer the expected squared rounding error

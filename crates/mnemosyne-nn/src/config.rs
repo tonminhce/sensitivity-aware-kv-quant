@@ -11,6 +11,12 @@ pub enum ModelArchitecture {
     Llama,
     /// Qwen2 / Qwen2.5 family (typically `attention_bias = true` on QKV projections).
     Qwen2,
+    /// Qwen3 family (per-head `q_norm` and `k_norm` `RMSNorm` before `RoPE`, `attention_bias = false`).
+    Qwen3,
+    /// `SmolLM3` family (GQA + hybrid `RoPE`/`NoPE` layers via `no_rope_layers`).
+    SmolLm3,
+    /// Microsoft `Phi-3` / `Phi-4-mini` family (fused QKV & gate/up weights + partial `RoPE`).
+    Phi3,
 }
 
 impl fmt::Display for ModelArchitecture {
@@ -18,6 +24,9 @@ impl fmt::Display for ModelArchitecture {
         match self {
             Self::Llama => f.write_str("llama"),
             Self::Qwen2 => f.write_str("qwen2"),
+            Self::Qwen3 => f.write_str("qwen3"),
+            Self::SmolLm3 => f.write_str("smollm3"),
+            Self::Phi3 => f.write_str("phi3"),
         }
     }
 }
@@ -55,6 +64,14 @@ pub struct TransformerConfig {
     pub bos_token_id: Option<i32>,
     /// Stop / End-Of-Sequence token IDs.
     pub eos_token_ids: Vec<i32>,
+    /// Number of head channels rotated by `RoPE` (defaults to `head_dim` when `0`; must be even and `<= head_dim`).
+    pub rotary_dim: usize,
+    /// Whether per-head `q_norm` and `k_norm` `RMSNorm` layers are applied prior to `RoPE` (`Qwen3`).
+    pub qk_norm: bool,
+    /// Per-layer `NoPE` mask (`true` skips `RoPE` on that layer, as in `SmolLM3`). Empty means all layers use `RoPE`.
+    pub no_rope_layers: Vec<bool>,
+    /// Multiplicative `RoPE` `cos`/`sin` attention scaling (`1.0` default; `LongRoPE` `mscale` for `Phi-4-mini`).
+    pub rope_attention_scaling: f32,
 }
 
 impl TransformerConfig {
@@ -107,7 +124,50 @@ impl TransformerConfig {
                 reason: format!("rope_theta must be finite and > 0, got {}", self.rope_theta),
             });
         }
+        let rot = self.effective_rotary_dim();
+        if rot == 0 || rot > self.head_dim || rot % 2 != 0 {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "rotary_dim",
+                reason: format!(
+                    "rotary_dim ({rot}) must be even, > 0, and <= head_dim ({})",
+                    self.head_dim
+                ),
+            });
+        }
+        if !self.no_rope_layers.is_empty() && self.no_rope_layers.len() != self.num_hidden_layers {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "no_rope_layers",
+                reason: format!(
+                    "no_rope_layers length ({}) must be 0 or match num_hidden_layers ({})",
+                    self.no_rope_layers.len(),
+                    self.num_hidden_layers
+                ),
+            });
+        }
         Ok(())
+    }
+
+    /// Returns active `RoPE` channel width (`head_dim` when `rotary_dim == 0`).
+    pub const fn effective_rotary_dim(&self) -> usize {
+        if self.rotary_dim == 0 {
+            self.head_dim
+        } else {
+            self.rotary_dim
+        }
+    }
+
+    /// Returns `true` when `layer_idx` applies `RoPE` (`false` for `NoPE` layers).
+    pub fn layer_uses_rope(&self, layer_idx: usize) -> bool {
+        !self.no_rope_layers.get(layer_idx).copied().unwrap_or(false)
+    }
+
+    /// Effective `RoPE` `cos`/`sin` scaling factor (`1.0` if unset/non-positive).
+    pub fn effective_rope_attention_scaling(&self) -> f32 {
+        if self.rope_attention_scaling.is_finite() && self.rope_attention_scaling > 0.0 {
+            self.rope_attention_scaling
+        } else {
+            1.0
+        }
     }
 
     /// Number of query heads sharing each KV head (`num_attention_heads / num_key_value_heads`).

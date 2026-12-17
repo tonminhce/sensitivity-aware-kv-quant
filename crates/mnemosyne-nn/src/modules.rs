@@ -304,6 +304,12 @@ pub struct GroupedQueryAttention {
     pub head_dim: usize,
     /// Rotary embedding hyperparameters.
     pub rope_config: RopeConfig,
+    /// Optional per-head Query `RMSNorm` applied before `RoPE` (`Qwen3`).
+    pub q_norm: Option<RmsNorm>,
+    /// Optional per-head Key `RMSNorm` applied before `RoPE` (`Qwen3`).
+    pub k_norm: Option<RmsNorm>,
+    /// Whether `RoPE` is applied on this layer (`false` for `SmolLM3` `NoPE` layers).
+    pub apply_rope: bool,
 }
 
 impl GroupedQueryAttention {
@@ -355,12 +361,8 @@ impl GroupedQueryAttention {
                 .map(|(p, t)| (&mut p.qkv_proj_us, t)),
         );
 
-        let q_4d = q_raw
-            .reshape([1, seq_len, self.n_heads, self.head_dim])?
-            .transpose(1, 2)?;
-        let k_4d = k_raw
-            .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
-            .transpose(1, 2)?;
+        let q_shaped = q_raw.reshape([1, seq_len, self.n_heads, self.head_dim])?;
+        let k_shaped = k_raw.reshape([1, seq_len, self.n_kv_heads, self.head_dim])?;
         let v_4d = v_raw
             .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
             .transpose(1, 2)?;
@@ -368,30 +370,66 @@ impl GroupedQueryAttention {
         drop(k_raw);
         drop(v_raw);
 
+        let q_normed = if let Some(ref qn) = self.q_norm {
+            let t_qn = profile.as_ref().map(|_| Instant::now());
+            let out = qn.forward(&q_shaped, category, ledger)?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_qn)
+                    .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+            );
+            drop(q_shaped);
+            out
+        } else {
+            q_shaped
+        };
+        let k_normed = if let Some(ref kn) = self.k_norm {
+            let t_kn = profile.as_ref().map(|_| Instant::now());
+            let out = kn.forward(&k_shaped, category, ledger)?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_kn)
+                    .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+            );
+            drop(k_shaped);
+            out
+        } else {
+            k_shaped
+        };
+        let q_4d = q_normed.transpose(1, 2)?;
+        let k_4d = k_normed.transpose(1, 2)?;
+
         let past_len = kv_cache.seq_len();
-        let t_rope = profile.as_ref().map(|_| Instant::now());
-        let q_rot = rope(
-            &q_4d,
-            RopePositions::Offset(past_len),
-            self.rope_config,
-            category,
-            ledger,
-        )?;
-        let k_rot = rope(
-            &k_4d,
-            RopePositions::Offset(past_len),
-            self.rope_config,
-            category,
-            ledger,
-        )?;
-        record_elapsed_us(
-            profile
-                .as_deref_mut()
-                .zip(t_rope)
-                .map(|(p, t)| (&mut p.rope_us, t)),
-        );
-        drop(q_4d);
-        drop(k_4d);
+        let (q_rot, k_rot) = if self.apply_rope {
+            let t_rope = profile.as_ref().map(|_| Instant::now());
+            let qr = rope(
+                &q_4d,
+                RopePositions::Offset(past_len),
+                self.rope_config,
+                category,
+                ledger,
+            )?;
+            let kr = rope(
+                &k_4d,
+                RopePositions::Offset(past_len),
+                self.rope_config,
+                category,
+                ledger,
+            )?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_rope)
+                    .map(|(p, t)| (&mut p.rope_us, t)),
+            );
+            drop(q_4d);
+            drop(k_4d);
+            (qr, kr)
+        } else {
+            (q_4d, k_4d)
+        };
 
         let t_app = profile.as_ref().map(|_| Instant::now());
         let _ = kv_cache.append(&k_rot, &v_4d)?;
@@ -460,12 +498,8 @@ impl GroupedQueryAttention {
                 .map(|(p, t)| (&mut p.qkv_proj_us, t)),
         );
 
-        let q_4d = q_raw
-            .reshape([1, seq_len, self.n_heads, self.head_dim])?
-            .transpose(1, 2)?;
-        let k_4d = k_raw
-            .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
-            .transpose(1, 2)?;
+        let q_shaped = q_raw.reshape([1, seq_len, self.n_heads, self.head_dim])?;
+        let k_shaped = k_raw.reshape([1, seq_len, self.n_kv_heads, self.head_dim])?;
         let v_4d = v_raw
             .reshape([1, seq_len, self.n_kv_heads, self.head_dim])?
             .transpose(1, 2)?;
@@ -473,30 +507,66 @@ impl GroupedQueryAttention {
         drop(k_raw);
         drop(v_raw);
 
+        let q_normed = if let Some(ref qn) = self.q_norm {
+            let t_qn = profile.as_ref().map(|_| Instant::now());
+            let out = qn.forward(&q_shaped, category, ledger)?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_qn)
+                    .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+            );
+            drop(q_shaped);
+            out
+        } else {
+            q_shaped
+        };
+        let k_normed = if let Some(ref kn) = self.k_norm {
+            let t_kn = profile.as_ref().map(|_| Instant::now());
+            let out = kn.forward(&k_shaped, category, ledger)?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_kn)
+                    .map(|(p, t)| (&mut p.rmsnorm_us, t)),
+            );
+            drop(k_shaped);
+            out
+        } else {
+            k_shaped
+        };
+        let q_4d = q_normed.transpose(1, 2)?;
+        let k_4d = k_normed.transpose(1, 2)?;
+
         let past_rope_pos = kv_cache.layer_rope_position(layer_idx);
-        let t_rope = profile.as_ref().map(|_| Instant::now());
-        let q_rot = rope(
-            &q_4d,
-            RopePositions::Offset(past_rope_pos),
-            self.rope_config,
-            category,
-            ledger,
-        )?;
-        let k_rot = rope(
-            &k_4d,
-            RopePositions::Offset(past_rope_pos),
-            self.rope_config,
-            category,
-            ledger,
-        )?;
-        record_elapsed_us(
-            profile
-                .as_deref_mut()
-                .zip(t_rope)
-                .map(|(p, t)| (&mut p.rope_us, t)),
-        );
-        drop(q_4d);
-        drop(k_4d);
+        let (q_rot, k_rot) = if self.apply_rope {
+            let t_rope = profile.as_ref().map(|_| Instant::now());
+            let qr = rope(
+                &q_4d,
+                RopePositions::Offset(past_rope_pos),
+                self.rope_config,
+                category,
+                ledger,
+            )?;
+            let kr = rope(
+                &k_4d,
+                RopePositions::Offset(past_rope_pos),
+                self.rope_config,
+                category,
+                ledger,
+            )?;
+            record_elapsed_us(
+                profile
+                    .as_deref_mut()
+                    .zip(t_rope)
+                    .map(|(p, t)| (&mut p.rope_us, t)),
+            );
+            drop(q_4d);
+            drop(k_4d);
+            (qr, kr)
+        } else {
+            (q_4d, k_4d)
+        };
 
         let t_sdpa = profile.as_ref().map(|_| Instant::now());
         let attn =

@@ -1726,3 +1726,50 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 
 - Independent human audit of `paper/build/journal_draft.pdf` and `paper/build/workshop_draft.pdf`; optional follow-on experiments on `QK-Norm` architectures (`Qwen3` / `Gemma-2/3`), `>= 7B` sub-`K8V4` end-to-end tasks, and Apple Silicon ARM64/Metal execution when hardware is available.
 
+
+---
+
+## Session 16 — 2026-12-17 (Google Antigravity): Modern 2025–2026 Journal Upgrade (`J5–J6`: RQ1 Envelope, RQ2 Query Awareness vs. `MixKVQ`, RQ3 End-to-End Modern Validation)
+
+### 1. Completed work
+
+- **Rust inference engine upgraded for modern 2025–2026 dense architectures & Query-aware `P2/P3/P4`:**
+  - `crates/mnemosyne-cpu/src/kernels/scalar.rs`: added `RopeConfig.attention_scaling: f32` + `with_attention_scaling(...)` for LongRoPE `mscale` (`1.1902381` on `Phi-4-mini-instruct`).
+  - `crates/mnemosyne-quant/src/{scalar.rs,lib.rs}` + `tests/phase7_quantization.rs`: implemented GGML `QuantFormat::Q4_1` (`id=3`, 32 elems / 20 B) with scalar quant/dequant, `dot_q4_1_f32`, and integer `dot_q4_1_q8_act` (required by `unsloth`/`bartowski` `Q4_0` GGUFs storing `ffn_down` tensors in `Q4_1`).
+  - `crates/mnemosyne-nn/src/{config.rs,modules.rs}`: added `ModelArchitecture::{Qwen3, SmolLm3, Phi3}`, `rotary_dim`, `qk_norm`, `no_rope_layers`, `rope_attention_scaling`, and per-head `q_norm`/`k_norm` + NoPE bypass in `GroupedQueryAttention`.
+  - `crates/mnemosyne-nn/src/kv/{quantized.rs,range.rs,mod.rs}`: added `k_scales_slice()`, `LayerKvRange.{q_rms, scale_q_rms, scale_sq_q_sq_mean}`, `KvSelectionStatistic::{QueryRms, ScaleQueryRms, ScaleSqQuerySq}`, opt-in zero-$O(T^2)$ GQA-aligned streaming Query accumulator `ManagedKvCache::set_record_query_stats(bool)`, and unit test `query_aware_p2_p3_p4_match_gqa_reference`.
+  - `crates/mnemosyne-models/src/{safetensors.rs,hf_loader.rs,gguf.rs}`: added zero-dequantization `load_weight_matrix_row_slice(...)` for fused `qkv_proj`/`attn_qkv` and `gate_up_proj`/`ffn_up` (`Phi-4-mini`), `q_norm`/`k_norm` (`Qwen3`), `no_rope_layers` (`SmolLM3`), `partial_rotary_factor` + LongRoPE scaling (`Phi3`), and `GgmlType::Q4_1`.
+  - `crates/mnemosyne-cli/src/{main.rs,bin/mnemosyne_calib_bench.rs}`: wired `p2`/`p3`/`p4` statistics in `--kv-profile auto` & `kv-stats`, and added `auto_query_p4` mode to `mnemosyne-calib-bench`.
+- **Strict Rust-vs-PyTorch logit parity verified across all 4 modern Rust architectures (`research/verify_modern_rust_parity.py` -> `j5_modern_rust_parity_windows_x86_64.json`):**
+  - `Qwen3-1.7B`: HF BF16 `cosine = 0.999951` (exact top-1), GGUF `Q4_0` `0.961528` (exact top-1).
+  - `SmolLM3-3B`: HF BF16 `cosine = 0.999828` (exact top-1), GGUF `Q4_0` `0.992592` (exact top-1).
+  - `Phi-4-mini-instruct`: HF BF16 `cosine = 0.999997` (exact top-1), GGUF `Q4_0` `0.999844` (top-1 in top-5, #2).
+  - `Qwen3-4B-Instruct-2507`: HF BF16 `cosine = 0.999989` (exact top-1), GGUF `Q4_0` `0.997739` (exact top-1).
+- **Unified 8-model RQ1 & RQ2 PyTorch study (`research/probe_modern_rq1_rq2.py` -> `j5_modern_rq1_rq2_*.json`):**
+  - Refuted naive `QK-Norm` worry (`Qwen3-1.7B` `+0.818`, `P4 = +0.880`, `k_norm.weight` RMS `4.08x`; `Qwen3-4B` `+0.627` > `P4 = +0.549`, crest factor `+0.653`).
+  - Automatic RoPE/NoPE separation on `SmolLM3-3B` (`2.54x` scale matching `2.77x` Key KL; `P1 = +0.503` vs `-0.392` Pyramid).
+  - Pinpointed two observable failure boundaries: (1) flat-scale regime (`Spread(S_l) < 2.5x`, `Phi-4-mini` `2.29x`: `P1 = +0.190`, `P4 = -0.177`, `depth_first = +0.622`); (2) heterogeneous `head_dim` (`256/512`) + `V-Norm` + `K=V` + 20/35 KV-sharing (`google/gemma-4-E2B-it` 2026: `P1 = -0.273`, `base_k8v4 = 1.59 nats`, global `V_KL = 0.430 > K_KL = 0.330`, breaking Keys-over-Values!).
+  - Confronted `MixKVQ` (ACL 2026): reproduced low channel-level Key--Query Pearson (`mean r = 0.008–0.231`) across all 8 models while demonstrating that layer-level Query weighting (`P3`/`P4`) degrades rank correlation on 6 of 8 models.
+- **RQ3 end-to-end Rust evaluations (`benchmarks/run_j6_modern_*.py`):**
+  - **4-model modern WikiText-2 iso-byte PPL (`j6_modern_isobyte_ppl_*.json`):** Key-only `2k × K8V4` beats byte-matched Joint `k × K8V8` on 4/4 modern models (9/9 cells across 8 models total): `Qwen3-1.7B` `25.22` (matching full `K8V4` `25.32` at 16% less KV memory vs `31.88` Joint and `22,242` `K4V4`); `SmolLM3-3B` `#1` outright at `15.43` vs `15.44` First, `15.51` `P4`, `15.87` Joint; `Qwen3-4B` `16.45` (`P4 16.39`) vs `17.10` Joint and `4,540` `K4V4`; `Phi-4-mini` confirms the flat-scale boundary (`First` `18.38` > `P1` `18.69` > `Joint` `19.22`, while `P4` degrades to `19.36`, worse than `Inverted` `18.75`).
+  - **`Qwen3-1.7B` prospective fresh non-repeating retrieval + extractive QA (`j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json`):** `scale_key_P1` (`= P4`, `37,632 B/tok`) wins #1 outright on both tasks: **`25/30 (83.3%)`** strict full-key retrieval (vs `26/30` `K8V4`, `17/30` Joint CI `[+6.7%, +46.7%]`, `17/30` First, `18/30` Edges, `0/30` Random/Inverted/`K4V4`) and **`19/20 (95.0% EM)`** extractive QA (vs `7/20` Joint CI `[+40.0%, +80.0%]`, `5/20` Edges CI `[+50.0%, +90.0%]`, `17/20` First, `0/20` Random/Inverted).
+  - **3-model modern fair in-RAM calibration bench (`j6_modern_calib_bench_windows_x86_64.json`):** `auto_fast` runs `31.77x` (`Qwen3-1.7B`), `42.73x` (`SmolLM3-3B`), and `34.46x` (`Phi-4-mini`) faster than complete in-RAM `L+2`-pass sweeps; opt-in GQA `auto_query_p4` adds only `+2.20%–+2.95%` (`31.09x–41.50x` faster); metadata scoring takes `62–85 µs` (`217.5x–302.7x` faster than dequantization); `f32::to_bits()` exact logit identity on all 3 models.
+- **Reframed Journal Manuscript & Bibliography (`paper/journal_draft.tex` -> `paper/build/journal_draft.pdf`):**
+  - Reframed around *"When Are Quantization Scales Enough? Layer-Wise Sensitivity, Query Awareness, and Key-Only Precision Allocation for KV Caches"* (20 pages, 42 verified cited references including `MixKVQ` ACL 2026, `TurboAttention` MLSys 2025, `QFeM`, `FlattenQuant`, `LuWu`, `MultiAlloc`, `Qwen3`, `SmolLM3`, `Phi-4-mini`, `Gemma 4`, 8 figures, 8 tables, 0 unresolved refs, 0 Overfull `\hbox`, 0 warnings).
+  - Updated `research/RESULTS.md` (§10), `research/NOVELTY_ANALYSIS.md` (§10), `research/LIMITATIONS.md` (§10), `research/AI_USAGE_DISCLOSURE.md`, `research/references.bib`, and `research/make_journal_artifacts.py`.
+
+### 2. Tests & verification gates executed
+
+- Executed full gate suite immediately prior to commit & push (see commit record): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (`128 passed; 0 failed`), `python paper/build_paper.py` (`232/232` claims PASS), `python paper/build_journal.py` (`0` unresolved refs, `0` warnings), `python research/verify_results_consistency.py`, `python research/check_references_bib.py`, `python research/reproduce_workshop.py --check-only`.
+
+### 3. New raw artifacts added
+
+- `benchmarks/baselines/j5_modern_rust_parity_windows_x86_64.json`
+- `benchmarks/baselines/j5_modern_rq1_rq2_{qwen3_1_7b,qwen3_4b,smollm3_3b,phi4_mini,gemma4_e2b,qwen2_5_0_5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64.json`
+- `benchmarks/baselines/j6_modern_isobyte_ppl_{qwen3_1_7b,smollm3_3b,phi4_mini,qwen3_4b}_windows_x86_64.json`
+- `benchmarks/baselines/j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json`
+- `benchmarks/baselines/j6_modern_calib_bench_windows_x86_64.json`
+
+### 4. Next recommended task
+
+- Independent human review and external replication of `paper/build/journal_draft.pdf` prior to journal submission; optional GPU/Apple Silicon Metal scaling to `8B–14B` models (`Qwen3-8B`, `Gemma-4-12B`) and reasoning benchmarks (AIME / GSM8K) when higher-RAM/GPU hardware is available.

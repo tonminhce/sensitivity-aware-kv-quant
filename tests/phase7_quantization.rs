@@ -196,7 +196,12 @@ fn quantized_gemv_and_tiled_gemm_match_scalar_across_shapes() {
     let bias_vec: Vec<f32> = (0..rows).map(|r| (r as f32) * 0.005 - 0.1).collect();
     let bias = Tensor::from_vec(bias_vec, [rows], MemoryCategory::Weights, &ledger).unwrap();
 
-    for &fmt in &[QuantFormat::Q4_0, QuantFormat::Q8_0, QuantFormat::Q6K] {
+    for &fmt in &[
+        QuantFormat::Q4_0,
+        QuantFormat::Q4_1,
+        QuantFormat::Q8_0,
+        QuantFormat::Q6K,
+    ] {
         let qt = QuantizedTensor::quantize_from_f32(
             &w_f32,
             rows,
@@ -248,6 +253,9 @@ fn quantized_gemv_and_tiled_gemm_match_scalar_across_shapes() {
                     let exact = match fmt {
                         QuantFormat::Q4_0 => {
                             scalar::dot_q4_0_q8_act(qt.row_slice(r).unwrap(), &x_act)
+                        }
+                        QuantFormat::Q4_1 => {
+                            scalar::dot_q4_1_q8_act(qt.row_slice(r).unwrap(), &x_act)
                         }
                         QuantFormat::Q8_0 => {
                             scalar::dot_q8_0_q8_act(qt.row_slice(r).unwrap(), &x_act)

@@ -331,6 +331,38 @@ fn run_main() -> Result<()> {
         }
     }
 
+    // 1b. auto_query_p4 (1-pass quantized prefill with GQA-aligned Query-aware P4 accumulator, zero dequantization)
+    let mut query_prefill_ms = Vec::with_capacity(opts.reps);
+    let mut query_score_ms = Vec::with_capacity(opts.reps);
+    let mut query_total_ms = Vec::with_capacity(opts.reps);
+    for _ in 0..opts.reps {
+        let t0 = Instant::now();
+        let mut cache = ManagedKvCache::new(
+            &model.config,
+            make_cfg(opts.protected, KvPrecisionSchedule::Uniform),
+            &ledger,
+        )?;
+        cache.set_record_query_stats(true);
+        let _ = model.prefill_chunked(&calib_ids, opts.prefill_chunk, &mut cache, &ledger, None)?;
+        let t1 = Instant::now();
+        let ranges = cache.layer_kv_scales_only();
+        let _ = schedule_from_statistic(
+            &ranges,
+            KvSelectionStatistic::ScaleSqQuerySq,
+            opts.protected,
+            opts.base,
+            opts.fraction,
+        )
+        .map_err(|e| MnemosyneError::InvalidParameter {
+            name: "schedule_p4",
+            reason: e,
+        })?;
+        let t2 = Instant::now();
+        query_prefill_ms.push((t1 - t0).as_secs_f64() * 1000.0);
+        query_score_ms.push((t2 - t1).as_secs_f64() * 1000.0);
+        query_total_ms.push((t2 - t0).as_secs_f64() * 1000.0);
+    }
+
     // 2. auto_full (legacy layer_kv_ranges with K/V dequantization)
     let mut full_prefill_ms = Vec::with_capacity(opts.reps);
     let mut full_score_ms = Vec::with_capacity(opts.reps);
@@ -491,11 +523,14 @@ fn run_main() -> Result<()> {
     }
 
     let fast_sum = summarize(&fast_total_ms);
+    let query_sum = summarize(&query_total_ms);
     let full_sum = summarize(&full_total_ms);
     let sweep_sum = summarize(&sweep_total_ms);
     let fast_med = fast_sum["median_ms"].as_f64().unwrap_or(1.0);
+    let query_med = query_sum["median_ms"].as_f64().unwrap_or(1.0);
     let sweep_med = sweep_sum["median_ms"].as_f64().unwrap_or(1.0);
     let fast_score_sum = summarize(&fast_score_ms);
+    let query_score_sum = summarize(&query_score_ms);
     let full_score_sum = summarize(&full_score_ms);
 
     let out = json!({
@@ -520,6 +555,11 @@ fn run_main() -> Result<()> {
             "score": fast_score_sum,
             "total": fast_sum,
         },
+        "auto_query_p4": {
+            "prefill": summarize(&query_prefill_ms),
+            "score": query_score_sum,
+            "total": query_sum,
+        },
         "auto_full": {
             "prefill": summarize(&full_prefill_ms),
             "score": full_score_sum,
@@ -536,6 +576,9 @@ fn run_main() -> Result<()> {
             "last_layer_kls": last_layer_kls,
         },
         "matched_speedup_sweep_over_auto_fast": sweep_med / fast_med.max(1e-9),
+        "matched_speedup_sweep_over_auto_query_p4": sweep_med / query_med.max(1e-9),
+        "p4_overhead_ms_over_fast": query_med - fast_med,
+        "p4_overhead_pct_over_fast": ((query_med - fast_med) / fast_med.max(1e-9)) * 100.0,
         "score_speedup_full_over_fast": full_score_sum["median_ms"].as_f64().unwrap_or(0.0)
             / fast_score_sum["median_ms"].as_f64().unwrap_or(1e-9).max(1e-9),
     });

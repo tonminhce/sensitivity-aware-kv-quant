@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+Model & Iso B/tok & K8V4 & K4V4 & \textbf{Key $P_1$} & Key $P_4$ & Key $P_2$ & First K & Joint $P_1$ & Edges K & Rand K & Inv.\ K \\
+\midrule
+Qwen3-1.7B (QK-Norm) & 37,632 & 25.32 & 22,241.8 & 25.22 & 25.22 & 40.91 & \textbf{24.55} & 31.88 & 33.70 & 20,207.4 & 79,388.2 \\
+SmolLM3-3B (3:1 RoPE/NoPE) & 24,192 & 15.31 & 16.93 & \textbf{15.43} & 15.51 & 15.67 & 15.44 & 15.87 & 16.40 & 15.92 & 16.66 \\
+Phi-4-mini (Flat-Scale Boundary) & 43,008 & 17.51 & 20.14 & 18.69 & 19.36 & \textbf{18.13} & 18.38 & 19.22 & 18.43 & 18.95 & 18.75 \\
+Qwen3-4B-2507 (QK-Norm) & 48,384 & 15.48 & 4,540.4 & 16.45 & 16.39 & \textbf{16.20} & 16.54 & 17.10 & 16.73 & 3,631.0 & 4,603.1 \\
+\bottomrule
+\end{tabular}}
+\caption{RQ3 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\downarrow$) on modern 2025 architectures (4 disjoint \texttt{wiki.test.raw} segments, calibrated strictly on disjoint 128-token \texttt{wiki.valid.raw}, every run verified at exact managed KV bytes/token). Key-only $2k\times\texttt{K8V4}$ consistently outperforms byte-matched Joint $k\times\texttt{K8V8}$, while \texttt{Phi-4-mini} confirms the flat-scale regime prediction where \texttt{First Key} beats $P_1$ and Query-weighted $P_4$ degrades to $19.36$ (worse than \texttt{Inv.\ K} $18.75$), while Query-only $P_2$ degrades sharply on \texttt{Qwen3-1.7B} ($40.91$).}
+\label{tab:j-rq3-modern-isobyte}
+\end{table}

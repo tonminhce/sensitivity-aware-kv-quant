@@ -235,6 +235,7 @@ fn execute_op(
                 rotary_dim,
                 base_theta,
                 pairing: RopePairing::SplitHalf,
+                attention_scaling: 1.0,
             };
             let pos_kind = params["positions"]["kind"].as_str().expect("pos kind");
             if pos_kind == "offset" {
