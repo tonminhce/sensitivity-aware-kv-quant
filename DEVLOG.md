@@ -1677,3 +1677,52 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 ### 6. Next recommended task
 
 - Independent human review of `paper/build/workshop_draft.pdf`, citations, and raw JSON artifacts prior to workshop submission (plus optional `git push` once the user reviews and explicitly authorizes pushing).
+
+---
+
+## Session 15 — 2026-12-17 (Google Antigravity): Independent Audit Resolution & Full Journal Upgrade (`P0–P5`)
+
+### 1. Completed work
+
+- **Author block updated & P0 independent audit fixes (`a9ea459` + workshop PDF refresh):**
+  - Applied reviewer `workshop_fix.patch` (`benchmarks/run_m4_adaptive_eval.py`, `benchmarks/run_m4_mechanism_test.py`, `benchmarks/run_m4_needle_payoff.py`, `paper/configs/workshop_experiments.json`); verified **4/4 PASS** via reviewer `check_patch.py`.
+  - Upgraded `benchmarks/run_m3_long_context_eval.py::logit_metrics` to FP64 exact `log_softmax` KL + strict finite/shape validation, `research/analyze_needle_payoff.py` to emit both legacy and strict `full_key` paired sign tests (`24/30` vs `8/30` Pyramid `17-1`, $p < 0.001$; `23/30` KL `7-6`, $p = 1.000$), and `research/analyze_wikitext2_slices.py` to emit token-weighted pooled perplexity over 9,507 tokens (`14.55 / 14.70 / 15.80 / 19.18 / 86.81 / 106.20`).
+  - Fixed `paper/build_paper.py` clean-checkout ordering (`--no-pdf` before `tectonic`, full claim check after `tectonic`) and updated `paper/workshop_draft.tex`, `research/workshop_tables.py`, `research/make_workshop_figures.py`, and `research/make_paper_claims.py` (strict `full_key` needle Table 4 & Fig 3, pooled PPL Table 6, head axis $s_{l,t,h}$ & second moment $M_2(l)$, removed bogus `216x` claim, scoped W6 causality & 77/78 NMSE); rebuilt `paper/build/workshop_draft.pdf` (strictly **6 pages**: 4 main + 2 refs/appendix, **232/232 claims PASS**).
+- **Rust runtime fast path & fair in-RAM calibration binary:**
+  - Added `ManagedKvCache::layer_kv_scales_only()` (`crates/mnemosyne-nn/src/kv/mod.rs`) reading packed FP32 Key scales with zero K/V payload dequantization + unit test `layer_kv_scales_only_matches_full_ranges_without_dequantization`.
+  - Fixed two CLI bugs in `crates/mnemosyne-cli/src/main.rs` (`--kv-profile auto` ignoring `--kv-dtype` and clobbering earlier `--auto-layer-*` flags); added `--kv-auto-protected`, `--kv-auto-full-stats`, `calib_prefill_ms`/`calib_score_ms`/`fast_scale_path`, `--dump-logits-positions`, and `nll_sum`/`vocab_size` in `--eval-ppl`.
+  - Added `crates/mnemosyne-cli/src/bin/mnemosyne_calib_bench.rs` (registered in `crates/mnemosyne-cli/Cargo.toml`) for in-RAM matched-workload `auto_fast` vs `auto_full` vs complete actual `L+2`-pass offline KL sweeps + `f32::to_bits()` raw-bit logit identity.
+- **Disjoint calibration corpus & prospective journal experiments (`J1`–`J4`):**
+  - Created strictly disjoint `benchmarks/corpora/calibration_128_v1.txt` (1,924 chars from `wiki.valid.raw`, SHA-256 `bd219cf1...`).
+  - **`J1` (`benchmarks/run_j1_key_allocation_isobyte.py`)** across 4 models / 3 families (`Qwen2.5-0.5B` × 2 budgets, `SmolLM2-360M`, `Qwen2.5-1.5B`, `TinyLlama-1.1B`): Key-only `scale_key` (`2k × K8V4`) beats byte-matched joint `scale_joint` (`k × K8V8`) on **5/5 cells** and ranks **#1 outright on 4/5 cells** (`0.5b` `20.46` vs `23.19` at `4,224 B/tok`, `22.96` vs `30.15` at `3,840 B/tok`; `SmolLM2-360M` `13.77` vs `14.27`; `1.5b` `11.99` vs `12.14` where `K4V4` collapses to `46,424`; `TinyLlama-1.1B` `9.63` vs `9.75` with random mean `9.61`, confirming our `||Q_l||`-variance mechanistic boundary).
+  - **`J2-Mech` (`research/probe_causal_chain.py`)** across 3 models (`0.5b`, `smollm2-360m`, `tinyllama-1.1b`): $S_l \to \|\Delta K\| \ge +0.986$, positive $S_l \to \|Q\|$ (`+0.259 / +0.170 / +0.340`), $S_l \to \|\Delta QK\| \in [+0.793, +0.951]$, quadratic $\alpha$-scaling (`4.06x–4.19x`), and explains `TinyLlama-1.1B` via `||Q_l||` variance (`||Q||·||K|| -> KL = +0.626` vs `S_l = +0.444`).
+  - **`J2-Baselines` (`research/probe_gradient_and_arkv_composite.py`)** across 3 models, 11 disjoint WikiText-2 + Rust-code docs (176 positions/model): on `k_degrade_from_k8v4`, zero-gradient `M_2(l)` (`+0.713` macro $\bar{\rho}$, `+0.686` interior) and `S_l` (`+0.698`, `+0.667` interior) beat full-backward `Fisher Diag` (`+0.580`), `KVmix Grad-K` (`+0.320`), and $O(T^2)$ `ARKV` composites (`+0.182`), capturing `94.8%` of full-backward `RateQuant Taylor` (`+0.752`) and ranking #1 outright on `TinyLlama` (`+0.643` vs `+0.642`).
+  - **`J3` (`benchmarks/run_j3_fresh_retrieval_and_qa.py`)** on `Qwen2.5-0.5B` at `4,224 B/tok`: prospective strict `full_key_v1` retrieval across 10 fresh non-repeating `wiki.test.raw` docs × 10 new passkeys × 3 depths (`mean_tok = 1,535`, 10k-resample document-cluster bootstrap 95% CIs) yields **`scale_key12` `29/30 (96.7%)`** vs `scale_joint6` `15/30 (50.0%, CI [+33.3%, +60.0%])`, `first_key12` `21/30 (70.0%, CI [+13.3%, +43.3%])`, `edges_key12` `11/30 (36.7%)`, `edges_joint6` `5/30 (16.7%)`, `inverted_key12` `0/30`; fresh extractive fact-QA (`20` items) yields `scale_key12` `17/20 (85.0%, F1 0.517)` vs `scale_joint6` `14/20 (F1 0.311)`, `random_keepL0` `11/20–13/20 (F1 0.153–0.157)`, `edges_key12` `7/20`, `inverted_key12` `0/20`, with `first_key12` at `18/20 (F1 0.632)` on the shorter ~550-token QA context.
+  - **`J4` (`benchmarks/run_j4_fair_calibration_bench.py`)** on quiet host across 3 models (`0.5b`, `smollm2-360m`, `1.5b`, 5 reps + 5 complete actual `L+2`-pass sweeps in RAM): **`30.48x / 34.62x / 29.35x`** fair matched speedup, **`109.8x / 175.3x / 220.9x`** scoring speedup (`22–62 µs`), **`f32::to_bits()` exact logit identity** (`max_abs_diff = 0.0`), OS RSS `537.9 / 743.9 / 1,146.3 MiB`.
+- **Full Journal Manuscript (`paper/journal_draft.tex` -> `paper/build/journal_draft.pdf`):**
+  - Authored complete journal manuscript (*Scale-Guided Key Precision Allocation for Memory-Constrained KV-Cache Quantization*, Nguyen Ton Minh, `tonminhwork@gmail.com`) with automated artifact-only figure/table pipeline (`research/make_journal_artifacts.py`, `paper/build_journal.py`), 5 verified new BibTeX citations (`zhang2024tinyllama`, `allal2025smollm2`, `dao2024flashattention2`, `merity2017wikitext`, `henry2020qknorm`), 36 cited verified references, 5 publication figures, 7 tables, 0 unresolved references, visually inspected across all rendered pages.
+
+### 2. Tests & verification gates executed
+
+- `cargo fmt --all -- --check`: PASS
+- `cargo clippy --workspace --all-targets -- -D warnings`: PASS
+- `cargo test --workspace` (with `$env:TEMP = "$PWD\target\tmp"`): PASS (`127 passed; 0 failed; 0 ignored` across 35 test suites)
+- `python paper/build_paper.py` (including clean-checkout verification): PASS (`165 KiB`, 6 pages: 4 main + 2 refs/appendix, `232/232` claims PASS)
+- `python paper/build_journal.py`: PASS (`368 KiB`, 17 pages: 13 main + 3 refs + 1 appendix, 36 cited refs, 0 unresolved refs, 0 Overfull `\hbox`, visually verified across all pages)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21 artifact(s) present`)
+
+### 3. New raw artifacts added
+
+- `benchmarks/corpora/calibration_128_v1.txt`
+- `benchmarks/baselines/j1_key_allocation_wikitext2_{0_5b,smollm2_360m,1_5b,tinyllama_1_1b}_windows_x86_64.json` (+ run logs)
+- `benchmarks/baselines/j2_causal_chain_{0_5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64.json` (+ run log)
+- `benchmarks/baselines/j2_multipos_kl_and_baselines_{0_5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64.json` (+ run log)
+- `benchmarks/baselines/j3_fresh_retrieval_qa_0_5b_windows_x86_64.json` (+ run log)
+- `benchmarks/baselines/j4_fair_calibration_bench_windows_x86_64.json` (+ run log)
+
+### 4. Next recommended task
+
+- Independent human audit of `paper/build/journal_draft.pdf` and `paper/build/workshop_draft.pdf`; optional follow-on experiments on `QK-Norm` architectures (`Qwen3` / `Gemma-2/3`), `>= 7B` sub-`K8V4` end-to-end tasks, and Apple Silicon ARM64/Metal execution when hardware is available.
+

@@ -322,7 +322,7 @@ def fig2_mechanism(out: Path) -> list[Path]:
 
     stats_of_interest = [
         ("k_scale_mean", "$S_l$ (mean scale)", COLORS["primary"]),
-        ("k_scale_sq_mean", "$S_l^2$ (mean sq.)", "#4b8bbe"),
+        ("k_scale_sq_mean", "$M_2(l)$ (mean sq.)", "#4b8bbe"),
         ("k_rms", "Key RMS (no max)", COLORS["good"]),
         ("k_trimmed_max", "trimmed median", COLORS["muted"]),
         ("k_outlier_factor", "outlier factor", COLORS["accent"]),
@@ -492,8 +492,16 @@ def _wilson(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return max(0.0, centre - margin), min(1.0, centre + margin)
 
 
+def _contains_full_key(passkey: str, generated: str) -> bool:
+    import re
+
+    if not passkey:
+        return False
+    return re.search(r"(?<![A-Za-z0-9-])" + re.escape(passkey) + r"(?![A-Za-z0-9-])", generated) is not None
+
+
 def fig4_needle_payoff(out: Path) -> list[Path]:
-    """The powered task-level payoff: pass rate per arm with a binomial interval."""
+    """The powered task-level payoff: strict full-key pass rate per arm with a Wilson interval."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -510,7 +518,22 @@ def fig4_needle_payoff(out: Path) -> list[Path]:
         if len(arms) < 2:
             continue
         names = [a["label"] for a in arms]
-        succ = [a["passed_count"] for a in arms]
+        succ = []
+        for a in arms:
+            res_list = a.get("results") or []
+            if res_list and "generated_text" in res_list[0]:
+                succ.append(
+                    sum(
+                        1
+                        for r in res_list
+                        if _contains_full_key(
+                            str(r.get("passkey") or doc.get("passkey") or ""),
+                            str(r.get("generated_text") or ""),
+                        )
+                    )
+                )
+            else:
+                succ.append(a["passed_count"])
         tot = [len(a.get("results") or []) or a["n_depths"] for a in arms]
         pred_arm = next((a for a in arms if a["label"].startswith("predicted_top")), arms[0])
         iso_bytes = pred_arm["bytes_per_logical_token"]

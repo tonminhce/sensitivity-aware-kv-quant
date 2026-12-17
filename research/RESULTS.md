@@ -2416,3 +2416,96 @@ These are outcomes, not noise, and are retained deliberately.
 7. **Optimize the KIVI dequantization path.** Section 2.6 shows `kivi2` costs ~20% throughput relative to `int4` in the 1.5B scenario even though it uses fewer bytes; the per-channel key groups and per-token scale/zero metadata are the suspected cause. This is a performance task, not a correctness one, and it would remove the throughput penalty of the better-quality rung.
 8. **Run the A15b interaction matrix.** Two extra Exp 3 rows isolate which guardrail does the work: `guard_ppl_only` (loose perplexity threshold, retrieval constraint off) should reach the 2-bit rung, while `guard_retrieval_only` should refuse it. This is the measurement that shows a perplexity-only guardrail is **insufficient**, which is the central design claim of Section 2.8.
 9. **Decide the defaults.** `HeadroomRelative` and `QualityPerByte` are both implemented and measured but neither is the default; `TotalBudgetFraction` and `CompressionRank` remain the defaults so existing behaviour is unchanged. The decision should be made on the evidence, and the evidence now includes the throughput instability of Section 4.1.
+
+---
+
+## 9. Journal Upgrade Experiments (`P0–P4`: Scale-Guided Key Precision Allocation, 2026-12-17)
+
+Following an independent scientific audit of commit `098d207` (`Phan_bien_KV_cache.pdf` / `KV_review_kit.zip`), which demonstrated that `S_l` correlates strongly with conditional Key fragility ($\bar{\rho}(S_l, F_{K|V4}) = +0.601$ across 5 models) and not Value fragility ($\bar{\rho}(S_l, F_{V|K8}) = +0.031$) and that uniform `Int8K4V` beat joint `12×K8V8` in token-weighted pooled WikiText-2 PPL (`14.70` vs `15.80` over 9,507 tokens at `4,992 B/tok`), we executed four prospective journal studies (`J1`–`J4`) with strictly disjoint calibration (`benchmarks/corpora/calibration_128_v1.txt`, 128 tokens from `wiki.valid.raw`, SHA-256 `bd219cf19b225a18...`).
+
+### 9.1 `J1` — Iso-Byte Key-Only (`2k × K8V4`) vs. Joint (`k × K8V8`) WikiText-2 Perplexity
+
+Harness: `benchmarks/run_j1_key_allocation_isobyte.py`. All schedules calibrated strictly on disjoint 128-token `wiki.valid.raw` using `layer_kv_scales_only()`, evaluated on non-overlapping held-out `wiki.test.raw` segments (8 segments on `0.5b`, 6 segments on `smollm2-360m`, `tinyllama-1.1b`, `1.5b`), reporting token-weighted pooled perplexity ($\downarrow$).
+
+| Model | Budget (B/tok) | Unif. K8V4 (anchor) | **Scale Key ($2k\times$K8V4)** | First Key | Scale Joint ($k\times$K8V8) | Edges Key | Rand. Key (mean) | Inv. Key | Unif. K4V4 |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Qwen2.5-0.5B` (`Q4_0`) | `4,224` (`12K/6J`) | 19.85 | **20.46** | 21.41 | 23.19 | 25.07 | 36.30 (keep L0) / 26.82 (keep L0,L8) | 102.49 | 120.79 |
+| `Qwen2.5-0.5B` (`Q4_0`) | `3,840` (`6K/3J`) | 19.85 | **22.96** | 25.66 | 30.15 | 27.96 | 37.67 (keep L0) | 109.35 | 120.79 |
+| `SmolLM2-360M` (`BF16`) | `14,080` (`16K/8J`) | 13.32 | **13.77** (`M2`: 13.77) | 14.19 | 14.27 | 14.72 | 14.19 | 14.73 | 15.25 |
+| `Qwen2.5-1.5B` (`Q4_0`) | `9,408` (`14K/7J`) | 11.42 | **11.99** (`M2`: 12.01) | 12.68 | 12.14 | 13.44 | 14.08 (keep L0) | 54,203.70 | 46,424.24 |
+| `TinyLlama-1.1B` (`Q4_0`) | `7,616` (`10K/5J`) | 9.31 | 9.63 | 9.69 | 9.75 | 9.74 | **9.61** (seeds 9.54/9.72/9.56) | 9.73 | 9.94 |
+
+- **Headline result:** Scale-Guided Key-only allocation beats byte-matched joint K+V on **5 of 5** model-budget cells across 4 models / 3 families, and ranks **#1 outright** over all competitors on **4 of 5** cells (`0.5b` at `3,840 B/tok` even beats the larger `4,224 B/tok` joint schedule: `22.96` vs `23.19`). On `TinyLlama-1.1B`, Key-only still beats joint (`9.63` vs `9.75`), while layer-ranking gains saturate within `0.003 nat/tok` of random due to TinyLlama's narrow `0.065 nat/tok` 4-bit gap and high inter-layer `||Q_l||` variance (§9.2).
+- **Artifacts:**
+  - `benchmarks/baselines/j1_key_allocation_wikitext2_0_5b_windows_x86_64.json`
+  - `benchmarks/baselines/j1_key_allocation_wikitext2_smollm2_360m_windows_x86_64.json`
+  - `benchmarks/baselines/j1_key_allocation_wikitext2_1_5b_windows_x86_64.json`
+  - `benchmarks/baselines/j1_key_allocation_wikitext2_tinyllama_1_1b_windows_x86_64.json`
+
+### 9.2 `J2-Mech` — Live Forward-Pass Causal Propagation Chain
+
+Probe: `research/probe_causal_chain.py`. Intervenes directly inside live PyTorch forward passes ($K_l \leftarrow K_l + \alpha(\mathcal{R}_4(K_l) - K_l)$, $\alpha \in \{0.5, 1.0\}$ plus matched-norm isotropic noise) across 16 causal positions on disjoint 128-token text:
+
+| Model | $S_l \to \|\Delta K\|$ | $S_l \to \|Q\|$ | $S_l \to \|\Delta QK\|$ | $S_l \to \mathrm{KL}$ | $S_l \to \mathrm{KL}_{\text{int}}$ | $\|Q\|\|K\| \to \mathrm{KL}$ | $\mathrm{KL}_{\text{q}}$ vs $\mathrm{KL}_{\text{iso}}$ | $\mathrm{KL}(1.0)/\mathrm{KL}(0.5)$ |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Qwen2.5-0.5B` | +0.991 | +0.259 | +0.951 | +0.850 | +0.842 | +0.792 | +0.974 | 4.10x |
+| `SmolLM2-360M` | +0.986 | +0.170 | +0.793 | +0.789 | +0.766 | +0.625 | +0.787 | 4.06x |
+| `TinyLlama-1.1B` | +0.993 | +0.340 | +0.840 | +0.444 | +0.379 | +0.626 | +0.604 | 4.19x |
+
+- **Artifacts:**
+  - `benchmarks/baselines/j2_causal_chain_0_5b_windows_x86_64.json`
+  - `benchmarks/baselines/j2_causal_chain_smollm2_360m_windows_x86_64.json`
+  - `benchmarks/baselines/j2_causal_chain_tinyllama_1_1b_windows_x86_64.json`
+
+### 9.3 `J2-Baselines` — Disjoint Multi-Position KL vs. Gradient (`RateQuant`, `Fisher`, `KVmix`) & `ARKV` Baselines
+
+Probe: `research/probe_gradient_and_arkv_composite.py`. All 23 proxies calibrated strictly on disjoint 128-token `wiki.valid.raw`; evaluated across 11 disjoint held-out documents (6 `wiki.test.raw` + 5 Rust source files, 16 positions/doc = 176 evaluated positions/model). Primary target `k_degrade_from_k8v4`:
+
+| Proxy | Cost | `0.5B` ($\rho$ / R@50%) | `SmolLM2` ($\rho$ / R@50%) | `TinyLlama` ($\rho$ / R@50%) | Macro $\bar{\rho}_{\text{all}}$ | Macro $\bar{\rho}_{\text{int}}$ |
+| :--- | :--- | :---: | :---: | :---: | ---: | ---: |
+| **`M_2(l)` (ours)** | 0-grad, 0-attn | +0.804 / **0.92** | +0.690 / **0.88** | **+0.643** / 0.64 | **+0.713** | **+0.686** |
+| **`S_l` (ours)** | 0-grad, 0-attn | +0.790 / **0.92** | +0.674 / **0.88** | +0.630 / 0.64 | **+0.698** | **+0.667** |
+| `RateQuant Taylor` | backward pass | +0.820 / 0.83 | +0.795 / 0.88 | +0.642 / 0.82 | +0.752 | +0.716 |
+| `Fisher Diag` | backward pass | +0.803 / 0.75 | +0.739 / 0.81 | +0.196 / 0.45 | +0.580 | +0.505 |
+| `KVmix Grad-K` | backward pass | +0.563 / 0.67 | +0.480 / 0.69 | -0.083 / 0.45 | +0.320 | +0.177 |
+| `ARKV Comp.` | $O(T^2)$ attn | +0.378 / 0.58 | +0.443 / 0.69 | -0.274 / 0.55 | +0.182 | +0.334 |
+| `Edges Depth` | static | +0.293 / 0.58 | -0.228 / 0.38 | -0.553 / 0.18 | -0.162 | -0.053 |
+
+- **Direction-consistency nuance:** Spearman(`k_degrade_from_k8v4`, `k_upgrade_from_k4v4`) = `+0.404` (`0.5B`), `+0.214` (`SmolLM2`), `+0.561` (`TinyLlama`); on single-layer rescue from broken `K4V4`, attention-shape proxies outrank `S_l` on `SmolLM2`/`TinyLlama`, confirming nonlinear cross-layer effects resolved by multi-layer `J1`.
+- **Artifacts:**
+  - `benchmarks/baselines/j2_multipos_kl_and_baselines_0_5b_windows_x86_64.json`
+  - `benchmarks/baselines/j2_multipos_kl_and_baselines_smollm2_360m_windows_x86_64.json`
+  - `benchmarks/baselines/j2_multipos_kl_and_baselines_tinyllama_1_1b_windows_x86_64.json`
+
+### 9.4 `J4` — Fair Matched-Workload In-RAM Calibration Benchmark
+
+Binary: `mnemosyne-calib-bench` via `benchmarks/run_j4_fair_calibration_bench.py` (quiet host, 5 reps + 5 complete actual $L{+}2$-pass offline KL sweeps in RAM, zero extrapolation, PSAPI RSS, host-load control, raw-bit `f32::to_bits()` identity check):
+
+| Model ($L$) | Load | `auto_fast` | Score (fast) | Score (full) | Score $\times$ | Actual Sweep ($L{+}2$) | **Matched Speedup** | RSS (MiB) | Host Busy | Bit-Id |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `0.5b` (24) | 441.7 ms | 573.6 ms | 0.022 ms | 2.448 ms | 109.8x | 17.49 s (26p) | **30.48x** | 537.9 | 0.328 | exact (`0.0`) |
+| `smollm2-360m` (32) | 1357.6 ms | 718.5 ms | 0.062 ms | 10.816 ms | 175.3x | 24.88 s (34p) | **34.62x** | 743.9 | 0.545 | exact (`0.0`) |
+| `1.5b` (28) | 1290.5 ms | 1813.2 ms | 0.033 ms | 7.224 ms | 220.9x | 53.21 s (30p) | **29.35x** | 1146.3 | 0.365 | exact (`0.0`) |
+
+- **Artifact:** `benchmarks/baselines/j4_fair_calibration_bench_windows_x86_64.json`.
+
+### 9.5 `J3` — Prospective Fresh Non-Repeating Retrieval & Extractive Fact-QA
+
+Harness: `benchmarks/run_j3_fresh_retrieval_and_qa.py`. Evaluated on `Qwen2.5-0.5B` at `4,224 B/tok` (strictly calibrated on disjoint 128-token `wiki.valid.raw`): 10 distinct held-out `wiki.test.raw` documents (offsets 400k+, mean `1,535` tokens) $\times$ 10 brand-new passkeys $\times$ 3 depths (`0.15, 0.50, 0.85`) = 30 paired trials with prospective strict `full_key_v1` scoring and 10,000-resample document-cluster bootstrap 95% CIs, plus 20 fresh extractive fact-QA items (offsets 650k+, EM & Token F1):
+
+| Schedule | B/tok | Full-Key Retrieval | Cluster Bootstrap Diff vs Scale Key [95% CI] | QA EM | QA F1 |
+| :--- | ---: | ---: | :---: | ---: | ---: |
+| `uniform_k8v4` (upper) | 4,992 | 30/30 (100.0%) | -3.3% [-10.0, +0.0] | 18/20 (90%) | 0.625 |
+| `uniform_k4v4` (lower) | 3,456 | 0/30 (0.0%) | +96.7% [+90.0, +100.0] (excl. 0) | 0/20 (0%) | 0.000 |
+| **`scale_key12` (ours)** | **4,224** | **29/30 (96.7%)** | **(reference)** | **17/20 (85%)** | **0.517** |
+| `first_key12` | 4,224 | 21/30 (70.0%) | +26.7% [+13.3, +43.3] (excl. 0) | 18/20 (90%) | 0.632 |
+| `edges_key12` | 4,224 | 11/30 (36.7%) | +60.0% [+40.0, +76.7] (excl. 0) | 7/20 (35%) | 0.174 |
+| `random_keepL0_key12_s1` | 4,224 | 17/30 (56.7%) | +40.0% [+16.7, +63.3] (excl. 0) | 11/20 (55%) | 0.153 |
+| `random_keepL0_key12_s2` | 4,224 | 25/30 (83.3%) | +13.3% [-3.3, +30.0] | 13/20 (65%) | 0.157 |
+| `inverted_key12` | 4,224 | 0/30 (0.0%) | +96.7% [+90.0, +100.0] (excl. 0) | 0/20 (0%) | 0.013 |
+| `scale_joint6` (old) | 4,224 | 15/30 (50.0%) | +46.7% [+33.3, +60.0] (excl. 0) | 14/20 (70%) | 0.311 |
+| `edges_joint6` | 4,224 | 5/30 (16.7%) | +80.0% [+66.7, +93.3] (excl. 0) | 11/20 (55%) | 0.199 |
+
+- **Artifact:** `benchmarks/baselines/j3_fresh_retrieval_qa_0_5b_windows_x86_64.json`.
+
+

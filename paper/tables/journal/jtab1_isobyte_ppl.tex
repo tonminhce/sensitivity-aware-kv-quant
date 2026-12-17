@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+Model & Budget (B/tok) & Unif.\ K8V4 & \textbf{Scale Key} & First Key & Scale Joint & Edges Key & Rand.\ Key & Inv.\ Key \\
+\midrule
+Qwen2.5-0.5B (Q4\_0) & 4,224 (12K/6J) & 19.85 & \textbf{20.46} & 21.41 & 23.19 & 25.07 & 36.30 & 102.49 \\
+Qwen2.5-0.5B (Q4\_0) & 3,840 (6K/3J) & 19.85 & \textbf{22.96} & 25.66 & 30.15 & 27.96 & 37.67 & 109.35 \\
+SmolLM2-360M (BF16) & 14,080 (16K/8J) & 13.32 & \textbf{13.77} & 14.19 & 14.27 & 14.72 & 14.19 & 14.73 \\
+Qwen2.5-1.5B (Q4\_0) & 9,408 (14K/7J) & 11.42 & \textbf{11.99} & 12.68 & 12.14 & 13.44 & 14.08 & 54203.70 \\
+TinyLlama-1.1B (Q4\_0) & 7,616 (10K/5J) & 9.31 & 9.63 & 9.69 & 9.75 & 9.74 & \textbf{9.61} & 9.73 \\
+\bottomrule
+\end{tabular}}
+\caption{Iso-byte Key-only ($2k\times\texttt{K8V4}$) versus joint K+V ($k\times\texttt{K8V8}$) allocation on held-out \texttt{wiki.test.raw} (token-weighted pooled perplexity $\downarrow$), strictly calibrated on disjoint 128-token \texttt{wiki.valid.raw}. Unif.\ K8V4 uses a strictly larger byte budget and serves as the upper reference; Rand.\ Key averages across seeded random subsets (preserving Layer 0 on Qwen models). Bold marks the best iso-byte schedule in each row.}
+\label{tab:j1-isobyte}
+\end{table}

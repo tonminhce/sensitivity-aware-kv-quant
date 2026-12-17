@@ -247,54 +247,77 @@ def main() -> None:
                 [f"{rho:+.3f}"],
             )
 
-    # --- The paired task-level comparison table. ---
-    # Every arm's pass count and every paired outcome is claimed, and each is
-    # bound to the string the paper prints, so a pass count cannot drift
-    # onto another arm.
+    # --- The paired task-level comparison table (strict full-key + legacy note). ---
     NEEDLE_STRINGS = {
-        "predicted_bottom6": ["1 of 30", "1/30", "26-0"],
-        "pyramid_edges6": ["15 of 30", "15/30", "15-3"],
-        "kl_oracle_top6": ["25 of 30", "25/30", "5-3"],
-        "random_top6_s1": ["19/30", "9-1"],
-        "random_top6_s2": ["4/30", "23-0"],
-        "random_top6_s3": ["10/30", "18-1"],
+        "predicted_bottom6": ["1 of 30", "1/30", "23-0"],
+        "pyramid_edges6": ["8 of 30", "8/30", "17-1"],
+        "kl_oracle_top6": ["23 of 30", "23/30", "7-6"],
+        "random_top6_s1": ["14/30", "11-1"],
+        "random_top6_s2": ["4/30", "20-0"],
+        "random_top6_s3": ["7/30", "18-1"],
     }
+    if needle["comparisons"]:
+        first_c = needle["comparisons"][0]
+        add(
+            "needle.predicted_passes.full_key",
+            _needle_artifact(),
+            "/comparisons/0/predicted_passes_full_key",
+            first_c["predicted_passes_full_key"],
+            ["24 of 30", "24/30"],
+            tol=0,
+        )
+        add(
+            "needle.predicted_passes.legacy",
+            _needle_artifact(),
+            "/comparisons/0/predicted_passes",
+            first_c["predicted_passes"],
+            ["27/30"],
+            tol=0,
+        )
     for index, comparison in enumerate(needle["comparisons"]):
-        p = comparison["sign_test_p_two_sided"]
+        fk = comparison["full_key"]
+        p = fk["sign_test_p_two_sided"]
         other = comparison["other"]
         strings = [f"{p:.3f}"] + NEEDLE_STRINGS.get(other, [])
-        # A p-value below the printed resolution is printed as "<0.001", so
-        # the number the scanner sees is "0.001".
         if p < 0.001:
-            strings.append("0.001")
+            strings = ["0.001"] + NEEDLE_STRINGS.get(other, [])
         add(
             f"needle.p.{comparison['model']}.k{comparison['k']}.{other}",
             _needle_artifact(),
-            f"/comparisons/{index}/sign_test_p_two_sided",
+            f"/comparisons/{index}/full_key/sign_test_p_two_sided",
             p,
             strings,
         )
         add(
             f"needle.passes.{comparison['model']}.k{comparison['k']}.{other}",
             _needle_artifact(),
-            f"/comparisons/{index}/other_passes",
-            comparison["other_passes"],
-            [f"{comparison['other_passes']}/{comparison['n_paired_trials']}"],
+            f"/comparisons/{index}/other_passes_full_key",
+            comparison["other_passes_full_key"],
+            [f"{comparison['other_passes_full_key']}/{comparison['n_paired_trials']}"],
             tol=0,
         )
+        if other == "pyramid_edges6":
+            add(
+                f"needle.passes_legacy.{comparison['model']}.k{comparison['k']}.{other}",
+                _needle_artifact(),
+                f"/comparisons/{index}/other_passes",
+                comparison["other_passes"],
+                ["15/30"],
+                tol=0,
+            )
         add(
             f"needle.wins.{comparison['model']}.k{comparison['k']}.{other}",
             _needle_artifact(),
-            f"/comparisons/{index}/wins",
-            comparison["wins"],
+            f"/comparisons/{index}/full_key/wins",
+            fk["wins"],
             [],
             tol=0,
         )
         add(
             f"needle.losses.{comparison['model']}.k{comparison['k']}.{other}",
             _needle_artifact(),
-            f"/comparisons/{index}/losses",
-            comparison["losses"],
+            f"/comparisons/{index}/full_key/losses",
+            fk["losses"],
             [],
             tol=0,
         )
@@ -457,6 +480,15 @@ def main() -> None:
         )
 
     # --- Held-out multi-slice WikiText-2 evaluation (W2c). ---
+    for arm, pooled_val in (w2c.get("pooled_perplexity") or {}).items():
+        add(
+            f"w2c.pooled_ppl.{arm}",
+            W2C,
+            f"/pooled_perplexity/{arm}",
+            pooled_val,
+            [f"{pooled_val:.2f}"],
+            tol=0.01,
+        )
     if w2c.get("comparisons"):
         add(
             "w2c.mean_ppl.predicted_top12",

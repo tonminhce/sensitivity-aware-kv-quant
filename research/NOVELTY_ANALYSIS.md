@@ -212,3 +212,54 @@ remain unprobed (no local safetensors weights). Single-layer peak selection
 fails on near-tie profiles (`SmolLM2` 15:16 split; `TinyLlama` 0/all peak
 hits), `W1` powered needle and `W2c` WikiText-2 cover `Qwen2.5-0.5B` only,
 and the `RateQuant` gradient baseline remains unmeasured.
+
+## 9. Journal Upgrade Assessment (`P0–P5`, 2026-12-17)
+
+Following an independent scientific audit of commit `098d207` (which surfaced
+the conditional K-vs-V separation: $\bar{\rho}(\Sl, F_{K|V4}) = +0.601$ vs.\
+$\bar{\rho}(\Sl, F_{V|K8}) = +0.031$ across five models, and showed that
+uniform `K8V4` beat joint `12×K8V8` at `4,992 B/tok` in token-weighted pooled
+WikiText-2 PPL: `14.70` vs.\ `15.80`), the journal manuscript
+(`paper/journal_draft.tex`) pivots to a sharper, defensible thesis:
+
+### C7 (Journal Candidate): Scale-Guided Key Precision Allocation Below Uniform `K8V4`
+
+- **Algorithmic contribution (new axis of allocation):** At tight sub-`K8V4`
+  memory budgets, allocating every byte above `K4V4` exclusively to **Key-only**
+  upgrades (`2k × K8V4`) on the top-$2k$ scale-ranked layers matches joint K+V
+  (`k × K8V8`) byte-for-byte while protecting twice as many layers. On held-out
+  `wiki.test.raw` (strictly calibrated on disjoint 128-token `wiki.valid.raw`),
+  `scale_key` beats byte-matched `scale_joint` on **5 of 5** tested model-budget
+  cells across 4 models and 3 families (`Qwen2.5-0.5B` `20.46` vs `23.19` at
+  `4,224 B/tok` and `22.96` vs `30.15` at `3,840 B/tok`; `SmolLM2-360M` `13.77`
+  vs `14.27`; `Qwen2.5-1.5B` `11.99` vs `12.14` where `K4V4` collapses to
+  `46,424`; `TinyLlama-1.1B` `9.63` vs `9.75`), and wins #1 outright over
+  `first`, `edges`, `random` (even keeping L0 and L0+L8), and `inverted` on
+  **4 of 5** cells (`TinyLlama-1.1B` saturates within `0.003 nat/tok` of random
+  as predicted by its narrow `0.065 nat/tok` dynamic range and dominant
+  `||Q_l||` variance).
+- **Mechanistic closure (directly answering the `Q'=Q/4, K'=4K` counterexample):**
+  Live forward-pass perturbations (`j2_causal_chain_*.json`) verify
+  $S_l \to \|\Delta K\| \ge +0.986$, positive $S_l \to \|Q\|$ coupling on real
+  weights (`+0.259 / +0.170 / +0.340`), $S_l \to \|\Delta(QK^\top/\sqrt{d})\|
+  \in [+0.793, +0.951]$, quadratic $\alpha$-scaling (`4.06x–4.19x`), and explain
+  `TinyLlama-1.1B` via `||Q_l||` variance (`||Q||·||K|| -> KL = +0.626` vs
+  `S_l = +0.444`).
+- **Gradient-baseline closure (directly answering `RateQuant` and `KVmix`):**
+  Across 11 disjoint held-out WikiText-2 + Rust-code documents (176 positions/model,
+  `j2_multipos_kl_and_baselines_*.json`), zero-gradient `M_2(l)` (`+0.713` macro
+  $\bar{\rho}$, `+0.686` interior) and `S_l` (`+0.698`, `+0.667` interior)
+  beat full-backward `Fisher Diag` (`+0.580`), `KVmix Grad-K` (`+0.320`), and
+  $O(T^2)$ `ARKV` composites (`+0.182`), capturing `94.8%` of full-backward
+  `RateQuant Taylor` (`+0.752`) with zero backward passes.
+- **Systems contribution (separated cleanly from science):** Zero-dequantization
+  `ManagedKvCache::layer_kv_scales_only()` cuts metadata scoring `109.8x–220.9x`
+  (`22–62 µs`), runs `29.35x–34.62x` faster than actual complete in-RAM
+  `L+2`-pass offline KL sweeps (replacing the invalid `216x` extrapolation),
+  and preserves raw-bit `f32::to_bits()` logit identity (`j4_fair_calibration_bench_windows_x86_64.json`).
+- **Explicit non-claims retained:** Not claiming novelty for Key>Value asymmetry
+  itself (`KIVI`, `KVQuant`, `Quantize What Counts`), not claiming novelty for
+  per-layer mixed precision as a concept (`KVTuner`, `KVmix`, `AutoQuant KV`),
+  not claiming transfer to per-channel quantization or `QK-Norm` architectures,
+  and not claiming GPU/Apple Silicon measurements yet.
+

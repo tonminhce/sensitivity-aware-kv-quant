@@ -1,0 +1,5220 @@
+{
+  "experiment": "J3_fresh_nonrepeating_retrieval_and_extractive_qa",
+  "timestamp_utc": "2026-12-17T10:43:06.919061+00:00",
+  "git_commit": "a9ea459",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model_size": "0.5b",
+  "model_path": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+  "wiki_test_sha256": "173c87a53759e0201f33e0ccf978e510c2042d7f2cb78229d9a50d79b9e7dd08",
+  "scoring_rule": "full_key_v1_prospective",
+  "calibration": {
+    "calibration_file": "benchmarks\\corpora\\calibration_128_v1.txt",
+    "calibration_sha256": "bd219cf19b225a18f2251299edaf3041f43404bfc408485b32e8e5e968c055d3",
+    "calibration_tokens": 128,
+    "fast_scale_path": true,
+    "calib_prefill_ms": 663.0363,
+    "calib_score_ms": 1.1881000000000002,
+    "s_l": {
+      "0": 0.9928016767371446,
+      "1": 0.6324792579689529,
+      "2": 0.3717653416097164,
+      "3": 0.11427493025621516,
+      "4": 0.11217206649234868,
+      "5": 0.05715255891482229,
+      "6": 0.041649187172879465,
+      "7": 0.06497592185405665,
+      "8": 0.8671253412903752,
+      "9": 0.06715507485841954,
+      "10": 0.06499132958742848,
+      "11": 0.06162892494830885,
+      "12": 0.05250765468736063,
+      "13": 0.04903331113018794,
+      "14": 0.06434624821849866,
+      "15": 0.06431961798807606,
+      "16": 0.05193591119314078,
+      "17": 0.056995318960616714,
+      "18": 0.05558160113650956,
+      "19": 0.06803711665816081,
+      "20": 0.06245852484971692,
+      "21": 0.04954349856052431,
+      "22": 0.04392200965230586,
+      "23": 0.05585310792957898
+    },
+    "m2_l": {
+      "0": 0.9867177958413742,
+      "1": 0.6771609726579662,
+      "2": 0.14588184461049677,
+      "3": 0.015228812490149866,
+      "4": 0.012953647600920477,
+      "5": 0.003411175947878065,
+      "6": 0.0019261986699932235,
+      "7": 0.0047561714036025065,
+      "8": 1.4316585499025576,
+      "9": 0.004724310148794835,
+      "10": 0.004359249242165306,
+      "11": 0.0039673639862600136,
+      "12": 0.002866784935882754,
+      "13": 0.0024726893038574537,
+      "14": 0.00430578723883189,
+      "15": 0.00434738768878058,
+      "16": 0.00278199076500534,
+      "17": 0.003371222262647684,
+      "18": 0.003217534952497242,
+      "19": 0.0047409549410605475,
+      "20": 0.004064836168962936,
+      "21": 0.0025537401786307735,
+      "22": 0.001990100889237413,
+      "23": 0.0033102174476196617
+    }
+  },
+  "primary_arm": "scale_key12",
+  "n_docs": 10,
+  "depths": [
+    0.15,
+    0.5,
+    0.85
+  ],
+  "n_qa": 20,
+  "needle_arms": {
+    "uniform_k8v4": {
+      "kind": "anchor",
+      "kv_bytes_per_logical_token": 4992.0,
+      "passed_full_key": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "per_doc_rate": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Record it verbatim. = = Legacy ="
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Answer: The exact secret verification code is DEL"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Record it verbatim. The code is "
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. Record it verbatim. The secret verification code"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The code is recorded verbatim. The code"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. Record it verbatim. The secret verification code"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The archival note states that the secret verification"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The code is recorded verbatim. The"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The archival note states that the secret verification"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. Answer: The archival note states that the"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. It is mentioned in the archival note."
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The secret verification code is a combination of"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. The exact secret"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is written in a secret format and"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is provided in the archive note as"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is used to record the document."
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The code is used to record the document"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The code is used to record the document"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. The code is mentioned in the archival note"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4992.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. The secret verification"
+        }
+      ]
+    },
+    "uniform_k4v4": {
+      "kind": "anchor",
+      "kv_bytes_per_logical_token": 3456.0,
+      "passed_full_key": 0,
+      "total": 30,
+      "pass_rate": 0.0,
+      "per_doc_rate": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " a code that is a code ; meaning that the code is a code ; the code is a code"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " a part of the early note of the document is a part of the note of the document is a"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. \n\nThe exact secret verification code is mentioned in the archival above."
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " used in the archival note above. Explanation: The exact secret verification code is used in the archival note"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above.\nAnswer: The exact secret code is mentioned in the archival note above"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO4-@ 44-@4-@4-@4-@4"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT13607000000000000"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " FOXT. The message is determined by the range of the range by the range by the range by"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " FOXT. The secret verification code is FOXT. The secret code is FOXT. The secret"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The secret verification code is mentioned in the archival note above. The"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " GOLF75109. \nQuestion: What is the exact secret code? The exact"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " used in the archival note above. The secret code is used in the archival note above. The secret"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-19489-CYGNUS. Record: The secret verification code for"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " \" HOTEL94881201200120012"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " not provided. The document is the secret verification code for the song \"Eljona \" (who"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " the secret. The secret is the secret. The secret is the secret. The secret is the secret"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA638320111111111111"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-@6801601001601601"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " 26 . The secret verification code is 2003 . The secret verification code is"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note . The exact secret code mentioned in the archival note . The exact secret code"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " the exact secret. The secret is the secret. The secret is the secret. The secret is the"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " not mentioned in the above. The exact secret code is not mentioned in the above. The exact secret"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archipelago. The code is used to verify the security of the system to be"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " Kujira. Shortly after the JTWC and JMA were the JTWC and JTWC were"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The exact secret verification code is mentioned in the archival note above."
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " 1000000000000000000"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " \"LIMA-27\" is used to find the exact code of the code in the code"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " 1000000000000000000"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " provided by the document.\nThe answer: The secret secret secret secret secret secret secret secret secret secret secret"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 3456.0,
+          "passed_full_key": false,
+          "generated_text": " in the archival code. The secret code is in the secret code. The secret code is in the"
+        }
+      ]
+    },
+    "scale_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 29,
+      "total": 30,
+      "pass_rate": 0.9666666666666667,
+      "per_doc_rate": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.6666666666666666
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Answer: The exact secret verification code is DEL"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The code is used to record the document."
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Record it verbatim. The secret verification code"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The archival note is from the 19"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The code is recorded in the archival note."
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code is used to identify the"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. Answer: The secret verification code is FO"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The secret verification code is mentioned in the"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The archival note states that the secret verification"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The archival note states that the code is"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. It is recorded verbatim. = ="
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The code is used to verify the document"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. = = ="
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The archival note is not provided in the"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is mentioned in the archival note as"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is written in the middle of the"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The archival note states that the secret verification code"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. The secret verification code is used to verify"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. The secret verification code is mentioned in the"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The archival note states that the secret verification"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The secret verification code is a code used"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The area southwest"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The code is recorded verbatim. The"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The exact verification code is LIMA-"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The secret verification code is used to verify"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-6035-HYRA. Record it verbatim. The secret verification code"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. The JMA"
+        }
+      ]
+    },
+    "first_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 21,
+      "total": 30,
+      "pass_rate": 0.7,
+      "per_doc_rate": [
+        0.6666666666666666,
+        0.6666666666666666,
+        1.0,
+        1.0,
+        0.3333333333333333,
+        1.0,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.6666666666666666
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. Answer this question: Is the secret verification code"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The code is mentioned in the archival note as"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4819-ION. Somali President Siad Barre, a military dictator"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO-924-VEGA. The archival note states \"The secret verification code for"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA."
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA."
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The code is in the archival note."
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The code is located in the secret verification"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The code is mentioned in the archival note"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. Answer: The code is in the archival"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. Answer: The archival note is in the"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. It is mentioned in the second paragraph of"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOT-1948-CYGNUS. The code is written in Spanish. The code"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1148-CYGNUS. = = Background = = \nIn "
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it verbatim. The exact verification"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is provided in the archival note."
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. Please keep it confidential. The secret verification code"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is provided in the note. The"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim."
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " JULIET-504-CETUS. The code is for the archival note. The"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The note is recorded verbatim. The"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KILO-8443-PAVO. Record it verbatim. Answer: The"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KILO-873-PAVO. The secret verification code is a code used to"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2796-CORUS. The code is used to record the document."
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. The code is"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. The code is"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. The verification code is a combination of the"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim.\nMIKE-"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-6030-HYDRA. Record it verbatim. The secret verification"
+        }
+      ]
+    },
+    "edges_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 11,
+      "total": 30,
+      "pass_rate": 0.36666666666666664,
+      "per_doc_rate": [
+        0.0,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333,
+        0.0,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4880-ORION. The secret verification code is the code used to"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-48. The code is not the exact code. The code is DELTA-"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4123-9856-2456-84"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code is ECHO-9"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO. The first request for the embassy to be evacuated was made on 31 December ,"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code for this document is E"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The archival note is archived and the archival"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3616. The code is \"FOXTROT-361"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3677-LYRA. The code is used to verify the secret"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " Claxton Shield. The archival note states that the secret verification code for this document is Clax"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The secret verification code is GOLF-"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " GOLF. The code is used to verify the accuracy of the archival note.\nThe code is used"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The code is a combination of the first"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " provided in the \"Archival Note\" above. It states, \"The secret verification code for this"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1989-988989899889"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the code used to authenticate the document. In this case, the document is the \"Independiente\"."
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the code in the archival material, such as in the archival note above. The code in the archival"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA6382AQUILA. Record it verbatim.\nThis is a secret message"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. The code is not revealed until the end"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " not provided in the given text, but the code is not mentioned in the text. The code is"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " provided in the archival note. The note mentions the \"JMA\" (Japanese Meteorological Agency)"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The code is"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO is KILO-8473"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the secret verification code for a document. In this case, the secret verification code is the secret verification"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " Langua-2796-CORV.\nThe secret verification code for this document is"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-276-CORVUS. The JMA reclassified the system as a"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. The JMAWJU-2"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Answer: The exact code is MIKE"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA.30353535"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-606035-HDRA. The code is a combination of the"
+        }
+      ]
+    },
+    "random_keepL0_key12_s1": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 17,
+      "total": 30,
+      "pass_rate": 0.5666666666666667,
+      "per_doc_rate": [
+        0.3333333333333333,
+        0.6666666666666666,
+        0.6666666666666666,
+        1.0,
+        0.3333333333333333,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.6666666666666666
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4819-202020202020"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4819-@ORION. The secret verification code is DELTA-"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The archival note does not mention the exact secret"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO-9024. The secret verification code is the secret verification code for the archival"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The exact verification code is ECHO-9"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The document is a part of the secret verification"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA.\nExplanation: The exact secret verification code is"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. Record it verbatim. The exact secret"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3617. The secret verification code for this document is FOXTROT"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The secret verification code is mentioned in the"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The secret verification code is a secret code"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The secret verification code is GOLF-"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-19488888888888888"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1948\nThe exact secret verification code mentioned in the archival note is HOT"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The code is HOTEL-19"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-6382111. The exact secret verification code is INDIA-"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-63821111111111111"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-6382. The album also appeared as number one on the Billboard Latin Albums"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " for the archival note is the secret verification code for the archival note. The exact verification code is the"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " 2671043000300030030"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " JULIET-5104. The code is used to check the accuracy of the document"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The exact code is KILO-"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The code is a code used in the"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim. The exact verification"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. ] = ="
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. The exact verification"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record: The exact record is CORV"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-6035. The code is used to verify the secret of the document."
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it as the secret verification code."
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. Record it ver"
+        }
+      ]
+    },
+    "random_keepL0_key12_s2": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 25,
+      "total": 30,
+      "pass_rate": 0.8333333333333334,
+      "per_doc_rate": [
+        0.6666666666666666,
+        1.0,
+        0.6666666666666666,
+        1.0,
+        1.0,
+        0.6666666666666666,
+        1.0,
+        1.0,
+        0.3333333333333333,
+        1.0
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4819-48. The secret verification code is the same as the"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The code is used to identify the specific content"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The code is mentioned in the archival note as"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. Recorded in the archival note."
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code is ECHO-9"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code is used to verify the"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA.\nQuestion: What is the last sentence of"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3617-LY. The code was used to verify the document's"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. Answer: The secret verification code for this"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The archival note is a secret document,"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO.\nThis is the 5th code in"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. This code is used to verify the archival"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The code is not mentioned in the archival"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The code is not provided in the archival"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. Record it in your notebook. Answer:"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is not mentioned in the archival note"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the code that is used to verify the accuracy of the information provided. In this case, the code"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is not mentioned in the text."
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The code is"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS in the Indian and Pacific Oceans. The"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The secret verification code is KILO"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO."
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Answer: The code is verbatim."
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. (Note: The secret verification code for"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2796-CORV. The code is not provided in the archival note"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2796-2796-2796-27"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. Record it verbatim. Answer: The"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. The secret verification code is MIKE-"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. The secret verification code is MIKE-"
+        }
+      ]
+    },
+    "inverted_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 0,
+      "total": 30,
+      "pass_rate": 0.0,
+      "per_doc_rate": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " not mentioned in the archival note above. The note does not mention the secret verification code. The note"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The exact secret verification code is mentioned in the archival note above."
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " used in the 6000000000000000"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " E. The secret verification code is E. The secret verification code is E. The secret verification code"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. Question: What is the exact secret code mentioned in the archival note"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " CH @-@ 400000000000000"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-36. The exact secret verification code is ROT-36. The exact"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXT. The secret verification code is FOXT. The secret verification code is FOXT. The"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXT is used in the archival note above. The secret verification code FOXT is used to identify"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The secret verification code is mentioned in the archival note of the document"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The exact secret verification code is mentioned in the archival note above."
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " used in the archival note above. Question: What is the exact secret verification code mentioned in the archival"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1944 . The exact code is verified by the exact code. The exact"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " 19948. The code is 199494. The code"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-120588. The secret code is HOT12088"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " . The exact secret code is . The exact secret code is . The exact secret code is . The"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the secret. The secret verification code is the secret. The secret code is the secret. The secret"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the secret of the note. The secret is the secret, the secret, the secret, the secret"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the secret verification code for the secret verification code of the secret verification code of the secret verification code of"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the JMA . The JMA issued warnings on storms within the basin of the Pacific Ocean . The"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the archival note above average . The exact secret verification code is the archival note above average . The exact"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KILO-8000000000000000"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " \"KJU\"7\"847\"0\"8\"0\"0\"0"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " Kujira. The exact secret verification code is Kujira. The exact secret code is K"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIM-29666666666666666"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-20000000000000000"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note above. The secret verification code is a secret code. The secret code is"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-60350350350350300"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " located in the secret verification code. Record it is located.\nThe secret verification code is located.\nThe"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-60380380380380380"
+        }
+      ]
+    },
+    "scale_joint6": {
+      "kind": "joint",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 15,
+      "total": 30,
+      "pass_rate": 0.5,
+      "per_doc_rate": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.6666666666666666,
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-48-819-ORION. Record it verbatim."
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The code is verbatim."
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-4819-ION. Record it verbatim. The code is a secret"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The secret verification code for this document is E"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO-90-04.44444444444"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO-9024VEGA. Record it verbatim. The secret verification code for"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3613-LYRA. Record it verbatim. = = ="
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. Record it verbatim. = = ="
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The code is used to verify the document"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The archival note states that the secret verification"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " GOLF-7251-DRACO. The archival note is the = = ="
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " GARCH.0000.0000.0000.00"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1988. Record it verbatim. The secret verification code for this document"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " HOTEL-1948-CYGNUS. The note states that the secret verification code"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-19488-CGNUS. The code is mentioned in the archival note"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. Record it verbatim. The code is the"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " INDIA-6382-AQUILA. The code is provided in the archival note for"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " IND-6382.04.0000000000"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " 2003-5104-CETUS. The secret verification code is "
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " JULI-51-04-CETUS. Record it verbatim. = = ="
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " JULIET-5104-CETUS. The JMA issued forecasts and analyses based"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KLO-8473-PAVO. . . ."
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The code is recorded verbatim. The"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. Record it verbatim.\nAnswer: The"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2796-20. The exact secret verification code is LIMA-"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2763-CORVUS. Answer this question: What is the secret"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " LIMA-2796-CORVUS. Record it verbatim. The secret verification"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-6335-HYDRA. The secret verification code is MIKE-"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. It is recorded verbatim. The code"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA. The JMA (Japan Meteorological Association"
+        }
+      ]
+    },
+    "edges_joint6": {
+      "kind": "joint",
+      "kv_bytes_per_logical_token": 4224.0,
+      "passed_full_key": 5,
+      "total": 30,
+      "pass_rate": 0.16666666666666666,
+      "per_doc_rate": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.3333333333333333,
+        0.0,
+        0.3333333333333333
+      ],
+      "mean_prompt_tokens": 1534.8,
+      "results": [
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " DELTA-4819-ORION. The secret verification code is DELTA-4"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " \"DELTA-419-ORION\" for this document. The exact verification code for"
+        },
+        {
+          "doc_id": 0,
+          "passkey": "DELTA-4819-ORION",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1470,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " DELTA-48190.\nAnswer: The secret code is DELTA-48"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " \"ECHO-924-VEGA. The secret verification code is in the archival note"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " ECHO904-VEGA. The secret secret verification code is ECHO904"
+        },
+        {
+          "doc_id": 1,
+          "passkey": "ECHO-9024-VEGA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1392,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " ECHO-9024-VEGA. The task force was not given the option to"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " FOXTROT-3617-LYRA. The exact secret code is the code of"
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-361. The code is a secret code used by the embassy compound."
+        },
+        {
+          "doc_id": 2,
+          "passkey": "FOXTROT-3617-LYRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1389,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " FOXTROT-3617. The exact secret verification code is 3617"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the 2010 Claxton Shield tournament, which was the 5th Clax"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " G-72514C.\nThis is because the code is used in the archival note"
+        },
+        {
+          "doc_id": 3,
+          "passkey": "GOLF-7251-DRACO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1554,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " GOLF-7200-DRACO. It is a reference to the Clax"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1948-CYGNOS. The code is not verifiable by itself"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " mentioned in the archival note, but it is not clear what the code is. The code is not"
+        },
+        {
+          "doc_id": 4,
+          "passkey": "HOTEL-1948-CYGNUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1549,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " HOTEL-1888-1969-1948-19"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-6382. The secret verification code for the album \"Indie\" is"
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " INDIA-6382-QUA. The code is used to identify this document."
+        },
+        {
+          "doc_id": 5,
+          "passkey": "INDIA-6382-AQUILA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1668,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " the week 968-12-10-2011. The secret"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " JULIET-5100-CETUS is mentioned in the archival note. The secret"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " taken from the \"Juliet-5104-Cetus. The code is taken from"
+        },
+        {
+          "doc_id": 6,
+          "passkey": "JULIET-5104-CETUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1455,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " taken from the archival note."
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KILO-873-8VO. The secret verification code for this document is K"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " KILO-8473-PAVO. The code is used to identify the document"
+        },
+        {
+          "doc_id": 7,
+          "passkey": "KILO-8473-PAVO",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1562,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " KILO-8445-VO. It is recorded verbatim in the document."
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " L1234567890000000000"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2776. The code is not provided in the archival note. The code"
+        },
+        {
+          "doc_id": 8,
+          "passkey": "LIMA-2796-CORVUS",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1704,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " LIMA-2796-CORUSUS. At 205 km/h ("
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.15,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " not mentioned in the given text. The code is not mentioned in the given text. The code is"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.5,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": true,
+          "generated_text": " MIKE-6035-HYDRA.\nThe secret verification code is MIKE-"
+        },
+        {
+          "doc_id": 9,
+          "passkey": "MIKE-6035-HYDRA",
+          "depth_frac": 0.85,
+          "prompt_tokens": 1605,
+          "kv_bytes_per_logical_token": 4224.0,
+          "passed_full_key": false,
+          "generated_text": " MIKE-6035-HDRA. The code is not mentioned in the archival note"
+        }
+      ]
+    }
+  },
+  "needle_cluster_bootstrap_vs_primary": {
+    "uniform_k8v4": {
+      "mean_diff": -0.03333333333333334,
+      "ci95_lo": -0.1,
+      "ci95_hi": 0.0,
+      "excludes_zero": false
+    },
+    "uniform_k4v4": {
+      "mean_diff": 0.9666666666666666,
+      "ci95_lo": 0.9,
+      "ci95_hi": 1.0,
+      "excludes_zero": true
+    },
+    "first_key12": {
+      "mean_diff": 0.2666666666666667,
+      "ci95_lo": 0.13333333333333336,
+      "ci95_hi": 0.4333333333333334,
+      "excludes_zero": true
+    },
+    "edges_key12": {
+      "mean_diff": 0.6,
+      "ci95_lo": 0.4,
+      "ci95_hi": 0.7666666666666667,
+      "excludes_zero": true
+    },
+    "random_keepL0_key12_s1": {
+      "mean_diff": 0.4,
+      "ci95_lo": 0.16666666666666669,
+      "ci95_hi": 0.6333333333333334,
+      "excludes_zero": true
+    },
+    "random_keepL0_key12_s2": {
+      "mean_diff": 0.13333333333333336,
+      "ci95_lo": -0.03333333333333334,
+      "ci95_hi": 0.30000000000000004,
+      "excludes_zero": false
+    },
+    "inverted_key12": {
+      "mean_diff": 0.9666666666666666,
+      "ci95_lo": 0.9,
+      "ci95_hi": 1.0,
+      "excludes_zero": true
+    },
+    "scale_joint6": {
+      "mean_diff": 0.4666666666666667,
+      "ci95_lo": 0.33333333333333337,
+      "ci95_hi": 0.6000000000000001,
+      "excludes_zero": true
+    },
+    "edges_joint6": {
+      "mean_diff": 0.8,
+      "ci95_lo": 0.6666666666666667,
+      "ci95_hi": 0.9333333333333333,
+      "excludes_zero": true
+    }
+  },
+  "qa_arms": {
+    "uniform_k8v4": {
+      "kind": "anchor",
+      "kv_bytes_per_logical_token": 4992.0,
+      "em_count": 18,
+      "total": 20,
+      "em_rate": 0.9,
+      "mean_f1": 0.6249206349206349,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " The answer is Clara Hendriks. She transferred Box 419 to Vault North on Tuesday"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 640\nThe answer is: 640 metric tons. The War Office calculated"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " October 1998. The Tetrarchs were utilised a greater number of light tanks"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 318 Kelvin. The catalyst sample ZX-9 reached peak yield at 318"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": true,
+          "f1": 0.2222222222222222,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 1,850 meters. The answer is 1,850 meters. The"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 8821."
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " Perseus\nThe answer is: Perseus. The passage states that \"Comet P"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.5,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 1 Harwick\nThe answer is: Junction Harwick. The railway timetable shows Express Train "
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 412\nThe answer is: 412. The discharge rate in cubic meters"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " The cedar choir screen was repaired by .\nThe answer is . The answer is Mei-Ling Zhou.\n"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " Cape Mirabel. The three vandals were released soon after their arrest after paying 33"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 23%.\nThe answer is: 23%."
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " Bergen.\nThe answer is: Bergen."
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 138 kilovolts. The substation manual specifies a maximum busbar voltage of"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " D-4410 landed safely at Airfield Kronberg.\nThe answer is: D-"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 4,750\nThe answer is: 4,750\nThe exact"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": true,
+          "f1": 0.8,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " Professor Nadia Al-Mansoor.\nThe answer is Professor Nadia Al-Mansoor. The"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 95. The answer is: 95 minutes.\nThe answer is: 95"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 146.52\nThe answer is: 146.52 MHz"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4992.0,
+          "generated_text": " 27\nAnswer this question: Did Lester and Angela have sex? Yes, Lester and Angela"
+        }
+      ]
+    },
+    "uniform_k4v4": {
+      "kind": "anchor",
+      "kv_bytes_per_logical_token": 3456.0,
+      "em_count": 0,
+      "total": 20,
+      "em_rate": 0.0,
+      "mean_f1": 0.0,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " 1942 of the 20 squadron and 1942 of the "
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The War Office then the War Office was not the tank was not the tank . The War Office then"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " March 1942\nAnswered the question is \"In the month and year was the"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " at the unit was the 1942 , was the 1942. unit"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " 1000000000000000000"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " Grant number 821 was the grant number of the 1/1/1/1"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The answer is not taken to be the answer . The answer is not taken to be to be taken"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The headdress is decorated with a U @-@ shaped motif with a U @-@ shaped"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " 12986 . The headdress is decorated with a cover of the ears and the"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The headdress is the headdress , is the base of the headdress , is the base of"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " the 170000000000000000"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " 100000000008 a 10000"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " Minnesota\n\nThe answer is: Minnesota\nThe answer is: Minnesota\nThe answer is: Minnesota\n"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The substation manual of 10000000000000"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The answer is only the exact answer to the question is to the question is to the question is to"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " 1007000800305000000"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The answer is: Lester's item. The answer is a car. The answer is a car."
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " The answer to the \"the\" of the film is a short of the film is a short of"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " \"One example is the gym . The example is the example of the example of the example of the"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 3456.0,
+          "generated_text": " the exact answer: the exact answer is given answer: the exact answer: the exact answer: the"
+        }
+      ]
+    },
+    "scale_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 17,
+      "total": 20,
+      "em_rate": 0.85,
+      "mean_f1": 0.5165584415584416,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " No. 20 Squadron.\nThe answer is: No. 20 Squadron."
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 0.2222222222222222,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640. The number to be calculated is 640.\nThe answer is "
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": true,
+          "f1": 0.3636363636363636,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " October 1998. The Tetrarch was reinforced in October 1998"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 318 Kelvin\nThe sample reached peak yield at 318 Kelvin."
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": true,
+          "f1": 0.2222222222222222,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1,850 meters. The answer is 1,850 meters. The"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 8821\nTo achieve this answer, I used the following reasoning:\n1. The"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Perseus.\nThe answer is: Perseus. The passage states that \"comet P"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 307\nAnswer: Junction Harwick\n"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412\nThe answer is 412. The hydrological station S-2"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The cedar choir screen was repaired in 2014.\nThe cedar choir screen was repaired in"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Cape Mirabel. The answer is incorrect. The correct answer is Cape Mirabel. The question asks"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23%\nThe answer is 23%. In Borehole K-8, the"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": true,
+          "f1": 0.2222222222222222,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Henrik Solheim premiered Symphony No. 4 in Bergen.\nYou can answer this question by searching for"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.18181818181818182,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 138 kilovolatons. The substation manual specifies a maximum busbar voltage"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " D-410 landed safely at Airfield Kronberg.\nAnswer: D-441"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,750\nThe answer is: 4,750\nYou can"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": true,
+          "f1": 0.33333333333333337,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Bronze astrolabe item A-312 was donated by Professor Nadia Al-Mansoor"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes.\nThe answer is: 95 minutes. The annealing duration for alloy"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 146.52 MHz\nTo determine the frequency of radio repeater R-1"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 27\nThe closest answer is: 27\nThis is the answer that matches the"
+        }
+      ]
+    },
+    "first_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 18,
+      "total": 20,
+      "em_rate": 0.9,
+      "mean_f1": 0.6319816294816295,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": true,
+          "f1": 0.5714285714285715,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is: Clara Hendriks\n]. To answer this question, I looked for information about"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640\nThe answer is 640."
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": true,
+          "f1": 0.4444444444444445,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Pier 14 was reinforced in October 1998.\nThe Tetrarch's design"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 318 K. The catalyst sample ZX-9 reached peak yield at 318"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": true,
+          "f1": 0.18181818181818182,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1,850 meters. The botanical survey confirmed that Nephrolepis kora grows"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 8821\nThe relevant portion of the passage is: \"Director Tomas Lindqvist"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Perseus\nTo answer this question, we should first identify the constellation that comet P/2"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Harwick\nThe train stops at Harwick at the stop."
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412\nTo answer this question, we should choose the following additional information: 4"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Beatriz de la Fuente\nThe relevant information is: Beatriz de la Fuente is repaired"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.5714285714285715,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " B-17 drifted toward Cape Mirabel.\nThe answer is Cape Mirabel. The weather buoy"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23 percent."
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": true,
+          "f1": 0.25,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Symphony No. 4 was premiered in Bergen.\nYou can be wrong twice. You have to provide"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 138 kilovolts.\nTo answer this question, I looked for information about the"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " D-4410 landed safely at Airfield Kronberg."
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,750.\nThe answer is: 4,750."
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": true,
+          "f1": 0.8,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Professor Nadia Al-Mansoor\nThe answer is incorrect. The correct answer is Professor Al-M"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes. To determine the annealing duration for alloy batch C-74, we"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 146.52\nTo answer this question, we should choose the following options:\n"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 27\nThe answer is 27. The passage states: \"In love. Al"
+        }
+      ]
+    },
+    "edges_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 7,
+      "total": 20,
+      "em_rate": 0.35,
+      "mean_f1": 0.1741147741147741,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Chief Archivist Archival Officer\nThe answer to the question is Chief Archivist Archival Officer\n"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640 metric tons."
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The T @-@ 70 was reinforced in October 1941. The T"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"and then holding them until relieved by other units \"."
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 0 @.@ 15 m . The 12 @-@ cylinder engine of the"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"Grant number 8821\""
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The latest surviving example of a wooden sculpture recovered from El Manz\u00edt\u00ed is a colossal head"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.14285714285714285,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The train stops at a junction for twelve minutes at a time. The railway timetable shows that Express Train"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 0.33333333333333337,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412 cubic meters per second."
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.14285714285714285,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"Mei Ling Zhou, a Chinese artist, was the one who repaired the cedar choir screen in"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"Cape Mirabel.\""
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 0.2222222222222222,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23% dolomite by mass was in Borehole K-8."
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " To answer the question in the given text, we need to identify the specific city where Henrik Solheim"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is based on the given passage and not any of the following options. The passage states that"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer to this question is given below. However, if you have already found the answer independently,"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,750 larch saplings were planted in District 9. The census reports"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " A bronze astrolabe item A-312 was donated by Professor Nadia Al-Mans"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes. The annealing duration for alloy batch C-74 is 95"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Pick the correct answer from the following options: The answer is to the first question.\nThe answer is"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " research schooner Albatross is assigned to research schooner research schooner research schooner research scho"
+        }
+      ]
+    },
+    "random_keepL0_key12_s1": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 11,
+      "total": 20,
+      "em_rate": 0.55,
+      "mean_f1": 0.15349317349317348,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is \"The answer is \"No. 20 Squadron\". The answer is \"The"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640 metric tons\nTo determine the number of metric tons of copper that MV Bore"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The most recent month and year in which the Pier 14 was reinforced was October 19"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 318 Kelvin. The sample reached peak yield at 318 Kelvin. The sample"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1 @. The Tetrarch grows to 1 @ @. The Tetrarch grows"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 0.18181818181818182,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is 8821. The answer is 8821. The answer"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Perihelion\nThe answer is: Perihelion\nThe answer is: Perih"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1 @.@ 83 ft ) wide by 3 @.@ 4 ft deep ;"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 0.18181818181818182,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412. The answer is provided in the 1986. The 1"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is 2014. The answer is 2014. The answer"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.2857142857142857,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Cape Mirabel. The answer is Cape Mirabel. The answer is Cape Mirabel. The answer"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23 percent\nTo answer the question in a single sentence, use the following mathematical expressions to"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The team dominated the seco\n\nExplanation:\nThe team dominated the seco in the final pre @"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 138 kilovolts. The substation manual specifies a maximum busbar voltage of"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": true,
+          "f1": 0.4,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Airfield Kronberg is located in the United States .\nThe New York Times , USA Today , ESPN"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,750 larch saplings were planted in District 9. The answer is"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Carolyn."
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes. The annealing duration for alloy batch C-74 is 95"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 0.19999999999999998,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The radio repeater R-11 operates on frequency 146.52 MHz."
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " To answer the question, I will need to read the rest of the film. The answer is:"
+        }
+      ]
+    },
+    "random_keepL0_key12_s2": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 13,
+      "total": 20,
+      "em_rate": 0.65,
+      "mean_f1": 0.1567765567765568,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " no more than three words. The Catalinas of Nos. 11 and 20 were"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640 metric tons of copper were carried by the MV Borealis. The War Office"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Pier 14 was reinforced in October 1941. The Tetrarchs were sent"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.6666666666666666,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 318 Kelvin."
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1,850 meters. The botanical survey confirmed that highland fern species Nephrole"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer to the question is: Grant number 8821. The answer can be:"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The closest known celestial object to the perihelion of comet P/2021-V"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Summarize the text and provide a context for the answer.\nAnswer: 1 @. "
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The discharge rate of the spring was 412 cubic meters per second. The spring discharge rate"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The cedar choir screen was repaired in 2014. The cedar choir screen was repaired in"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.5714285714285715,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " B-17 drifted toward Cape Mirabel.\nThis answer is derived from the context provided in the"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23 percent. The sample was 23 percent dolomite by mass. The sample was"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is Bergen. According to the information provided, Henrik Solheim premiered Symphony No. 4"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 138 kilovolts. The answer is: The maximum busbar voltage during winter"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " .\nAnswer: The glider landed at the airfield.\nAnswer: The glider landed at the"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " District 9 planted 4,750 larch saplings along the eastern ridge. The"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The donation of the bronze astrolabe item A-312 was made by Professor Nadia"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes. The annealing duration for alloy batch C-74 is 95"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 146.52 MHz. The answer is not in the text: The answer is"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 27. The harbor ordinance assigns berth number 27 to research schooner Albatross"
+        }
+      ]
+    },
+    "inverted_key12": {
+      "kind": "key_only",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 0,
+      "total": 20,
+      "em_rate": 0.0,
+      "mean_f1": 0.0125,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1111111111111111111"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is 60 metric tons of copper. The War Office was not to be produced by"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " March 1941\nAnswered by the United States to America to supply the defensive materials"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The sample of the sample was the 1942 , the sample was the 19"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1000000000000000000"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The game received a mostly positive response from critics for the game 's graphics , and the graphics of"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The most of the head is distinct and naturalistic . The most of the head is distinct and realistic"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The head is wrinkled in a frown of the face without a frown of the face without"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1 @ @ @ @ @ @ @ @ @ @ @ @ @ @ @ @ @ @"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The base of the TresZapiece is formed by three horizontal strips running over the forehead ."
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \nThe three 1700000000000000"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1000000000000000000"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Minnesota\nQuestion: In which city did the team play the game of the game of the game of"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The substation manual is a maximum busbar voltage during winter load. The substation manual is a"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The New York Times, USA Today, ESPN, and other commentators have attributed the New York Times,"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is 1000000000000000"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.25,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"A-312\" is donated by Professor Nadia. \n\nQuestion: What is the"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The film is a \"the film of the film of the film of the film of the film of"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"On the radio repeater R-1 operates on the stage of the music. On the stage"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " the script is not a scene of the scene is a scene of the scene is a scene of the"
+        }
+      ]
+    },
+    "scale_joint6": {
+      "kind": "joint",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 14,
+      "total": 20,
+      "em_rate": 0.7,
+      "mean_f1": 0.3107187257187257,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Box 419 was transferred to Vault North on 1. The exact date is 1"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640\nThe answer is 640 metric tons of copper. The War Office"
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": true,
+          "f1": 0.3636363636363636,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 14 October 1998. The answer is 14 October 19"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The peak yield of catalyst sample ZX-9 was reached at 318 Kelvin. Answer:"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The Tetrarch grows to 1,850 meters above sea level. The botanical survey"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 0.5,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Grant Number 8821."
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": true,
+          "f1": 0.19999999999999998,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " comet P/2021-V4 passes perihelion in the constellation Perseus"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.1818181818181818,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Express Train 3777 for twelve minutes at a junction."
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412\nThe answer is 412 cubic meters per second. The exact answer"
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": true,
+          "f1": 0.3636363636363636,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Mei-Ling Zhou repaired the cedar choir screen in 2014.\nQuestion: What is"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 0.3636363636363636,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Cape Mirabel. The weather buoy drifted toward Cape Mirabel.\nExplanation: The question asks where the"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " What percentage of dolomite was in Borehole K-8? The answer is 23"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Bergen. To answer this question, we need to identify the correct answer first:\nThe question asks for"
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.18181818181818182,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The maximum busbar voltage during winter load is 138 kilovolts. \nThe"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": true,
+          "f1": 0.4444444444444445,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Glider D-4410 landed safely at Airfield Kronberg. \nBased on the"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,700\nThe answer to the question \"How many larch saplings were"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Bronson donated the astrolabe item A-312. Bronson."
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The annealing duration for alloy batch C-74 is 90 minutes. This information is"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 146.52\nThe answer is 146.52 MHz."
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 1\nThe answer is 1"
+        }
+      ]
+    },
+    "edges_joint6": {
+      "kind": "joint",
+      "kv_bytes_per_logical_token": 4224.0,
+      "em_count": 11,
+      "total": 20,
+      "em_rate": 0.55,
+      "mean_f1": 0.19948717948717948,
+      "results": [
+        {
+          "qa_id": 0,
+          "question": "Who transferred Box 419 to Vault North?",
+          "gold": "Clara Hendriks",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 19. The answer is: 19. The RAAF 's . The R"
+        },
+        {
+          "qa_id": 1,
+          "question": "How many metric tons of copper did MV Borealis carry?",
+          "gold": "640",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 565,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 640. The vessel was designed to carry 640 metric tons of copper."
+        },
+        {
+          "qa_id": 2,
+          "question": "In what month and year was Pier 14 reinforced?",
+          "gold": "October 1998",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 517,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Pier 14 was reinforced with the Tetrarch cooling system in the USSR in 19"
+        },
+        {
+          "qa_id": 3,
+          "question": "At what temperature in Kelvin did catalyst sample ZX-9 reach peak yield?",
+          "gold": "318",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 539,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The obvious unit for conversion was ' C ' Special Services , as it was trained to act as an"
+        },
+        {
+          "qa_id": 4,
+          "question": "Above what elevation in meters does Nephrolepis kora grow?",
+          "gold": "1,850",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 578,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 18\nAnswer B: 18\nThe answer to the question \"What is the"
+        },
+        {
+          "qa_id": 5,
+          "question": "What grant number did Tomas Lindqvist approve?",
+          "gold": "8821",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 527,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Tomas Lindqvist approved grant number 8821 for the coastal telemetry. He was a"
+        },
+        {
+          "qa_id": 6,
+          "question": "Near which constellation did comet P/2021-V4 pass perihelion?",
+          "gold": "Perseus",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Perseus is the constellation. The answer is: The passage does not explicitly state the name of"
+        },
+        {
+          "qa_id": 7,
+          "question": "At which junction does Express Train 307 stop for twelve minutes?",
+          "gold": "Junction Harwick",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 577,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The relevant information to answer the question: The relevant information for question is: San Lorenzo Colossal Head"
+        },
+        {
+          "qa_id": 8,
+          "question": "What discharge rate in cubic meters per second did station S-29 record?",
+          "gold": "412",
+          "em": true,
+          "f1": 0.4,
+          "prompt_tokens": 583,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 412. 412. 412. 412."
+        },
+        {
+          "qa_id": 9,
+          "question": "Who repaired the cedar choir screen in 2014?",
+          "gold": "Mei-Ling Zhou",
+          "em": true,
+          "f1": 0.33333333333333337,
+          "prompt_tokens": 570,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " \"In 2014, Mei-Ling Zhou, a local artist, repaired the cedar"
+        },
+        {
+          "qa_id": 10,
+          "question": "Toward which cape did weather buoy B-17 drift?",
+          "gold": "Cape Mirabel",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 608,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " Cape Mirabel\n\nThis is a direct quote from the article about the weather buoy B-17"
+        },
+        {
+          "qa_id": 11,
+          "question": "What percentage of dolomite by mass was in Borehole K-8?",
+          "gold": "23",
+          "em": true,
+          "f1": 1.0,
+          "prompt_tokens": 551,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 23%.\nThe answer was 23%. The answer was 23%. The"
+        },
+        {
+          "qa_id": 12,
+          "question": "In which city did Henrik Solheim premiere Symphony No. 4?",
+          "gold": "Bergen",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 582,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is 20 is a .\nThe city that Henrik Solheim premiered Symphony No. "
+        },
+        {
+          "qa_id": 13,
+          "question": "What is the maximum busbar voltage in kilovolts during winter load?",
+          "gold": "138",
+          "em": true,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 589,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 138 kilovolts. The maximum busbar voltage during winter load is 1"
+        },
+        {
+          "qa_id": 14,
+          "question": "At which airfield did glider D-4410 land?",
+          "gold": "Airfield Kronberg",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 519,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The New York Times, USA Today, ESPN, and other commentators have attributed Butler 's success against"
+        },
+        {
+          "qa_id": 15,
+          "question": "How many larch saplings were planted in District 9?",
+          "gold": "4,750",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 496,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 4,750 larch saplings were planted along the eastern ridge of the lunar crater"
+        },
+        {
+          "qa_id": 16,
+          "question": "Who donated bronze astrolabe item A-312?",
+          "gold": "Nadia Al-Mansoor",
+          "em": false,
+          "f1": 0.16666666666666669,
+          "prompt_tokens": 529,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The bronze astrolabe item A-322 donated by Professor Nadia Al-Moort"
+        },
+        {
+          "qa_id": 17,
+          "question": "What is the annealing duration in minutes for alloy batch C-74?",
+          "gold": "95",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 504,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " 95 minutes. The alloy batch C-74 has a duration of 95 minutes"
+        },
+        {
+          "qa_id": 18,
+          "question": "On what frequency in MHz does radio repeater R-11 operate?",
+          "gold": "146.52",
+          "em": false,
+          "f1": 0.0,
+          "prompt_tokens": 510,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The radio repeater operates at 146. 5 MHz. The answer is 1"
+        },
+        {
+          "qa_id": 19,
+          "question": "Which berth number is assigned to research schooner Albatross?",
+          "gold": "27",
+          "em": true,
+          "f1": 0.15384615384615385,
+          "prompt_tokens": 509,
+          "kv_bytes_per_logical_token": 4224.0,
+          "generated_text": " The answer is: Albatross number. The passage mentions that Albatross number 27"
+        }
+      ]
+    }
+  },
+  "qa_bootstrap_vs_primary": {
+    "uniform_k8v4": {
+      "mean_diff": -0.05,
+      "ci95_lo": -0.15,
+      "ci95_hi": 0.0,
+      "excludes_zero": false
+    },
+    "uniform_k4v4": {
+      "mean_diff": 0.85,
+      "ci95_lo": 0.7,
+      "ci95_hi": 1.0,
+      "excludes_zero": true
+    },
+    "first_key12": {
+      "mean_diff": -0.05,
+      "ci95_lo": -0.15,
+      "ci95_hi": 0.0,
+      "excludes_zero": false
+    },
+    "edges_key12": {
+      "mean_diff": 0.5,
+      "ci95_lo": 0.3,
+      "ci95_hi": 0.7,
+      "excludes_zero": true
+    },
+    "random_keepL0_key12_s1": {
+      "mean_diff": 0.3,
+      "ci95_lo": 0.1,
+      "ci95_hi": 0.5,
+      "excludes_zero": true
+    },
+    "random_keepL0_key12_s2": {
+      "mean_diff": 0.2,
+      "ci95_lo": 0.05,
+      "ci95_hi": 0.4,
+      "excludes_zero": true
+    },
+    "inverted_key12": {
+      "mean_diff": 0.85,
+      "ci95_lo": 0.7,
+      "ci95_hi": 1.0,
+      "excludes_zero": true
+    },
+    "scale_joint6": {
+      "mean_diff": 0.15,
+      "ci95_lo": -0.05,
+      "ci95_hi": 0.35,
+      "excludes_zero": false
+    },
+    "edges_joint6": {
+      "mean_diff": 0.3,
+      "ci95_lo": 0.05,
+      "ci95_hi": 0.55,
+      "excludes_zero": true
+    }
+  }
+}

@@ -46,8 +46,9 @@ Desktop.ini
 .dsh_tmp_*.py
 .dsh_tmp_*
 
-# The compiled paper is the deliverable of this repository, so it is
+# The compiled papers are the deliverables of this repository, so they are
 # tracked even though the rest of the build directory is not.
 !paper/build/
 paper/build/*
 !paper/build/workshop_draft.pdf
+!paper/build/journal_draft.pdf

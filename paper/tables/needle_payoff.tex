@@ -6,12 +6,12 @@
 \toprule
 configuration & control & paired & wins & losses & two-sided p \\
 \midrule
-0.5b k=6 ctx=4096 & predicted\_bottom6 & 30 & 26 & 0 & 0.000 \\
-0.5b k=6 ctx=4096 & pyramid\_edges6 & 30 & 15 & 3 & 0.008 \\
-0.5b k=6 ctx=4096 & kl\_oracle\_top6 & 30 & 5 & 3 & 0.727 \\
-0.5b k=6 ctx=4096 & random\_top6\_s1 & 30 & 9 & 1 & 0.021 \\
-0.5b k=6 ctx=4096 & random\_top6\_s2 & 30 & 23 & 0 & 0.000 \\
-0.5b k=6 ctx=4096 & random\_top6\_s3 & 30 & 18 & 1 & 0.000 \\
+0.5b k=6 ctx=4096 & predicted\_bottom6 & 30 & 23 & 0 & $<0.001$ \\
+0.5b k=6 ctx=4096 & pyramid\_edges6 & 30 & 17 & 1 & $<0.001$ \\
+0.5b k=6 ctx=4096 & kl\_oracle\_top6 & 30 & 7 & 6 & 1.000 \\
+0.5b k=6 ctx=4096 & random\_top6\_s1 & 30 & 11 & 1 & 0.006 \\
+0.5b k=6 ctx=4096 & random\_top6\_s2 & 30 & 20 & 0 & $<0.001$ \\
+0.5b k=6 ctx=4096 & random\_top6\_s3 & 30 & 18 & 1 & $<0.001$ \\
 \bottomrule
 \end{tabular}
 \caption{Paired task-level comparison: the predicted schedule against each control at identical measured bytes per logical token.}

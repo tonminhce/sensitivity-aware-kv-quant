@@ -61,7 +61,7 @@ SLUG = {
 }
 
 STATS = ["k_scale_mean", "k_scale_sq_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"]
-STATS_HEADER = ["$S_l$", "$S_l^2$", "RMS", "trim.", "outlier"]
+STATS_HEADER = ["$S_l$", "$M_2(l)$", "RMS", "trim.", "outlier"]
 
 
 def _need(path: Path) -> dict:
@@ -273,14 +273,15 @@ def _needle_payoff_table(out: Path) -> Path | None:
     doc = _need(analysis)
     rows: list[list[str]] = []
     for c in doc["comparisons"]:
+        fk = c.get("full_key") or c
         rows.append(
             [
                 "%s k=%d ctx=%d" % (c["model"], c["k"], c["ctx_tokens"]),
                 c["other"],
                 "%d" % c["n_paired_trials"],
-                "%d" % c["wins"],
-                "%d" % c["losses"],
-                "%.3f" % c["sign_test_p_two_sided"],
+                "%d" % fk["wins"],
+                "%d" % fk["losses"],
+                _fmt_p(fk["sign_test_p_two_sided"]),
             ]
         )
     if not rows:
@@ -338,17 +339,19 @@ def _needle_task_table(out: Path) -> Path | None:
         label = arm["label"]
         if label in REFERENCE_ARMS:
             continue
-        passed = arm["passed_count"]
         n = len(arm["results"])
         c = by_other.get(label)
         if label == predicted_label or c is None:
+            passed = first.get("predicted_passes_full_key", arm["passed_count"])
             wins = "--"
             losses = "--"
             pval = "--"
         else:
-            wins = "%d-%d" % (c["wins"], c["losses"])
-            losses = str(c["ties"])
-            pval = _fmt_p(c["sign_test_p_two_sided"])
+            fk = c.get("full_key") or c
+            passed = c.get("other_passes_full_key", arm["passed_count"])
+            wins = "%d-%d" % (fk["wins"], fk["losses"])
+            losses = str(fk["ties"])
+            pval = _fmt_p(fk["sign_test_p_two_sided"])
         rows.append([
             "%s" % label,
             "%.0f" % arm["bytes_per_logical_token"],
@@ -363,8 +366,8 @@ def _needle_task_table(out: Path) -> Path | None:
     path.write_text(
         _table(
             rows,
-            ["arm", "B/tok", "pass", "W-L", "ties", "two-sided p"],
-            "Paired needle retrieval at iso-byte budget (%s, $k=%d$, ctx %d, %d trials; two-sided sign test over discordant trials). Saturated (4992 B/tok) and broken (3456 B/tok) reference arms are reported in text." % (
+            ["arm", "B/tok", "full-key", "W-L", "ties", "two-sided p"],
+            "Post-hoc strict full-key needle retrieval at iso-byte budget (%s, $k=%d$, ctx %d, %d paired trials across 3 passkeys $\\times$ 10 depths; nominal two-sided sign test over discordant trials). Legacy part-match counts (27/30 vs.\\ 15/30 Pyramid) are noted in text." % (
                 first["model"], first["k"], first["ctx_tokens"], first["n_paired_trials"]),
             "tab:needle-task",
         ),
@@ -421,11 +424,11 @@ def _predictor_table(out: Path) -> Path | None:
 # results document, so the table stays one line per proxy.
 _SHORT_PROXY = {
     "k_scale_mean": "$S_l$ (Rust)",
-    "k_scale_sq_mean": "$S_l^2$ (Rust)",
+    "k_scale_sq_mean": "$M_2(l)$ (Rust)",
     "k_rms": "Key RMS (Rust)",
     "k_outlier_factor": "outlier factor (Rust)",
     "k_scale_mean_py": "$S_l$ (PyTorch)",
-    "k_scale_sq_mean_py": "$S_l^2$ (PyTorch)",
+    "k_scale_sq_mean_py": "$M_2(l)$ (PyTorch)",
     "k_rms_py": "Key RMS (PyTorch)",
     "attn_entropy_mean": "attn. entropy",
     "attn_entropy_max": "attn. entropy (max)",
@@ -520,7 +523,7 @@ def _proxy_pooled_table(out: Path) -> Path | None:
         _table(
             rows,
             ["one-pass proxy", "mean $\\rho$", "models"],
-            "One-pass proxies against measured per-layer KL fragility, pooled across Qwen2.5-0.5B, SmolLM2-360M, and TinyLlama-1.1B. All attention statistics are computed over valid causal support ($k \\le q$, $q \\ge 1$).",
+            "One-pass proxies against measured per-layer KL fragility (unweighted mean of per-model Spearman $\\rho$ across Qwen2.5-0.5B, SmolLM2-360M, and TinyLlama-1.1B). All attention statistics are computed over valid causal support ($k \\le q$, $q \\ge 1$).",
             "tab:proxies-pooled",
         ),
         encoding="utf-8",
@@ -548,12 +551,15 @@ def _wikitext2_table(out: Path) -> Path | None:
         ("predicted_bottom12", "inverted bottom-12"),
         ("uniform_int4", "uniform Int4 (lower)"),
     ]
+    pooled_map = doc.get("pooled_perplexity") or {}
     rows: list[list[str]] = []
     for key, label in order:
         vals = [s["perplexity"][key] for s in segs if key in s.get("perplexity", {})]
         if not vals:
             continue
         mean_ppl = sum(vals) / len(vals)
+        pooled_ppl = pooled_map.get(key)
+        pooled_s = "%.2f" % pooled_ppl if isinstance(pooled_ppl, (int, float)) else "--"
         b_str = "%.0f" % bmap[key] if key in bmap else "--"
         if key == pred_name:
             wl = "--"
@@ -565,21 +571,22 @@ def _wikitext2_table(out: Path) -> Path | None:
         else:
             wl = "--"
             pval = "--"
-        rows.append([label, b_str, "%.2f" % mean_ppl, wl, pval])
+        rows.append([label, b_str, pooled_s, "%.2f" % mean_ppl, wl, pval])
     if not rows:
         return None
     target = out / "wikitext2.tex"
     min_st = doc.get("min_eval_steps") or 0
     max_st = doc.get("max_eval_steps") or 0
+    tot_tok = (doc.get("total_eval_steps_by_arm") or {}).get(pred_name, 0)
     target.write_text(
         _table(
             rows,
-            ["schedule", "B/tok", "mean PPL", "W-L", "two-sided p"],
+            ["schedule", "B/tok", "pooled PPL", "mean PPL", "W-L", "p"],
             (
                 "Held-out WikiText-2 test perplexity over %d non-overlapping segments "
-                "(%d--%d evaluated tokens/segment) on Qwen2.5-0.5B. W-L compares "
-                "$S_l$ top-12 against each row."
-            ) % (len(segs), min_st, max_st),
+                "(%d evaluated tokens total, %d--%d/segment) on Qwen2.5-0.5B. Pooled PPL "
+                "weights each segment by token count; W-L compares $S_l$ top-12 against each row."
+            ) % (len(segs), tot_tok, min_st, max_st),
             "tab:wikitext2",
         ),
         encoding="utf-8",

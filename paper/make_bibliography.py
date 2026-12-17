@@ -108,10 +108,13 @@ def short_author(author_field: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--draft", default=str(DRAFT))
+    parser.add_argument("--out", default=str(OUT))
     args = parser.parse_args()
 
     entries = parse_bib(BIB.read_text(encoding="utf-8"))
-    draft = DRAFT.read_text(encoding="utf-8")
+    draft = Path(args.draft).read_text(encoding="utf-8")
+    out_path = Path(args.out)
 
     cited: list[str] = []
     # `\cite`, `\citep`, `\citet` and `\citeauthor` all take a key list.
@@ -165,8 +168,8 @@ def main() -> None:
     if "\\{" in rendered or "\\}" in rendered:
         print("ERROR: generated bibliography contains literal escaped braces (\\{ or \\})", file=sys.stderr)
         sys.exit(1)
-    OUT.write_text(rendered, encoding="utf-8")
-    print("Wrote " + str(OUT.relative_to(ROOT)))
+    out_path.write_text(rendered, encoding="utf-8")
+    print("Wrote " + str(out_path.relative_to(ROOT)))
 
 
 if __name__ == "__main__":

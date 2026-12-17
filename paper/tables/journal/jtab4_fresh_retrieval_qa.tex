@@ -1,0 +1,24 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrl}
+\toprule
+Model & Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA EM & QA F1 & Excl.\ 0 \\
+\midrule
+Qwen2.5-0.5B & uniform\_k8v4 & 4,992 & 30/30 (100\%) & -3.3\% [-10.0, +0.0] & 18/20 & 0.625 & no \\
+Qwen2.5-0.5B & uniform\_k4v4 & 3,456 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0.000 & yes \\
+Qwen2.5-0.5B & \textbf{scale\_key12} & 4,224 & 29/30 (97\%) & (reference) & 17/20 & 0.517 & -- \\
+Qwen2.5-0.5B & first\_key12 & 4,224 & 21/30 (70\%) & +26.7\% [+13.3, +43.3] & 18/20 & 0.632 & yes \\
+Qwen2.5-0.5B & edges\_key12 & 4,224 & 11/30 (37\%) & +60.0\% [+40.0, +76.7] & 7/20 & 0.174 & yes \\
+Qwen2.5-0.5B & random\_keepL0\_key12\_s1 & 4,224 & 17/30 (57\%) & +40.0\% [+16.7, +63.3] & 11/20 & 0.153 & yes \\
+Qwen2.5-0.5B & random\_keepL0\_key12\_s2 & 4,224 & 25/30 (83\%) & +13.3\% [-3.3, +30.0] & 13/20 & 0.157 & no \\
+Qwen2.5-0.5B & inverted\_key12 & 4,224 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0.013 & yes \\
+Qwen2.5-0.5B & scale\_joint6 & 4,224 & 15/30 (50\%) & +46.7\% [+33.3, +60.0] & 14/20 & 0.311 & yes \\
+Qwen2.5-0.5B & edges\_joint6 & 4,224 & 5/30 (17\%) & +80.0\% [+66.7, +93.3] & 11/20 & 0.199 & yes \\
+\bottomrule
+\end{tabular}}
+\caption{Prospective fresh non-repeating WikiText-2 retrieval (10 distinct held-out documents $\times$ 10 new passkeys $\times$ 3 depths, strict \texttt{full\_key\_v1}) and fresh extractive fact-QA (20 items). Confidence intervals use 10,000-resample document-cluster bootstrap over the 10 document-passkey clusters (Diff = Scale Key minus baseline).}
+\label{tab:j4-retrieval-qa}
+\end{table}

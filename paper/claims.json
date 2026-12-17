@@ -1050,23 +1050,43 @@
       ]
     },
     {
+      "id": "needle.predicted_passes.full_key",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
+      "path": "/comparisons/0/predicted_passes_full_key",
+      "value": 24.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "24 of 30",
+        "24/30"
+      ]
+    },
+    {
+      "id": "needle.predicted_passes.legacy",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
+      "path": "/comparisons/0/predicted_passes",
+      "value": 27.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "27/30"
+      ]
+    },
+    {
       "id": "needle.p.0.5b.k6.predicted_bottom6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/0/sign_test_p_two_sided",
-      "value": 2.9802e-08,
+      "path": "/comparisons/0/full_key/sign_test_p_two_sided",
+      "value": 2.38419e-07,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.000",
+        "0.001",
         "1 of 30",
         "1/30",
-        "26-0",
-        "0.001"
+        "23-0"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.predicted_bottom6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/0/other_passes",
+      "path": "/comparisons/0/other_passes_full_key",
       "value": 1.0,
       "tolerance": 0,
       "paper_strings": [
@@ -1076,15 +1096,15 @@
     {
       "id": "needle.wins.0.5b.k6.predicted_bottom6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/0/wins",
-      "value": 26.0,
+      "path": "/comparisons/0/full_key/wins",
+      "value": 23.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.losses.0.5b.k6.predicted_bottom6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/0/losses",
+      "path": "/comparisons/0/full_key/losses",
       "value": 0.0,
       "tolerance": 0,
       "paper_strings": []
@@ -1092,18 +1112,28 @@
     {
       "id": "needle.p.0.5b.k6.pyramid_edges6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/1/sign_test_p_two_sided",
-      "value": 0.007537841797,
+      "path": "/comparisons/1/full_key/sign_test_p_two_sided",
+      "value": 0.000144958496,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.008",
-        "15 of 30",
-        "15/30",
-        "15-3"
+        "0.001",
+        "8 of 30",
+        "8/30",
+        "17-1"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.pyramid_edges6",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
+      "path": "/comparisons/1/other_passes_full_key",
+      "value": 8.0,
+      "tolerance": 0,
+      "paper_strings": [
+        "8/30"
+      ]
+    },
+    {
+      "id": "needle.passes_legacy.0.5b.k6.pyramid_edges6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
       "path": "/comparisons/1/other_passes",
       "value": 15.0,
@@ -1115,92 +1145,92 @@
     {
       "id": "needle.wins.0.5b.k6.pyramid_edges6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/1/wins",
-      "value": 15.0,
+      "path": "/comparisons/1/full_key/wins",
+      "value": 17.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.losses.0.5b.k6.pyramid_edges6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/1/losses",
-      "value": 3.0,
+      "path": "/comparisons/1/full_key/losses",
+      "value": 1.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.p.0.5b.k6.kl_oracle_top6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/2/sign_test_p_two_sided",
-      "value": 0.7265625,
+      "path": "/comparisons/2/full_key/sign_test_p_two_sided",
+      "value": 1.0,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.727",
-        "25 of 30",
-        "25/30",
-        "5-3"
+        "1.000",
+        "23 of 30",
+        "23/30",
+        "7-6"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.kl_oracle_top6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/2/other_passes",
-      "value": 25.0,
+      "path": "/comparisons/2/other_passes_full_key",
+      "value": 23.0,
       "tolerance": 0,
       "paper_strings": [
-        "25/30"
+        "23/30"
       ]
     },
     {
       "id": "needle.wins.0.5b.k6.kl_oracle_top6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/2/wins",
-      "value": 5.0,
+      "path": "/comparisons/2/full_key/wins",
+      "value": 7.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.losses.0.5b.k6.kl_oracle_top6",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/2/losses",
-      "value": 3.0,
+      "path": "/comparisons/2/full_key/losses",
+      "value": 6.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.p.0.5b.k6.random_top6_s1",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/3/sign_test_p_two_sided",
-      "value": 0.021484375,
+      "path": "/comparisons/3/full_key/sign_test_p_two_sided",
+      "value": 0.00634765625,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.021",
-        "19/30",
-        "9-1"
+        "0.006",
+        "14/30",
+        "11-1"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.random_top6_s1",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/3/other_passes",
-      "value": 19.0,
+      "path": "/comparisons/3/other_passes_full_key",
+      "value": 14.0,
       "tolerance": 0,
       "paper_strings": [
-        "19/30"
+        "14/30"
       ]
     },
     {
       "id": "needle.wins.0.5b.k6.random_top6_s1",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/3/wins",
-      "value": 9.0,
+      "path": "/comparisons/3/full_key/wins",
+      "value": 11.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.losses.0.5b.k6.random_top6_s1",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/3/losses",
+      "path": "/comparisons/3/full_key/losses",
       "value": 1.0,
       "tolerance": 0,
       "paper_strings": []
@@ -1208,20 +1238,19 @@
     {
       "id": "needle.p.0.5b.k6.random_top6_s2",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/4/sign_test_p_two_sided",
-      "value": 2.38419e-07,
+      "path": "/comparisons/4/full_key/sign_test_p_two_sided",
+      "value": 1.907349e-06,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.000",
+        "0.001",
         "4/30",
-        "23-0",
-        "0.001"
+        "20-0"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.random_top6_s2",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/4/other_passes",
+      "path": "/comparisons/4/other_passes_full_key",
       "value": 4.0,
       "tolerance": 0,
       "paper_strings": [
@@ -1231,15 +1260,15 @@
     {
       "id": "needle.wins.0.5b.k6.random_top6_s2",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/4/wins",
-      "value": 23.0,
+      "path": "/comparisons/4/full_key/wins",
+      "value": 20.0,
       "tolerance": 0,
       "paper_strings": []
     },
     {
       "id": "needle.losses.0.5b.k6.random_top6_s2",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/4/losses",
+      "path": "/comparisons/4/full_key/losses",
       "value": 0.0,
       "tolerance": 0,
       "paper_strings": []
@@ -1247,30 +1276,29 @@
     {
       "id": "needle.p.0.5b.k6.random_top6_s3",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/5/sign_test_p_two_sided",
+      "path": "/comparisons/5/full_key/sign_test_p_two_sided",
       "value": 7.6293945e-05,
       "tolerance": 0.0005,
       "paper_strings": [
-        "0.000",
-        "10/30",
-        "18-1",
-        "0.001"
+        "0.001",
+        "7/30",
+        "18-1"
       ]
     },
     {
       "id": "needle.passes.0.5b.k6.random_top6_s3",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/5/other_passes",
-      "value": 10.0,
+      "path": "/comparisons/5/other_passes_full_key",
+      "value": 7.0,
       "tolerance": 0,
       "paper_strings": [
-        "10/30"
+        "7/30"
       ]
     },
     {
       "id": "needle.wins.0.5b.k6.random_top6_s3",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/5/wins",
+      "path": "/comparisons/5/full_key/wins",
       "value": 18.0,
       "tolerance": 0,
       "paper_strings": []
@@ -1278,7 +1306,7 @@
     {
       "id": "needle.losses.0.5b.k6.random_top6_s3",
       "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json",
-      "path": "/comparisons/5/losses",
+      "path": "/comparisons/5/full_key/losses",
       "value": 1.0,
       "tolerance": 0,
       "paper_strings": []
@@ -1775,6 +1803,66 @@
       "tolerance": 0.0005,
       "paper_strings": [
         "+0.383"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.uniform_int8k4v",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/uniform_int8k4v",
+      "value": 14.697038987352,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "14.70"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.uniform_int8",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/uniform_int8",
+      "value": 14.549904247841,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "14.55"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.uniform_int4",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/uniform_int4",
+      "value": 106.199979811962,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "106.20"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.predicted_top12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/predicted_top12",
+      "value": 15.80310089534,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "15.80"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.predicted_bottom12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/predicted_bottom12",
+      "value": 86.811043382662,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "86.81"
+      ]
+    },
+    {
+      "id": "w2c.pooled_ppl.pyramid_edges12",
+      "artifact": "benchmarks/baselines/m4_wikitext2_slices_0_5b_analysis_windows_x86_64.json",
+      "path": "/pooled_perplexity/pyramid_edges12",
+      "value": 19.180646763562,
+      "tolerance": 0.01,
+      "paper_strings": [
+        "19.18"
       ]
     },
     {
