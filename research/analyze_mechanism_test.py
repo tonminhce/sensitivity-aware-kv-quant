@@ -41,8 +41,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINES = ROOT / "benchmarks" / "baselines"
 
 MODELS = [
-    ("0.5b", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_layer_sensitivity_windows_x86_64.json", "models"),
-    ("1.5b", "m4_mechanism_test_1.5b_windows_x86_64.json", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "models"),
+    ("0.5b", "m4_mechanism_test_0_5b_windows_x86_64.json", "m4_layer_sensitivity_windows_x86_64.json", "models"),
+    ("1.5b", "m4_mechanism_test_1_5b_windows_x86_64.json", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "models"),
     (
         "smollm2-360m",
         "m4_mechanism_test_smollm2_360m_windows_x86_64.json",

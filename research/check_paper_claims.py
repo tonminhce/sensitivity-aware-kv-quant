@@ -61,6 +61,67 @@ def _numbers(text: str) -> list[str]:
     return out
 
 
+def check_unresolved_references(pdf_path: Path) -> list[str]:
+    """The unresolved cross-references in the built PDF.
+
+    A `\\ref` whose label does not exist renders as `??`, which in a submitted
+    paper is a visible defect. The claim gate cannot see it, because `??` is
+    not a number. This check reads the PDF and looks for the marker.
+    """
+    problems: list[str] = []
+    if not pdf_path.exists():
+        return ["the PDF does not exist: " + str(pdf_path)]
+    try:
+        import pypdf
+    except ImportError:
+        return []
+    reader = pypdf.PdfReader(str(pdf_path))
+    for index, page in enumerate(reader.pages):
+        text = page.extract_text() or ""
+        if "??" in text:
+            problems.append(
+                "page " + str(index + 1) + " has an unresolved reference: "
+                + ", ".join(line.strip() for line in text.splitlines() if "??" in line)
+            )
+    return problems
+
+
+def _contains_literal(text: str, literal: str) -> bool:
+    """Whether `text` contains `literal` as a WHOLE token.
+
+    A plain substring test is too weak for numbers: the claim for "0.55"
+    would be satisfied by the paper containing "0.551", which is a different
+    measurement. The boundary rule therefore applies ONLY to the numeric end
+    of the literal: a literal that ends in a letter (a phrase such as "in 3
+    of 4 models") may be followed by a sentence period, but a literal that
+    ends in a digit may not be followed by a digit or a decimal point.
+    """
+    flat = _flat(text)
+    needle = _flat(literal)
+    if not needle:
+        return False
+    check_left = needle[0].isdigit()
+    check_right = needle[-1].isdigit()
+    start = 0
+    while True:
+        index = flat.find(needle, start)
+        if index < 0:
+            return False
+        before = flat[index - 1] if index > 0 else " "
+        after = flat[index + len(needle)] if index + len(needle) < len(flat) else " "
+        # A DOT only continues the number when it is followed by a digit. A
+        # sentence-ending period ("15 of 30. The two") is not part of the
+        # number, and rejecting it would make every claim that ends in a
+        # digit unmatchable.
+        left_dot = before == "." and index >= 2 and flat[index - 2].isdigit()
+        right_dot = after == "." and index + len(needle) + 1 < len(flat) and flat[index + len(needle) + 1].isdigit()
+        left_ok = not check_left or not (before.isdigit() or left_dot)
+        right_ok = not check_right or not (after.isdigit() or right_dot)
+        if left_ok and right_ok:
+            return True
+        start = index + 1
+
+
 def scan_unverified(spec: dict, paper: str, sources=None) -> list[str]:
     """The signed decimals in the scanned sources that no claim accounts for.
 
@@ -177,7 +238,7 @@ def main() -> None:
                 f"but the claim says {claim['value']!r} (tolerance {tol})"
             )
         for literal in claim.get("paper_strings", []):
-            if _flat(literal) not in _flat(paper):
+            if not _contains_literal(paper, literal):
                 problems.append(
                     f"{claim['id']}: the paper does not contain {literal!r}"
                 )
@@ -188,6 +249,11 @@ def main() -> None:
     # document and in the paper, and in neither artifact.
     if not args.no_scan:
         problems += scan_unverified(spec, paper, sources)
+
+    # A `\ref` whose label does not exist renders as `??`. The number scan
+    # cannot see it, so it is checked against the built PDF.
+    pdf_path = ROOT / spec.get("pdf", "paper/build/workshop_draft.pdf")
+    problems += check_unresolved_references(pdf_path)
 
     if problems:
         print(f"FAIL: {len(problems)} paper-claim problem(s)")

@@ -100,8 +100,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-size", default="0.5b")
     parser.add_argument("--segments", type=int, default=6)
-    parser.add_argument("--chars", type=int, default=6000)
+    parser.add_argument("--chars", type=int, default=16000)
     parser.add_argument("--ctx", type=int, default=2048)
+    # A run whose evaluation window is shorter than this is a broken
+    # measurement, not a result. The first version of this harness used a
+    # 6000-character segment against a 2048-token prefix, which left NO
+    # window: every row recorded eval_steps = 1, a perplexity computed from
+    # a single token. The guard turns that failure into a visible error.
+    parser.add_argument("--min-eval-steps", type=int, default=128)
     parser.add_argument("--k", type=int, default=None)
     parser.add_argument("--threads", type=int, default=14)
     args = parser.parse_args()
@@ -165,6 +171,7 @@ def main() -> None:
     doc["segments"] = [
         {k: v for k, v in s.items() if k != "text"} for s in segs
     ]
+    failures = 0
     print(f"{len(segs)} non-overlapping segments of {args.chars} characters")
 
     for seg in segs:
@@ -175,6 +182,15 @@ def main() -> None:
             )
             if not res.get("ok"):
                 print(f"  segment {seg['segment']} {label}: FAILED {res.get('error')}")
+                failures += 1
+                continue
+            steps = res.get("eval_steps")
+            if not isinstance(steps, int) or steps < args.min_eval_steps:
+                print(
+                    f"  segment {seg['segment']} {label}: DEGENERATE WINDOW "
+                    f"(eval_steps={steps}, need >= {args.min_eval_steps}) -- NOT RECORDED"
+                )
+                failures += 1
                 continue
             doc["rows"].append(
                 {
@@ -203,6 +219,11 @@ def main() -> None:
     )
     out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
     print("Saved " + str(out))
+    if failures:
+        raise SystemExit(
+            f"{failures} arm(s) failed or had a degenerate evaluation window; "
+            "the artifact above is NOT a valid measurement"
+        )
 
 
 if __name__ == "__main__":

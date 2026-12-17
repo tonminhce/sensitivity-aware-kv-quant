@@ -234,7 +234,7 @@ def check_paper_claims() -> list[str]:
                     f"but the claim says {claim['value']!r}"
                 )
             for literal in claim.get("paper_strings", []):
-                if check_paper_claims._flat(literal) not in check_paper_claims._flat(paper):
+                if not check_paper_claims._contains_literal(paper, literal):
                     problems.append(f"{claim['id']}: the paper does not contain {literal!r}")
         # Every signed decimal in the scanned region of the paper must be
         # accounted for by a claim: a number that is in the paper and in

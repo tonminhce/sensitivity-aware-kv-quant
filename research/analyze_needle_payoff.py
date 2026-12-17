@@ -38,13 +38,24 @@ BASELINES = ROOT / "benchmarks" / "baselines"
 
 
 def sign_test(wins: int, losses: int) -> tuple[float, float]:
-    """Exact (one-sided, two-sided) sign test on the discordant pairs."""
+    """Exact (one-sided, two-sided) sign test on the discordant pairs.
+
+    The one-sided p-value is P(X >= wins) for X ~ Binomial(n, 1/2): the
+    probability that a coin as lopsided as the observed one comes up by
+    chance. It is NOT zero for a non-unanimous result --- an earlier version
+    of this function returned 0.0 whenever the outcome was not unanimous,
+    which printed as "p = 0.000" for comparisons that were nowhere near
+    significant (5 wins against 3 losses is p = 0.363 one-sided). The
+    two-sided p-value doubles the smaller tail, which is the standard exact
+    sign test.
+    """
     n = wins + losses
     if n == 0:
         return 1.0, 1.0
     k = min(wins, losses)
+    one = sum(math.comb(n, i) for i in range(wins, n + 1)) / (2.0**n)
     two = min(1.0, 2.0 * sum(math.comb(n, i) for i in range(0, k + 1)) / (2.0**n))
-    return (0.5**n if wins == n else 0.0), two
+    return one, two
 
 
 def _by_trial(arm: dict) -> dict:

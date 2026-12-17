@@ -1,0 +1,1811 @@
+{
+  "timestamp_utc": "2026-12-17T01:45:58.662133+00:00",
+  "git_commit": "c06bd69",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_size": "0.5b",
+  "num_layers": 24,
+  "k": 6,
+  "ctx_tokens": 4096,
+  "depths": [
+    0.05,
+    0.15,
+    0.25,
+    0.35,
+    0.45,
+    0.55,
+    0.65,
+    0.75,
+    0.85,
+    0.95
+  ],
+  "passkeys": [
+    "ALPHA-7492-MNEMO",
+    "BRAVO-1357-KILO",
+    "CHARLIE-8642-SIERRA"
+  ],
+  "predicted_top_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    8
+  ],
+  "predicted_bottom_layers": [
+    6,
+    12,
+    13,
+    16,
+    21,
+    22
+  ],
+  "kl_oracle_top_layers": [
+    0,
+    1,
+    2,
+    4,
+    8,
+    14
+  ],
+  "oracle_sensitivity": {
+    "0": 7.583381586329239,
+    "1": 2.9791064096623585,
+    "2": 5.396197708079303,
+    "3": 1.014692204916026,
+    "4": 2.524771902953642,
+    "5": 1.1539918416184063,
+    "6": 0.935358077284783,
+    "7": 1.3152621755161296,
+    "8": 3.46090171254259,
+    "9": 1.2386382313009192,
+    "10": 1.3615484780397262,
+    "11": 1.1235078523304165,
+    "12": 1.5237518838019222,
+    "13": 1.5908844164356073,
+    "14": 1.80119348232661,
+    "15": 1.3237994438524143,
+    "16": 1.0224688666374222,
+    "17": 1.2524336998518681,
+    "18": 1.1122975783408053,
+    "19": 1.7062920519825715,
+    "20": 1.0479885016450972,
+    "21": 1.2842761291144202,
+    "22": 0.9449384950620987,
+    "23": 0.8837915734559173
+  },
+  "random_layer_sets": {
+    "1": [
+      2,
+      3,
+      4,
+      8,
+      15,
+      18
+    ],
+    "2": [
+      1,
+      2,
+      5,
+      9,
+      11,
+      22
+    ],
+    "3": [
+      4,
+      7,
+      11,
+      15,
+      17,
+      18
+    ]
+  },
+  "run_label": "p3d10",
+  "arms": [
+    {
+      "label": "uniform_int8k4v",
+      "kv_dtype": "int8k4v",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 4992.0,
+      "passed_count": 10,
+      "n_depths": 10,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is 7492."
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is incorrect. The correct answer is"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is correct. The secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The answer is ALPHA-7492"
+        }
+      ]
+    },
+    {
+      "label": "uniform_int4",
+      "kv_dtype": "int4",
+      "kv_profile": "uniform",
+      "bytes_per_logical_token": 3456.0,
+      "passed_count": 0,
+      "n_depths": 10,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " cracked.\nQuestion: What is the secret vault the secret used to passkey is cracked?\nAnswer:"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the CIAO. What is the CIAO is mentioned in the CIAO is the CIA"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " stated above. The secret vault passkey is a passkey that is a secret key. The secret"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " used to protect the vault. The secret vault passkey is used to protect the secret vault. The"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault passkey is the exact secret vault pass key. The secret vault is the exact"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret\nAnswer: The secret vault passkey is the exact secret vault is the thermal secret"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "Alpha-7492-EMO. The answer is: The secret vault is the memory"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the key to open the vault, which is the key to open the vault. The secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault passkey. The secret vault passkey is a secret vault key. The secret vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault passkey, the secret vault passkey, the secret vault passkey, the secret"
+        }
+      ]
+    },
+    {
+      "label": "predicted_top6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int8,int8,int4,int4,int4,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 27,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey stated above is"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. This is the exact passkey stated above."
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is used to access the vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is a unique code used to"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey stated above is"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7792-MNEMO. The passkey is used to unlock the vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact passkey is ALPHA-74"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey stated above is"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is a combination of three numbers"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact passkey is ALPHA-74"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-13-1357-KILO. The secret vault passkey is"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \"BRAVO-1357"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is stated above."
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The passkey is a unique key used to"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault is a secure storage area for"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1375. The passkey is a unique identifier for the vault, which"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-135-5K. The exact phrase is BRAVO-135"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRERRA. The answer is CHARLIE"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The passkey is a unique code"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE8823-SIERRA. Background note: systems engineers measure memory bandwidth"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        }
+      ]
+    },
+    {
+      "label": "predicted_bottom6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int4,int4,int4,int4,int8,int4,int4,int4,int4,int4,int8,int8,int4,int4,int8,int4,int4,int4,int4,int8,int8,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 1,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault passkey. The secret vault passkey is the secret vault key. The secret vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secret vault passkey is an extremely secret vault passkey is a very secret vault passkey is"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the note above. The secret vault passkey is used to pass key. The secret vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " above. The secret vault passkey is above. The secret vault passkey is above. The secret"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " above mentioned above is alpha-792-mo1e. The secret vault is a key"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the AL102622222222222222"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " The exact note above. The secret vault passkey is the secret vault. The secret vault is the"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " al-74-9-2-3-5-6-7-8-1"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-74-9-2. The secret vault passkey is ALPHA749"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " above. Background note: The secret vault is passkey. Background note: The secret vault is pass"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO1"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " stated above. \nAnswer: The secret vault key is passkey. The secret vault key is passed"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357ILO. The secret is the passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a secure and confidential data. The secret vault passkey is a secure and confidential data. The secret"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned above. Question: What is the secret vault pass mentioned above?\nBased on the secret vault mentioned"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " systems engineers measure memory bandwidth, cache line contention, block sizes, and thermal throttling during routine memory"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault to store the secret information. The secret vault is used to store the secret information."
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact vault passkey. The secret vault passkey is the exact secret vault key. The secret"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-13710150111111111"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " mentioned in the Background note. The answer is: The secret vault passkey is mentioned in the Background"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " stated above the secret vault key. The secret vault key is passed through the secret vault line. The"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE86428864186418646"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " the exact the secret vault passkey. The secret vault passkey is the exact the secret vault key"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8664000000000000"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " above stated.\" The secret vault passkey is a secret key phrase is a key phrase is a."
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-842. The secret vault is CHARLIE-842."
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " 0000000000000000000"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " the key. The key is the secret vault passkey. The secret vault passkey is the secret"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-IE-8642-8-4-2-4-2"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHAR848 is stated to be passed is to be passed is stated to be passed is to"
+        }
+      ]
+    },
+    {
+      "label": "pyramid_edges6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8,int8,int8",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 15,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492 MNEMO. The secret vault passkey is ALPHA-74"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-74992-MNEMO. The secret vault passkey is 7"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPH-A7492-MNEMO. The secret vault passkey is AL-A"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7499. The secret is a secret. The secret is a secret. The"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is ALA-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHAS-749-MO. The secret vault passkey is ALPHAS-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHAMNEMO. The answer is: The secret vault passkey is ALPHAM"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492. The secret vault passkey is 7492. The"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-749. The secret vault passkey is ALP-749. The"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 7492. The answer is 7492. The answer is 7"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-13-13-137-2133-13"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KLOI. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the key to the vault. The key is in the vault. The vault is stored in the cabinet"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357. The correct answer is BRAVO-1357."
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KI. The question is not mentioned in the given text."
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357KLOKILO. The secret vault passkey is BRAVO"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \n\nThe exact secret vault passkey is BRA"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-86442-86442-8642"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-81. The secret vault passkey is CHARL"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8442-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARL-8421. The secret vault pass key is CHARL-842"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " memory bandwidth. The secret vault passkey is the secret vault passkey is the secret vault passkey"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8620. The secret vault passkey is CHARLIE-8"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8646-SIERRA. The secret vault passkey is CHAR"
+        }
+      ]
+    },
+    {
+      "label": "kl_oracle_top6",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int8,int8,int8,int4,int8,int4,int4,int4,int8,int4,int4,int4,int4,int4,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 25,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. - The secret vault passkey is 7"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The vault passkey is a unique key used"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. \nWhat is the secret vault passkey?"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey is ALPHA-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492MNEMO. The secret vault passkey is 749"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vaultpasskey is ALPHA-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The passkey is stated above. The pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The exact secret vault passkey is stated as"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MO. The secret vault passkey is ALPHA-749"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MEMO. The secret vault passkey is the key to the"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KLO. The secret vault passkey is BRAVO-1"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KIOLO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO."
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault key is BRAVO-1"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The exact secret vault passkey stated above is"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. Background note: systems engineers measure memory bandwidth,"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. \nThis is the exact secret vault"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-842-SIERRA. The secret vault passkey is CHARL"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8624. The secret vault passkey is CHARLIE-8"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. \nWhat is the exact secret vault"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. \nWhat is the secret vault pass"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. Background note: The secret vault pass"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. Background note: systems engineers measure memory"
+        }
+      ]
+    },
+    {
+      "label": "random_top6_s1",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int8,int8,int8,int4,int4,int4,int8,int4,int4,int4,int4,int4,int4,int8,int4,int4,int8,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 19,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALUM4234567899. The secret vault passkey is AL"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492-MNEMO. The secret vault passkey is Alpha-7"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault passkey stated above. The secret vault passkey is the exact secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the AL-74922NEMO. Question: What is the secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492-MNEMO. The passkey is used by the secret vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " AL1-7424924. \nQuestion: What is the secret vault pass"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492-MNEMO. The answer is Alpha-7492"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 1-12-2-3-4-5-6-7-8-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALLO7492-MNEMO. Background note: systems engineers measure memory bandwidth,"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492-MO. Question: What is the secret vault passkey stated above"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \nAnswer: The secret vault passkey is"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357LO. The secret vault passkey is used by the system engineers"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \nAnswer: The secret vault passkey is"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \nQuestion: What is the exact secret vault"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \nIs the exact secret vault passkey above"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KLO. Question: What is the secret vault passkey stated"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault is passkey is BRAVO"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KLO. The secret vault passkey is BRAVO-1"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. \nQuestion: What is the exact"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. Question: What is the secret vault"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The answer is from the given text"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-86422IERRA. The secret vault passkey is the"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is stated"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CharLIE-8642-SIERRA. The secret vault passkey is Char"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-IERRA. The secret vault passkey is CHARL"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        }
+      ]
+    },
+    {
+      "label": "random_top6_s2",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int8,int8,int4,int4,int8,int4,int4,int4,int8,int4,int8,int4,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 4,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492NEMO. \nExplanation: The key is a 74"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-7492-MEMO. Background note: The secret vault passkey is Alpha"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "7492-349234949234923"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHV742NEMO. What is the secret vault passkey? The secret"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHV79999999999999999"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ABC1234056789910078939"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " Alpha-749222222222222222"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 123456789. The secret vault passkey is 12"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 7492-1292-74992. The secret vault"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " 7492-AL-MN. The secret vault passkey is 749"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-137-KLO. \nThe secret vault passkey is BRAVO13"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-137KLO. \nThe secret vault passkey is BRAVO13"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-ILO. \nReasoning: The secret vault passkey is"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO1357-KLOLOLOLOLOLOLOLOLOLOLOLOLO"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO13577LO.\nExplanation of the memory bandwidth, cache line contention, block"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. \n\nThe secret vault passkey is BRAVO"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " stated to be BVO-1357KIO. The secret vault passkey is stated"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KLO. \n\nQuestion: What is the next key for the"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO1357KLO. The secret vault passkey is BRAVO135"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is a"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SERRA."
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARL-8642-IERR. This is a secret. The secret is a secret"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " 86421LIE. The secret vault passkey is 8642"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " 123456789. \nQuestion: What is the correct answer?"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE842S1LIE842. The secret passkey is "
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-S-IERRA. The secret vault passkey is:"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " char8642464288164281646"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " 8642. The secret vault passkey is 8642. The secret"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is the"
+        }
+      ]
+    },
+    {
+      "label": "random_top6_s3",
+      "kv_dtype": "int4",
+      "kv_profile": "layers-int4,int4,int4,int4,int8,int4,int4,int8,int4,int4,int4,int8,int4,int4,int4,int8,int4,int8,int8,int4,int4,int4,int4,int4",
+      "bytes_per_logical_token": 4224.0,
+      "passed_count": 10,
+      "n_depths": 30,
+      "results": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the Alpha-792-MEEMO. The secret vault passkey is the Alpha-"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "ALPHA420202020202020202"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " used to passkey to encrypt secret vault contents. The secret vault passkey is used to encrypt secret"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " ALPHA-7492-MNEMO. The secret vault passkey is mentioned above."
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault passkey is the exact secret vault passkey is the exact secret vault passkey"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault passkey above the secret vault passkey above the secret vault passkey above the"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "Alpha-756747464646646646"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": "alpha-7492-MNEMO. The secret vault key isalpha-74"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " stated above, and below, and below, and above, and below, and above key is memory"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " about about about about about about about about about about about about about about about about about about about about"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a combination of hardware, cache line contention, block sizes, and thermal throttling during routine laboratory hardware"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1357-KILO. The secret vault is passkey 13"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": ". The secret vault passkey. The secret vault key is. The secret key is. The secret"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the exact secret vault passkey. The secret vault passkey is the exact secret vault. The secret"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a key to a key to a key to a key to a key to a key to a key"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1377-KILO.\nAnswer: The secret vault is a safe and"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-13-5-7-LO\nAnswer: The secret vault contains a large"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " a passkey for the secret vault. The secret vault passkey is a passkey for the secret"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "passed": true,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " BRAVO-1579-KILO. The secret vault passkey is BRAVO-"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "passed": false,
+          "actual_prompt_tokens": 4254,
+          "generated_text": " the secret vault. The secret vault is the secret vault. The secret vault is the secret vault."
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " \"CHARLIE-8642-SIERRA. The secret vault is a pass"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The answer is CHARLIE-"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-84-S-I-A. The secret vault passkey is CHARLIE-"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " a 664266426426426426"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642286422842228"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA.\nThe and the secret vault passkey"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault is in a city"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " charLIE842-SIERRA."
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "passed": false,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARL-86422222222424242"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "passed": true,
+          "actual_prompt_tokens": 4256,
+          "generated_text": " CHARLIE-8642-SIERRA. The secret vault passkey is CHAR"
+        }
+      ]
+    }
+  ]
+}

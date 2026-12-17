@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+arm & bytes/token & pass & wins-losses & ties & two-sided p \\
+\midrule
+predicted\_top6 & 4224 & 27/30 & -- & -- & -- \\
+predicted\_bottom6 & 4224 & 1/30 & 26-0 & 4 & $<0.001$ \\
+pyramid\_edges6 & 4224 & 15/30 & 15-3 & 12 & 0.008 \\
+kl\_oracle\_top6 & 4224 & 25/30 & 5-3 & 22 & 0.727 \\
+random\_top6\_s1 & 4224 & 19/30 & 9-1 & 20 & 0.021 \\
+random\_top6\_s2 & 4224 & 4/30 & 23-0 & 7 & $<0.001$ \\
+random\_top6\_s3 & 4224 & 10/30 & 18-1 & 11 & $<0.001$ \\
+\bottomrule
+\end{tabular}
+\caption{The task-level result at a measured iso-byte budget (0.5b, k=6, ctx=4096, 30 trials), with a paired sign test over the discordant trials. The two reference arms are the saturated and broken byte budgets, not paired controls.}
+\label{tab:needle-task}
+\end{table}

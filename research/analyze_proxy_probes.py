@@ -111,9 +111,13 @@ def _ground_truth(path):
 
 
 MODELS = [
-    ("0.5b", "m4_layer_sensitivity_windows_x86_64.json", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_proxy_probes_0.5b_windows_x86_64.json"),
-    ("1.5b", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "m4_mechanism_test_1.5b_windows_x86_64.json", None),
+    ("0.5b", "m4_layer_sensitivity_windows_x86_64.json", "m4_mechanism_test_0_5b_windows_x86_64.json", "m4_proxy_probes_0.5b_windows_x86_64.json"),
+    ("1.5b", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "m4_mechanism_test_1_5b_windows_x86_64.json", None),
     ("smollm2_360m", "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json", "m4_mechanism_test_smollm2_360m_windows_x86_64.json", "m4_proxy_probes_smollm2_360m_windows_x86_64.json"),
+    # The cross-family model. Its Rust ground truth and its PyTorch probes are
+    # both measured, so it enters the comparison on the same footing as the
+    # others. It is a Llama architecture, so it also widens the family claim.
+    ("tinyllama_1_1b", "m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json", "m4_mechanism_test_tinyllama_1_1b_windows_x86_64.json", "m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json"),
 ]
 
 

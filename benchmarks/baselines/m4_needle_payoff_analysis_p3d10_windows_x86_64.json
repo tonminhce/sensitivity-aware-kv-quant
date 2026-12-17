@@ -1,0 +1,1452 @@
+{
+  "comparisons": [
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "predicted_bottom6",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 1,
+      "wins": 26,
+      "losses": 0,
+      "ties": 4,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 1.4901161193847656e-08,
+      "sign_test_p_two_sided": 2.9802322387695312e-08,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        }
+      ]
+    },
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "pyramid_edges6",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 15,
+      "wins": 15,
+      "losses": 3,
+      "ties": 12,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 0.0037689208984375,
+      "sign_test_p_two_sided": 0.007537841796875,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    },
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "kl_oracle_top6",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 25,
+      "wins": 5,
+      "losses": 3,
+      "ties": 22,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 0.36328125,
+      "sign_test_p_two_sided": 0.7265625,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    },
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "random_top6_s1",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 19,
+      "wins": 9,
+      "losses": 1,
+      "ties": 20,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 0.0107421875,
+      "sign_test_p_two_sided": 0.021484375,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    },
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "random_top6_s2",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 4,
+      "wins": 23,
+      "losses": 0,
+      "ties": 7,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 1.1920928955078125e-07,
+      "sign_test_p_two_sided": 2.384185791015625e-07,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    },
+    {
+      "artifact": "m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
+      "model": "0.5b",
+      "k": 6,
+      "ctx_tokens": 4096,
+      "n_depths": 30,
+      "predicted": "predicted_top6",
+      "other": "random_top6_s3",
+      "identical_bytes": true,
+      "complete_pairing": true,
+      "predicted_bytes": 4224.0,
+      "other_bytes": 4224.0,
+      "predicted_passes": 27,
+      "other_passes": 10,
+      "wins": 18,
+      "losses": 1,
+      "ties": 11,
+      "n_paired_trials": 30,
+      "n_predicted_trials": 30,
+      "n_other_trials": 30,
+      "sign_test_p_one_sided": 3.814697265625e-05,
+      "sign_test_p_two_sided": 7.62939453125e-05,
+      "details": [
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "ALPHA-7492-MNEMO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.35,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.75,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.85,
+          "predicted": false,
+          "other": true,
+          "verdict": "other wins"
+        },
+        {
+          "passkey": "BRAVO-1357-KILO",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.05,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.15,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.25,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.35,
+          "predicted": false,
+          "other": false,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.45,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.55,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.65,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.75,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.85,
+          "predicted": true,
+          "other": false,
+          "verdict": "predicted wins"
+        },
+        {
+          "passkey": "CHARLIE-8642-SIERRA",
+          "depth_frac": 0.95,
+          "predicted": true,
+          "other": true,
+          "verdict": "tie"
+        }
+      ]
+    }
+  ],
+  "pooled": [
+    {
+      "family": "predicted_bottom",
+      "configurations": 1,
+      "wins": 26,
+      "losses": 0,
+      "ties": 4,
+      "sign_test_p_one_sided": 1.4901161193847656e-08,
+      "sign_test_p_two_sided": 2.9802322387695312e-08
+    },
+    {
+      "family": "pyramid_edges",
+      "configurations": 1,
+      "wins": 15,
+      "losses": 3,
+      "ties": 12,
+      "sign_test_p_one_sided": 0.0037689208984375,
+      "sign_test_p_two_sided": 0.007537841796875
+    },
+    {
+      "family": "kl_oracle_top",
+      "configurations": 1,
+      "wins": 5,
+      "losses": 3,
+      "ties": 22,
+      "sign_test_p_one_sided": 0.36328125,
+      "sign_test_p_two_sided": 0.7265625
+    },
+    {
+      "family": "random_top",
+      "configurations": 3,
+      "wins": 50,
+      "losses": 2,
+      "ties": 38,
+      "sign_test_p_one_sided": 3.0619951019161817e-13,
+      "sign_test_p_two_sided": 6.123990203832363e-13
+    }
+  ]
+}

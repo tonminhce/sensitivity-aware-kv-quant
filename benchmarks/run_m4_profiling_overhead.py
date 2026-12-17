@@ -33,6 +33,34 @@ PROMPT = (
 )
 
 
+def parse_json_stream(text: str) -> list[dict]:
+    """Every top-level JSON object in `text`, in order.
+
+    With `--kv-profile auto` the CLI prints the CALIBRATION result and the
+    RUN result as two separate JSON objects on stdout, so `json.loads` on the
+    whole stream fails with "Extra data". The run payload is the LAST object;
+    the calibration payload is the first. Both are needed: the run payload
+    carries the timings and the calibration payload carries the schedule.
+    """
+    decoder = json.JSONDecoder()
+    out: list[dict] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        while index < length and text[index].isspace():
+            index += 1
+        if index >= length:
+            break
+        try:
+            obj, end = decoder.raw_decode(text, index)
+        except ValueError:
+            break
+        if isinstance(obj, dict):
+            out.append(obj)
+        index = end
+    return out
+
+
 def run_once(extra_args: list[str], monitor: HostLoadMonitor, label: str) -> dict:
     cmd = [
         str(MNEMOSYNE_EXE),
@@ -68,7 +96,13 @@ def run_once(extra_args: list[str], monitor: HostLoadMonitor, label: str) -> dic
     load = monitor.measure("post:" + label)
     if proc.returncode != 0:
         raise RuntimeError("run failed: " + proc.stderr.strip()[-300:])
-    payload = json.loads(proc.stdout)
+    objects = parse_json_stream(proc.stdout)
+    if not objects:
+        raise RuntimeError("the CLI printed no JSON: " + proc.stdout.strip()[-300:])
+    # The run payload is the LAST object; the calibration payload, when the
+    # runtime profiled the schedule, is the first.
+    payload = objects[-1]
+    calibration = objects[0] if len(objects) > 1 else {}
     return {
         "wall_clock_s": elapsed,
         "load_ms": payload.get("load_ms"),
@@ -81,7 +115,8 @@ def run_once(extra_args: list[str], monitor: HostLoadMonitor, label: str) -> dic
         "kv_bytes_per_logical_token": (payload.get("kv_stats") or {}).get("kv_bytes_per_logical_token"),
         "host_busy_fraction": load.get("busy_fraction"),
         "host_window_s": load.get("window_s"),
-        "auto_layer": payload.get("auto_layer"),
+        "auto_layer": payload.get("auto_layer") or calibration.get("auto_layer"),
+        "n_json_objects": len(objects),
     }
 
 

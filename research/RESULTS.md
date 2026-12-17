@@ -38,8 +38,11 @@ FlashAttention-safe sensitivity proxy.
 that gradient-based selection beats activation-based selection by 1.07 PPL;
 no gradient comparison has been run here, so no claim is made about the two.
 `ARKV` is a one-pass attention-shape competitor that needs $O(T^2)$ attention
-probabilities; no head-to-head implementation has been run, so only the
-**cost** distinction is asserted. See
+probabilities. The **head-to-head IS measured** (see §3.6.28): on the two models
+measured, the project statistic pools to **+0.604** against **+0.455** for the
+best `ARKV`-style attention statistic and **+0.199** for the best generic
+activation norm, and the `V` activation norm is **anti**-predictive on both
+models. The **cost** distinction is asserted independently of that. See
 [§3.6.25](#3625-the-mechanism-test-magnitude-not-outlier-structure-revised-2026-12-16---the-first-version-of-this-section-rested-on-a-defective-statistic-and-was-withdrawn)
 and the Threats to Validity section of the paper.
 ## 0. How to Read This Document
@@ -1442,7 +1445,17 @@ Artifact: `benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json
 
 **The ground truth** is computed exactly as in §3.6.15 - the **paired** per-passage KL ratio of degrading one layer to `int4`, as a geometric mean over three passages - so the numbers are directly comparable with that section. The `k_scale_mean` column **reproduces the §3.6.15 figures exactly** (+0.657 / +0.699 / +0.551 / +0.418), which is the internal consistency check on the new measurement path.
 
-**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper (with the five unit tests described above) and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. **Analysis artifact:** `benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json` (the per-model rank correlations, the per-statistic top-1 hit counts and the pooled means, so that no number in this section is recomputed by hand). Raw artifacts: `benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, `benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: `research/analyze_mechanism_test.py`.
+**Engine.** `crates/mnemosyne-nn/src/kv/quantized.rs` gained `kv_channel_profile()`, which reads the **dequantized** cache, so it stores nothing and **does not change the cache memory accounting**. `crates/mnemosyne-nn/src/kv/range.rs` gained the `percentile` helper (with the five unit tests described above) and the new `LayerKvRange` fields, which the existing `kv-stats` command already reports. Benchmark: `benchmarks/run_m4_mechanism_test.py`. **Analysis artifact:** `benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json` (the per-model rank correlations, the per-statistic top-1 hit counts and the pooled means, so that no number in this section is recomputed by hand). Raw artifacts: `benchmarks/baselines/m4_mechanism_test_0_5b_windows_x86_64.json`, 
+`benchmarks/baselines/m4_mechanism_test_1_5b_windows_x86_64.json`, 
+`benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json`, 
+`benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64.json`. Analyzer: 
+`research/analyze_mechanism_test.py`. The artifacts were **re-measured** on
+2026-12-17 with a binary that also reports the mean squared scale, and the
+superseded artifacts are kept under an explicit name:
+`benchmarks/baselines/m4_mechanism_test_0.5b_windows_x86_64_SUPERSEDED_2026-12-17_missing-scale-sq.json`, 
+`benchmarks/baselines/m4_mechanism_test_1.5b_windows_x86_64_SUPERSEDED_2026-12-17_missing-scale-sq.json`, 
+`benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64_SUPERSEDED_2026-12-17_missing-scale-sq.json`, 
+`benchmarks/baselines/m4_mechanism_test_7b_windows_x86_64_SUPERSEDED_2026-12-17_missing-scale-sq.json`.
 
 **Rank correlation against the measured per-layer sensitivity** (Spearman rho, corrected values):
 
@@ -1702,12 +1715,15 @@ against the competitor proxies - which were measured only in PyTorch - is not
 biased in favour of the project statistic by the implementation.
 
 **What this section does not establish.** It is **two models of two
-architecture families**, not the four the predictor itself is measured on: the
-1.5B, the 7B and TinyLlama probes are not yet measured, and until they are,
-the claim is "on the two models measured, the metadata statistic dominates the
-one-pass competitors", not "the metadata statistic dominates the one-pass
-competitors". It also does not settle the **gradient** half of the RateQuant
-objection, which remains unmeasured here.
+architecture families**, not the five the predictor itself is measured on: the
+1.5B and the 7B probes are not yet measured, and until they are, the claim is
+"on the two models measured, the metadata statistic dominates the one-pass
+competitors", not "the metadata statistic dominates the one-pass competitors".
+The `TinyLlama` probe **is** committed and its Rust ground truth is now measured
+too, so it is a candidate for the comparison; it is not in the table above
+because the comparison artifact predates that ground truth. This section also
+does not settle the **gradient** half of the RateQuant objection, which remains
+unmeasured here.
 
 **Artifacts.** `benchmarks/baselines/m4_proxy_probes_tinyllama_1_1b_windows_x86_64.json`
 (the **TinyLlama-1.1B** probe: measured and committed, but its ground truth - the
@@ -1895,6 +1911,86 @@ whose `statistics` block covers the **four primary models** and whose
 `statistics_by_group` block keeps the weight-format and cross-family controls
 **separate**, so that the paper's "4 of 4" stays a statement about the four
 primary models.
+
+#### 3.6.31 The powered task-level test (W1): 230 trials, three passkeys, ten depths
+
+The pilot in the previous section ran 9 trials on a single passkey. The
+powered run repeats the experiment with the full design: **3 passkeys x 10
+insertion depths x 9 arms = 230 trials**, all on the 0.5B at $k = 6$
+protected `Int8` layers over an `Int4` base, context 4096.
+
+**The arms and the byte budget.** The budget is not arithmetic: the needle
+protocol does not report it, so the budget of every arm is probed separately
+and compared before any claim is made. The byte-matched arms all measure
+**4224 B/logical token**, strictly below the 4992 B/token of
+`uniform_int8k4v` (which passes 10/10, saturated) and above the 3456 B/token
+of `uniform_int4` (which passes 0/10, broken). The comparison therefore sits
+in the band where the task is neither saturated nor broken.
+
+| arm | bytes / logical token | pass | wins-losses vs predicted | two-sided p |
+| :--- | ---: | ---: | ---: | ---: |
+| `uniform_int8k4v` | 4992 | 10 / 10 | (saturated reference) | -- |
+| `uniform_int4` | 3456 | 0 / 10 | (broken reference) | -- |
+| `predicted_top6` | 4224 | **27 / 30** | -- | -- |
+| `predicted_bottom6` | 4224 | 1 / 30 | 26 - 0 | < 0.001 |
+| `pyramid_edges6` | 4224 | 15 / 30 | 15 - 3 | 0.008 |
+| `kl_oracle_top6` | 4224 | 25 / 30 | 5 - 3 | 0.727 |
+| `random_top6_s1` | 4224 | 19 / 30 | 9 - 1 | 0.021 |
+| `random_top6_s2` | 4224 | 4 / 30 | 23 - 0 | < 0.001 |
+| `random_top6_s3` | 4224 | 10 / 30 | 18 - 1 | < 0.001 |
+
+The paired test is an exact sign test over the **discordant** trials; the
+trial is identified by the passkey **and** the insertion depth, never by its
+position, so a passkey change cannot silently unpair the comparison.
+
+**What the run establishes.**
+
+1. **Against the inverted control the result is unambiguous**: 26 discordant
+   trials all favour the predicted schedule, none the other way, 4 ties,
+   two-sided $p < 0.001$. The inverted schedule retrieves the needle in 1 of
+   30 trials at the identical managed byte count.
+2. **Against the byte-matched depth heuristic** the result is significant:
+   15 - 3, two-sided $p = 0.008$. The predicted schedule passes 27 of 30 and
+   the Pyramid heuristic 15 of 30.
+3. **Against all three random draws** the predicted schedule is ahead, and
+   the two-sided p-values are 0.021, < 0.001 and < 0.001 respectively. The
+   random null is **thin and wide** --- the three seeds span 4 to 19 passes
+   out of 30 --- so the per-seed test against the strongest draw is only
+   $p = 0.021$. This is reported as it stands: three seeds do not pin down a
+   null distribution.
+4. **Against the arm ranked by the measured per-layer KL sweep the result is
+   a TIE, and it is reported as a tie**: 5 - 3, two-sided $p = 0.727$. The
+   predicted schedule passes 27 of 30 against 25 of 30. **This is not a claim
+   that a cheap predictor beats an oracle.** The `kl_oracle_top6` schedule
+   ranks the layers by the KL measured on a *different* corpus (three generic
+   technical passages), so it is a schedule chosen by a proxy measured
+   elsewhere and **not an oracle for this task**. The honest reading is the
+   opposite of a triumph: the generic-passage KL ranking is a *worse* guide
+   to needle robustness than the Key-scale ranking, which is evidence for the
+   cheap predictor and a caution about off-corpus sensitivity measurements.
+
+**A defect found and fixed in this section.** The analyzer's exact sign test
+returned a one-sided p-value of **0.0** for every comparison that was not
+unanimous, so a 5-against-3 comparison printed as `p = 0.000` when its true
+one-sided value is **0.363**. The two-sided values were and remain correct,
+and they are the ones the paper quotes. The one-sided value is now
+$P(X \geq w)$ for $X \sim \mathrm{Binomial}(n, 1/2)$, and
+`research/check_sign_test.py` checks it against the closed form on every
+case; the check was **verified by re-introducing the defect and confirming
+that it fails**.
+
+**Artifacts.** `benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json`
+(the raw run), `benchmarks/baselines/m4_needle_payoff_analysis_p3d10_windows_x86_64.json`
+(the paired analysis), `benchmarks/baselines/m4_needle_payoff_powered_0.5b_k6_ctx4096_p3d10_run.log`
+(the log), and `paper/tables/needle_task.tex` (the table the paper prints).
+
+**What this section does not establish.** One model, one context length, one
+$k$. The arm set does not include a schedule ranked by a *task-specific*
+oracle, so the tie with `kl_oracle_top6` bounds nothing. And the earlier
+pilot (9 trials, one passkey) is superseded by this run; the pilot's numbers
+are retained in
+`benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json`
+and are **not** quoted in the paper.
 
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 

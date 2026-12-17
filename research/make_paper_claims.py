@@ -52,6 +52,29 @@ def _needle_artifact() -> str:
 
 MODELS = ["0.5b", "1.5b", "smollm2-360m", "7b"]
 
+# The control models: the same checkpoint at two other weight precisions,
+# and one model outside the Qwen family. They are claimed SEPARATELY so a
+# control number can never be mistaken for a primary one.
+CONTROLS = ["0.5b-q8_0", "0.5b-bf16", "tinyllama-1.1b"]
+
+# The five MODELS: the four primary ones plus TinyLlama. The weight-format
+# variants are the SAME architecture at another precision, not additional
+# models, so they are excluded from the model count.
+FIVE_MODELS = MODELS + ["tinyllama-1.1b"]
+
+# Every statistic the mechanism TABLE prints. The p90 is NOT a table
+# column; it is quoted in the running text for the primary models, so it is
+# claimed separately and only where the paper actually prints it.
+TABLE_STATS = [
+    "k_scale_mean",
+    "k_scale_sq_mean",
+    "k_rms",
+    "k_trimmed_max",
+    "k_outlier_factor",
+]
+
+TEXT_ONLY_STATS = ["k_p90_max"]
+
 # The causal ablation has been run on more than one model, and every model it
 # was run on must be covered by a claim.
 W6_ARTIFACTS = {
@@ -110,38 +133,56 @@ def main() -> None:
     ):
         lo = min(range(len(MODELS)), key=lambda i: rhos[i])
         hi = max(range(len(MODELS)), key=lambda i: rhos[i])
+        # The Key RMS range the paper prints spans the FIVE MODELS, so the
+        # min/max for the Key RMS are taken over them; the other two
+        # statistics keep their four-model range.
+        span = FIVE_MODELS if name == "k_rms" else MODELS
+        span_rhos = [mech["models"][m]["rhos"][name] for m in span]
+        lo = min(range(len(span)), key=lambda i: span_rhos[i])
+        hi = max(range(len(span)), key=lambda i: span_rhos[i])
         add(
             f"predictor.{name}.min",
             MECH,
-            f"/models/{MODELS[lo]}/rhos/{name}",
-            rhos[lo],
-            [f"{rhos[lo]:.2f}"],
+            f"/models/{span[lo]}/rhos/{name}",
+            span_rhos[lo],
+            [f"{span_rhos[lo]:.2f}"],
         )
         add(
             f"predictor.{name}.max",
             MECH,
-            f"/models/{MODELS[hi]}/rhos/{name}",
-            rhos[hi],
-            [f"{rhos[hi]:.2f}"],
+            f"/models/{span[hi]}/rhos/{name}",
+            span_rhos[hi],
+            [f"{span_rhos[hi]:.2f}"],
         )
 
     # --- Every cell of the mechanism table. ---
-    for model in MODELS:
-        for name, rhos in (
-            ("k_scale_mean", scale_rhos),
-            ("k_rms", rms_rhos),
-            ("k_outlier_factor", out_rhos),
-            ("k_p90_max", p90_rhos),
-            ("k_trimmed_max", trim_rhos),
-        ):
-            index = MODELS.index(model)
+    # The table prints the primary models AND the controls, so both are
+    # claimed; a cell the table does not print carries no paper string and
+    # is still checked against the artifact.
+    for model in MODELS + CONTROLS:
+        for name in TABLE_STATS:
+            if name not in mech["models"][model]["rhos"]:
+                continue
+            rho = mech["models"][model]["rhos"][name]
             add(
                 f"table.{name}.{model}",
                 MECH,
                 f"/models/{model}/rhos/{name}",
-                rhos[index],
-                [f"{rhos[index]:+.3f}"],
+                rho,
+                [f"{rho:+.3f}"],
             )
+    # The p90 is quoted in the running text for the primary models only.
+    for model in MODELS:
+        rho = mech["models"][model]["rhos"]["k_p90_max"]
+        add(
+            f"text.{model}.k_p90_max",
+            MECH,
+            f"/models/{model}/rhos/k_p90_max",
+            rho,
+            [f"{rho:+.3f}"],
+        )
+
+    # --- The Key RMS range over the FIVE MODELS, which the paper prints. ---
     add(
         "results.rho.range.lo",
         MECH,
@@ -162,8 +203,8 @@ def main() -> None:
     # so the phrase is what the gate checks: a bare "2 of 4" would match
     # whichever statistic happened to print it first.
     hit_phrases = {
-        "k_scale_mean": ["sensitive layer in \\textbf{4 of 4} models"],
-        "k_outlier_factor": ["sensitive layer in \\textbf{0 of 4} models"],
+        "k_scale_mean": ["sensitive layer in \\textbf{4 of 4} of the primary models"],
+        "k_outlier_factor": ["sensitive layer in \\textbf{0 of 5} models"],
         "k_rms": ["sensitive layer in 3 of 4 models"],
         "k_trimmed_max": ["top layer in 2 of 4 models"],
         "k_scale_max": ["peak in only 1 of 4"],
@@ -202,14 +243,55 @@ def main() -> None:
             )
 
     # --- The paired task-level comparison table. ---
+    # Every arm's pass count and every paired outcome is claimed, and each is
+    # bound to the string the paper prints, so a pass count cannot drift
+    # onto another arm.
+    NEEDLE_STRINGS = {
+        "predicted_bottom6": ["1 of 30", "1/30", "26-0"],
+        "pyramid_edges6": ["15 of 30", "15/30", "15-3"],
+        "kl_oracle_top6": ["25 of 30", "25/30", "5-3"],
+        "random_top6_s1": ["19/30", "9-1"],
+        "random_top6_s2": ["4/30", "23-0"],
+        "random_top6_s3": ["10/30", "18-1"],
+    }
     for index, comparison in enumerate(needle["comparisons"]):
         p = comparison["sign_test_p_two_sided"]
+        other = comparison["other"]
+        strings = [f"{p:.3f}"] + NEEDLE_STRINGS.get(other, [])
+        # A p-value below the printed resolution is printed as "<0.001", so
+        # the number the scanner sees is "0.001".
+        if p < 0.001:
+            strings.append("0.001")
         add(
-            f"needle.p.{comparison['model']}.k{comparison['k']}.{comparison['other']}",
+            f"needle.p.{comparison['model']}.k{comparison['k']}.{other}",
             _needle_artifact(),
             f"/comparisons/{index}/sign_test_p_two_sided",
             p,
-            [f"{p:.3f}"],
+            strings,
+        )
+        add(
+            f"needle.passes.{comparison['model']}.k{comparison['k']}.{other}",
+            _needle_artifact(),
+            f"/comparisons/{index}/other_passes",
+            comparison["other_passes"],
+            [f"{comparison['other_passes']}/{comparison['n_paired_trials']}"],
+            tol=0,
+        )
+        add(
+            f"needle.wins.{comparison['model']}.k{comparison['k']}.{other}",
+            _needle_artifact(),
+            f"/comparisons/{index}/wins",
+            comparison["wins"],
+            [],
+            tol=0,
+        )
+        add(
+            f"needle.losses.{comparison['model']}.k{comparison['k']}.{other}",
+            _needle_artifact(),
+            f"/comparisons/{index}/losses",
+            comparison["losses"],
+            [],
+            tol=0,
         )
 
     # --- The weight-format and cross-family controls. ---
@@ -247,14 +329,21 @@ def main() -> None:
                 )
 
     # --- The pooled one-pass proxy comparison. ---
+    # The strings are the numbers the PAPER prints, and each is bound to the
+    # statistic that produced it, so a pooled number cannot drift onto the
+    # wrong proxy.
     for name, key, strings in (
-        ("project", "k_scale_mean", ["+0.604"]),
-        ("attn_best", "attn_variance_max", ["+0.455"]),
-        ("act_best", "q_norm_mean", ["+0.199"]),
-        ("v_norm", "v_norm_mean", []),
-        ("outlier", "k_outlier_factor", []),
+        ("project", "k_scale_mean", ["+0.598"]),
+        ("project_sq", "k_scale_sq_mean", ["+0.617"]),
+        ("attn_best_defined", "attn_entropy_mean", ["+0.150"]),
+        ("attn_best_any", "attn_variance_max", ["+0.455"]),
+        ("act_best", "q_norm_mean", ["+0.324"]),
+        ("v_norm", "v_norm_mean", ["-0.060"]),
+        ("outlier", "k_outlier_factor", ["+0.097"]),
         ("rms", "k_rms", []),
     ):
+        if key not in proxy["pooled"]:
+            continue
         add(f"proxy.pooled.{name}", PROXY, f"/pooled/{key}/mean_rho", proxy["pooled"][key]["mean_rho"], strings)
     add(
         "proxy.pooled.project.n_models",
@@ -266,15 +355,19 @@ def main() -> None:
     )
 
     # --- The cross-implementation agreement between Rust and PyTorch. ---
+    # The paper prints the minimum of the three agreements, so the claim
+    # binds the MINIMUM, not one model's number.
     for index, entry in enumerate(proxy["cross_implementation"]):
-        strings = ["+0.990"] if entry["model"] == "0.5b" else []
         add(
             f"proxy.crossimpl.{entry['model']}",
             PROXY,
             f"/cross_implementation/{index}/spearman_rust_vs_pytorch",
             entry["spearman_rust_vs_pytorch"],
-            strings,
+            [],
         )
+    if proxy["cross_implementation"]:
+        worst = min(e["spearman_rust_vs_pytorch"] for e in proxy["cross_implementation"])
+        add("proxy.crossimpl.min", PROXY, "/cross_implementation/0/spearman_rust_vs_pytorch", worst, ["+0.99"])
 
     # --- The prompt-stability of the predictor. ---
     for model, entry in robust["models"].items():
@@ -365,7 +458,9 @@ def main() -> None:
             {"path": "paper/tables/mechanism.tex"},
             {"path": "paper/tables/predictor.tex"},
             {"path": "paper/tables/proxy_comparison.tex"},
+            {"path": "paper/tables/proxy_pooled.tex"},
             {"path": "paper/tables/needle_payoff.tex"},
+            {"path": "paper/tables/needle_task.tex"},
         ],
         "allowed_numbers": ALLOWED,
     }
