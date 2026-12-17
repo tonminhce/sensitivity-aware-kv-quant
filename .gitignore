@@ -40,3 +40,8 @@ Desktop.ini
 *.swp
 *.swo
 .tectonic-cache/
+
+# Transient helper files used while staging commits
+.commitmsg.txt
+.dsh_tmp_*.py
+.dsh_tmp_*
