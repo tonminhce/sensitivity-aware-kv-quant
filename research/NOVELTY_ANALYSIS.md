@@ -93,6 +93,10 @@ The following are framed as **candidate** contributions that require evidence. T
     - **The refinement, which matters for the claim's precision:** the *typical* magnitude (`k_rms`, and the median of the per-channel maxima at +0.491 / +0.359 / +0.470 / +0.400, 3 of 4) describes the fragility **profile**, while the **raw maximum** - which is exactly what a per-token symmetric quantizer's scale is set by - is what identifies the single **worst** layer (**4 of 4**). Notably the **90th percentile of the per-channel maxima is the worst magnitude statistic** (+0.243 / +0.156 / +0.090 / +0.456, 2 of 4), because it is the one most contaminated by the outlier channel.
     - **A correction, recorded because it was this project's own error:** the first version of this claim rested on a `percentile` helper that compared each element's *value* against a *rank threshold* instead of taking the element at that rank. The two statistics it produced were neither a median nor a 90th percentile. The affected numbers and the narrative built on them were **withdrawn**, the helper was fixed, a **unit test that fails against the defective implementation was added and verified**, and the whole experiment was **re-run**. The figures above are the corrected ones. See `research/AI_USAGE_DISCLOSURE.md` for the tenth recorded AI-caused error.
   - **Scope:** a moderate correlation, not a law. The predictor gets the **top** of the ranking right and the **middle** wrong. The claim is about *ranking* and *top-1 identification*, not about predicting a layer's sensitivity magnitude. **(Sharpened by §3.6.23: the *exact* top-1 layer is prompt-stable on the three Qwen models but NOT on `SmolLM2`, whose sensitive layers form a near-tied cluster - so the claim is "the region of sensitive layers" there, not the layer. The "4 of 4 top-1" figure is restated as "3 of 3 Qwen models, prompt-stable; the SmolLM2 hit is prompt-dependent".)**
+  - **The mechanism claim is now supported by a CAUSAL INTERVENTION, and the intervention partly CORRECTED the original story (§3.6.29).** The separating test above is still a **correlation**: a layer statistic is measured on real Keys and correlated with the measured fragility, which cannot separate two explanations that co-vary in real models. A controlled intervention can. Starting from the **real post-RoPE Keys** of every layer, the probe constructs a **scaled** variant (every Key multiplied by 4, so the RMS and the maximum both grow by 4 and the outlier factor `max/RMS` is **unchanged** - the pure-magnitude intervention) and a **spiked** variant (a few **within-token** spikes injected, 1.56% of the channels of the middle token, with the bulk scaled down so the **RMS is held fixed** while `max/RMS` grows 8x - the pure-outlier intervention), and quantizes each under **per-token symmetric** (this project's regime) and **per-channel symmetric** (KIVI-style) quantization, measuring both the **relative** and the **absolute** reconstruction error. Measured on **two** models (`Qwen2.5-0.5B` and `SmolLM2-360M`); artifacts `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json` and `benchmarks/baselines/m4_magnitude_vs_outlier_ablation_smollm2_360m_windows_x86_64.json`; probe `research/probe_magnitude_vs_outlier.py`.
+    - **What was confirmed.** A symmetric quantizer is **exactly scale-invariant in the relative error** (**1.00x** on both models, under both quantizers), and the **absolute** error is **exactly proportional to the magnitude** (**4.00x** on both models, under both quantizers). The absolute error is the quantity that enters a residual stream whose scale is set by the whole network, not by this layer - so the layer-level magnitude story survives in exactly the form the correlation could **not** distinguish: *a large-magnitude layer injects a large **absolute** error into a fixed-scale residual stream*. Any mechanism story of the form "big numbers are relatively more damaged" is refuted.
+    - **What the intervention corrected.** The original framing - "the outlier structure does not matter" - was **too strong**. The layer-level outlier factor failed because it measures **between-token** dispersion, and the **within-token** factor is the better-posed statistic. Under **per-channel** quantization the within-token spike is **4.49x** (0.5B) and **6.35x** (`SmolLM2`) more damaging than under per-token symmetric quantization, which **reverses** the original story's implicit conclusion that outliers are irrelevant. The project statistic nevertheless remains the better statistic on both models tested: the **within-token** factor - the quantity that actually governs the relative error of a per-token symmetric quantizer, and which this project had never measured before - correlates at **+0.603** (0.5B) and **+0.394** (`SmolLM2`) against **+0.657** and **+0.551** for the project statistic, and identifies the peak layer on **neither** model (it picks layer 1 against a measured peak of 0, and layer 6 against a measured peak of 13). **So the claim is now a statement about PER-TOKEN symmetric quantization, and it does NOT transfer to the per-channel (KIVI-style) regime.**
+    - **What did NOT replicate, and is reported with the same prominence.** The **per-token** effect of a within-token spike is **model-dependent**: it raises the relative error by **1.88x** on the 0.5B but **lowers** it by **0.76x** on `SmolLM2`. The reason is the intervention itself - holding the RMS fixed forces a coarser step on the one spiked token, while the compensation scales every **other** token down, and by scale invariance a smaller token has a smaller absolute error. **The robust, replicating statement is the per-channel-over-per-token ratio (4.49x / 6.35x), not the per-token spike effect.** The causal evidence also covers **two** models, not the four the predictor is measured on: the **1.5B and the 7B have not been measured with this probe.**
 
 ## 5. Explicitly Not Claimed
 
@@ -148,21 +152,51 @@ attention probabilities and no configuration search.
    structure (`k_outlier_factor` identifies the peak in 0 of 4 models).
 2. *Mechanistic*: the separating experiment is what turns a correlation into
    a method, and it is the part that distinguishes this from "we found a
-   number that correlates".
+   number that correlates". The **causal ablation** (§3.6.29) goes one step
+   further and intervenes on the Keys themselves, which turns the mechanism
+   from a correlational separation into a **statement about what the quantizer
+   does** - and corrects part of the original story in the process.
 3. *Systems*: the statistic reads metadata the quantizer writes anyway, so the
    method is FlashAttention-safe by construction and needs no attention-kernel
    instrumentation.
 
 **The head-to-head against the one-pass competitors (measured, §3.6.28).**
-This is what separates C6 from the prior art. On `Qwen2.5-0.5B` against the
-same measured ground truth, the project statistic reaches **+0.657** (Rust)
-and **+0.658** (an independent PyTorch re-derivation, which agrees with the
-Rust implementation at Spearman **+0.990**), against **+0.455** for the best
-ARKV-style attention statistic, **+0.274** for the RateQuant-style `Q`
-activation norm, and **-0.545** for the RateQuant-style `V` activation norm.
-The generic activation norm is not merely weaker - it can point the **wrong
-way**, which is the sharpest available form of the objection and the one the
-paper must answer rather than omit.
+This is what separates C6 from the prior art. On **two** models - `Qwen2.5-0.5B`
+(24 layers) and `SmolLM2-360M` (32 layers) - against the measured ground truth
+of the **same** model, the project statistic reaches **+0.657** and **+0.551**
+in the Rust engine and **+0.658** and **+0.549** in an independent PyTorch
+re-derivation (pooled **+0.604** over two models), against **+0.455** for the
+best ARKV-style attention statistic, **+0.274** and **+0.124** for the
+RateQuant-style `Q` activation norm, and **-0.545** and **-0.145** for the
+RateQuant-style `V` activation norm (pooled **-0.345**). The Rust and PyTorch
+implementations agree at Spearman **+0.990** (0.5B, mean ratio **1.002**) and
+**+0.999** (`SmolLM2`, mean ratio **1.000**). The max attention variance is
+**constant across the `SmolLM2` layers**, so its rank correlation there is
+**undefined** and it is **excluded from the pooled column** - which is why that
+column carries a model count. The generic activation norm is not merely weaker
+- it can point the **wrong way**, which is the sharpest available form of the
+objection and the one the paper must answer rather than omit. And the `Q` norm
+**hits the peak layer on the 0.5B and misses it on `SmolLM2`** (+0.274 hit,
++0.124 miss): a generic proxy that sometimes identifies the peak layer is the
+dangerous kind, because it looks like it works until the model changes.
+
+**The mechanism, now measured causally (§3.6.29).** The correlational
+separating test is no longer the end of the story. Intervening on the real
+post-RoPE Keys - scaling them, or injecting within-token spikes with the RMS
+held fixed - shows that the **relative** error is **exactly scale-invariant**
+(**1.00x** on both models, under both quantizers) and the **absolute** error
+is **exactly proportional to the magnitude** (**4.00x** on both models, under
+both quantizers). This is the **causal** version of the mechanism claim, and
+it is also where the claim was **corrected**: the within-token outlier factor,
+the better-posed statistic, is **still worse** than the magnitude statistic on
+both models tested (**+0.603** / **+0.394** against **+0.657** / **+0.551**) and
+identifies the peak layer on neither, while under **per-channel** quantization
+the within-token spike is **4.49x** and **6.35x** more damaging - so the claim
+is scoped to **per-token symmetric** quantization and does **not** transfer to
+the per-channel (KIVI-style) regime. **One part did not replicate**: the
+per-token effect of the spike is model-dependent (**1.88x** on the 0.5B,
+**0.76x** on `SmolLM2`), and the replicating statement is the
+per-channel-over-per-token ratio rather than the per-token effect.
 
 **What is explicitly NOT claimed (extends §5 to this contribution).**
 
@@ -182,15 +216,27 @@ paper must answer rather than omit.
   claim is scoped to the **deployment-time, zero-backward** regime.
 - Not claiming a new quantization scheme. The mechanism claim covers
   **per-token symmetric** quantization only.
+- Not claiming that the mechanism transfers to the **per-channel (KIVI-style)**
+  regime. The causal ablation (§3.6.29) measures that regime instead of
+  leaving it open, and the relationship **reverses** there: a within-token
+  outlier is **4.49x** (0.5B) and **6.35x** (`SmolLM2`) more damaging under
+  per-channel quantization than under per-token symmetric quantization. The
+  mechanism claim is a statement about **per-token symmetric** quantization,
+  and the causal evidence behind it covers **two** models, not four.
 - Not claiming a win over `ARKV`. No head-to-head **implementation** of the
   attention-shape probe exists; what is measured is the **cost** difference
   (attention probabilities must be materialized) and the **correlation** of
-  the proxies on one model.
+  the proxies on the two models measured.
 
-**The weakest link, stated plainly.** The head-to-head covers **one model**.
-Until the 1.5B, SmolLM2 and 7B proxy probes are measured, the defensible
-phrasing is *"on `Qwen2.5-0.5B` the metadata statistic dominates the one-pass
-competitors"*, not *"the metadata statistic dominates the one-pass
-competitors"*. The `SmolLM2` top-1 result is a **partial failure** (the peak
-splits 15:16 across the eight prompts), and the headline is restated as *3 of
-3 Qwen models prompt-stable* for that reason.
+**The weakest link, stated plainly.** The head-to-head covers **two models**,
+not the four the predictor itself is measured on. Until the 1.5B and the 7B
+proxy probes are measured, the defensible phrasing is *"on the two models
+measured, the metadata statistic dominates the one-pass competitors"*, not
+*"the metadata statistic dominates the one-pass competitors"*. The
+`SmolLM2` top-1 result is a **partial failure** (the peak splits 15:16 across
+the eight prompts), and the headline is restated as *3 of 3 Qwen models
+prompt-stable* for that reason. The **causal** evidence is narrower still: the
+ablation covers **two** models, so the **1.5B and the 7B carry no causal
+evidence at all**, and the per-token effect of a within-token spike **did not
+replicate** across the two models it was measured on (**1.88x** on the 0.5B,
+**0.76x** on `SmolLM2`).

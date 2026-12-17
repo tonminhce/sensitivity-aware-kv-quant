@@ -1661,7 +1661,7 @@ model is not the same claim as a mean over two:
 | ARKV-style max attention kurtosis | -0.169 | no | -0.298 | no | -0.233 (2) |
 | ARKV-style attention kurtosis | -0.359 | no | -0.335 | no | -0.347 (2) |
 | ARKV-style attention variance | -0.260 | no | -0.377 | no | -0.319 (2) |
-| **RateQuant-style `V` activation norm** | **-0.545** | no | -0.278 | no | -0.345 (2) |
+| **RateQuant-style `V` activation norm** | **-0.545** | no | -0.145 | no | -0.345 (2) |
 | outlier factor (Rust, `max_abs / RMS`) | +0.139 | no | +0.077 | no | +0.108 (2) |
 
 ("undefined" marks a statistic that is **constant across the layers** of that
@@ -1677,7 +1677,7 @@ why that column carries a model count.)
    norm. On the SmolLM2 the attention-shape proxies are **all negative or
    near zero** and none of them identifies the peak layer.
 2. **The Value activation norm is ANTI-predictive on both models** (-0.545 and
-   -0.278, pooled -0.345). The layers with the largest Value activation norm
+   -0.145, pooled -0.345). The layers with the largest Value activation norm
    are the *least* fragile ones. This is the sharpest form of the generic-proxy
    objection and it points the same way as the earlier `v_scale_mean` result in
    this project (-0.560 to -0.127): a generic activation norm is not merely a
@@ -1729,7 +1729,7 @@ starting from the real post-RoPE Keys of every layer, it constructs two
 controlled variants and measures what the quantizer does to them.
 
 **The two interventions** (`Qwen2.5-0.5B` and `SmolLM2-360M`, 24 and 32
-layers, 81- and 49-token calibrations, `qmax = 127`):
+layers, 81- and 84-token calibrations, `qmax = 127`):
 
 - **scaled** (the pure-magnitude intervention): every Key multiplied by
   `c = 4`. The RMS and the maximum both grow by 4, so the outlier factor
@@ -1746,7 +1746,7 @@ and the **absolute** reconstruction error are measured.
 
 | | 0.5B per-token | 0.5B per-channel | SmolLM2 per-token | SmolLM2 per-channel |
 | :--- | ---: | ---: | ---: | ---: |
-| baseline, relative error | 7.715e-05 | 1.567e-05 | 1.033e-04 | 2.213e-05 |
+| baseline, relative error | 7.715e-05 | 1.567e-05 | 1.097e-04 | 1.799e-05 |
 | **scaled** (magnitude x4), relative | **1.00x** | **1.00x** | **1.00x** | **1.00x** |
 | **scaled** (magnitude x4), absolute | **4.00x** | **4.00x** | **4.00x** | **4.00x** |
 | **spiked** (within-token outliers), relative | **1.88x** | **8.43x** | **0.76x** | **4.83x** |
