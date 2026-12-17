@@ -226,7 +226,11 @@ def main() -> None:
 
     global MODEL, TOK, NUM_LAYERS, OUT_JSON, WORK_DIR
     MODEL, TOK, NUM_LAYERS = MODELS[args.model_size]
-    suffix = args.model_size.replace("-", "_")
+    # The slug must be identical in every runner that names an artifact for
+    # this model, or a runner looks for a file another runner wrote under a
+    # different name. The model slug contains a dot ("tinyllama-1.1b"), which
+    # is replaced too.
+    suffix = args.model_size.replace("-", "_").replace(".", "_")
     OUT_JSON = (
         ROOT
         / "benchmarks"

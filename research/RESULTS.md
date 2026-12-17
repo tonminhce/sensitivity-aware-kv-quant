@@ -1812,6 +1812,90 @@ the 7B have not been measured with this probe.
 (SmolLM2), each carrying the raw per-layer rows and the computed summary.
 Probe: `research/probe_magnitude_vs_outlier.py`.
 
+#### 3.6.30 Two controls the mechanism claim needed: the weight format, and a non-Qwen model (W2a, W2b)
+
+§3.6.25 claims that the **magnitude** of the Keys predicts which layers are
+fragile, and that the **outlier structure** does not. Two objections remain to
+that claim, and this section closes both.
+
+**Objection 1: the weights.** Every model above carries a `Q4_0` weight
+quantization error. If the observed fragility were a weight-quantization
+artefact, the correlation would be a statement about the weight format rather
+than about the architecture. The control is the **same checkpoint at three
+weight precisions**.
+
+**Objection 2: the architecture.** Every model above is a `Qwen2.5` or a
+`SmolLM2`, so the claim could still be a property of those checkpoints. The
+control is **`TinyLlama-1.1B`** - a **Llama-architecture** model (22 layers, GQA
+32Q/4KV, head_dim 64, attention bias false, tied embeddings false, a 2048-token
+position embedding), pinned in `models.manifest.json` and measured with the same
+protocol.
+
+**The measurement** (Spearman rho against the measured per-layer KL fragility;
+the *peak hit* is whether the statistic picks the layer the sweep says is most
+sensitive):
+
+| model | weights | `S_l` | Key RMS | trimmed max | outlier factor | peak hit (`S_l`) |
+| :--- | :--- | ---: | ---: | ---: | ---: | :---: |
+| Qwen2.5-0.5B | Q4_0 | +0.657 | +0.498 | +0.491 | +0.139 | **yes** |
+| Qwen2.5-0.5B | Q8_0 | **+0.831** | **+0.683** | +0.518 | +0.214 | **yes** |
+| Qwen2.5-0.5B | BF16 | **+0.825** | **+0.684** | +0.481 | +0.291 | **yes** |
+| TinyLlama-1.1B | Q4_0 | +0.586 | +0.621 | **+0.682** | +0.075 | no |
+
+**The reading.**
+
+1. **The claim is not a weight-quantization artefact, and the weight error
+   actively *degrades* it.** At `Q4_0` the project statistic reaches **+0.657**;
+   at `Q8_0` it reaches **+0.831** and at `BF16` **+0.825**. The Key RMS goes from
+   **+0.498** to **+0.683** and **+0.684**. The ranking of layers is *cleaner*
+   when the weights are not quantized, so the `Q4_0` numbers above are a
+   **lower bound** on the signal, not an artefact of it.
+2. **The outlier factor is the weakest statistic at every weight precision**
+   (**+0.139** at `Q4_0`, **+0.214** at `Q8_0`, **+0.291** at `BF16`) and it
+   picks the **wrong** layer in all three. The separation between "magnitude"
+   and "outlier structure" therefore survives the control, and the outlier
+   factor even improves with cleaner weights - it is not the weight noise that
+   was destroying it.
+3. **On a non-Qwen, Llama-architecture model the magnitude statistics still
+   rank the profile well** (`S_l` **+0.586**, Key RMS **+0.621**, trimmed max
+   **+0.682**) while the outlier factor again **fails** (**+0.075**, and it picks
+   layer 0 against a measured peak of layer 6). The claim is therefore not
+   Qwen-shaped.
+4. **But on `TinyLlama` no statistic identifies the peak layer.** The project
+   statistic picks layer 9 against a measured peak of layer 6, the trimmed
+   maximum and the RMS pick layer 8. The fragility profile of this model is a
+   **cluster of near-ties** rather than a sharp peak - the same failure mode
+   `SmolLM2` shows - so the defensible claim on `TinyLlama` is *"ranks the
+   profile at +0.59 to +0.68"*, **not** *"identifies the most sensitive layer"*.
+   This is a **second** model on which the single-layer decision fails, and it
+   is reported as such.
+5. **On `TinyLlama` the project statistic is not the best magnitude statistic.**
+   The **median** of the per-channel maxima (**+0.682**) beats the project
+   statistic (**+0.586**), because that statistic discards the extreme channels
+   entirely. The paper's claim is about the *magnitude* family beating the
+   *outlier-structure* family, and that holds; the stronger claim that the
+   particular statistic `S_l` is the best of its family **does not hold on every
+   model**, and it is not claimed.
+
+**What this changes.** The scope of the mechanism claim is unchanged in kind and
+**widened in evidence**: it now holds across three weight precisions of one
+architecture and one architecture that is not in the Qwen family. Its
+**single-layer** half is now known to fail on **two** models (`SmolLM2` and
+`TinyLlama`), both of which have a near-tied fragility profile, and the paper
+states that explicitly.
+
+**Artifacts.** `benchmarks/baselines/m4_layer_sensitivity_0_5b_q8_0_windows_x86_64.json`,
+`benchmarks/baselines/m4_mechanism_test_0_5b_q8_0_windows_x86_64.json`,
+`benchmarks/baselines/m4_layer_sensitivity_0_5b_bf16_windows_x86_64.json`,
+`benchmarks/baselines/m4_mechanism_test_0_5b_bf16_windows_x86_64.json`,
+`benchmarks/baselines/m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json`,
+`benchmarks/baselines/m4_mechanism_test_tinyllama_1_1b_windows_x86_64.json`,
+and the analysis `benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json`,
+whose `statistics` block covers the **four primary models** and whose
+`statistics_by_group` block keeps the weight-format and cross-family controls
+**separate**, so that the paper's "4 of 4" stays a statement about the four
+primary models.
+
 ## 4. Experiment 1 — SIMD Quantized KV Throughput (H4)
 
 ## Exp 1 — SIMD quantized KV throughput (Qwen2.5-1.5B-Q4_0, t=14, chunk 256)

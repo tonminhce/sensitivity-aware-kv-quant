@@ -41,14 +41,40 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINES = ROOT / "benchmarks" / "baselines"
 
 MODELS = [
-    ("0.5b", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_layer_sensitivity_windows_x86_64.json"),
-    ("1.5b", "m4_mechanism_test_1.5b_windows_x86_64.json", "m4_layer_sensitivity_1.5b_windows_x86_64.json"),
+    ("0.5b", "m4_mechanism_test_0.5b_windows_x86_64.json", "m4_layer_sensitivity_windows_x86_64.json", "models"),
+    ("1.5b", "m4_mechanism_test_1.5b_windows_x86_64.json", "m4_layer_sensitivity_1.5b_windows_x86_64.json", "models"),
     (
         "smollm2-360m",
         "m4_mechanism_test_smollm2_360m_windows_x86_64.json",
         "m4_layer_sensitivity_smollm2_360m_windows_x86_64.json",
+        "models",
     ),
-    ("7b", "m4_mechanism_test_7b_windows_x86_64.json", "m4_layer_sensitivity_7b_windows_x86_64.json"),
+    ("7b", "m4_mechanism_test_7b_windows_x86_64.json", "m4_layer_sensitivity_7b_windows_x86_64.json", "models"),
+    # **Weight-format controls** (workshop plan W2a): the SAME architecture
+    # at three weight precisions. The claim in section 3.6.25 is about the
+    # architecture, so it has to be separated from a weight-quantization
+    # confounder.
+    (
+        "0.5b-q8_0",
+        "m4_mechanism_test_0_5b_q8_0_windows_x86_64.json",
+        "m4_layer_sensitivity_0_5b_q8_0_windows_x86_64.json",
+        "weight-format",
+    ),
+    (
+        "0.5b-bf16",
+        "m4_mechanism_test_0_5b_bf16_windows_x86_64.json",
+        "m4_layer_sensitivity_0_5b_bf16_windows_x86_64.json",
+        "weight-format",
+    ),
+    # **TinyLlama** (workshop plan W2b): the first non-Qwen,
+    # Llama-architecture model, which is what makes "the mechanism is not
+    # a Qwen artifact" testable.
+    (
+        "tinyllama-1.1b",
+        "m4_mechanism_test_tinyllama_1_1b_windows_x86_64.json",
+        "m4_layer_sensitivity_tinyllama_1_1b_windows_x86_64.json",
+        "cross-family",
+    ),
 ]
 
 CANDIDATES = [
@@ -137,8 +163,8 @@ def main() -> None:
     # rank correlations exist only in a transcript: nothing checks them, and
     # regenerating the mechanism artifacts would silently change the numbers
     # the paper quotes.
-    analysis: dict = {"models": {}, "statistics": {}}
-    for model_key, filename, sens_file in MODELS:
+    analysis: dict = {"models": {}, "statistics": {}, "statistics_by_group": {}}
+    for model_key, filename, sens_file, group in MODELS:
         path = BASELINES / filename
         if not path.exists():
             continue
@@ -228,6 +254,7 @@ def main() -> None:
             "true_top_layer": true_top_layer,
             "mechanism_artifact": filename,
             "sensitivity_artifact": sens_file,
+            "group": group,
             "rhos": {field: _spearman(means[field], y) for field in means},
             "top1_picks": {
                 field: layers[max(range(len(layers)), key=lambda i: means[field][i])]
@@ -267,33 +294,40 @@ def main() -> None:
 
     # The hit counts and the per-statistic summary, so that a table generator
     # never has to recompute them (and never disagrees with this file).
-    for field, _desc in CANDIDATES:
-        rhos = [
-            m["rhos"][field]
-            for m in analysis["models"].values()
-            if field in m["rhos"]
-        ]
-        if not rhos:
-            continue
-        hits = sum(
-            1
-            for m in analysis["models"].values()
-            if field in m.get("top1_picks", {})
-            and m["top1_picks"][field] == m["true_top_layer"]
-        )
-        analysis["statistics"][field] = {
-            "rhos": rhos,
-            "mean_rho": sum(rhos) / len(rhos),
-            "n_models": len(rhos),
-            "top1_hits": hits,
-            "top1_models": len(
-                [
-                    m
-                    for m in analysis["models"].values()
-                    if field in m.get("top1_picks", {})
-                ]
-            ),
-        }
+    #
+    # The statistics are computed **PER GROUP**. The four primary models are
+    # one group; the weight-format controls (the same architecture at another
+    # precision) and the cross-family model are separate groups, because
+    # pooling them would conflate three different claims and would make the
+    # paper's "4 of 4" a statement about something it is not.
+    groups: dict = {}
+    for model in analysis["models"].values():
+        groups.setdefault(model.get("group", "models"), []).append(model)
+
+    for group, members in groups.items():
+        for field, _desc in CANDIDATES:
+            rhos = [m["rhos"][field] for m in members if field in m["rhos"]]
+            if not rhos:
+                continue
+            hits = sum(
+                1
+                for m in members
+                if field in m.get("top1_picks", {})
+                and m["top1_picks"][field] == m["true_top_layer"]
+            )
+            entry = {
+                "rhos": rhos,
+                "mean_rho": sum(rhos) / len(rhos),
+                "n_models": len(rhos),
+                "top1_hits": hits,
+                "top1_models": len(
+                    [m for m in members if field in m.get("top1_picks", {})]
+                ),
+            }
+            if group == "models":
+                analysis["statistics"][field] = entry
+            else:
+                analysis["statistics_by_group"].setdefault(group, {})[field] = entry
     out_path = BASELINES / "m4_mechanism_analysis_windows_x86_64.json"
     out_path.write_text(json.dumps(analysis, indent=2), encoding="utf-8")
     print("")

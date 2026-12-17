@@ -199,7 +199,10 @@ def main() -> None:
         doc["runs"].append({"passage": p_name, "layers": res["layers"]})
         print("  passage " + p_name + ": " + str(len(res["layers"])) + " layers", flush=True)
 
-    suffix = args.model_size.replace("-", "_")
+    # The slug must be identical in every runner that names an artifact for
+    # this model: the model slug contains a dot ("tinyllama-1.1b"), which is
+    # replaced too.
+    suffix = args.model_size.replace("-", "_").replace(".", "_")
     out = (
         ROOT / "benchmarks" / "baselines" / ("m4_mechanism_test_" + suffix + "_windows_x86_64.json")
     )

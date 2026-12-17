@@ -27,6 +27,16 @@ def _resolve(doc, path: str):
     return cur
 
 
+def _flat(text: str) -> str:
+    """The text with all whitespace collapsed to single spaces.
+
+    The draft is hard-wrapped, so a phrase that spans a line break does not
+    appear literally in the source even though it appears in the rendered
+    paper. Comparing the flattened text is what the reader sees.
+    """
+    return " ".join(text.split())
+
+
 def _numbers(text: str) -> list[str]:
     """The signed decimal literals in a piece of text.
 
@@ -167,7 +177,7 @@ def main() -> None:
                 f"but the claim says {claim['value']!r} (tolerance {tol})"
             )
         for literal in claim.get("paper_strings", []):
-            if literal not in paper:
+            if _flat(literal) not in _flat(paper):
                 problems.append(
                     f"{claim['id']}: the paper does not contain {literal!r}"
                 )

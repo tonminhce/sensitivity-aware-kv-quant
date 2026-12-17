@@ -327,7 +327,9 @@
       "path": "/statistics/k_scale_mean/top1_hits",
       "value": 4.0,
       "tolerance": 0,
-      "paper_strings": []
+      "paper_strings": [
+        "sensitive layer in \\textbf{4 of 4} models"
+      ]
     },
     {
       "id": "mechanism.k_outlier_factor.hits",
@@ -335,7 +337,9 @@
       "path": "/statistics/k_outlier_factor/top1_hits",
       "value": 0.0,
       "tolerance": 0,
-      "paper_strings": []
+      "paper_strings": [
+        "sensitive layer in \\textbf{0 of 4} models"
+      ]
     },
     {
       "id": "mechanism.k_rms.hits",
@@ -343,7 +347,9 @@
       "path": "/statistics/k_rms/top1_hits",
       "value": 3.0,
       "tolerance": 0,
-      "paper_strings": []
+      "paper_strings": [
+        "sensitive layer in 3 of 4 models"
+      ]
     },
     {
       "id": "mechanism.k_trimmed_max.hits",
@@ -351,7 +357,9 @@
       "path": "/statistics/k_trimmed_max/top1_hits",
       "value": 2.0,
       "tolerance": 0,
-      "paper_strings": []
+      "paper_strings": [
+        "top layer in 2 of 4 models"
+      ]
     },
     {
       "id": "mechanism.k_scale_max.hits",
@@ -359,7 +367,9 @@
       "path": "/statistics/k_scale_max/top1_hits",
       "value": 1.0,
       "tolerance": 0,
-      "paper_strings": []
+      "paper_strings": [
+        "peak in only 1 of 4"
+      ]
     },
     {
       "id": "mechanism.k_p90_max.hits",
@@ -707,6 +717,122 @@
       "tolerance": 0.0005,
       "paper_strings": [
         "1.000"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-q8_0.k_scale_mean",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-q8_0/rhos/k_scale_mean",
+      "value": 0.831304347826,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.831"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-q8_0.k_rms",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-q8_0/rhos/k_rms",
+      "value": 0.682608695652,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.683"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-q8_0.k_trimmed_max",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-q8_0/rhos/k_trimmed_max",
+      "value": 0.518260869565,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "control.weight-format.0.5b-q8_0.k_outlier_factor",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-q8_0/rhos/k_outlier_factor",
+      "value": 0.213913043478,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.214"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-bf16.k_scale_mean",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-bf16/rhos/k_scale_mean",
+      "value": 0.825217391304,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.825"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-bf16.k_rms",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-bf16/rhos/k_rms",
+      "value": 0.684347826087,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.684"
+      ]
+    },
+    {
+      "id": "control.weight-format.0.5b-bf16.k_trimmed_max",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-bf16/rhos/k_trimmed_max",
+      "value": 0.480869565217,
+      "tolerance": 0.0005,
+      "paper_strings": []
+    },
+    {
+      "id": "control.weight-format.0.5b-bf16.k_outlier_factor",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/0.5b-bf16/rhos/k_outlier_factor",
+      "value": 0.291304347826,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.291"
+      ]
+    },
+    {
+      "id": "control.cross-family.tinyllama-1.1b.k_scale_mean",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/tinyllama-1.1b/rhos/k_scale_mean",
+      "value": 0.585544889893,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.586"
+      ]
+    },
+    {
+      "id": "control.cross-family.tinyllama-1.1b.k_rms",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/tinyllama-1.1b/rhos/k_rms",
+      "value": 0.620553359684,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.621"
+      ]
+    },
+    {
+      "id": "control.cross-family.tinyllama-1.1b.k_trimmed_max",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/tinyllama-1.1b/rhos/k_trimmed_max",
+      "value": 0.681535855449,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.682"
+      ]
+    },
+    {
+      "id": "control.cross-family.tinyllama-1.1b.k_outlier_factor",
+      "artifact": "benchmarks/baselines/m4_mechanism_analysis_windows_x86_64.json",
+      "path": "/models/tinyllama-1.1b/rhos/k_outlier_factor",
+      "value": 0.075098814229,
+      "tolerance": 0.0005,
+      "paper_strings": [
+        "+0.075"
       ]
     },
     {

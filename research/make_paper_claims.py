@@ -158,13 +158,26 @@ def main() -> None:
     )
 
     # --- The top-1 hit counts. ---
+    # The paper states each count in a phrase that BINDS it to its statistic,
+    # so the phrase is what the gate checks: a bare "2 of 4" would match
+    # whichever statistic happened to print it first.
+    hit_phrases = {
+        "k_scale_mean": ["sensitive layer in \\textbf{4 of 4} models"],
+        "k_outlier_factor": ["sensitive layer in \\textbf{0 of 4} models"],
+        "k_rms": ["sensitive layer in 3 of 4 models"],
+        "k_trimmed_max": ["top layer in 2 of 4 models"],
+        "k_scale_max": ["peak in only 1 of 4"],
+        "k_p90_max": [],
+    }
     for name in ("k_scale_mean", "k_outlier_factor", "k_rms", "k_trimmed_max", "k_scale_max", "k_p90_max"):
+        hits = mech["statistics"][name]["top1_hits"]
+        phrases = hit_phrases.get(name, [])
         add(
             f"mechanism.{name}.hits",
             MECH,
             f"/statistics/{name}/top1_hits",
-            mech["statistics"][name]["top1_hits"],
-            [],
+            hits,
+            phrases,
             tol=0,
         )
 
@@ -198,6 +211,40 @@ def main() -> None:
             p,
             [f"{p:.3f}"],
         )
+
+    # --- The weight-format and cross-family controls. ---
+    # The controls live in their OWN groups in the analysis artifact, so the
+    # paper's "4 of 4" stays a statement about the four primary models.
+    # The paper quotes only some of the control statistics; the rest are
+    # still verified against the artifact, but carry no paper string.
+    quoted = {
+        ("0.5b-q8_0", "k_scale_mean"): True,
+        ("0.5b-q8_0", "k_rms"): True,
+        ("0.5b-q8_0", "k_trimmed_max"): False,
+        ("0.5b-q8_0", "k_outlier_factor"): True,
+        ("0.5b-bf16", "k_scale_mean"): True,
+        ("0.5b-bf16", "k_rms"): True,
+        ("0.5b-bf16", "k_trimmed_max"): False,
+        ("0.5b-bf16", "k_outlier_factor"): True,
+        ("tinyllama-1.1b", "k_scale_mean"): True,
+        ("tinyllama-1.1b", "k_rms"): True,
+        ("tinyllama-1.1b", "k_trimmed_max"): True,
+        ("tinyllama-1.1b", "k_outlier_factor"): True,
+    }
+    for group, models in (
+        ("weight-format", ["0.5b-q8_0", "0.5b-bf16"]),
+        ("cross-family", ["tinyllama-1.1b"]),
+    ):
+        for model in models:
+            for field in ("k_scale_mean", "k_rms", "k_trimmed_max", "k_outlier_factor"):
+                rho = mech["models"][model]["rhos"][field]
+                add(
+                    f"control.{group}.{model}.{field}",
+                    MECH,
+                    f"/models/{model}/rhos/{field}",
+                    rho,
+                    [f"{rho:+.3f}"] if quoted.get((model, field)) else [],
+                )
 
     # --- The pooled one-pass proxy comparison. ---
     for name, key, strings in (
