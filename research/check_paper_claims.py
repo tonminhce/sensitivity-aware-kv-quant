@@ -198,6 +198,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--claims", default=str(CLAIMS))
     parser.add_argument("--no-scan", action="store_true")
+    parser.add_argument("--no-pdf", action="store_true")
     args = parser.parse_args()
 
     if not CLAIMS.exists():
@@ -252,8 +253,9 @@ def main() -> None:
 
     # A `\ref` whose label does not exist renders as `??`. The number scan
     # cannot see it, so it is checked against the built PDF.
-    pdf_path = ROOT / spec.get("pdf", "paper/build/workshop_draft.pdf")
-    problems += check_unresolved_references(pdf_path)
+    if not args.no_pdf:
+        pdf_path = ROOT / spec.get("pdf", "paper/build/workshop_draft.pdf")
+        problems += check_unresolved_references(pdf_path)
 
     if problems:
         print(f"FAIL: {len(problems)} paper-claim problem(s)")

@@ -68,12 +68,12 @@ MODELS = {
     "0.5b-q8_0": (
         ROOT / "models/Qwen2.5-0.5B-Instruct-GGUF/qwen2.5-0.5b-instruct-q8_0.gguf",
         ROOT / "models/Qwen2.5-0.5B-Instruct",
-        "m4_layer_sensitivity_0.5b_q8_0_windows_x86_64.json",
+        "m4_layer_sensitivity_0_5b_q8_0_windows_x86_64.json",
     ),
     "0.5b-bf16": (
         ROOT / "models/Qwen2.5-0.5B-Instruct",
         ROOT / "models/Qwen2.5-0.5B-Instruct",
-        "m4_layer_sensitivity_0.5b_bf16_windows_x86_64.json",
+        "m4_layer_sensitivity_0_5b_bf16_windows_x86_64.json",
     ),
     "1.5b": (
         ROOT / "models/Qwen2.5-1.5B-Instruct-GGUF/qwen2.5-1.5b-instruct-q4_0.gguf",

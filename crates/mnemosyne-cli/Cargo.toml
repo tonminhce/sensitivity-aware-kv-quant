@@ -19,6 +19,10 @@ path = "src/bin/mnemosyne_bench.rs"
 name = "mnemosyne-kv-bench"
 path = "src/bin/mnemosyne_kv_bench.rs"
 
+[[bin]]
+name = "mnemosyne-calib-bench"
+path = "src/bin/mnemosyne_calib_bench.rs"
+
 [dependencies]
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }

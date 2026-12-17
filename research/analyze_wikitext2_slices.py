@@ -66,11 +66,32 @@ def main() -> int:
             continue
 
     steps_all = [int(r["eval_steps"]) for r in rows if r.get("eval_steps") is not None]
+    pooled_ppl: dict[str, float] = {}
+    pooled_nll: dict[str, float] = {}
+    total_steps_by_arm: dict[str, int] = {}
+    for arm in arms:
+        n_sum = 0
+        nll_tot = 0.0
+        for segment in segments:
+            row = by_segment[segment].get(arm)
+            if row is None or not row.get("eval_steps") or not row.get("perplexity"):
+                continue
+            n_i = int(row["eval_steps"])
+            n_sum += n_i
+            nll_tot += n_i * math.log(float(row["perplexity"]))
+        if n_sum > 0:
+            total_steps_by_arm[arm] = n_sum
+            pooled_nll[arm] = nll_tot / n_sum
+            pooled_ppl[arm] = math.exp(pooled_nll[arm])
+
     out: dict = {
         "artifact": path.name,
         "n_segments": len(segments),
         "min_eval_steps": min(steps_all) if steps_all else None,
         "max_eval_steps": max(steps_all) if steps_all else None,
+        "total_eval_steps_by_arm": total_steps_by_arm,
+        "pooled_perplexity": pooled_ppl,
+        "pooled_mean_nll": pooled_nll,
         "bytes_per_logical_token": {
             arm: float(by_segment[segments[0]][arm]["kv_bytes_per_logical_token"])
             for arm in arms
@@ -159,6 +180,13 @@ def main() -> int:
                 "sign_test_p_two_sided": two,
                 "mean_ppl_predicted": sum(pred_vals) / len(pred_vals),
                 "mean_ppl_other": sum(other_vals) / len(other_vals),
+                "pooled_ppl_predicted": pooled_ppl.get(predicted),
+                "pooled_ppl_other": pooled_ppl.get(arm),
+                "pooled_nll_delta_predicted_minus_other": (
+                    pooled_nll[predicted] - pooled_nll[arm]
+                    if predicted in pooled_nll and arm in pooled_nll
+                    else None
+                ),
                 "geo_mean_ppl_ratio_other_over_predicted": geo_ratio,
             })
         print("")

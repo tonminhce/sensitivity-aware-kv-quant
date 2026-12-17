@@ -45,8 +45,11 @@ use serde::Deserialize;
 /// protected precision.
 #[derive(Debug, Clone, Copy)]
 struct AutoLayerOptions {
-    /// Precision given to the protected layers. Taken from `--kv-dtype`.
+    /// Precision given to the protected layers. Taken from `--kv-auto-protected`
+    /// if explicitly passed, otherwise from `--kv-dtype` (default `Int8`).
     protected: KvPrecision,
+    /// Tracks whether `--kv-auto-protected` was explicitly supplied.
+    protected_explicit: bool,
     /// Precision given to every other layer.
     base: KvPrecision,
     /// Fraction of layers that receive the protected precision.
@@ -55,16 +58,21 @@ struct AutoLayerOptions {
     statistic: KvSelectionStatistic,
     /// How many prompt tokens the calibration pass consumes.
     calib_tokens: usize,
+    /// Force full K/V dequantization statistics even when `Scale` or `ScaleSq`
+    /// is selected (for diagnostics / benchmarking the fast path).
+    full_stats: bool,
 }
 
 impl Default for AutoLayerOptions {
     fn default() -> Self {
         Self {
             protected: KvPrecision::Int8,
+            protected_explicit: false,
             base: KvPrecision::Int4,
             fraction: 0.5,
             statistic: KvSelectionStatistic::Scale,
             calib_tokens: 128,
+            full_stats: false,
         }
     }
 }
@@ -562,6 +570,7 @@ struct RunCliOptions {
     eval_ppl: bool,
     eval_prefix_len: usize,
     dump_logits: Option<PathBuf>,
+    dump_logits_positions: usize,
     enable_profile: bool,
     verify_json: Option<PathBuf>,
     json_output: bool,
@@ -623,6 +632,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
     let mut eval_ppl = false;
     let mut eval_prefix_len = 0_usize;
     let mut dump_logits: Option<PathBuf> = None;
+    let mut dump_logits_positions = 1_usize;
     let mut enable_profile = false;
     let mut verify_json: Option<PathBuf> = None;
     let mut json_output = false;
@@ -736,12 +746,24 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
                 let raw = next_arg_value(&mut args, "--kv-profile")?;
                 if raw.eq_ignore_ascii_case("auto") {
                     // The schedule is derived at runtime from the measured Key
-                    // dynamic range. The protected precision is `--kv-dtype` and
-                    // the base precision is `--kv-auto-base`.
-                    auto_layer = Some(AutoLayerOptions::default());
+                    // dynamic range. Preserve any earlier `--auto-layer-*` flags
+                    // instead of overwriting them with defaults.
+                    let _ = auto_layer.get_or_insert_with(AutoLayerOptions::default);
                 } else {
                     kv_profile = KvPrecisionSchedule::parse(&raw)?;
                 }
+            }
+            "--kv-auto-protected" => {
+                let raw = next_arg_value(&mut args, "--kv-auto-protected")?;
+                let protected = KvPrecision::parse(&raw)?;
+                let entry = auto_layer.get_or_insert_with(AutoLayerOptions::default);
+                entry.protected = protected;
+                entry.protected_explicit = true;
+            }
+            "--kv-auto-full-stats" => {
+                auto_layer
+                    .get_or_insert_with(AutoLayerOptions::default)
+                    .full_stats = true;
             }
             "--kv-auto-base" => {
                 let raw = next_arg_value(&mut args, "--kv-auto-base")?;
@@ -882,6 +904,20 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
             "--dump-logits" => {
                 dump_logits = Some(PathBuf::from(next_arg_value(&mut args, "--dump-logits")?));
             }
+            "--dump-logits-positions" => {
+                let raw = next_arg_value(&mut args, "--dump-logits-positions")?;
+                dump_logits_positions =
+                    raw.parse().map_err(|e| MnemosyneError::InvalidParameter {
+                        name: "dump_logits_positions",
+                        reason: format!("invalid usize '{raw}': {e}"),
+                    })?;
+                if dump_logits_positions == 0 {
+                    return Err(MnemosyneError::InvalidParameter {
+                        name: "dump_logits_positions",
+                        reason: "must be >= 1".to_string(),
+                    });
+                }
+            }
             "--profile" => enable_profile = true,
             "--verify-json" => {
                 verify_json = Some(PathBuf::from(next_arg_value(&mut args, "--verify-json")?));
@@ -909,6 +945,11 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         name: "model_dir",
         reason: "--model <FILE_OR_DIR> (or --model-dir) is required".to_string(),
     })?;
+    if let Some(ref mut auto) = auto_layer {
+        if !auto.protected_explicit && kv_precision != KvPrecision::F32 {
+            auto.protected = kv_precision;
+        }
+    }
     Ok(RunCliOptions {
         model_dir,
         tokenizer_dir,
@@ -951,6 +992,7 @@ fn parse_run_args(mut args: impl Iterator<Item = String>) -> Result<RunCliOption
         eval_ppl,
         eval_prefix_len,
         dump_logits,
+        dump_logits_positions,
         enable_profile,
         verify_json,
         json_output,
@@ -1370,6 +1412,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             },
             &ledger,
         )?;
+        let t_calib_prefill = std::time::Instant::now();
         loaded.model.prefill_chunked(
             &prompt_ids[..calib_len],
             opts.prefill_chunk.unwrap_or(256),
@@ -1377,7 +1420,18 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             &ledger,
             None,
         )?;
-        let ranges: Vec<LayerKvRange> = calib_cache.layer_kv_ranges();
+        let calib_prefill_ms = t_calib_prefill.elapsed().as_secs_f64() * 1000.0;
+        let t_calib_score = std::time::Instant::now();
+        let use_fast_scales = !auto.full_stats
+            && matches!(
+                auto.statistic,
+                KvSelectionStatistic::Scale | KvSelectionStatistic::ScaleSq
+            );
+        let ranges: Vec<LayerKvRange> = if use_fast_scales {
+            calib_cache.layer_kv_scales_only()
+        } else {
+            calib_cache.layer_kv_ranges()
+        };
         let sched = schedule_from_statistic(
             &ranges,
             auto.statistic,
@@ -1389,6 +1443,7 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             name: "kv-profile auto",
             reason: e,
         })?;
+        let calib_score_ms = t_calib_score.elapsed().as_secs_f64() * 1000.0;
         let derived_layers = selected_layers(&sched, auto.protected);
         derived_schedule = Some(sched);
         if opts.json_output {
@@ -1398,6 +1453,10 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                     "protected_fraction": auto.fraction,
                     "protected_precision": format!("{:?}", auto.protected),
                     "base_precision": format!("{:?}", auto.base),
+                    "statistic": auto.statistic.as_str(),
+                    "fast_scale_path": use_fast_scales,
+                    "calib_prefill_ms": calib_prefill_ms,
+                    "calib_score_ms": calib_score_ms,
                     "protected_layers": derived_layers,
                     "k_scale_mean_of_protected_layers": derived_layers
                         .iter()
@@ -1461,9 +1520,28 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
         }
         let vocab_size = loaded.model.config.vocab_size;
         let mut nll_sum = 0.0_f64;
-        let mut last_step_logits: Option<Vec<f32>> = None;
+        let mut dumped_logits: Vec<f32> = Vec::new();
+        let mut dumped_positions = 0_usize;
         let mut eval_kv_stats = None;
         let steps;
+
+        let select_dump_steps = |total_steps: usize, want: usize| -> Vec<usize> {
+            if total_steps == 0 || want == 0 {
+                return Vec::new();
+            }
+            if want == 1 || total_steps == 1 {
+                return vec![total_steps - 1];
+            }
+            let k = want.min(total_steps);
+            let mut out = Vec::with_capacity(k);
+            for i in 0..k {
+                let idx = i * (total_steps - 1) / (k - 1);
+                if out.last().copied() != Some(idx) {
+                    out.push(idx);
+                }
+            }
+            out
+        };
 
         if opts.eval_prefix_len > 0 || use_managed_kv {
             let prefix_len = opts.eval_prefix_len.min(prompt_ids.len().saturating_sub(2));
@@ -1481,7 +1559,13 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 eval_start = prefix_len;
             }
             steps = prompt_ids.len() - 1 - eval_start;
-            for step in eval_start..prompt_ids.len() - 1 {
+            let dump_targets = if opts.dump_logits.is_some() {
+                select_dump_steps(steps, opts.dump_logits_positions)
+            } else {
+                Vec::new()
+            };
+            let mut dump_cursor = 0_usize;
+            for (rel_step, step) in (eval_start..prompt_ids.len() - 1).enumerate() {
                 let row = loaded
                     .model
                     .forward_next_token_logits_with_cache(
@@ -1501,8 +1585,10 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                         .ln();
                 let log_p = f64::from(row[target]) - lse;
                 nll_sum -= log_p;
-                if step + 2 == prompt_ids.len() && opts.dump_logits.is_some() {
-                    last_step_logits = Some(row);
+                if dump_cursor < dump_targets.len() && rel_step == dump_targets[dump_cursor] {
+                    dumped_logits.extend_from_slice(&row);
+                    dumped_positions += 1;
+                    dump_cursor += 1;
                 }
             }
             eval_kv_stats = Some(managed_kv.stats());
@@ -1516,6 +1602,12 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
             )?;
             let logits = logits_t.to_vec_f32()?;
             steps = prompt_ids.len() - 1;
+            let dump_targets = if opts.dump_logits.is_some() {
+                select_dump_steps(steps, opts.dump_logits_positions)
+            } else {
+                Vec::new()
+            };
+            let mut dump_cursor = 0_usize;
             for step in 0..steps {
                 let row = &logits[step * vocab_size..(step + 1) * vocab_size];
                 let target = usize::try_from(prompt_ids[step + 1]).unwrap_or(0);
@@ -1528,24 +1620,30 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                         .ln();
                 let log_p = f64::from(row[target]) - lse;
                 nll_sum -= log_p;
-                if step + 1 == steps && opts.dump_logits.is_some() {
-                    last_step_logits = Some(row.to_vec());
+                if dump_cursor < dump_targets.len() && step == dump_targets[dump_cursor] {
+                    dumped_logits.extend_from_slice(row);
+                    dumped_positions += 1;
+                    dump_cursor += 1;
                 }
             }
         }
 
-        if let (Some(dump_path), Some(vec_f32)) = (&opts.dump_logits, &last_step_logits) {
-            if let Some(parent) = dump_path.parent() {
-                let _ = std::fs::create_dir_all(parent);
+        if let Some(dump_path) = &opts.dump_logits {
+            if !dumped_logits.is_empty() {
+                if let Some(parent) = dump_path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let mut bytes = Vec::with_capacity(dumped_logits.len() * 4);
+                for &v in &dumped_logits {
+                    bytes.extend_from_slice(&v.to_le_bytes());
+                }
+                std::fs::write(dump_path, &bytes).map_err(|e| {
+                    MnemosyneError::InvalidParameter {
+                        name: "dump_logits",
+                        reason: format!("failed to write logits to '{}': {e}", dump_path.display()),
+                    }
+                })?;
             }
-            let mut bytes = Vec::with_capacity(vec_f32.len() * 4);
-            for &v in vec_f32 {
-                bytes.extend_from_slice(&v.to_le_bytes());
-            }
-            std::fs::write(dump_path, &bytes).map_err(|e| MnemosyneError::InvalidParameter {
-                name: "dump_logits",
-                reason: format!("failed to write logits to '{}': {e}", dump_path.display()),
-            })?;
         }
 
         let mean_nll = nll_sum / (steps as f64);
@@ -1558,8 +1656,11 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                     "model": opts.model_dir.display().to_string(),
                     "weights_dtype": loaded.model.embed_tokens.weight.dtype_label(),
                     "tokens": prompt_ids.len(),
+                    "vocab_size": vocab_size,
                     "eval_steps": steps,
                     "eval_prefix_len": opts.eval_prefix_len,
+                    "dumped_logit_positions": dumped_positions,
+                    "nll_sum": nll_sum,
                     "mean_nll": mean_nll,
                     "perplexity": ppl,
                     "weights_bytes": snap.weights_bytes,

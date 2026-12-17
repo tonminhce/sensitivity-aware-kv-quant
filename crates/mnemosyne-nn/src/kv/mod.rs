@@ -669,6 +669,66 @@ impl ManagedKvCache {
                 .collect(),
         }
     }
+
+    /// Fast metadata-only reader for per-layer KV quantization scales.
+    ///
+    /// Unlike [`Self::layer_kv_ranges`], this skips `kv_outlier_factor` and
+    /// `kv_channel_profile` (which dequantize stored K/V payloads) and reads
+    /// **only** the stored per-token, per-head scale metadata (`k_scale_mean`,
+    /// `k_scale_sq_mean`, `k_scale_max`, `v_scale_mean`, `v_scale_max`).
+    /// Used on the `--kv-profile auto` hot path whenever the selection
+    /// statistic is `Scale` or `ScaleSq`.
+    pub fn layer_kv_scales_only(&self) -> Vec<LayerKvRange> {
+        match &self.backend {
+            CacheBackend::Contiguous(_)
+            | CacheBackend::Paged { .. }
+            | CacheBackend::SnapKv { .. } => (0..self.num_layers)
+                .map(|layer| LayerKvRange {
+                    layer,
+                    precision: KvPrecision::F32,
+                    k_scale_mean: 0.0,
+                    k_scale_sq_mean: 0.0,
+                    k_scale_max: 0.0,
+                    v_scale_mean: 0.0,
+                    v_scale_max: 0.0,
+                    k_outlier_factor: 0.0,
+                    v_outlier_factor: 0.0,
+                    k_rms: 0.0,
+                    k_trimmed_max: 0.0,
+                    k_p90_max: 0.0,
+                    v_rms: 0.0,
+                    v_trimmed_max: 0.0,
+                    v_p90_max: 0.0,
+                })
+                .collect(),
+            CacheBackend::Quantized { layers, .. } => layers
+                .iter()
+                .enumerate()
+                .map(|(layer, l)| {
+                    let (k_mean, k_max, v_mean, v_max) =
+                        l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
+                    let k_sq = l.kv_scale_sq_mean().unwrap_or(0.0);
+                    LayerKvRange {
+                        layer,
+                        precision: l.precision(),
+                        k_scale_mean: k_mean,
+                        k_scale_sq_mean: k_sq,
+                        k_scale_max: k_max,
+                        v_scale_mean: v_mean,
+                        v_scale_max: v_max,
+                        k_outlier_factor: 0.0,
+                        v_outlier_factor: 0.0,
+                        k_rms: 0.0,
+                        k_trimmed_max: 0.0,
+                        k_p90_max: 0.0,
+                        v_rms: 0.0,
+                        v_trimmed_max: 0.0,
+                        v_p90_max: 0.0,
+                    }
+                })
+                .collect(),
+        }
+    }
     /// Reclaims idle physical blocks from `Paged` block pools back to [`MemoryLedger`].
     ///
     /// Returns the total number of reclaimed blocks across all layers (`0` for non-paged modes).
@@ -1118,5 +1178,73 @@ mod tests {
         assert_eq!(c_new, 0);
         assert_eq!(contig.mode(), KvMode::Quantized);
         assert_eq!(contig.layer_precisions(), vec![KvPrecision::Int8; 4]);
+    }
+
+    #[test]
+    fn layer_kv_scales_only_matches_full_ranges_without_dequantization() {
+        let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+        let m_cfg = tiny_model_cfg(4);
+        let mut mkv = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int8KInt4V,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("mkv");
+        let q = Tensor::from_vec(
+            vec![0.1_f32; 64],
+            Shape::from([1, 4, 4, 4]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        for l in 0..4_u8 {
+            let amp = (f32::from(l) + 1.0) * 1.5;
+            let k_data: Vec<f32> = (0_u8..32).map(|i| amp * (f32::from(i % 7) - 3.0)).collect();
+            let v_data: Vec<f32> = (0_u8..32)
+                .map(|i| 0.25 * (f32::from(i % 5) - 2.0))
+                .collect();
+            let k = Tensor::from_vec(
+                k_data,
+                Shape::from([1, 2, 4, 4]),
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("k");
+            let v = Tensor::from_vec(
+                v_data,
+                Shape::from([1, 2, 4, 4]),
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("v");
+            let _ = mkv
+                .append_and_attend_layer(
+                    usize::from(l),
+                    &q,
+                    &k,
+                    &v,
+                    MemoryCategory::Activations,
+                    &ledger,
+                )
+                .expect("append");
+        }
+        let full = mkv.layer_kv_ranges();
+        let fast = mkv.layer_kv_scales_only();
+        assert_eq!(full.len(), fast.len());
+        for (a, b) in full.iter().zip(fast.iter()) {
+            assert_eq!(a.layer, b.layer);
+            assert_eq!(a.precision, b.precision);
+            assert_eq!(a.k_scale_mean.to_bits(), b.k_scale_mean.to_bits());
+            assert_eq!(a.k_scale_sq_mean.to_bits(), b.k_scale_sq_mean.to_bits());
+            assert_eq!(a.k_scale_max.to_bits(), b.k_scale_max.to_bits());
+            assert_eq!(a.v_scale_mean.to_bits(), b.v_scale_mean.to_bits());
+            assert_eq!(a.v_scale_max.to_bits(), b.v_scale_max.to_bits());
+            assert_eq!(b.k_rms.to_bits(), 0.0_f64.to_bits());
+            assert_eq!(b.k_outlier_factor.to_bits(), 0.0_f64.to_bits());
+        }
     }
 }

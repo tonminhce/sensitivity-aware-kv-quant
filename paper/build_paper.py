@@ -67,7 +67,8 @@ def main() -> None:
     # whose numbers have drifted from the artifacts they come from: a paper
     # that compiles is not the same as a paper that is true.
     run([sys.executable, str(ROOT / "research" / "make_paper_claims.py")])
-    run([sys.executable, str(ROOT / "research" / "check_paper_claims.py")])
+    # Check claims against sources before compiling (PDF may not exist yet on a clean checkout).
+    run([sys.executable, str(ROOT / "research" / "check_paper_claims.py"), "--no-pdf"])
 
     if args.skip_latex:
         return

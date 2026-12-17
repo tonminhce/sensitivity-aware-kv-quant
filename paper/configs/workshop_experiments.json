@@ -35,7 +35,7 @@
         "python",
         "benchmarks/run_m4_mechanism_test.py",
         "--model-size",
-        "smollm2_360m"
+        "smollm2-360m"
       ],
       "artifact": "benchmarks/baselines/m4_mechanism_test_smollm2_360m_windows_x86_64.json",
       "status": "measured",
@@ -223,7 +223,9 @@
         "--random-seeds",
         "1,2,3",
         "--anchor-passkeys",
-        "1"
+        "1",
+        "--arms",
+        "uniform_int8k4v,uniform_int4,predicted_top6,predicted_bottom6,pyramid_edges6,kl_oracle_top6,random_top6_s1,random_top6_s2,random_top6_s3"
       ],
       "artifact": "benchmarks/baselines/m4_needle_payoff_0.5b_k6_ctx4096_p3d10_windows_x86_64.json",
       "status": "measured",

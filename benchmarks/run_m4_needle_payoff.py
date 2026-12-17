@@ -127,7 +127,7 @@ def load_oracle_sensitivity(model_size: str, num_layers: int) -> dict[int, float
         / "baselines"
         / f"m4_layer_sensitivity_{slug}_windows_x86_64.json"
     )
-    if not path.exists():
+    if not path.exists() and model_size == "0.5b":
         # The 0.5B artifact predates the per-model naming convention.
         path = root / "benchmarks" / "baselines" / "m4_layer_sensitivity_windows_x86_64.json"
     if not path.exists():
@@ -209,6 +209,10 @@ def main() -> None:
         default="",
         help="run label embedded in the artifact name (default: p<passkeys>d<depths>)",
     )
+    parser.add_argument(
+        "--full-key", action="store_true",
+        help="Score the whole case-sensitive key and save to a new *_fullkey file.",
+    )
     args = parser.parse_args()
 
     model, tok_dir, num_layers = ps.MODELS[args.model_size]
@@ -217,6 +221,10 @@ def main() -> None:
     depths = [float(d) for d in args.depths.split(",")]
     passkeys = [p.strip() for p in args.passkeys.split(",") if p.strip()]
 
+    if not passkeys or len(set(passkeys)) != len(passkeys):
+        parser.error("expected distinct nonempty passkeys")
+    if len(set(depths)) != len(depths) or not all(0 < d < 1 for d in depths):
+        parser.error("expected distinct depths strictly between 0 and 1")
     scales = ps.load_scales(args.model_size)
     ranked = sorted(scales, key=lambda layer: -scales[layer])
     top_k = sorted(ranked[:k])
@@ -273,7 +281,16 @@ def main() -> None:
     # and must not overwrite each other.
     run_label = args.label or ("p" + str(len(passkeys)) + "d" + str(len(depths)))
 
+    if args.full_key:
+        run_label += "_fullkey"
+    suffix = args.model_size.replace("-", "_")
+    stem = f"m4_needle_payoff_{suffix}_k{k}_ctx{args.ctx_tokens}_{run_label}"
+    out = ROOT / "benchmarks" / "baselines" / (stem + "_windows_x86_64.json")
+    if args.full_key and out.exists():
+        parser.error(f"{out} exists. Use a fresh --label.")
+
     doc = {
+        "scoring_rule": "full_key_v1" if args.full_key else "legacy_parts",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": _tool_version(["git", "rev-parse", "--short", "HEAD"]),
         "rustc_version": _tool_version(["rustc", "--version"]),
@@ -319,6 +336,9 @@ def main() -> None:
                     kv_profile=kv_profile,
                     passkey=passkey,
                 )
+                r["passed_legacy"] = r["passed"]
+                if args.full_key:
+                    r["passed"] = r["passed_full_key"]
                 results.append(r)
                 print(
                     "  {label:22s} key={key:18s} depth={depth:.2f} bytes/token={budget:.0f} pass={passed}".format(
@@ -343,6 +363,8 @@ def main() -> None:
                         "passkey": r.get("passkey", ""),
                         "depth_frac": r["depth_frac"],
                         "passed": r["passed"],
+                        "passed_legacy": r["passed_legacy"],
+                        "passed_full_key": r["passed_full_key"],
                         "actual_prompt_tokens": r["actual_prompt_tokens"],
                         "generated_text": r["generated_text"],
                     }
@@ -351,26 +373,8 @@ def main() -> None:
             }
         )
 
-    suffix = args.model_size.replace("-", "_")
-    # The `k` and the context length are part of the artifact name, because the
-    # arms differ at different budgets and overwriting one with another would
-    # destroy a measurement.
-    # Every run is written to a **distinct, non-overwriting** artifact name.
-    # The design (number of passkeys and depths) is part of the name, because
-    # two runs at the same (model, k, ctx) with different trial designs are
-    # different experiments and must not overwrite each other.
-    stem = (
-        "m4_needle_payoff_"
-        + suffix
-        + "_k"
-        + str(k)
-        + "_ctx"
-        + str(args.ctx_tokens)
-        + "_"
-        + run_label
-    )
-    out = ROOT / "benchmarks" / "baselines" / (stem + "_windows_x86_64.json")
-    out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    with out.open("x" if args.full_key else "w", encoding="utf-8") as fp:
+        json.dump(doc, fp, indent=2)
     print("Saved " + str(out))
     print("")
     for arm in doc["arms"]:

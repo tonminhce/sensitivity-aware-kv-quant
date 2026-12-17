@@ -150,7 +150,11 @@ def logit_metrics(ref: list[float], got: list[float]) -> dict[str, float]:
     ref_sq = 0.0
     got_sq = 0.0
     dot = 0.0
-    for r, g in zip(ref, got):
+    if len(ref) != len(got) or not ref:
+        raise ValueError(f"logit vector length mismatch: ref={len(ref)} got={len(got)}")
+    for idx, (r, g) in enumerate(zip(ref, got)):
+        if not (math.isfinite(r) and math.isfinite(g)):
+            raise ValueError(f"non-finite logit at index {idx}: ref={r!r} got={g!r}")
         d = abs(r - g)
         if d > max_abs:
             max_abs = d
@@ -161,19 +165,23 @@ def logit_metrics(ref: list[float], got: list[float]) -> dict[str, float]:
     rel_l2 = math.sqrt(diff_sq) / max(math.sqrt(ref_sq), 1e-12)
     cos = dot / max(math.sqrt(ref_sq) * math.sqrt(got_sq), 1e-12)
 
-    # Exact KL(softmax(ref) || softmax(got))
+    # Exact FP64 log-softmax KL(softmax(ref) || softmax(got)): no silent tail drop
+    # or probability flooring that could mask divergence.
     m_r = max(ref)
     m_g = max(got)
     exp_r = [math.exp(x - m_r) for x in ref]
     exp_g = [math.exp(x - m_g) for x in got]
+    lse_r = m_r + math.log(sum(exp_r))
+    lse_g = m_g + math.log(sum(exp_g))
     sum_r = sum(exp_r)
-    sum_g = sum(exp_g)
     kl = 0.0
-    for er, eg in zip(exp_r, exp_g):
+    for r, g, er in zip(ref, got, exp_r):
         pr = er / sum_r
-        pg = eg / sum_g
-        if pr > 1e-15:
-            kl += pr * (math.log(pr) - math.log(max(pg, 1e-30)))
+        if pr > 0.0:
+            log_pr = r - lse_r
+            log_pg = g - lse_g
+            kl += pr * (log_pr - log_pg)
+    kl = max(0.0, kl)
     return {
         "max_abs_err": max_abs,
         "rel_l2": rel_l2,

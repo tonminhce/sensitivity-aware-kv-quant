@@ -17,6 +17,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 
@@ -267,6 +268,14 @@ def run_eval_ppl_profile(
     return payload
 
 
+def contains_full_key(passkey: str, generated: str) -> bool:
+    """Case-sensitive complete code. Surrounding explanatory text is allowed."""
+    if not passkey:
+        raise ValueError("empty passkey")
+    pattern = r"(?<![A-Za-z0-9-])" + re.escape(passkey) + r"(?![A-Za-z0-9-])"
+    return re.search(pattern, generated) is not None
+
+
 def run_needle_variant(
     *,
     target_ctx_tokens: int,
@@ -285,10 +294,9 @@ def run_needle_variant(
     uses several distinct passkeys so that a trial is not merely a different
     insertion depth of the *same* string.
 
-    The pass criterion requires the **last** hyphen-separated component of the
-    passkey (for the default, `7492`) **and** at least one of the others (for
-    the default, `ALPHA` or `MNEMO`) to appear in the generated answer. That is
-    exactly the original criterion for the default passkey.
+    The legacy field passed checks MNEMO and either ALPHA or 7492 for
+    the default key. passed_full_key requires the whole code. W1 can
+    select this score with --full-key and a separate output file.
     """
     filler = (
         "Background note: systems engineers measure memory bandwidth, cache line contention, "
@@ -347,6 +355,7 @@ def run_needle_variant(
         "kv_profile": kv_profile,
         "passkey": passkey,
         "passed": passed,
+        "passed_full_key": contains_full_key(passkey, gen_text),
         "generated_text": gen_text,
         "ttft_ms": payload.get("ttft_ms"),
         "decode_tok_s": payload.get("decode_tok_per_sec"),

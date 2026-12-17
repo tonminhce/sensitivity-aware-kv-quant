@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,7 +59,15 @@ def sign_test(wins: int, losses: int) -> tuple[float, float]:
     return one, two
 
 
-def _by_trial(arm: dict) -> dict:
+def contains_full_key(passkey: str, generated: str) -> bool:
+    """Case-sensitive complete passkey match (boundaries not touching ASCII alnum/hyphen)."""
+    if not passkey:
+        return False
+    pattern = r"(?<![A-Za-z0-9-])" + re.escape(passkey) + r"(?![A-Za-z0-9-])"
+    return re.search(pattern, generated) is not None
+
+
+def _by_trial(arm: dict, *, full_key: bool = False) -> dict:
     """Index one arm's results by the pair (passkey, depth).
 
     A trial is identified by the passkey **and** the insertion depth, never by
@@ -68,13 +77,19 @@ def _by_trial(arm: dict) -> dict:
     out = {}
     for r in arm["results"]:
         key = (r.get("passkey", ""), round(float(r["depth_frac"]), 6))
-        out[key] = bool(r["passed"])
+        if full_key:
+            if "passed_full_key" in r:
+                out[key] = bool(r["passed_full_key"])
+            else:
+                out[key] = contains_full_key(str(r.get("passkey", "")), str(r.get("generated_text", "")))
+        else:
+            out[key] = bool(r["passed"])
     return out
 
 
-def _pair_analysis(top: dict, other: dict) -> dict:
-    top_idx = _by_trial(top)
-    other_idx = _by_trial(other)
+def _pair_analysis(top: dict, other: dict, *, full_key: bool = False) -> dict:
+    top_idx = _by_trial(top, full_key=full_key)
+    other_idx = _by_trial(other, full_key=full_key)
     shared = sorted(set(top_idx) & set(other_idx))
     wins = losses = ties = 0
     details = []
@@ -189,7 +204,10 @@ def main() -> None:
             same_bytes = (
                 top["bytes_per_logical_token"] == other["bytes_per_logical_token"]
             )
-            res = _pair_analysis(top, other)
+            res = _pair_analysis(top, other, full_key=False)
+            res_fk = _pair_analysis(top, other, full_key=True)
+            top_fk_passes = sum(_by_trial(top, full_key=True).values())
+            other_fk_passes = sum(_by_trial(other, full_key=True).values())
             complete = (
                 res["n_paired_trials"]
                 == res["n_predicted_trials"]
@@ -197,9 +215,8 @@ def main() -> None:
             )
             print(
                 "**`predicted_top{0}` vs `{1}`** - identical bytes: **{2}**; "
-                "paired trials **{3}**; discordant **{4}** for predicted, "
-                "**{5}** against, {6} tied; one-sided **p = {7:.3f}**, "
-                "two-sided **p = {8:.3f}**{9}".format(
+                "paired trials **{3}**; legacy {4}-{5} (p={8:.3f}); "
+                "full-key **{10}-{11}** ({12}/{3} vs {13}/{3}, two-sided **p = {14:.6f}**){9}".format(
                     k,
                     other_label,
                     "yes" if same_bytes else "**NO**",
@@ -210,6 +227,11 @@ def main() -> None:
                     res["sign_test_p_one_sided"],
                     res["sign_test_p_two_sided"],
                     "" if complete else "  **(INCOMPLETE PAIRING)**",
+                    res_fk["wins"],
+                    res_fk["losses"],
+                    top_fk_passes,
+                    other_fk_passes,
+                    res_fk["sign_test_p_two_sided"],
                 )
             )
             print("")
@@ -228,6 +250,15 @@ def main() -> None:
                     "other_bytes": other["bytes_per_logical_token"],
                     "predicted_passes": top["passed_count"],
                     "other_passes": other["passed_count"],
+                    "predicted_passes_full_key": top_fk_passes,
+                    "other_passes_full_key": other_fk_passes,
+                    "full_key": {
+                        "wins": res_fk["wins"],
+                        "losses": res_fk["losses"],
+                        "ties": res_fk["ties"],
+                        "sign_test_p_one_sided": res_fk["sign_test_p_one_sided"],
+                        "sign_test_p_two_sided": res_fk["sign_test_p_two_sided"],
+                    },
                     **res,
                 }
             )
