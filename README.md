@@ -1,5 +1,28 @@
 # Project Mnemosyne
 
+## The Workshop Paper
+
+This repository also carries a **workshop paper** built from the committed
+measurement artifacts:
+
+- **Working title:** *Where Should the Bits Go? One-Pass Layer Sensitivity
+  Estimation from Existing KV-Cache Quantization Scales*
+- **Central question:** can existing quantization metadata predict layer-wise
+  KV-cache sensitivity without gradients, attention-map extraction, or
+  configuration search?
+- **Source:** [`paper/workshop_draft.tex`](paper/workshop_draft.tex) — a 4-page
+  main body plus references and an appendix
+- **Compiled PDF:** [`paper/build/workshop_draft.pdf`](paper/build/workshop_draft.pdf)
+- **Evidence index:** [`research/RESULTS.md`](research/RESULTS.md), whose
+  Workshop Executive Summary opens with the claims that answer the central
+  question, each with its artifact and its section
+- **Rebuild:** `python paper/build_paper.py` (it regenerates every figure and
+  table from the artifacts and **fails if a number in the paper has drifted**
+  from the artifact it comes from)
+
+Every number in the paper is checked against its artifact by
+`research/check_paper_claims.py`, which is wired into the build.
+
 > A research-grade, memory-aware, observable LLM inference runtime written from scratch in Rust for commodity hardware.
 
 Project Mnemosyne is an educational and research-driven systems engineering project focused on understanding and advancing LLM inference internals—tensor memory layouts, numerical stability, SIMD/GPU kernel execution, KV cache compression, and **adaptive inference under strict memory budgets**—without wrapping `llama.cpp` or relying on Python in the production runtime.
