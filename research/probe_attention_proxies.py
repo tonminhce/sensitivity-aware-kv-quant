@@ -93,32 +93,81 @@ def _keys_from_cache(cache, index: int):
 
 
 def _attention_stats(probs) -> dict:
-    """Per-layer attention entropy, variance and kurtosis over the key axis.
+    """Per-layer causal attention entropy, variance, and excess kurtosis.
 
-    The probabilities are `p[b, h, q, k]` with `sum_k p = 1`. The entropy is
-    `-sum_k p log p` in nats, and the variance and kurtosis are the central
-    moments of the distribution over `k` (kurtosis in the excess form, so a
-    Gaussian has 0).
+    The input is `p[b, h, q, k]` with causal mask (`p[..., q, k] = 0` for
+    `k > q`) and `sum_{k <= q} p[..., q, k] = 1`.
+
+    **Causal support matters.** An earlier version took `.mean(dim=-1)` and
+    `.max()` across all `T` key positions including the `T - q - 1` masked
+    zeros and the degenerate first query `q = 0` (`p = [1, 0, ..., 0]`).
+    At `q = 0`, the variance over all `T` slots equals the theoretical upper
+    bound `1/T - 1/T^2` for EVERY layer, which made `attn_variance_max`
+    constant across layers on SmolLM2/TinyLlama and turned 1-ULP IEEE-754
+    rounding noise into a spurious +0.455 correlation on Qwen2.5-0.5B.
+
+    Here every statistic is computed strictly over the **valid causal
+    support** `k <= q`:
+    - Entropy (`q >= 1`, support size `m = q + 1 >= 2`): `-sum_{k<=q} p log p`.
+    - Variance (`q >= 1`, `m >= 2`): `(1/m) * sum_{k<=q} (p - 1/m)^2`.
+    - Excess kurtosis (`q >= 2`, `m >= 3`, because for `m = 2` any symmetric
+      pair has identical excess kurtosis -2 regardless of `p`):
+      `m4 / var^2 - 3` where `var > 1e-12`, else `0`.
+
+    Each quantity is first averaged over valid queries per head `(b, h)`, and
+    then summarized across heads by `mean` (`*_mean`) and `max` (`*_max`,
+    capturing the sharpest / highest-entropy head without being pinned to a
+    single boundary token).
     """
     import torch
 
     p = probs.detach().to(torch.float32)
     if p.dim() != 4:
         return {}
+    _b, _h, q_len, k_len = p.shape
+    if q_len < 2 or k_len < 2:
+        return {}
+    t = min(q_len, k_len)
+    p = p[:, :, :t, :t]
+
     tiny = torch.finfo(torch.float32).tiny
-    ent = -(p * torch.log(p.clamp_min(tiny))).sum(dim=-1)
-    mean = p.mean(dim=-1, keepdim=True)
-    var = ((p - mean) ** 2).mean(dim=-1)
-    centred = p - mean
-    m4 = (centred ** 4).mean(dim=-1)
-    kurt = torch.where(var > 0, m4 / (var ** 2) - 3.0, torch.zeros_like(var))
+    q_idx = torch.arange(t, device=p.device)
+    k_idx = torch.arange(t, device=p.device)
+    # Causal mask: valid positions satisfy k <= q.
+    causal = k_idx.unsqueeze(0) <= q_idx.unsqueeze(1)  # [t, t]
+    support = (q_idx + 1).to(torch.float32)  # [t]
+    inv_m = 1.0 / support  # [t]
+
+    # Entropy over valid keys (for q >= 1; k > q has p = 0 and contributes 0).
+    p_valid = torch.where(causal, p, torch.zeros_like(p))
+    ent_q = -(p_valid * torch.log(p_valid.clamp_min(tiny))).sum(dim=-1)  # [b, h, t]
+    ent_head = ent_q[:, :, 1:].mean(dim=-1)  # [b, h]
+
+    # Variance strictly over valid support k <= q (for q >= 1).
+    mean_q = inv_m.view(1, 1, t, 1)
+    diff = torch.where(causal, p_valid - mean_q, torch.zeros_like(p_valid))
+    var_q = (diff ** 2).sum(dim=-1) / support.view(1, 1, t)  # [b, h, t]
+    var_head = var_q[:, :, 1:].mean(dim=-1)  # [b, h]
+
+    # Excess kurtosis strictly over valid support k <= q for q >= 2 (m >= 3).
+    if t >= 3:
+        m4_q = (diff ** 4).sum(dim=-1) / support.view(1, 1, t)
+        kurt_q = torch.where(
+            var_q > 1e-12,
+            m4_q / (var_q ** 2).clamp_min(1e-24) - 3.0,
+            torch.zeros_like(var_q),
+        )
+        kurt_head = kurt_q[:, :, 2:].mean(dim=-1)  # [b, h]
+    else:
+        kurt_head = torch.zeros_like(var_head)
+
     return {
-        "attn_entropy_mean": float(ent.mean()),
-        "attn_entropy_max": float(ent.max()),
-        "attn_variance_mean": float(var.mean()),
-        "attn_variance_max": float(var.max()),
-        "attn_kurtosis_mean": float(kurt.mean()),
-        "attn_kurtosis_max": float(kurt.max()),
+        "attn_entropy_mean": float(ent_head.mean()),
+        "attn_entropy_max": float(ent_head.max()),
+        "attn_variance_mean": float(var_head.mean()),
+        "attn_variance_max": float(var_head.max()),
+        "attn_kurtosis_mean": float(kurt_head.mean()),
+        "attn_kurtosis_max": float(kurt_head.max()),
     }
 
 def main() -> None:
@@ -151,19 +200,19 @@ def main() -> None:
     v_norms: dict[int, list[float]] = {}
     attn_stats: dict[int, dict] = {}
 
-    def make_hook(store: dict[int, list[float]]):
+    def make_hook(store: dict[int, list[float]], layer_index: int):
         def hook(_module, _inputs, output):
             tensor = output[0] if isinstance(output, tuple) else output
             if tensor is None:
                 return
             flat = tensor.detach().reshape(-1, tensor.shape[-1]).to(torch.float32)
-            store.setdefault(len(store), []).append(float(flat.norm(dim=-1).mean()))
+            store.setdefault(layer_index, []).append(float(flat.norm(dim=-1).mean()))
         return hook
 
     handles = []
     for index, layer in enumerate(model.model.layers):
-        handles.append(layer.self_attn.q_proj.register_forward_hook(make_hook(q_norms)))
-        handles.append(layer.self_attn.v_proj.register_forward_hook(make_hook(v_norms)))
+        handles.append(layer.self_attn.q_proj.register_forward_hook(make_hook(q_norms, index)))
+        handles.append(layer.self_attn.v_proj.register_forward_hook(make_hook(v_norms, index)))
 
     doc = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -203,6 +252,7 @@ def main() -> None:
                 max_abs = k.abs().amax(dim=-1)
                 scale = max_abs / QMAX
                 row["k_scale_mean_py"] = float(scale.mean())
+                row["k_scale_sq_mean_py"] = float((scale ** 2).mean())
                 row["k_scale_max_py"] = float(scale.max())
                 row["k_rms_py"] = float(k.pow(2).mean().sqrt())
                 row["k_abs_max_py"] = float(k.abs().max())

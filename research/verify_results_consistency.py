@@ -280,6 +280,26 @@ def check_markdown_anchors() -> list[str]:
         return [f"could not check the markdown anchors: {exc}"]
 
 
+def check_regression_scripts() -> list[str]:
+    """Run unit-level regression checks for statistical/proxy helpers."""
+    problems: list[str] = []
+    for script in ("check_sign_test.py", "check_attention_stats.py", "check_causal_ablation.py"):
+        path = ROOT / "research" / script
+        if not path.exists():
+            continue
+        proc = subprocess.run(
+            [sys.executable, str(path)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        if proc.returncode != 0:
+            msg = (proc.stdout + "\n" + proc.stderr).strip()
+            problems.append(f"{script} failed: {msg[-300:]}")
+    return problems
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -315,6 +335,8 @@ def main() -> None:
     # A broken `#section` link is invisible to every other check and it silently
     # sends a reader to the wrong section of a long document.
     problems += check_markdown_anchors()
+    # Statistical and causal-attention regression tests.
+    problems += check_regression_scripts()
     # The paper quotes its own numbers; they are checked against the same
     # artifacts the results document is checked against.
     problems += check_paper_claims()

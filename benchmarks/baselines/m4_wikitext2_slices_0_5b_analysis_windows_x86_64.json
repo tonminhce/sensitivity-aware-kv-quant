@@ -1,0 +1,138 @@
+{
+  "artifact": "m4_wikitext2_slices_0.5b_windows_x86_64.json",
+  "n_segments": 5,
+  "min_eval_steps": 1533,
+  "max_eval_steps": 2691,
+  "bytes_per_logical_token": {
+    "uniform_int8k4v": 4992.0,
+    "uniform_int8": 6528.0,
+    "uniform_int4": 3456.0,
+    "predicted_top12": 4992.0,
+    "predicted_bottom12": 4992.0,
+    "pyramid_edges12": 4992.0
+  },
+  "segments": [
+    {
+      "segment": 0,
+      "perplexity": {
+        "uniform_int8k4v": 17.375658482424498,
+        "uniform_int8": 17.406212399181943,
+        "uniform_int4": 137.82485145731528,
+        "predicted_top12": 18.644143096250964,
+        "predicted_bottom12": 115.45082951199204,
+        "pyramid_edges12": 24.82468906502178
+      }
+    },
+    {
+      "segment": 1,
+      "perplexity": {
+        "uniform_int8k4v": 22.907132010481607,
+        "uniform_int8": 22.513909745284764,
+        "uniform_int4": 223.95799806429065,
+        "predicted_top12": 24.825495984201577,
+        "predicted_bottom12": 175.86490695316905,
+        "pyramid_edges12": 29.799158666353552
+      }
+    },
+    {
+      "segment": 2,
+      "perplexity": {
+        "uniform_int8k4v": 14.011030870226652,
+        "uniform_int8": 13.651441326686761,
+        "uniform_int4": 124.09280769978987,
+        "predicted_top12": 14.59266923003534,
+        "predicted_bottom12": 99.50402902237549,
+        "pyramid_edges12": 17.36057717727779
+      }
+    },
+    {
+      "segment": 3,
+      "perplexity": {
+        "uniform_int8k4v": 9.577178666901654,
+        "uniform_int8": 9.503695017562535,
+        "uniform_int4": 49.8381089643683,
+        "predicted_top12": 10.43838132009095,
+        "predicted_bottom12": 41.589834428358,
+        "pyramid_edges12": 12.49131802642824
+      }
+    },
+    {
+      "segment": 4,
+      "perplexity": {
+        "uniform_int8k4v": 17.210572558622292,
+        "uniform_int8": 17.17585521274244,
+        "uniform_int4": 116.75736890747392,
+        "predicted_top12": 18.649616667651518,
+        "predicted_bottom12": 95.44811110107536,
+        "pyramid_edges12": 21.826472585259772
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "predicted": "predicted_top12",
+      "other": "uniform_int8k4v",
+      "wins": 0,
+      "losses": 5,
+      "ties": 0,
+      "n_paired_segments": 5,
+      "sign_test_p_one_sided": 1.0,
+      "sign_test_p_two_sided": 0.0625,
+      "mean_ppl_predicted": 17.43006125964607,
+      "mean_ppl_other": 16.21631451773134,
+      "geo_mean_ppl_ratio_other_over_predicted": 0.9309092897443932
+    },
+    {
+      "predicted": "predicted_top12",
+      "other": "uniform_int8",
+      "wins": 0,
+      "losses": 5,
+      "ties": 0,
+      "n_paired_segments": 5,
+      "sign_test_p_one_sided": 1.0,
+      "sign_test_p_two_sided": 0.0625,
+      "mean_ppl_predicted": 17.43006125964607,
+      "mean_ppl_other": 16.05022274029169,
+      "geo_mean_ppl_ratio_other_over_predicted": 0.9214107611425333
+    },
+    {
+      "predicted": "predicted_top12",
+      "other": "uniform_int4",
+      "wins": 5,
+      "losses": 0,
+      "ties": 0,
+      "n_paired_segments": 5,
+      "sign_test_p_one_sided": 0.03125,
+      "sign_test_p_two_sided": 0.0625,
+      "mean_ppl_predicted": 17.43006125964607,
+      "mean_ppl_other": 130.4942270186476,
+      "geo_mean_ppl_ratio_other_over_predicted": 7.011996355200174
+    },
+    {
+      "predicted": "predicted_top12",
+      "other": "predicted_bottom12",
+      "wins": 5,
+      "losses": 0,
+      "ties": 0,
+      "n_paired_segments": 5,
+      "sign_test_p_one_sided": 0.03125,
+      "sign_test_p_two_sided": 0.0625,
+      "mean_ppl_predicted": 17.43006125964607,
+      "mean_ppl_other": 105.57154220339399,
+      "geo_mean_ppl_ratio_other_over_predicted": 5.715558241040017
+    },
+    {
+      "predicted": "predicted_top12",
+      "other": "pyramid_edges12",
+      "wins": 5,
+      "losses": 0,
+      "ties": 0,
+      "n_paired_segments": 5,
+      "sign_test_p_one_sided": 0.03125,
+      "sign_test_p_two_sided": 0.0625,
+      "mean_ppl_predicted": 17.43006125964607,
+      "mean_ppl_other": 21.260443104068226,
+      "geo_mean_ppl_ratio_other_over_predicted": 1.2163907992464338
+    }
+  ]
+}

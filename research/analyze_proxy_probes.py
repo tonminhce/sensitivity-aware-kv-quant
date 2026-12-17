@@ -11,6 +11,7 @@ PROXIES = [
     ("k_rms", "Key RMS (Rust, no maximum in it)"),
     ("k_outlier_factor", "outlier factor (Rust, max_abs / RMS)"),
     ("k_scale_mean_py", "S_l (PyTorch, independent re-derivation)"),
+    ("k_scale_sq_mean_py", "S_l^2 (PyTorch, independent re-derivation)"),
     ("k_rms_py", "Key RMS (PyTorch)"),
     ("attn_entropy_mean", "ARKV-style attention entropy"),
     ("attn_entropy_max", "ARKV-style max attention entropy"),
@@ -203,8 +204,17 @@ def main():
         px = [pyt[l]["k_scale_mean_py"] for l in layers]
         rho = _spearman(rx, px)
         ratio = (sum(px) / len(px)) / (sum(rx) / len(rx)) if sum(rx) > 0 else float("nan")
+        entry_ci = {
+            "model": slug,
+            "spearman_rust_vs_pytorch": rho,
+            "mean_ratio": ratio,
+        }
+        if all("k_scale_sq_mean" in rust[l] and "k_scale_sq_mean_py" in pyt[l] for l in layers):
+            rx2 = [rust[l]["k_scale_sq_mean"] for l in layers]
+            px2 = [pyt[l]["k_scale_sq_mean_py"] for l in layers]
+            entry_ci["spearman_sq_rust_vs_pytorch"] = _spearman(rx2, px2)
         print(f"- **{slug}**: the Rust and PyTorch mean Key scales agree at Spearman {rho:+.3f} (mean ratio {ratio:.3f})")
-        out["cross_implementation"].append({"model": slug, "spearman_rust_vs_pytorch": rho, "mean_ratio": ratio})
+        out["cross_implementation"].append(entry_ci)
     print("")
 
     path = BASELINES / "m4_proxy_comparison_windows_x86_64.json"

@@ -46,6 +46,14 @@
           "picked_layer": 0
         },
         {
+          "proxy": "k_scale_sq_mean_py",
+          "description": "S_l^2 (PyTorch, independent re-derivation)",
+          "rho": 0.6608695652173913,
+          "rho_undefined": false,
+          "top1_hit": false,
+          "picked_layer": 8
+        },
+        {
           "proxy": "k_rms_py",
           "description": "Key RMS (PyTorch)",
           "rho": 0.5156521739130435,
@@ -64,15 +72,15 @@
         {
           "proxy": "attn_entropy_max",
           "description": "ARKV-style max attention entropy",
-          "rho": 0.3808695652173913,
+          "rho": 0.3452173913043478,
           "rho_undefined": false,
-          "top1_hit": true,
-          "picked_layer": 0
+          "top1_hit": false,
+          "picked_layer": 1
         },
         {
           "proxy": "attn_variance_mean",
           "description": "ARKV-style attention variance",
-          "rho": -0.26,
+          "rho": -0.5634782608695652,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 16
@@ -80,15 +88,15 @@
         {
           "proxy": "attn_variance_max",
           "description": "ARKV-style max attention variance",
-          "rho": 0.4551053732897893,
+          "rho": -0.19391304347826088,
           "rho_undefined": false,
           "top1_hit": false,
-          "picked_layer": 8
+          "picked_layer": 11
         },
         {
           "proxy": "attn_kurtosis_mean",
           "description": "ARKV-style attention kurtosis",
-          "rho": -0.3591304347826087,
+          "rho": -0.3356521739130435,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 21
@@ -96,10 +104,10 @@
         {
           "proxy": "attn_kurtosis_max",
           "description": "ARKV-style max attention kurtosis",
-          "rho": -0.16893913169321378,
+          "rho": -0.07739130434782608,
           "rho_undefined": false,
           "top1_hit": false,
-          "picked_layer": 16
+          "picked_layer": 11
         },
         {
           "proxy": "q_norm_mean",
@@ -165,6 +173,14 @@
           "picked_layer": 13
         },
         {
+          "proxy": "k_scale_sq_mean_py",
+          "description": "S_l^2 (PyTorch, independent re-derivation)",
+          "rho": 0.5784457478005866,
+          "rho_undefined": false,
+          "top1_hit": true,
+          "picked_layer": 13
+        },
+        {
           "proxy": "k_rms_py",
           "description": "Key RMS (PyTorch)",
           "rho": 0.5421554252199413,
@@ -183,7 +199,7 @@
         {
           "proxy": "attn_entropy_max",
           "description": "ARKV-style max attention entropy",
-          "rho": 0.19904692082111436,
+          "rho": 0.39332844574780057,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 0
@@ -191,7 +207,7 @@
         {
           "proxy": "attn_variance_mean",
           "description": "ARKV-style attention variance",
-          "rho": -0.37719941348973607,
+          "rho": -0.34420821114369504,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 9
@@ -199,15 +215,15 @@
         {
           "proxy": "attn_variance_max",
           "description": "ARKV-style max attention variance",
-          "rho": null,
-          "rho_undefined": true,
+          "rho": 0.032991202346041054,
+          "rho_undefined": false,
           "top1_hit": false,
-          "picked_layer": 0
+          "picked_layer": 18
         },
         {
           "proxy": "attn_kurtosis_mean",
           "description": "ARKV-style attention kurtosis",
-          "rho": -0.3346774193548387,
+          "rho": -0.35153958944281527,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 9
@@ -215,7 +231,7 @@
         {
           "proxy": "attn_kurtosis_max",
           "description": "ARKV-style max attention kurtosis",
-          "rho": -0.29773760696289236,
+          "rho": 0.16055718475073313,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 18
@@ -284,6 +300,14 @@
           "picked_layer": 9
         },
         {
+          "proxy": "k_scale_sq_mean_py",
+          "description": "S_l^2 (PyTorch, independent re-derivation)",
+          "rho": 0.5742518351214003,
+          "rho_undefined": false,
+          "top1_hit": false,
+          "picked_layer": 9
+        },
+        {
           "proxy": "k_rms_py",
           "description": "Key RMS (PyTorch)",
           "rho": 0.6273291925465838,
@@ -302,7 +326,7 @@
         {
           "proxy": "attn_entropy_max",
           "description": "ARKV-style max attention entropy",
-          "rho": -0.6420101637492942,
+          "rho": -0.18238283455674761,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 0
@@ -310,7 +334,7 @@
         {
           "proxy": "attn_variance_mean",
           "description": "ARKV-style attention variance",
-          "rho": 0.17221908526256352,
+          "rho": 0.17786561264822134,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 4
@@ -318,15 +342,15 @@
         {
           "proxy": "attn_variance_max",
           "description": "ARKV-style max attention variance",
-          "rho": null,
-          "rho_undefined": true,
+          "rho": 0.25804630152456237,
+          "rho_undefined": false,
           "top1_hit": false,
-          "picked_layer": 0
+          "picked_layer": 15
         },
         {
           "proxy": "attn_kurtosis_mean",
           "description": "ARKV-style attention kurtosis",
-          "rho": 0.14624505928853754,
+          "rho": 0.14285714285714285,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 4
@@ -334,7 +358,7 @@
         {
           "proxy": "attn_kurtosis_max",
           "description": "ARKV-style max attention kurtosis",
-          "rho": 0.36102968874570635,
+          "rho": 0.2456239412761152,
           "rho_undefined": false,
           "top1_hit": false,
           "picked_layer": 15
@@ -404,6 +428,15 @@
       ],
       "n_models": 3
     },
+    "k_scale_sq_mean_py": {
+      "mean_rho": 0.604522382713126,
+      "rhos": [
+        0.6608695652173913,
+        0.5784457478005866,
+        0.5742518351214003
+      ],
+      "n_models": 3
+    },
     "k_rms_py": {
       "mean_rho": 0.5617122638931895,
       "rhos": [
@@ -423,45 +456,47 @@
       "n_models": 3
     },
     "attn_entropy_max": {
-      "mean_rho": -0.02069789257026285,
+      "mean_rho": 0.1853876674984669,
       "rhos": [
-        0.3808695652173913,
-        0.19904692082111436,
-        -0.6420101637492942
+        0.3452173913043478,
+        0.39332844574780057,
+        -0.18238283455674761
       ],
       "n_models": 3
     },
     "attn_variance_mean": {
-      "mean_rho": -0.15499344274239085,
+      "mean_rho": -0.2432736197883463,
       "rhos": [
-        -0.26,
-        -0.37719941348973607,
-        0.17221908526256352
+        -0.5634782608695652,
+        -0.34420821114369504,
+        0.17786561264822134
       ],
       "n_models": 3
     },
     "attn_variance_max": {
-      "mean_rho": 0.4551053732897893,
+      "mean_rho": 0.03237482013078085,
       "rhos": [
-        0.4551053732897893
+        -0.19391304347826088,
+        0.032991202346041054,
+        0.25804630152456237
       ],
-      "n_models": 1
+      "n_models": 3
     },
     "attn_kurtosis_mean": {
-      "mean_rho": -0.1825209316163033,
+      "mean_rho": -0.18144487349957195,
       "rhos": [
-        -0.3591304347826087,
-        -0.3346774193548387,
-        0.14624505928853754
+        -0.3356521739130435,
+        -0.35153958944281527,
+        0.14285714285714285
       ],
       "n_models": 3
     },
     "attn_kurtosis_max": {
-      "mean_rho": -0.035215683303466604,
+      "mean_rho": 0.10959660722634075,
       "rhos": [
-        -0.16893913169321378,
-        -0.29773760696289236,
-        0.36102968874570635
+        -0.07739130434782608,
+        0.16055718475073313,
+        0.2456239412761152
       ],
       "n_models": 3
     },
@@ -488,17 +523,20 @@
     {
       "model": "0.5b",
       "spearman_rust_vs_pytorch": 0.9904347826086957,
-      "mean_ratio": 1.0021073745981441
+      "mean_ratio": 1.0021073685168755,
+      "spearman_sq_rust_vs_pytorch": 0.9878260869565217
     },
     {
       "model": "smollm2_360m",
       "spearman_rust_vs_pytorch": 0.999266862170088,
-      "mean_ratio": 0.9998852291325314
+      "mean_ratio": 0.9998852312669378,
+      "spearman_sq_rust_vs_pytorch": 0.999633431085044
     },
     {
       "model": "tinyllama_1_1b",
       "spearman_rust_vs_pytorch": 0.9954827780914738,
-      "mean_ratio": 0.9911098360304282
+      "mean_ratio": 0.991109835025911,
+      "spearman_sq_rust_vs_pytorch": 0.9875776397515528
     }
   ]
 }

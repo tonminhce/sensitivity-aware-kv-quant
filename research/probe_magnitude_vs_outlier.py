@@ -180,33 +180,55 @@ def make_scaled(x, c: float):
 
 
 def make_spiked(x, spike_factor: float, fraction: float):
-    # The pure-outlier intervention: a small number of sparse spikes are
-    # injected and the bulk is scaled down so the RMS is HELD FIXED while
-    # max/RMS grows.
+    """The pure-outlier intervention: inject sparse within-token spikes while
+    holding the layer RMS **strictly fixed**.
+
+    **Energy-budget guard.** An earlier version used `spike_factor = 8.0` with
+    `remain = max(target_sq - spike_sq, 1e-12)`. On layers with high baseline
+    `max/RMS` (layer 0 of SmolLM2-360M and TinyLlama-1.1B), `spike_sq` exceeded
+    `target_sq`, violating RMS invariance (`rms` grew 1.11x-1.17x) and crushing
+    every non-spike element to ~1e-8 (producing a spurious ~1e-15 quantization
+    error that pulled the geometric mean below 1.0x).
+
+    Here we guarantee BOTH exact RMS conservation and non-degenerate bulk
+    energy: if the requested `spike_factor * base_max` would consume more than
+    50% of the layer's total L2 energy (`target_sq`), we cap the injected spike
+    amplitude at `sqrt(0.5 * target_sq / n_spike_entries)` so the bulk always
+    retains at least 50% of the layer energy, and we assert `|rms_new / rms_old - 1| < 1e-4`.
+    """
     import torch
 
     y = x.clone()
     b, h, t, d = y.shape
     n_spike = max(1, int(d * fraction))
-    # One spike per head, in the middle token, in the first channel.
-    spike_channels = torch.arange(n_spike, device=y.device)
     mid = t // 2
-    base_max = float(x.abs().max())
-    y[:, :, mid, :n_spike] = base_max * spike_factor
-    # Compensate so the RMS is (approximately) unchanged.
-    current = float(y.pow(2).mean().sqrt())
     target = float(x.pow(2).mean().sqrt())
-    if current > 0:
-        # Scale everything EXCEPT the spike entries back down.
-        mask = torch.ones_like(y, dtype=torch.bool)
-        mask[:, :, mid, :n_spike] = False
-        others = y[mask]
-        others_sq = float(others.pow(2).sum())
-        spike_sq = float((y[~mask]).pow(2).sum())
-        target_sq = target * target * y.numel()
-        remain = max(target_sq - spike_sq, 1e-12)
-        factor = math.sqrt(remain / others_sq) if others_sq > 0 else 1.0
-        y[mask] = others * factor
+    target_sq = target * target * y.numel()
+    mask = torch.ones_like(y, dtype=torch.bool)
+    mask[:, :, mid, :n_spike] = False
+    n_spike_entries = int((~mask).sum().item())
+
+    base_max = float(x.abs().max())
+    max_feasible_amp = math.sqrt(0.5 * target_sq / max(n_spike_entries, 1))
+    amp = min(base_max * spike_factor, max_feasible_amp)
+    y[~mask] = amp
+
+    others = y[mask]
+    others_sq = float(others.pow(2).sum())
+    spike_sq = float((y[~mask]).pow(2).sum())
+    remain = target_sq - spike_sq
+    if remain <= 0.0 or others_sq <= 0.0:
+        raise RuntimeError(
+            f"make_spiked energy invariant failed: remain={remain}, others_sq={others_sq}"
+        )
+    factor = math.sqrt(remain / others_sq)
+    y[mask] = others * factor
+
+    new_rms = float(y.pow(2).mean().sqrt())
+    if target > 0.0 and abs(new_rms / target - 1.0) > 1e-4:
+        raise RuntimeError(
+            f"make_spiked failed to conserve RMS: new_rms={new_rms}, target={target}"
+        )
     return y
 
 
@@ -217,7 +239,7 @@ def main() -> None:
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--scale-factor", type=float, default=4.0)
-    parser.add_argument("--spike-factor", type=float, default=8.0)
+    parser.add_argument("--spike-factor", type=float, default=4.0)
     parser.add_argument("--spike-fraction", type=float, default=0.015625)
     # The measured per-layer fragility the candidate statistics are scored
     # against. It is the artifact of the Rust layer-sensitivity sweep for the
