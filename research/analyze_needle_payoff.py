@@ -118,7 +118,12 @@ def main() -> None:
         )
         paths = [p for p in paths if "analysis" not in p.name]
 
-    out_doc = {"comparisons": [], "pooled": []}
+    # The analysis is bucketed BY RUN DESIGN. Two different designs (the
+    # 9-depth single-passkey pilot and the powered 30-trial design) produce
+    # different comparisons, and writing them into one artifact - or into a
+    # name shared with another design - would overwrite a prior baseline.
+    buckets: dict = {}
+    seen: list = []
     print("## The task-level payoff, as a paired comparison")
     print("")
     for path in paths:
@@ -126,6 +131,10 @@ def main() -> None:
             continue
         doc = json.loads(path.read_text(encoding="utf-8"))
         arms = {a["label"]: a for a in doc["arms"]}
+        seen.append(doc)
+        # Bucket by RUN DESIGN, so that two designs never share an artifact.
+        label = doc.get("run_label") or "pilot"
+        out_doc = buckets.setdefault(label, {"comparisons": [], "pooled": []})
         k = doc["k"]
         top = arms.get("predicted_top" + str(k))
         if top is None:
@@ -202,41 +211,47 @@ def main() -> None:
             )
 
     # Pooled over every configuration, per comparison family.
-    print("### Pooled over all configurations")
-    print("")
-    for family in ("predicted_bottom", "pyramid_edges"):
-        wins = losses = ties = 0
-        n_cfg = 0
-        for c in out_doc["comparisons"]:
-            if c["other"].startswith(family):
-                wins += c["wins"]
-                losses += c["losses"]
-                ties += c["ties"]
-                n_cfg += 1
-        one, two = sign_test(wins, losses)
-        print(
-            "- `predicted_topk` vs `{0}k`: **{1}** discordant pairs favour predicted, "
-            "**{2}** against, {3} tied across {4} configurations; one-sided **p = {5:.3f}**, "
-            "two-sided **p = {6:.3f}**".format(
-                family, wins, losses, ties, n_cfg, one, two
+    for label, out_doc in buckets.items():
+        print("### Pooled over all configurations of the run design `" + label + "`")
+        print("")
+        for family in ("predicted_bottom", "pyramid_edges"):
+            wins = losses = ties = 0
+            n_cfg = 0
+            for c in out_doc["comparisons"]:
+                if c["other"].startswith(family):
+                    wins += c["wins"]
+                    losses += c["losses"]
+                    ties += c["ties"]
+                    n_cfg += 1
+            one, two = sign_test(wins, losses)
+            print(
+                "- `predicted_topk` vs `{0}k`: **{1}** discordant pairs favour predicted, "
+                "**{2}** against, {3} tied across {4} configurations; one-sided **p = {5:.3f}**, "
+                "two-sided **p = {6:.3f}".format(
+                    family, wins, losses, ties, n_cfg, one, two
+                )
             )
-        )
-        out_doc["pooled"].append(
-            {
-                "family": family,
-                "configurations": n_cfg,
-                "wins": wins,
-                "losses": losses,
-                "ties": ties,
-                "sign_test_p_one_sided": one,
-                "sign_test_p_two_sided": two,
-            }
-        )
-    print("")
+            out_doc["pooled"].append(
+                {
+                    "family": family,
+                    "configurations": n_cfg,
+                    "wins": wins,
+                    "losses": losses,
+                    "ties": ties,
+                    "sign_test_p_one_sided": one,
+                    "sign_test_p_two_sided": two,
+                }
+            )
+        print("")
 
-    out = BASELINES / "m4_needle_payoff_analysis_windows_x86_64.json"
-    out.write_text(json.dumps(out_doc, indent=2), encoding="utf-8")
-    print("Saved " + str(out))
+    # One analysis artifact per RUN DESIGN. Two designs (the 9-depth
+    # single-passkey pilot and the powered 30-trial design) produce
+    # different comparisons, and writing them into one artifact - or into a
+    # name shared with the other design - would overwrite a prior baseline.
+    for label, out_doc in buckets.items():
+        out = BASELINES / ("m4_needle_payoff_analysis_" + label + "_windows_x86_64.json")
+        out.write_text(json.dumps(out_doc, indent=2), encoding="utf-8")
+        print("Saved " + str(out))
 
 
 if __name__ == "__main__":

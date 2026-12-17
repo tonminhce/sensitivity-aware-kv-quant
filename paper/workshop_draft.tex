@@ -302,9 +302,11 @@ under per-token symmetric, because a per-channel scale must absorb the spike
 for every token in that channel. The magnitude argument is therefore about
 \emph{per-token symmetric} quantization and does not transfer to the
 per-channel regime. One part of this did not replicate and we report it
-rather than drop it: the \emph{absolute} effect of the spike under per-token
-quantization is model-dependent, because holding the RMS fixed shrinks every
-other token and hence its absolute error.
+rather than drop it: the \emph{per-token} effect of the spike is
+model-dependent --- it raises the relative error by $1.88\times$ on the 0.5B
+but \emph{lowers} it by $0.76\times$ on SmolLM2 --- because holding the RMS fixed
+shrinks every other token and hence its absolute error. The statement that
+replicates is the ratio, not the per-token effect.
 
 \subsection{Depth heuristics are model-dependent}
 

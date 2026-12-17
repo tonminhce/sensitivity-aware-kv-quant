@@ -1,0 +1,989 @@
+{
+  "timestamp_utc": "2026-12-17T01:54:36.576042+00:00",
+  "git_commit": "4c2de05",
+  "git_status_porcelain": "M benchmarks/baselines/m4_needle_payoff_powered_0.5b_k6_ctx4096_p3d10_run.log\n?? benchmarks/baselines/m4_layer_sensitivity_0.5b-q8_0_run.log\n?? benchmarks/baselines/m4_mechanism_test_0.5b_bf16_run.log\n?? benchmarks/baselines/m4_mechanism_test_0.5b_q8_0_run.log\n?? benchmarks/baselines/m4_needle_payoff_powered_0.5b_k6_ctx4096_p3d10s3_run.log",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64",
+    "python": "3.14.8"
+  },
+  "model": "C:\\Users\\tonminh123\\Documents\\llm\\models\\Qwen2.5-0.5B-Instruct-GGUF\\qwen2.5-0.5b-instruct-q8_0.gguf",
+  "model_size": "0.5b-q8_0",
+  "num_layers": 24,
+  "base_precision": "int8",
+  "rows": [
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "none",
+      "layer": -1,
+      "kl_ref_got": 0.005548005767888211,
+      "perplexity": 1.698807010045369,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6528.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "none",
+      "layer": -1,
+      "kl_ref_got": 0.02818277104031097,
+      "perplexity": 1.6892575224471766,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6528.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "none",
+      "layer": -1,
+      "kl_ref_got": 0.026558335839277757,
+      "perplexity": 3.783482046613637,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6528.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 0,
+      "kl_ref_got": 0.04979583922240282,
+      "perplexity": 1.9175551319597202,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 0,
+      "kl_ref_got": 0.14767307602140492,
+      "perplexity": 2.0503925245342236,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 0,
+      "kl_ref_got": 0.06669801789836195,
+      "perplexity": 3.6237904172188298,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 1,
+      "kl_ref_got": 0.05581922225255454,
+      "perplexity": 2.059006926487755,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 1,
+      "kl_ref_got": 0.04568231210366267,
+      "perplexity": 1.5395231057242318,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 1,
+      "kl_ref_got": 0.050446375803542116,
+      "perplexity": 3.0944826136435344,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 2,
+      "kl_ref_got": 0.031324772712699823,
+      "perplexity": 1.8927531824125432,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 2,
+      "kl_ref_got": 0.10464271855486004,
+      "perplexity": 1.826577790860045,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 2,
+      "kl_ref_got": 0.056271245855899724,
+      "perplexity": 4.485423984700819,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 3,
+      "kl_ref_got": 0.00773365116074344,
+      "perplexity": 1.696036995233708,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 3,
+      "kl_ref_got": 0.03415539809775501,
+      "perplexity": 1.714847496680332,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 3,
+      "kl_ref_got": 0.046875361873660634,
+      "perplexity": 3.2134578813756316,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 4,
+      "kl_ref_got": 0.024045911726463542,
+      "perplexity": 1.8066547354509839,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 4,
+      "kl_ref_got": 0.026402865640009637,
+      "perplexity": 1.6717785479941933,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 4,
+      "kl_ref_got": 0.03494441548977354,
+      "perplexity": 3.8402611471669994,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 5,
+      "kl_ref_got": 0.00534288555055757,
+      "perplexity": 1.6499313749246167,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 5,
+      "kl_ref_got": 0.023371096349467883,
+      "perplexity": 1.6269881918806852,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 5,
+      "kl_ref_got": 0.030386016412380434,
+      "perplexity": 3.6099905111658384,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 6,
+      "kl_ref_got": 0.0026037811736286166,
+      "perplexity": 1.6124696097148463,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 6,
+      "kl_ref_got": 0.03301702470090721,
+      "perplexity": 1.7443438543997294,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 6,
+      "kl_ref_got": 0.03158972661989554,
+      "perplexity": 3.2201318596759188,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 7,
+      "kl_ref_got": 0.005165862171715245,
+      "perplexity": 1.594560641167414,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 7,
+      "kl_ref_got": 0.03814550726548629,
+      "perplexity": 1.7124680168883215,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 7,
+      "kl_ref_got": 0.040948353538735965,
+      "perplexity": 3.5763254931738953,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 8,
+      "kl_ref_got": 0.02511767842814778,
+      "perplexity": 1.7453405187346542,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 8,
+      "kl_ref_got": 0.07033123636947453,
+      "perplexity": 1.928755638891006,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 8,
+      "kl_ref_got": 0.08349869589013031,
+      "perplexity": 3.1704880437102196,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 9,
+      "kl_ref_got": 0.008437293448297342,
+      "perplexity": 1.6882638741076217,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 9,
+      "kl_ref_got": 0.031076304286690254,
+      "perplexity": 1.6866305426513721,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 9,
+      "kl_ref_got": 0.046938839765409815,
+      "perplexity": 3.407713359559244,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 10,
+      "kl_ref_got": 0.003287648166120654,
+      "perplexity": 1.6454773601441846,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 10,
+      "kl_ref_got": 0.032613023227654664,
+      "perplexity": 1.646697012278689,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 10,
+      "kl_ref_got": 0.041939345944961924,
+      "perplexity": 4.1613630454004005,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 11,
+      "kl_ref_got": 0.0026584718689854642,
+      "perplexity": 1.6471891462787387,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 11,
+      "kl_ref_got": 0.025027923653356005,
+      "perplexity": 1.6537175276843388,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 11,
+      "kl_ref_got": 0.049954564433566565,
+      "perplexity": 3.0164669667558353,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 12,
+      "kl_ref_got": 0.006885549350859466,
+      "perplexity": 1.729324226497145,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 12,
+      "kl_ref_got": 0.02875526955687759,
+      "perplexity": 1.667611127372023,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 12,
+      "kl_ref_got": 0.04264753172913454,
+      "perplexity": 3.427043633846099,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 13,
+      "kl_ref_got": 0.004357502989817648,
+      "perplexity": 1.6698021666923293,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 13,
+      "kl_ref_got": 0.02607061827572407,
+      "perplexity": 1.6701514462441398,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 13,
+      "kl_ref_got": 0.028659561023285953,
+      "perplexity": 3.993643258483196,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 14,
+      "kl_ref_got": 0.011171387972330984,
+      "perplexity": 1.7384847734252373,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 14,
+      "kl_ref_got": 0.02007933268127407,
+      "perplexity": 1.5971404601283996,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 14,
+      "kl_ref_got": 0.0686976657882243,
+      "perplexity": 2.9182837819076166,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 15,
+      "kl_ref_got": 0.004979757808023591,
+      "perplexity": 1.6372331891901222,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 15,
+      "kl_ref_got": 0.027334362841025087,
+      "perplexity": 1.6418995010221322,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 15,
+      "kl_ref_got": 0.033025523814085994,
+      "perplexity": 3.2753283666690884,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 16,
+      "kl_ref_got": 0.007172156932855711,
+      "perplexity": 1.7379516761114204,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 16,
+      "kl_ref_got": 0.029192350251358315,
+      "perplexity": 1.7161758988221614,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 16,
+      "kl_ref_got": 0.020120485356608136,
+      "perplexity": 3.7715271602696303,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 17,
+      "kl_ref_got": 0.007625961595833332,
+      "perplexity": 1.7313127510517992,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 17,
+      "kl_ref_got": 0.03150319761792005,
+      "perplexity": 1.6537070673756276,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 17,
+      "kl_ref_got": 0.038141157503178647,
+      "perplexity": 3.323638164637437,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 18,
+      "kl_ref_got": 0.004090314816689968,
+      "perplexity": 1.6774225818596786,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 18,
+      "kl_ref_got": 0.023580028451310613,
+      "perplexity": 1.6314032761029127,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 18,
+      "kl_ref_got": 0.028781518490766603,
+      "perplexity": 3.4726473652928287,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 19,
+      "kl_ref_got": 0.016630995593423913,
+      "perplexity": 1.7773728302407588,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 19,
+      "kl_ref_got": 0.028852837724766475,
+      "perplexity": 1.6793482968109734,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 19,
+      "kl_ref_got": 0.02933570230481692,
+      "perplexity": 4.157389372231545,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 20,
+      "kl_ref_got": 0.005822363280827366,
+      "perplexity": 1.65387596345693,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 20,
+      "kl_ref_got": 0.038914181193368536,
+      "perplexity": 1.751100509188578,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 20,
+      "kl_ref_got": 0.0489546421378577,
+      "perplexity": 3.581895178933975,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 21,
+      "kl_ref_got": 0.003972803602764104,
+      "perplexity": 1.629814523391464,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 21,
+      "kl_ref_got": 0.032350514324819495,
+      "perplexity": 1.7284358387615817,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 21,
+      "kl_ref_got": 0.02786107164337516,
+      "perplexity": 3.800222229543437,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 22,
+      "kl_ref_got": 0.006427950568726893,
+      "perplexity": 1.6880804882637477,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 22,
+      "kl_ref_got": 0.027554989686869272,
+      "perplexity": 1.691828869232704,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 22,
+      "kl_ref_got": 0.023525463863618402,
+      "perplexity": 3.6226239293965694,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int4",
+      "layer": 23,
+      "kl_ref_got": 0.008675975132784435,
+      "perplexity": 1.750677180759305,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int4",
+      "layer": 23,
+      "kl_ref_got": 0.023574029071972834,
+      "perplexity": 1.6374562033246307,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int4",
+      "layer": 23,
+      "kl_ref_got": 0.032530747838073346,
+      "perplexity": 3.5694493367722995,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6400.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 0,
+      "kl_ref_got": 0.003781526163773934,
+      "perplexity": 1.6524333169522738,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 0,
+      "kl_ref_got": 0.032159856060559856,
+      "perplexity": 1.7199516421889949,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 0,
+      "kl_ref_got": 0.03541170862618552,
+      "perplexity": 3.247527930504766,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 1,
+      "kl_ref_got": 0.0031738807869873624,
+      "perplexity": 1.6414994695404206,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 1,
+      "kl_ref_got": 0.02667342789075792,
+      "perplexity": 1.6832269663214892,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 1,
+      "kl_ref_got": 0.0449503223218546,
+      "perplexity": 3.189064993479002,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 2,
+      "kl_ref_got": 0.00454981709689644,
+      "perplexity": 1.6624601788612225,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 2,
+      "kl_ref_got": 0.027396485281896355,
+      "perplexity": 1.6419437327486917,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 2,
+      "kl_ref_got": 0.03397969103138494,
+      "perplexity": 3.2240796880859537,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 3,
+      "kl_ref_got": 0.005521180418380299,
+      "perplexity": 1.6769087514693413,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 3,
+      "kl_ref_got": 0.03077232247686817,
+      "perplexity": 1.7199069240555822,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 3,
+      "kl_ref_got": 0.02428224985329858,
+      "perplexity": 3.499513218055432,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 4,
+      "kl_ref_got": 0.005259196696943402,
+      "perplexity": 1.6647584481373396,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 4,
+      "kl_ref_got": 0.029074795771039177,
+      "perplexity": 1.6738237234220206,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 4,
+      "kl_ref_got": 0.03232485663434801,
+      "perplexity": 3.7364598813515135,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 5,
+      "kl_ref_got": 0.004541274217707438,
+      "perplexity": 1.6825167680605015,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 5,
+      "kl_ref_got": 0.0250258768999347,
+      "perplexity": 1.633481019475625,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 5,
+      "kl_ref_got": 0.030041475791019664,
+      "perplexity": 3.3509248842705066,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 6,
+      "kl_ref_got": 0.0033217094090310356,
+      "perplexity": 1.659773374017597,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 6,
+      "kl_ref_got": 0.023325784077044432,
+      "perplexity": 1.636363138430548,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 6,
+      "kl_ref_got": 0.029203795901164904,
+      "perplexity": 3.4035248161793152,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 7,
+      "kl_ref_got": 0.008111180301288672,
+      "perplexity": 1.6996628454914895,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 7,
+      "kl_ref_got": 0.026874220277360094,
+      "perplexity": 1.6779840876017225,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 7,
+      "kl_ref_got": 0.03521926473578109,
+      "perplexity": 3.749203349988706,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 8,
+      "kl_ref_got": 0.0073786544222517285,
+      "perplexity": 1.7130130454086994,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 8,
+      "kl_ref_got": 0.03283017263964567,
+      "perplexity": 1.7266500774266798,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 8,
+      "kl_ref_got": 0.030325943112461704,
+      "perplexity": 3.5076938984574397,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 9,
+      "kl_ref_got": 0.0034309663998252156,
+      "perplexity": 1.681880953169402,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 9,
+      "kl_ref_got": 0.02573215559439148,
+      "perplexity": 1.666576020265184,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 9,
+      "kl_ref_got": 0.03262864050297211,
+      "perplexity": 3.5777189508153433,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "ml_systems_kv_cache",
+      "degraded": "int8k4v",
+      "layer": 10,
+      "kl_ref_got": 0.004683279854602829,
+      "perplexity": 1.6622118280959535,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "astrophysics_observational",
+      "degraded": "int8k4v",
+      "layer": 10,
+      "kl_ref_got": 0.022452251634519412,
+      "perplexity": 1.6546931008658001,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    },
+    {
+      "passage": "rust_lockfree_systems",
+      "degraded": "int8k4v",
+      "layer": 10,
+      "kl_ref_got": 0.03246603408606887,
+      "perplexity": 3.4409772145897968,
+      "eval_steps": 1,
+      "kv_bytes_per_logical_token": 6464.0
+    }
+  ]
+}

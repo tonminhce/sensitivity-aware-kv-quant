@@ -651,7 +651,7 @@
     },
     {
       "id": "needle.p.0.5b.k6.predicted_bottom6",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/0/sign_test_p_two_sided",
       "value": 0.0078125,
       "tolerance": 0.0005,
@@ -661,7 +661,7 @@
     },
     {
       "id": "needle.p.0.5b.k6.pyramid_edges6",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/1/sign_test_p_two_sided",
       "value": 0.03125,
       "tolerance": 0.0005,
@@ -671,7 +671,7 @@
     },
     {
       "id": "needle.p.0.5b.k12.predicted_bottom12",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/2/sign_test_p_two_sided",
       "value": 0.5,
       "tolerance": 0.0005,
@@ -681,7 +681,7 @@
     },
     {
       "id": "needle.p.0.5b.k12.pyramid_edges12",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/3/sign_test_p_two_sided",
       "value": 0.5,
       "tolerance": 0.0005,
@@ -691,7 +691,7 @@
     },
     {
       "id": "needle.p.1.5b.k14.predicted_bottom14",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/4/sign_test_p_two_sided",
       "value": 0.25,
       "tolerance": 0.0005,
@@ -701,7 +701,7 @@
     },
     {
       "id": "needle.p.1.5b.k14.pyramid_edges14",
-      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json",
+      "artifact": "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json",
       "path": "/comparisons/5/sign_test_p_two_sided",
       "value": 1.0,
       "tolerance": 0.0005,
@@ -879,7 +879,9 @@
       "path": "/summary/per_token_symmetric/spiked_relative_ratio",
       "value": 1.878963785554,
       "tolerance": 0.0005,
-      "paper_strings": []
+      "paper_strings": [
+        "1.88"
+      ]
     },
     {
       "id": "w6.0.5b.spike_per_channel",
@@ -931,7 +933,9 @@
       "path": "/summary/per_token_symmetric/spiked_relative_ratio",
       "value": 0.760338235745,
       "tolerance": 0.0005,
-      "paper_strings": []
+      "paper_strings": [
+        "0.76"
+      ]
     },
     {
       "id": "w6.smollm2_360m.spike_per_channel",

@@ -29,7 +29,26 @@ PROXY = "benchmarks/baselines/m4_proxy_comparison_windows_x86_64.json"
 W6 = "benchmarks/baselines/m4_magnitude_vs_outlier_ablation_windows_x86_64.json"
 ROBUST = "benchmarks/baselines/m4_predictor_robustness_analysis_windows_x86_64.json"
 AUTO = "benchmarks/baselines/m4_auto_schedule_equivalence_windows_x86_64.json"
-NEEDLE = "benchmarks/baselines/m4_needle_payoff_analysis_windows_x86_64.json"
+# The needle analysis is written PER RUN DESIGN, so the claims must name
+# the design the paper quotes. The powered design is preferred; the pilot is
+# the fallback while the powered run has not been analyzed yet.
+NEEDLE_DESIGNS = [
+    "p3d10",
+    "pilot",
+]
+
+
+def _needle_artifact() -> str:
+    for design in NEEDLE_DESIGNS:
+        path = (
+            ROOT
+            / "benchmarks"
+            / "baselines"
+            / f"m4_needle_payoff_analysis_{design}_windows_x86_64.json"
+        )
+        if path.exists():
+            return f"benchmarks/baselines/m4_needle_payoff_analysis_{design}_windows_x86_64.json"
+    return "benchmarks/baselines/m4_needle_payoff_analysis_pilot_windows_x86_64.json"
 
 MODELS = ["0.5b", "1.5b", "smollm2-360m", "7b"]
 
@@ -55,7 +74,7 @@ def main() -> None:
     w6 = json.loads((ROOT / W6).read_text(encoding="utf-8"))
     robust = json.loads((ROOT / ROBUST).read_text(encoding="utf-8"))
     auto = json.loads((ROOT / AUTO).read_text(encoding="utf-8"))
-    needle = json.loads((ROOT / NEEDLE).read_text(encoding="utf-8"))
+    needle = json.loads((ROOT / _needle_artifact()).read_text(encoding="utf-8"))
 
     claims: list[dict] = []
 
@@ -174,7 +193,7 @@ def main() -> None:
         p = comparison["sign_test_p_two_sided"]
         add(
             f"needle.p.{comparison['model']}.k{comparison['k']}.{comparison['other']}",
-            NEEDLE,
+            _needle_artifact(),
             f"/comparisons/{index}/sign_test_p_two_sided",
             p,
             [f"{p:.3f}"],
@@ -254,7 +273,9 @@ def main() -> None:
             artifact,
             "/summary/per_token_symmetric/spiked_relative_ratio",
             w6_model["per_token_symmetric"]["spiked_relative_ratio"],
-            [],
+            # The paper quotes the per-token effect of the spike, which is the
+            # part that does NOT replicate, so it must be artifact-backed too.
+            [f"{w6_model['per_token_symmetric']['spiked_relative_ratio']:.2f}"],
         )
         add(
             f"w6.{model}.spike_per_channel",
