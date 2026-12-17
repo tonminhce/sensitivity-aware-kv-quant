@@ -160,7 +160,18 @@ def main() -> None:
                 )
             )
         print("")
-        for other_label in ("predicted_bottom" + str(k), "pyramid_edges" + str(k)):
+        # The controls of the powered design are all of them: the inverted
+        # control, the byte-matched depth heuristic, the ORACLE (the layers the
+        # measured KL sweep says are most fragile - an upper bound for layer
+        # selection, not a competitor) and every seed of the RANDOM null.
+        control_labels = [
+            "predicted_bottom" + str(k),
+            "pyramid_edges" + str(k),
+            "kl_oracle_top" + str(k),
+        ] + sorted(
+            label for label in arms if label.startswith("random_top" + str(k) + "_s")
+        )
+        for other_label in control_labels:
             other = arms.get(other_label)
             if other is None:
                 continue
@@ -214,7 +225,7 @@ def main() -> None:
     for label, out_doc in buckets.items():
         print("### Pooled over all configurations of the run design `" + label + "`")
         print("")
-        for family in ("predicted_bottom", "pyramid_edges"):
+        for family in ("predicted_bottom", "pyramid_edges", "kl_oracle_top", "random_top"):
             wins = losses = ties = 0
             n_cfg = 0
             for c in out_doc["comparisons"]:

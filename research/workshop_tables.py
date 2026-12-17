@@ -220,9 +220,24 @@ def _mechanism_table(out: Path) -> Path | None:
     return path
 
 
+def _needle_analysis() -> Path | None:
+    """The needle analysis of the run design the paper quotes.
+
+    The analysis is written **per run design** (the pilot and the powered run
+    are different experiments), so the table has to resolve which one it is
+    showing rather than assuming a single file.
+    """
+    for design in ("p3d10", "pilot"):
+        candidate = BASELINES / f"m4_needle_payoff_analysis_{design}_windows_x86_64.json"
+        if candidate.exists():
+            return candidate
+    legacy = BASELINES / "m4_needle_payoff_analysis_windows_x86_64.json"
+    return legacy if legacy.exists() else None
+
+
 def _needle_payoff_table(out: Path) -> Path | None:
-    analysis = BASELINES / "m4_needle_payoff_analysis_windows_x86_64.json"
-    if not analysis.exists():
+    analysis = _needle_analysis()
+    if analysis is None:
         return None
     doc = _need(analysis)
     rows: list[list[str]] = []
