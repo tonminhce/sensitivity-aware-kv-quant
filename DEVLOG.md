@@ -1773,3 +1773,55 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 ### 4. Next recommended task
 
 - Independent human review and external replication of `paper/build/journal_draft.pdf` prior to journal submission; optional GPU/Apple Silicon Metal scaling to `8B–14B` models (`Qwen3-8B`, `Gemma-4-12B`) and reasoning benchmarks (AIME / GSM8K) when higher-RAM/GPU hardware is available.
+
+
+---
+
+## Session 17 — 2026-12-22 (Google Antigravity): Forensic Audit Resolution, J7 Locked 3-Stage Confirmation (`N=220` Sealed PPL + 80-Article QA + 1K Retrieval), Journal Major Revision & Standalone arXiv Packaging
+
+### 1. Completed work
+
+- **Native Rust engine upgrades (`crates/mnemosyne-nn`, `crates/mnemosyne-cli`):**
+  - `crates/mnemosyne-nn/src/kv/{quantized.rs,range.rs,mod.rs}` + `crates/mnemosyne-cli/src/main.rs`: added native `KvPrecision::Int4KInt8V` (`int4k8v`/`k4v8`) with exact byte equality to `Int8KInt4V` and fused AVX2/FMA attention kernels; added zero-dequantization `k_scale_sq_cvar10` (`CVaR_0.9(s^2)`), streaming causal-prefix GQA-aligned `scale_sq_q_sq_causal_mean` (`P4_causal`), and `KvSelectionStatistic::{ScaleSqCvar10, MeanPlusSd, Rrf, Pareto, CausalPrefixQuery}` with unit tests (`130 passed; 0 failed`).
+  - `crates/mnemosyne-cli/src/bin/mnemosyne_batch_eval.rs` (registered in `crates/mnemosyne-cli/Cargo.toml`): high-speed in-RAM multi-article batch evaluator loading model weights once, supporting exact `token_ids: Vec<i32>`, chunked causal PPL (`chunk=64` verified vs `chunk=1` on `Qwen3-1.7B`: abs NLL diff `1.84e-5`, exact PPL `17.5546`, `2.69x–3.4x` speedup), `--append` crash-safe resume, and hard `expected_kv_bytes_per_token` assertions.
+- **P0 Forensic Audits 1–3 (`research/audit_gemma_and_baselines_j7.py`):**
+  - **Audit 1 (`j7_audit_gemma4_factorial_windows_x86_64.json`):** Verified local `models/gemma-4-E2B-it/config.json` (SHA-256 `1b28f3d2c310...`) has **`attention_k_eq_v = false`** (separate `v_proj` on all 15 active layers, MQA `H_kv = 1`, parameterless `v_norm`, 20-layer KV sharing), correcting our prior draft's "$K=V$ tying" error. Common-baseline $2{\times}2$ factorial (4 fresh 256-tok articles × 16 positions, base `K8V8 = 0.1379 nats`) establishes pure Value degradation `mean_dV = +0.1601` vs Key `mean_dK = +0.0730` (**2.19x** across all 15 sources; **3.72x** across 3 global sources: `+0.3017` vs `+0.0811`; interaction `-0.0195`).
+  - **Audit 2 (`j7_audit_postrope_and_replay_windows_x86_64.json`):** Same-frame post-RoPE (vs pre-RoPE) `MixKVQ` channel Pearson `r` on exact 128-tok `cal_0`: `Qwen3-1.7B` `-0.058` (`+0.063`), `Qwen3-4B` `+0.144` (`+0.078`), `SmolLM3-3B` `+0.214` (`+0.214`), `Phi-4-mini` `+0.453` (`+0.432`), plus exact FP64 `Causal Attention Replay` (`replay_mean_mse`, `replay_tail10_mse`).
+  - **Audit 3 (`j7_audit_true_grad_baselines_windows_x86_64.json`):** True projection-weight gradient `KVmix` (`||dL/dW_K||_F = +0.221`, `W_{KV} = +0.143`) and true squared-gradient `RateQuant` (`+0.607`) vs `P1` (`+0.696`), `M2` (`+0.714`), and `Abs. 1st-Order Taylor` (`+0.752`), plus upgrade-direction asymmetry (every estimator drops to `-0.008..+0.414` on rescue from `K4V4`).
+- **Strict 4-Way Disjoint Splits & Locked 3-Stage Confirmation (`benchmarks/j7_revision/`):**
+  - `build_corpus_splits.py`: 620 untouched `wiki.train.raw` articles (zero overlap with `wiki.valid.raw`/`wiki.test.raw`) frozen into `dev_splits_v1.json` (`cal` 5×exact 128 tok IDs, `tune` 10×512, `val` 24×512) and `sealed_test_splits_v1.json` (`test_ppl` 120×512, `test_retrieval` 40≥4200 tok, `test_qa` 80 articles).
+  - **Stage 0 (`stage0_calibration_exact128.json`):** 5-prompt top-50% overlap: `Qwen3-1.7B` `100.0%`, `SmolLM3-3B` `97.8%`, `Qwen3-4B` `96.7%`, `Phi-4-mini` `92.5%`.
+  - **Stage 1–2 (`stage1_explore_tune_results.json`, `stage2_validation_results.json`, `stage2_locked_protocol.json`):** Screened 17 arms across 3 compute tiers; documented catastrophic collapse of $O(T^2)$ `ReplayMSE`/`ReplayCVaR` (`24.8k–249.8k` PPL on `Qwen3-1.7B`), overfitting of Tier-3 `P1_swap` on `Qwen3-1.7B half`, and locked Tier-1 challenger **`RRF_key`** and Tier-2 challenger **`P4_causal_key`** prior to sealed test.
+  - **Stage 3A Sealed PPL (`j7_confirm_ppl_windows_x86_64.json`, `N=220` untouched articles across 5 cells incl. held-out `SmolLM3-3B` & `Qwen3-4B`):** Key-only `2k × K8V4` beats byte-matched Joint (`P1` and `First`) and native `K4V8` on **5/5 cells** (`p_Holm <= 0.009`, 100% LOO); **`P4_causal`** wins **#1 on all 4 high-spread cells** including both held-out models (`Qwen3-1.7B half` `17.89`, `tight` `19.99` `p_Holm=0.0006`, `SmolLM3-3B` `9.99` `p_Holm=0.036`, `Qwen3-4B` `11.11` `p_Holm=0.0006`); threshold-free **`RRF`** wins **#1 on flat-scale `Phi-4-mini`** (`10.78`, `p_Holm=0.0008`).
+  - **Stage 3B Sealed Downstream (`j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`):** On 80 independent-article QA (`Qwen3-1.7B`, `37,632 B/tok`), `RRF_key` (`53/80` Contain., `25/80` Whole-Line EM, `0.448` F1) and `P1_key` (`48/80`, `28/80` EM, `0.449` F1) beat `First_key` (`19/80`, `12/80` EM, `0.183` F1, `p=0.0001`), `rand_keepL0_s1` (`12/80`, `p=0.0001`), `P1_joint` (`4/80`, `p=0.0001`), and `P1_val_only` (`0/80`, `p=0.0001`). On 1K retrieval (20 articles × 3 depths), `P1_key` (`25/60`) beats `rand_keepL0_s1` (`15/60`, `p=0.019`) and `K4V8`/`dropL0`/`K4V4` (`0/60`, `p=0.0001`), while `First_key` (`28/60`), `P1_key` (`25/60`), and `P1_joint` (`23/60`) lie within cluster CIs (`ctx=2048` & `ctx=4096` running in background via `run_j7_pipeline.py --stage confirm_tasks`).
+- **Journal Major Revision, Automated Claim Gate & Standalone arXiv Packaging:**
+  - `research/make_journal_artifacts.py`: fixed Figure 1a matched subsets, Figure 2c Gemma-4 2×2 factorial, Table 4 QA re-scoring (`Answer Containment`, `Whole-Line EM`, `Full F1`), added 4 new J7 builders (21 artifacts total).
+  - `research/check_journal_claims.py`: automated 111-check claim consistency gate wired into `paper/build_journal.py` blocking legacy misstatements and verifying every headline number against raw JSON baselines.
+  - `paper/journal_draft.tex` -> `paper/build/journal_draft.pdf` (23 pages, 42 verified refs incl. Cormack et al. 2009 RRF, 0 unresolved refs, 0 Overfull `\hbox`, 0 LaTeX warnings) and standalone-verified `paper/build/arxiv_submission.tar.gz` via `paper/build_arxiv.py`.
+  - Synced `research/{RESULTS,NOVELTY_ANALYSIS,LIMITATIONS,AI_USAGE_DISCLOSURE}.md` and `research/references.bib`.
+
+### 2. Tests & verification gates executed
+
+- `cargo fmt --all -- --check`: PASS
+- `cargo clippy --workspace --all-targets -- -D warnings`: PASS
+- `cargo test --workspace` (with `TMP`/`TEMP` set to `$PWD\target\tmp`): PASS (`130 passed; 0 failed`)
+- `python research/check_journal_claims.py`: PASS (`111/111` checks verified)
+- `python paper/build_journal.py`: PASS (21 artifacts, 42 refs, 23 pages, 0 unresolved refs, 0 Overfull `\hbox`, 0 warnings)
+- `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz`, 24 files, standalone Tectonic build verified)
+- `python paper/build_paper.py`: PASS (`232/232` workshop claims)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21` artifacts)
+
+### 3. New raw artifacts added
+
+- `benchmarks/j7_revision/{dev_splits_v1,sealed_test_splits_v1,stage0_calibration_exact128,stage1_explore_tune_results,stage2_validation_results,stage2_locked_protocol}.json`
+- `benchmarks/baselines/j7_audit_{gemma4_factorial,postrope_and_replay,true_grad_baselines}_windows_x86_64.json`
+- `benchmarks/baselines/j7_confirm_ppl_windows_x86_64.json`
+- `benchmarks/baselines/j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`
+- `paper/build/arxiv_submission.tar.gz`
+
+### 4. Next recommended task
+
+- Fold completed Stage 3B `ctx=2048` and `ctx=4096` long-context retrieval checkpoints into `jtab_j7_confirm_tasks.tex`, `jfig_j7_confirm_tasks.pdf`, `journal_draft.pdf`, and `arxiv_submission.tar.gz`, then perform final human review and submit `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).
+

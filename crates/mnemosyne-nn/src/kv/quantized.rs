@@ -37,6 +37,11 @@ pub enum KvPrecision {
     /// (`0.5 B/elem` + `f32` scale/head-token).
     #[serde(rename = "int8k4v")]
     Int8KInt4V,
+    /// Value-protected mirror of [`Self::Int8KInt4V`]: symmetric packed 4-bit integer Keys
+    /// (`0.5 B/elem` + `f32` scale/head-token) and symmetric 8-bit integer Values
+    /// (`1.0 B/elem` + `f32` scale/head-token). Identical managed bytes/token to `Int8KInt4V`.
+    #[serde(rename = "int4k8v")]
+    Int4KInt8V,
     /// Per-token per-head symmetric packed 4-bit integer (`0.5 B/elem` + `f32` scale/head-token).
     Int4,
     /// `KIVI`-style asymmetric 2-bit KV cache: per-channel Keys (`G`-token groups),
@@ -54,6 +59,7 @@ impl KvPrecision {
             "bf16" => Ok(Self::Bf16),
             "int8" | "q8" | "i8" => Ok(Self::Int8),
             "int8k4v" | "i8k4v" | "k8v4" | "mixed_8_4" => Ok(Self::Int8KInt4V),
+            "int4k8v" | "i4k8v" | "k4v8" | "mixed_4_8" => Ok(Self::Int4KInt8V),
             "int4" | "q4" | "i4" => Ok(Self::Int4),
             "kivi2" | "kivi" | "kivi2bit" | "int2" => Ok(Self::Kivi2Bit),
             _ => Err(MnemosyneError::InvalidParameter {
@@ -73,6 +79,7 @@ impl KvPrecision {
             Self::Bf16 => "bf16",
             Self::Int8 => "int8",
             Self::Int8KInt4V => "int8k4v",
+            Self::Int4KInt8V => "int4k8v",
             Self::Int4 => "int4",
             Self::Kivi2Bit => "kivi2",
         }
@@ -89,7 +96,7 @@ impl KvPrecision {
             Self::F32 => 0,
             Self::F16 | Self::Bf16 => 1,
             Self::Int8 => 2,
-            Self::Int8KInt4V => 3,
+            Self::Int8KInt4V | Self::Int4KInt8V => 3,
             Self::Int4 => 4,
             Self::Kivi2Bit => 5,
         }
@@ -109,7 +116,7 @@ impl KvPrecision {
             Self::Int8 => vec_elems
                 .saturating_mul(2)
                 .saturating_add(n_kv_heads.saturating_mul(8)),
-            Self::Int8KInt4V => vec_elems
+            Self::Int8KInt4V | Self::Int4KInt8V => vec_elems
                 .saturating_add(n_kv_heads.saturating_mul(head_dim.div_ceil(2)))
                 .saturating_add(n_kv_heads.saturating_mul(8)),
             Self::Int4 => n_kv_heads
@@ -159,6 +166,12 @@ enum QuantStorage {
         k_q: Vec<i8>,
         k_scale: Vec<f32>,
         v_q: Vec<u8>,
+        v_scale: Vec<f32>,
+    },
+    Int4KInt8V {
+        k_q: Vec<u8>,
+        k_scale: Vec<f32>,
+        v_q: Vec<i8>,
         v_scale: Vec<f32>,
     },
     Int4 {
@@ -330,6 +343,12 @@ fn empty_storage(precision: KvPrecision, kivi_residual_len: usize) -> QuantStora
             v_q: Vec::new(),
             v_scale: Vec::new(),
         },
+        KvPrecision::Int4KInt8V => QuantStorage::Int4KInt8V {
+            k_q: Vec::new(),
+            k_scale: Vec::new(),
+            v_q: Vec::new(),
+            v_scale: Vec::new(),
+        },
         KvPrecision::Int4 => QuantStorage::Int4 {
             k_q: Vec::new(),
             k_scale: Vec::new(),
@@ -375,6 +394,16 @@ fn storage_byte_breakdown(storage: &QuantStorage) -> QuantizedKvBytes {
             residual_bytes: 0,
         },
         QuantStorage::Int8KInt4V {
+            k_q,
+            k_scale,
+            v_q,
+            v_scale,
+        } => QuantizedKvBytes {
+            payload_bytes: k_q.len() + v_q.len(),
+            metadata_bytes: (k_scale.len() + v_scale.len()) * std::mem::size_of::<f32>(),
+            residual_bytes: 0,
+        },
+        QuantStorage::Int4KInt8V {
             k_q,
             k_scale,
             v_q,
@@ -440,7 +469,7 @@ fn projected_storage_bytes(
                 .and_then(|v| v.checked_add(n_kv * 8));
             per_tok.and_then(|p| seq_len.checked_mul(p))
         }
-        KvPrecision::Int8KInt4V => {
+        KvPrecision::Int8KInt4V | KvPrecision::Int4KInt8V => {
             let per_tok = vec_elems
                 .checked_add(n_kv * hd.div_ceil(2))
                 .and_then(|v| v.checked_add(n_kv * 8));
@@ -619,6 +648,7 @@ impl QuantizedLayerKvCache {
         let (k_len, v_len) = match &self.storage {
             QuantStorage::Int8 { .. }
             | QuantStorage::Int8KInt4V { .. }
+            | QuantStorage::Int4KInt8V { .. }
             | QuantStorage::Int4 { .. } => (
                 self.seq_len * self.n_kv_heads,
                 self.seq_len * self.n_kv_heads,
@@ -709,6 +739,9 @@ impl QuantizedLayerKvCache {
             | QuantStorage::Int8KInt4V {
                 k_scale, v_scale, ..
             }
+            | QuantStorage::Int4KInt8V {
+                k_scale, v_scale, ..
+            }
             | QuantStorage::Int4 {
                 k_scale, v_scale, ..
             } => (k_scale, v_scale),
@@ -737,11 +770,38 @@ impl QuantizedLayerKvCache {
         match &self.storage {
             QuantStorage::Int8 { k_scale, .. }
             | QuantStorage::Int8KInt4V { k_scale, .. }
+            | QuantStorage::Int4KInt8V { k_scale, .. }
             | QuantStorage::Int4 { k_scale, .. } => Some(k_scale.as_slice()),
             QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
                 None
             }
         }
+    }
+
+    /// Upper-tail expected shortfall (`CVaR_{1 - tail_fraction}`) of squared Key scales `s^2`
+    /// over all stored `(token, kv_head)` entries, using exact fractional boundary weighting.
+    ///
+    /// Reads only the existing `k_scale` metadata slice with zero payload dequantization.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    pub fn kv_scale_sq_cvar(&self, tail_fraction: f64) -> Option<f64> {
+        let k = self.k_scales_slice()?;
+        if k.is_empty() || !tail_fraction.is_finite() || tail_fraction <= 0.0 || tail_fraction > 1.0
+        {
+            return None;
+        }
+        let mut sq: Vec<f64> = k.iter().map(|&x| f64::from(x) * f64::from(x)).collect();
+        sq.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+        let k_mass = tail_fraction * (sq.len() as f64);
+        let n_full = (k_mass.floor() as usize).min(sq.len());
+        let mut sum: f64 = sq[..n_full].iter().sum();
+        if n_full < sq.len() {
+            sum += (k_mass - (n_full as f64)) * sq[n_full];
+        }
+        Some(sum / k_mass)
     }
 
     /// The mean of the **squared** per-token Key quantization scale.
@@ -760,6 +820,7 @@ impl QuantizedLayerKvCache {
         let k = match &self.storage {
             QuantStorage::Int8 { k_scale, .. }
             | QuantStorage::Int8KInt4V { k_scale, .. }
+            | QuantStorage::Int4KInt8V { k_scale, .. }
             | QuantStorage::Int4 { k_scale, .. } => k_scale,
             QuantStorage::F32 { .. } | QuantStorage::U16 { .. } | QuantStorage::Kivi2Bit { .. } => {
                 return None;
@@ -795,6 +856,7 @@ impl QuantizedLayerKvCache {
         let (k_len, v_len) = match &self.storage {
             QuantStorage::Int8 { .. }
             | QuantStorage::Int8KInt4V { .. }
+            | QuantStorage::Int4KInt8V { .. }
             | QuantStorage::Int4 { .. } => (
                 self.seq_len * self.n_kv_heads,
                 self.seq_len * self.n_kv_heads,
@@ -890,6 +952,17 @@ impl QuantizedLayerKvCache {
                 v_q.clear();
                 v_scale.clear();
             }
+            QuantStorage::Int4KInt8V {
+                k_q,
+                k_scale,
+                v_q,
+                v_scale,
+            } => {
+                k_q.clear();
+                k_scale.clear();
+                v_q.clear();
+                v_scale.clear();
+            }
             QuantStorage::Int4 {
                 k_q,
                 k_scale,
@@ -935,7 +1008,7 @@ impl QuantizedLayerKvCache {
             QuantStorage::F32 { .. } => vec_elems * 2 * 4,
             QuantStorage::U16 { .. } => vec_elems * 2 * 2,
             QuantStorage::Int8 { .. } => vec_elems * 2 + self.n_kv_heads * 2 * 4,
-            QuantStorage::Int8KInt4V { .. } => {
+            QuantStorage::Int8KInt4V { .. } | QuantStorage::Int4KInt8V { .. } => {
                 vec_elems + self.head_dim.div_ceil(2) * self.n_kv_heads + self.n_kv_heads * 2 * 4
             }
             QuantStorage::Int4 { .. } => {
@@ -1108,6 +1181,28 @@ impl QuantizedLayerKvCache {
                     }
                 }
             }
+            QuantStorage::Int4KInt8V {
+                k_q,
+                k_scale,
+                v_q,
+                v_scale,
+            } => {
+                let packed_len = hd.div_ceil(2);
+                let mut tmp_k = vec![0_u8; packed_len];
+                let mut tmp_v = vec![0_i8; hd];
+                for t in 0..new_len {
+                    for h in 0..n_kv {
+                        let off = (h * new_len + t) * hd;
+                        k_scale.push(quantize_symmetric_i4_packed(
+                            &k_data[off..off + hd],
+                            &mut tmp_k,
+                        ));
+                        k_q.extend_from_slice(&tmp_k);
+                        v_scale.push(quantize_symmetric_i8(&v_data[off..off + hd], &mut tmp_v));
+                        v_q.extend_from_slice(&tmp_v);
+                    }
+                }
+            }
             QuantStorage::Int4 {
                 k_q,
                 k_scale,
@@ -1231,7 +1326,8 @@ impl QuantizedLayerKvCache {
                 let off = th_idx * hd;
                 dequantize_symmetric_i8(&k_q[off..off + hd], k_scale[th_idx], out);
             }
-            QuantStorage::Int4 { k_q, k_scale, .. } => {
+            QuantStorage::Int4 { k_q, k_scale, .. }
+            | QuantStorage::Int4KInt8V { k_q, k_scale, .. } => {
                 let packed_len = hd.div_ceil(2);
                 let off = th_idx * packed_len;
                 dequantize_symmetric_i4_packed(&k_q[off..off + packed_len], k_scale[th_idx], out);
@@ -1290,7 +1386,8 @@ impl QuantizedLayerKvCache {
                     }
                 }
             }
-            QuantStorage::Int8 { v_q, v_scale, .. } => {
+            QuantStorage::Int8 { v_q, v_scale, .. }
+            | QuantStorage::Int4KInt8V { v_q, v_scale, .. } => {
                 let off = th_idx * hd;
                 dequantize_symmetric_i8(&v_q[off..off + hd], v_scale[th_idx], out);
             }
@@ -1441,6 +1538,30 @@ impl QuantizedLayerKvCache {
                         k_q.extend_from_slice(&key_i8_buf);
                         v_scale.push(quantize_symmetric_i4_packed(&v_tmp, &mut val_i4_buf));
                         v_q.extend_from_slice(&val_i4_buf);
+                    }
+                }
+            }
+            QuantStorage::Int4KInt8V {
+                k_q,
+                k_scale,
+                v_q,
+                v_scale,
+            } => {
+                let packed_len = hd.div_ceil(2);
+                let mut key_i4_buf = vec![0_u8; packed_len];
+                let mut val_i8_buf = vec![0_i8; hd];
+                k_q.reserve(self.seq_len * n_kv * packed_len);
+                v_q.reserve(self.seq_len * n_kv * hd);
+                k_scale.reserve(self.seq_len * n_kv);
+                v_scale.reserve(self.seq_len * n_kv);
+                for tok in 0..self.seq_len {
+                    for h in 0..n_kv {
+                        self.dequantize_token_head_k(tok, h, &mut k_tmp)?;
+                        self.dequantize_token_head_v(tok, h, &mut v_tmp)?;
+                        k_scale.push(quantize_symmetric_i4_packed(&k_tmp, &mut key_i4_buf));
+                        k_q.extend_from_slice(&key_i4_buf);
+                        v_scale.push(quantize_symmetric_i8(&v_tmp, &mut val_i8_buf));
+                        v_q.extend_from_slice(&val_i8_buf);
                     }
                 }
             }
@@ -1802,7 +1923,8 @@ impl QuantizedLayerKvCache {
                                             dot_f32_i8_with_tier(q_vec, &k_q[off..off + hd], tier)
                                                 * k_scale[th_idx]
                                         }
-                                        QuantStorage::Int4 { k_q, k_scale, .. } => {
+                                        QuantStorage::Int4 { k_q, k_scale, .. }
+                                        | QuantStorage::Int4KInt8V { k_q, k_scale, .. } => {
                                             let packed_len = hd.div_ceil(2);
                                             let off = th_idx * packed_len;
                                             dot_f32_i4_packed_with_tier(
@@ -1869,7 +1991,8 @@ impl QuantizedLayerKvCache {
                                                     );
                                                 }
                                             }
-                                            QuantStorage::Int8 { v_q, v_scale, .. } => {
+                                            QuantStorage::Int8 { v_q, v_scale, .. }
+                                            | QuantStorage::Int4KInt8V { v_q, v_scale, .. } => {
                                                 let off = th_idx * hd;
                                                 let ws = w * v_scale[th_idx];
                                                 axpy_f32_i8_with_tier(
@@ -2148,5 +2271,61 @@ mod tests {
             .expect("succeeds once headroom available");
         assert_eq!(cache.precision(), KvPrecision::Int8);
         assert_eq!(cache.total_reserved_bytes(), new_b);
+    }
+
+    #[test]
+    fn int4k8v_matches_int4_keys_int8_values_and_cvar10_exact() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let n_kv = 2;
+        let hd = 8;
+        let k_t = make_tensor([1, n_kv, 6, hd], 0.09, &ledger);
+        let v_t = make_tensor([1, n_kv, 6, hd], -0.05, &ledger);
+
+        let mut k4v8 = QuantizedLayerKvCache::new(KvPrecision::Int4KInt8V, n_kv, hd, 4, &ledger)
+            .expect("k4v8");
+        k4v8.append(&k_t, &v_t).expect("append k4v8");
+        let mut k8v4 = QuantizedLayerKvCache::new(KvPrecision::Int8KInt4V, n_kv, hd, 4, &ledger)
+            .expect("k8v4");
+        k8v4.append(&k_t, &v_t).expect("append k8v4");
+        let mut k4 =
+            QuantizedLayerKvCache::new(KvPrecision::Int4, n_kv, hd, 4, &ledger).expect("k4");
+        k4.append(&k_t, &v_t).expect("append k4");
+        let mut v8 =
+            QuantizedLayerKvCache::new(KvPrecision::Int8, n_kv, hd, 4, &ledger).expect("v8");
+        v8.append(&k_t, &v_t).expect("append v8");
+
+        // Exact managed byte equality between K4V8 and K8V4.
+        assert_eq!(k4v8.byte_breakdown(), k8v4.byte_breakdown());
+        assert_eq!(k4v8.total_reserved_bytes(), k8v4.total_reserved_bytes());
+
+        let mut got = vec![0.0_f32; hd];
+        let mut expected = vec![0.0_f32; hd];
+        for tok in 0..6 {
+            for h in 0..n_kv {
+                k4v8.dequantize_token_head_k(tok, h, &mut got)
+                    .expect("k4v8 k");
+                k4.dequantize_token_head_k(tok, h, &mut expected)
+                    .expect("k4 k");
+                assert_eq!(got, expected);
+
+                k4v8.dequantize_token_head_v(tok, h, &mut got)
+                    .expect("k4v8 v");
+                v8.dequantize_token_head_v(tok, h, &mut expected)
+                    .expect("v8 v");
+                assert_eq!(got, expected);
+            }
+        }
+
+        // Verify fractional-boundary CVaR_0.9(s^2) on 12 scales (top 1.2 entries = 1 full + 0.2 of #2).
+        let scales = k8v4.k_scales_slice().expect("k_scales");
+        assert_eq!(scales.len(), 12);
+        let mut sq: Vec<f64> = scales
+            .iter()
+            .map(|&s| f64::from(s) * f64::from(s))
+            .collect();
+        sq.sort_by(|a, b| b.partial_cmp(a).unwrap());
+        let expected_cvar10 = (sq[0] + 0.2 * sq[1]) / 1.2;
+        let got_cvar10 = k8v4.kv_scale_sq_cvar(0.1).expect("cvar10");
+        assert!((got_cvar10 - expected_cvar10).abs() < 1e-12);
     }
 }

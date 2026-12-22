@@ -132,6 +132,7 @@ pub enum KvPrecisionSchedule {
 
 impl KvPrecisionSchedule {
     /// Parses a CLI/config KV precision schedule identifier.
+    #[allow(clippy::too_many_lines)]
     pub fn parse(raw: &str) -> Result<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "uniform" => Ok(Self::Uniform),
@@ -181,6 +182,7 @@ impl KvPrecisionSchedule {
                     list[len] = match tag {
                         "int4" => KvPrecision::Int4,
                         "int8k4v" => KvPrecision::Int8KInt4V,
+                        "int4k8v" => KvPrecision::Int4KInt8V,
                         "int8" => KvPrecision::Int8,
                         "f16" => KvPrecision::F16,
                         "f32" => KvPrecision::F32,
@@ -212,6 +214,7 @@ impl KvPrecisionSchedule {
                 let precision = match tag {
                     "int4" => KvPrecision::Int4,
                     "int8k4v" => KvPrecision::Int8KInt4V,
+                    "int4k8v" => KvPrecision::Int4KInt8V,
                     "kivi2" => KvPrecision::Kivi2Bit,
                     "int8" => KvPrecision::Int8,
                     _ => {
@@ -404,18 +407,21 @@ enum CacheBackend {
     },
 }
 
-/// Per-layer running scalar accumulator for zero-`O(T^2)` Query-aware calibration (`P2`, `P3`, `P4`).
-#[derive(Debug, Clone, Copy, Default)]
+/// Per-layer running scalar accumulator for zero-`O(T^2)` Query-aware calibration (`P2`, `P3`, `P4`, causal prefix).
+#[derive(Debug, Clone, Default)]
 struct LayerQueryAcc {
     q_sq_sum: f64,
     q_elems: usize,
     scale_sq_q_sq_sum: f64,
     scale_sq_q_sq_count: usize,
+    k_scale_sq_prefix: Vec<f64>,
+    causal_sum: f64,
+    causal_count: usize,
 }
 
 impl LayerQueryAcc {
     #[allow(clippy::cast_precision_loss)]
-    fn q_rms(self) -> f64 {
+    fn q_rms(&self) -> f64 {
         if self.q_elems == 0 {
             0.0
         } else {
@@ -424,11 +430,20 @@ impl LayerQueryAcc {
     }
 
     #[allow(clippy::cast_precision_loss)]
-    fn scale_sq_q_sq_mean(self) -> f64 {
+    fn scale_sq_q_sq_mean(&self) -> f64 {
         if self.scale_sq_q_sq_count == 0 {
             0.0
         } else {
             self.scale_sq_q_sq_sum / (self.scale_sq_q_sq_count as f64)
+        }
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    fn scale_sq_q_sq_causal_mean(&self) -> f64 {
+        if self.causal_count == 0 {
+            0.0
+        } else {
+            self.causal_sum / (self.causal_count as f64)
         }
     }
 }
@@ -669,6 +684,7 @@ impl ManagedKvCache {
                     precision: KvPrecision::F32,
                     k_scale_mean: 0.0,
                     k_scale_sq_mean: 0.0,
+                    k_scale_sq_cvar10: 0.0,
                     k_scale_max: 0.0,
                     v_scale_mean: 0.0,
                     v_scale_max: 0.0,
@@ -680,12 +696,16 @@ impl ManagedKvCache {
                     v_rms: 0.0,
                     v_trimmed_max: 0.0,
                     v_p90_max: 0.0,
-                    q_rms: self.query_acc.get(layer).map_or(0.0, |a| a.q_rms()),
+                    q_rms: self.query_acc.get(layer).map_or(0.0, LayerQueryAcc::q_rms),
                     scale_q_rms: 0.0,
                     scale_sq_q_sq_mean: self
                         .query_acc
                         .get(layer)
-                        .map_or(0.0, |a| a.scale_sq_q_sq_mean()),
+                        .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_mean),
+                    scale_sq_q_sq_causal_mean: self
+                        .query_acc
+                        .get(layer)
+                        .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_causal_mean),
                 })
                 .collect(),
             CacheBackend::Quantized { layers, .. } => layers
@@ -696,14 +716,16 @@ impl ManagedKvCache {
                         l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
                     let (k_of, v_of) = l.kv_outlier_factor().ok().flatten().unwrap_or((0.0, 0.0));
                     let k_sq = l.kv_scale_sq_mean().unwrap_or(0.0);
+                    let k_cvar10 = l.kv_scale_sq_cvar(0.1).unwrap_or(0.0);
                     let profile = l.kv_channel_profile().ok().flatten().unwrap_or_default();
-                    let q_acc = self.query_acc.get(layer).copied().unwrap_or_default();
-                    let q_rms = q_acc.q_rms();
+                    let q_acc = self.query_acc.get(layer);
+                    let q_rms = q_acc.map_or(0.0, LayerQueryAcc::q_rms);
                     LayerKvRange {
                         layer,
                         precision: l.precision(),
                         k_scale_mean: k_mean,
                         k_scale_sq_mean: k_sq,
+                        k_scale_sq_cvar10: k_cvar10,
                         k_scale_max: k_max,
                         v_scale_mean: v_mean,
                         v_scale_max: v_max,
@@ -717,7 +739,9 @@ impl ManagedKvCache {
                         v_p90_max: profile.v_p90_max,
                         q_rms,
                         scale_q_rms: k_mean * q_rms,
-                        scale_sq_q_sq_mean: q_acc.scale_sq_q_sq_mean(),
+                        scale_sq_q_sq_mean: q_acc.map_or(0.0, LayerQueryAcc::scale_sq_q_sq_mean),
+                        scale_sq_q_sq_causal_mean: q_acc
+                            .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_causal_mean),
                     }
                 })
                 .collect(),
@@ -729,10 +753,9 @@ impl ManagedKvCache {
     /// Unlike [`Self::layer_kv_ranges`], this skips `kv_outlier_factor` and
     /// `kv_channel_profile` (which dequantize stored K/V payloads) and reads
     /// **only** the stored per-token, per-head scale metadata (`k_scale_mean`,
-    /// `k_scale_sq_mean`, `k_scale_max`, `v_scale_mean`, `v_scale_max`) plus any
-    /// opt-in Query-aware accumulators (`q_rms`, `scale_q_rms`, `scale_sq_q_sq_mean`).
-    /// Used on the `--kv-profile auto` hot path whenever the selection
-    /// statistic is `Scale`, `ScaleSq`, `QueryRms`, `ScaleQueryRms`, or `ScaleSqQuerySq`.
+    /// `k_scale_sq_mean`, `k_scale_sq_cvar10`, `k_scale_max`, `v_scale_mean`, `v_scale_max`)
+    /// plus any opt-in Query-aware accumulators (`q_rms`, `scale_q_rms`,
+    /// `scale_sq_q_sq_mean`, `scale_sq_q_sq_causal_mean`).
     pub fn layer_kv_scales_only(&self) -> Vec<LayerKvRange> {
         match &self.backend {
             CacheBackend::Contiguous(_)
@@ -743,6 +766,7 @@ impl ManagedKvCache {
                     precision: KvPrecision::F32,
                     k_scale_mean: 0.0,
                     k_scale_sq_mean: 0.0,
+                    k_scale_sq_cvar10: 0.0,
                     k_scale_max: 0.0,
                     v_scale_mean: 0.0,
                     v_scale_max: 0.0,
@@ -754,12 +778,16 @@ impl ManagedKvCache {
                     v_rms: 0.0,
                     v_trimmed_max: 0.0,
                     v_p90_max: 0.0,
-                    q_rms: self.query_acc.get(layer).map_or(0.0, |a| a.q_rms()),
+                    q_rms: self.query_acc.get(layer).map_or(0.0, LayerQueryAcc::q_rms),
                     scale_q_rms: 0.0,
                     scale_sq_q_sq_mean: self
                         .query_acc
                         .get(layer)
-                        .map_or(0.0, |a| a.scale_sq_q_sq_mean()),
+                        .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_mean),
+                    scale_sq_q_sq_causal_mean: self
+                        .query_acc
+                        .get(layer)
+                        .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_causal_mean),
                 })
                 .collect(),
             CacheBackend::Quantized { layers, .. } => layers
@@ -769,13 +797,15 @@ impl ManagedKvCache {
                     let (k_mean, k_max, v_mean, v_max) =
                         l.kv_range().unwrap_or((0.0, 0.0, 0.0, 0.0));
                     let k_sq = l.kv_scale_sq_mean().unwrap_or(0.0);
-                    let q_acc = self.query_acc.get(layer).copied().unwrap_or_default();
-                    let q_rms = q_acc.q_rms();
+                    let k_cvar10 = l.kv_scale_sq_cvar(0.1).unwrap_or(0.0);
+                    let q_acc = self.query_acc.get(layer);
+                    let q_rms = q_acc.map_or(0.0, LayerQueryAcc::q_rms);
                     LayerKvRange {
                         layer,
                         precision: l.precision(),
                         k_scale_mean: k_mean,
                         k_scale_sq_mean: k_sq,
+                        k_scale_sq_cvar10: k_cvar10,
                         k_scale_max: k_max,
                         v_scale_mean: v_mean,
                         v_scale_max: v_max,
@@ -789,7 +819,9 @@ impl ManagedKvCache {
                         v_p90_max: 0.0,
                         q_rms,
                         scale_q_rms: k_mean * q_rms,
-                        scale_sq_q_sq_mean: q_acc.scale_sq_q_sq_mean(),
+                        scale_sq_q_sq_mean: q_acc.map_or(0.0, LayerQueryAcc::scale_sq_q_sq_mean),
+                        scale_sq_q_sq_causal_mean: q_acc
+                            .map_or(0.0, LayerQueryAcc::scale_sq_q_sq_causal_mean),
                     }
                 })
                 .collect(),
@@ -1013,8 +1045,13 @@ impl ManagedKvCache {
                         {
                             let k_scales = layer.k_scales_slice();
                             let g_f64 = f64::from(u32::try_from(g_size).unwrap_or(u32::MAX));
+                            let hd_f64 = f64::from(u32::try_from(hd).unwrap_or(u32::MAX));
+                            if acc.k_scale_sq_prefix.len() != self.n_kv_heads {
+                                acc.k_scale_sq_prefix.resize(self.n_kv_heads, 0.0);
+                            }
                             for s in 0..new_len {
                                 let tok = past_len + s;
+                                let visible = f64::from(u32::try_from(tok + 1).unwrap_or(u32::MAX));
                                 for kv_h in 0..self.n_kv_heads {
                                     let mut group_q_sq = 0.0_f64;
                                     for g in 0..g_size {
@@ -1025,15 +1062,19 @@ impl ManagedKvCache {
                                             group_q_sq += vf * vf;
                                         }
                                     }
+                                    let mean_q_sq = group_q_sq / g_f64;
                                     acc.q_sq_sum += group_q_sq;
                                     acc.q_elems += g_size * hd;
                                     if let Some(scales) = k_scales
                                         && let Some(&sc) = scales.get(tok * self.n_kv_heads + kv_h)
                                     {
-                                        let sc_f = f64::from(sc);
-                                        acc.scale_sq_q_sq_sum +=
-                                            (sc_f * sc_f) * (group_q_sq / g_f64);
+                                        let sc_sq = f64::from(sc) * f64::from(sc);
+                                        acc.scale_sq_q_sq_sum += sc_sq * mean_q_sq;
                                         acc.scale_sq_q_sq_count += 1;
+                                        acc.k_scale_sq_prefix[kv_h] += sc_sq;
+                                        acc.causal_sum += mean_q_sq
+                                            * (acc.k_scale_sq_prefix[kv_h] / (hd_f64 * visible));
+                                        acc.causal_count += 1;
                                     }
                                 }
                             }
@@ -1436,6 +1477,119 @@ mod tests {
         assert_eq!(
             KvSelectionStatistic::parse("p2").expect("p2"),
             KvSelectionStatistic::QueryRms
+        );
+    }
+
+    #[test]
+    fn causal_prefix_query_and_rrf_pareto_match_reference() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        // 1 layer, 1 Q head, 1 KV head, head_dim = 2
+        let mut m_cfg = tiny_model_cfg(1);
+        m_cfg.num_attention_heads = 1;
+        m_cfg.num_key_value_heads = 1;
+        m_cfg.head_dim = 2;
+        m_cfg.rotary_dim = 2;
+        m_cfg.hidden_size = 2;
+        let mut mkv = ManagedKvCache::new(
+            &m_cfg,
+            KvCacheConfig {
+                mode: KvMode::Quantized,
+                precision: KvPrecision::Int8KInt4V,
+                ..KvCacheConfig::default()
+            },
+            &ledger,
+        )
+        .expect("mkv");
+        mkv.set_record_query_stats(true);
+
+        // 3 tokens with K scales [1, 2, 3] (max_abs = [127, 254, 381]) and ||Q_t||^2 = [4, 5, 6]
+        // Matches revision_helpers.py::causal_uniform_score([1,2,3], [4,5,6], head_dim=2)
+        // = (4*1/2 + 5*2.5/2 + 6*(14/3)/2) / 3 = (4 + 12.5 + 28) / 6 = 44.5 / 6 = 7.416666...
+        let q_data = vec![2.0_f32, 0.0, 2.0, 1.0, 2.0, 2.0_f32.sqrt()];
+        let k_data = vec![127.0_f32, 0.0, 254.0, 0.0, 381.0, 0.0];
+        let v_data = vec![1.0_f32; 6];
+        let qt = Tensor::from_vec(
+            q_data,
+            Shape::from([1, 1, 3, 2]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("q");
+        let kt = Tensor::from_vec(
+            k_data,
+            Shape::from([1, 1, 3, 2]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("k");
+        let vt = Tensor::from_vec(
+            v_data,
+            Shape::from([1, 1, 3, 2]),
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("v");
+        let _ = mkv
+            .append_and_attend_layer(0, &qt, &kt, &vt, MemoryCategory::Activations, &ledger)
+            .expect("l0");
+
+        let fast = mkv.layer_kv_scales_only();
+        let expected_causal = (4.0 + 5.0 * 2.5 + 6.0 * (14.0 / 3.0)) / 6.0;
+        assert!(
+            (fast[0].scale_sq_q_sq_causal_mean - expected_causal).abs() < 1e-5,
+            "got {} expected {}",
+            fast[0].scale_sq_q_sq_causal_mean,
+            expected_causal
+        );
+
+        // Check RRF & Pareto schedule determinism on 4 synthetic layers
+        let ranges = vec![
+            LayerKvRange {
+                layer: 0,
+                k_scale_mean: 1.0,
+                ..LayerKvRange::default()
+            },
+            LayerKvRange {
+                layer: 1,
+                k_scale_mean: 3.0,
+                ..LayerKvRange::default()
+            },
+            LayerKvRange {
+                layer: 2,
+                k_scale_mean: 2.0,
+                ..LayerKvRange::default()
+            },
+            LayerKvRange {
+                layer: 3,
+                k_scale_mean: 4.0,
+                ..LayerKvRange::default()
+            },
+        ];
+        let rrf_sched = schedule_from_statistic(
+            &ranges,
+            KvSelectionStatistic::Rrf,
+            KvPrecision::Int8KInt4V,
+            KvPrecision::Int4,
+            0.5,
+        )
+        .expect("rrf");
+        assert_eq!(
+            selected_layers(&rrf_sched, KvPrecision::Int8KInt4V),
+            vec![0, 3]
+        );
+
+        let pareto_sched = schedule_from_statistic(
+            &ranges,
+            KvSelectionStatistic::Pareto,
+            KvPrecision::Int8KInt4V,
+            KvPrecision::Int4,
+            0.5,
+        )
+        .expect("pareto");
+        // Non-dominated front 1 is {L0 (1.0), L1 (3.0), L3 (4.0)}; top 2 by scale in front 1 are L3 and L1.
+        assert_eq!(
+            selected_layers(&pareto_sched, KvPrecision::Int8KInt4V),
+            vec![1, 3]
         );
     }
 }

@@ -1,0 +1,97 @@
+{
+  "schema": "j7_locked_confirmation_protocol_v1",
+  "locked_at_utc": "2026-12-18T06:23:12Z",
+  "selection_basis": "stage2_validation_results.json (24 disjoint articles x 4 cells on Qwen3-1.7B & Phi-4-mini; zero test access)",
+  "tier1_validation_ranking_vs_P1": [
+    {
+      "candidate": "RRF_key",
+      "mean_delta_nll": -0.0038359806496398585
+    },
+    {
+      "candidate": "CVaR10_key",
+      "mean_delta_nll": -0.0008067062466755592
+    },
+    {
+      "candidate": "Pareto_key",
+      "mean_delta_nll": -0.00054853364297891
+    }
+  ],
+  "tier2_validation_ranking_vs_P1": [
+    {
+      "candidate": "P4_causal_key",
+      "mean_delta_nll": -0.015754739583994648
+    },
+    {
+      "candidate": "P4_key",
+      "mean_delta_nll": -0.015385250785386773
+    },
+    {
+      "candidate": "ReplayMSE_key",
+      "mean_delta_nll": 4.01287127126867
+    }
+  ],
+  "selected_tier1_challenger": "RRF_key",
+  "selected_tier2_challenger": "P4_causal_key",
+  "locked_arms_ppl": [
+    "uniform_k8v4",
+    "uniform_k4v4",
+    "P1_key",
+    "RRF_key",
+    "First_key",
+    "P1_joint",
+    "First_joint",
+    "P1_val_only",
+    "P4_causal_key",
+    "P1_swap_key",
+    "rand_keepL0_s1",
+    "rand_dropL0_s1",
+    "rand_keepL0_s2",
+    "rand_dropL0_s2"
+  ],
+  "locked_arms_tasks": [
+    "uniform_k8v4",
+    "uniform_k4v4",
+    "P1_key",
+    "RRF_key",
+    "First_key",
+    "P1_joint",
+    "P1_val_only",
+    "rand_keepL0_s1",
+    "rand_dropL0_s1"
+  ],
+  "primary_hypotheses_holm_family": [
+    "H_alloc: P1_key < P1_joint (Key-only beats byte-matched Joint under identical ranking)",
+    "H_kv_dir: P1_key < P1_val_only (Key-only beats byte-matched Value-only K4V8)",
+    "H_select_rand: P1_key < rand_keepL0 (Scale selection adds value beyond protecting L0 alone)",
+    "H_select_first: P1_key vs First_key (Scale vs static early-layer prior, evaluated per model)",
+    "H_tier1_challenger: RRF_key vs P1_key",
+    "H_tier2_challenger: P4_causal_key vs P1_key"
+  ],
+  "confirmation_sample_plan": {
+    "ppl_n_articles_qwen3_1_7b_half": 60,
+    "ppl_n_articles_qwen3_1_7b_tight": 40,
+    "ppl_n_articles_phi4_half": 60,
+    "ppl_n_articles_heldout_3b_4b": 30,
+    "retrieval_n_articles": [
+      20,
+      16,
+      10
+    ],
+    "retrieval_depths": [
+      0.15,
+      0.5,
+      0.85
+    ],
+    "retrieval_contexts": [
+      1024,
+      2048,
+      4096
+    ],
+    "qa_n_articles": 80
+  },
+  "heldout_cross_family_models": [
+    "smollm3-3b",
+    "qwen3-4b"
+  ],
+  "pilot_recalibration_note": "Recalibrated from Stage-2 24-article validation pilot SDs (P1_key vs First_key sd=0.0388 on Qwen3-1.7B half -> n(obs)=19, n(0.02)=32; N=60 yields >98% power; Phi-4-mini half sd=0.0283 -> N=60 yields >85% power; 3B/4B heldout N=30)."
+}

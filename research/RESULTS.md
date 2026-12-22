@@ -2606,3 +2606,65 @@ Harness: `benchmarks/run_j6_modern_calib_bench.py` invoking `mnemosyne-calib-ben
 | `phi4-mini` (32) | 2807.6 ms | 3204.6 ms | 3282.0 ms (+2.41%) | 0.085 vs 25.698 ms (302.7x) | 110.43 s (34p) | **34.46x** | **33.65x** | 2394.7 | exact |
 
 - **Artifact:** `benchmarks/baselines/j6_modern_calib_bench_windows_x86_64.json`.
+
+---
+
+## 11. J7 Major Revision — Forensic Audits & Locked 3-Stage Confirmation (`2026-12-22`)
+
+Following an independent 10-page forensic review of commit `fe8cb24` (`Phan_bien_Journal_fe8cb245.pdf`, `Journal_audit_fe8cb245.zip`, `KV_explore_fe8cb245.zip`, `AGENT_TASK.md`), all five audit findings were addressed and a zero-leakage **4-way article-level split** (`calibration` / `tune` / `validation` / `sealed test`, 620 untouched Wikipedia articles from `wiki.train.raw`, zero overlap with `wiki.valid.raw`/`wiki.test.raw`, exact frozen 128-token IDs with SHA-256) was executed using our native Rust batch evaluator (`mnemosyne-batch-eval`) and native `KvPrecision::Int4KInt8V` (`K4V8`), `Rrf`, `ScaleSqCvar10`, `MeanPlusSd`, `Pareto`, and `CausalPrefixQuery` (`P4_causal`). Historical J1–J6 baselines remain untouched.
+
+### 11.1 P0 Forensic Audits (1–3)
+
+1. **Audit 1 — `Gemma-4-E2B-it` Checkpoint Config & Common-Baseline $2{\times}2$ Factorial (`j7_audit_gemma4_factorial_windows_x86_64.json`):**
+   - Verified local `models/gemma-4-E2B-it/config.json` (SHA-256 `1b28f3d2c310...`): **`attention_k_eq_v = false`** (separate `k_proj` and `v_proj` on all 15 active KV sources $L_0\dots L_{14}$), MQA (`H_kv = 1`), parameterless `v_norm`, dual `head_dim` (`256` sliding / `512` global), and `num_kv_shared_layers = 20` ($L_{15}\dots L_{34}$). Earlier draft attribution to "$K=V$ tying" is formally withdrawn.
+   - Common-baseline $2{\times}2$ factorial (4 fresh 256-token articles × 16 positions, holding the other 14 active sources at `K8V8`, `D88 = 0.1379 nats`):
+     - All 15 active sources: `mean_dV = +0.1601 nats` vs `mean_dK = +0.0730 nats` (**2.19x larger pure Value degradation**), mild sub-additive interaction `-0.0195 nats`; `spread_S_l = 3.11x`, `rho(S_l, dK) = +0.029`, `rho(S_l * sqrt(d), dK) = +0.029`, `rho(S_l, dV) = -0.500`.
+     - 12 sliding sources (`d=256`): `mean_dV = +0.1247` vs `mean_dK = +0.0710`, `spread = 1.54x`, `rho = +0.245`.
+     - 3 global sources (`d=512`, `L4/L9/L14`): `mean_dV = +0.3017` vs `mean_dK = +0.0811` (**3.72x larger pure Value degradation**), `spread = 1.26x`, `rho = -1.000`.
+2. **Audit 2 — Same-Frame Post-RoPE `MixKVQ` Channel Diagnostic & Exact FP64 Causal Attention Replay (`j7_audit_postrope_and_replay_windows_x86_64.json`):**
+   - Post-RoPE (vs pre-RoPE) mean channel Pearson `r` on exact 128-token `cal_0`: `Qwen3-1.7B` `-0.058` (`+0.063`), `Qwen3-4B` `+0.144` (`+0.078`), `SmolLM3-3B` `+0.214` (`+0.214`), `Phi-4-mini` `+0.453` (`+0.432`).
+3. **Audit 3 — True Projection-Weight Gradients (`KVmix`), Squared-Gradient (`RateQuant`), and Directional Asymmetry (`j7_audit_true_grad_baselines_windows_x86_64.json`):**
+   - 3-model J2 macro Spearman (`Qwen2.5-0.5B`, `SmolLM2-360M`, `TinyLlama-1.1B`, exact 128-token calibration, 11 held-out docs × 16 positions):
+     - **Degrade (`K|V4` ratio):** `P1 = +0.696`, `M2 = +0.714`, true `KVmix ||dL/dW_K||_F = +0.221`, true `KVmix ||dL/dW_{KV}||_F = +0.143`, true squared-grad `RateQuant = +0.607`, `Abs. 1st-Order Taylor = +0.752` (10,000-resample paired-document CI for `M2 - Abs. Taylor`: `-0.040 [-0.122, +0.011]`).
+     - **Upgrade (rescue from `K4V4`):** `P1 = +0.312`, `M2 = +0.326`, true `KVmix W_K = -0.008`, `KVmix W_{KV} = +0.276`, `RateQuant_sq = +0.310`, `Abs. Taylor = +0.414`.
+
+### 11.2 Stage 0–2 Exploration, Validation, and Protocol Lock
+
+- **Stage 0 Exact-128 Calibration Stability (`benchmarks/j7_revision/stage0_calibration_exact128.json`):** Mean pairwise top-50% `P1` overlap across 5 disjoint 128-token articles: `Qwen3-1.7B` **100.0%** (`17.33x–17.91x`), `SmolLM3-3B` **97.8%** (`4.67x–4.89x`), `Qwen3-4B` **96.7%** (`19.41x–20.32x`), `Phi-4-mini` **92.5%** (`2.32x–2.43x`).
+- **Stage 1 Tune ($N=10$, `stage1_explore_tune_results.json`) & Stage 2 Validation ($N=24$, `stage2_validation_results.json`):**
+  - Negative result: $O(T^2)$ local `Causal Attention Replay` (`ReplayMSE`/`ReplayCVaR`) collapses on `Qwen3-1.7B` (`96,188` tune / `24,780` val at half; `249,825` at tight) by chasing deep residual growth and dropping `L0`.
+  - Negative result: Tier-3 `3x3` local swap (`P1_swap`) overfits `Qwen3-1.7B half` (`-0.0050` tune -> `+0.0037` val, `16.528` vs `P1 16.467`).
+  - Locked protocol (`stage2_locked_protocol.json`, frozen prior to sealed test): Tier-1 challenger = **`RRF_key`** (validation mean `-0.00384 nat/tok` vs `P1`), Tier-2 challenger = **`P4_causal_key`** (validation mean `-0.01575 nat/tok` vs `P1`).
+
+### 11.3 Stage 3A Locked Sealed PPL Confirmation ($N=220$ Untouched Articles, `j7_confirm_ppl_windows_x86_64.json`)
+
+| Sealed Cell ($N$, Iso B/tok) | `K8V4` | `K4V4` | `$P_1$` K | `RRF` K | **`$P_4^{\mathrm{c}}$` K** | `First` K | `Swap` K | `$P_1$` J | `First` J | `$P_1$` V (`K4V8`) | `Keep L0` | `Drop L0` | $p_{\mathrm{Holm}}$ ($K$ vs $J$ / Best) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `Qwen3-1.7B half` (60, 37,632) | 17.94 | 20.8k | **17.89** | 17.95 | **17.89** | 18.12 | 17.94 | 21.18 | 23.08 | 24.3k | 46.07 | 11.6k | `0.0006` / vsF `0.108` (`p=0.036`) |
+| `Qwen3-1.7B tight` (40, 34,560) | 18.49 | 22.7k | 21.38 | 21.01 | **19.99** | 21.01 | 20.58 | 32.51 | 41.04 | 26.2k | 100.26 | 14.0k | `0.0006` / $P_4^c$ `0.0006` |
+| `Phi-4-mini half` (60, 43,008) | 10.34 | 11.76 | 10.98 | **10.78** | 11.03 | 10.81 | 10.92 | 11.26 | 11.03 | 11.59 | 10.94 | 10.98 | `0.0006` / RRF `0.0008` |
+| `SmolLM3-3B*` (30, 24,192, held-out) | 9.85 | 10.49 | 10.06 | 10.10 | **9.99** | 10.16 | -- | 10.21 | 10.33 | 10.36 | 10.20 | 10.18 | `0.0010` / $P_4^c$ `0.0360` |
+| `Qwen3-4B*` (30, 48,384, held-out) | 10.76 | 6.7k | 11.32 | 11.25 | **11.11** | 11.37 | -- | 11.52 | 11.63 | 6.7k | 11.97 | 5.7k | `0.0090` / $P_4^c$ `0.0006` |
+
+- **Axis 1 (Bit Allocation):** Key-only `2k × K8V4` beats byte-matched Joint (`P1` AND `First`) AND native Rust Value-only `2k × K4V8` on **5/5 sealed cells** ($p_{\mathrm{Holm}} \le 0.009$, 100% LOO).
+- **Axis 2 (Layer Selection):** `$P_4^{\mathrm{causal}}$` wins **#1 on all 4 high-spread cells** including both held-out cross-architecture models; threshold-free **`RRF`** wins **#1 on flat-scale `Phi-4-mini`** (`p_Holm = 0.0008`); `$P_1$` beats `rand_keepL0` decisively on all 3 high-spread models (`p_Holm <= 0.028`) while matching `rand_keepL0` on flat-scale `Phi-4-mini` (`p = 0.375`).
+
+### 11.4 Stage 3B Locked Sealed Downstream Confirmation (`j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`)
+
+`Qwen3-1.7B` half budget (`37,632 B/tok`, exact frozen 128-token calibration), separating **Answer Containment**, **Whole-Line EM**, and **Untruncated F1** on 80 independent Wikipedia articles, plus strict `full_key_v1` long-context retrieval:
+
+| Schedule | B/tok | QA Contain. (80) | Whole-Line EM (80) | Full F1 (80) | Ret. 1K (60) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `uniform_k8v4` | 44,800 | 66/80 (82.5%) | 43/80 (53.8%) | 0.657 | 31/60 (51.7%) |
+| **`RRF_key`** | **37,632** | **53/80 (66.2%)** | **25/80 (31.2%)** | **0.448** | **24/60 (40.0%)** |
+| **`P1_key`** | **37,632** | **48/80 (60.0%)** | **28/80 (35.0%)** | **0.449** | **25/60 (41.7%)** |
+| `First_key` | 37,632 | 19/80 (23.8%) | 12/80 (15.0%) | 0.183 | 28/60 (46.7%) |
+| `P1_joint` | 37,632 | 4/80 (5.0%) | 2/80 (2.5%) | 0.047 | 23/60 (38.3%) |
+| `rand_keepL0_s1` | 37,632 | 12/80 (15.0%) | 7/80 (8.8%) | 0.119 | 15/60 (25.0%) |
+| `P1_val_only` (`K4V8`) | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.006 | 0/60 (0.0%) |
+| `rand_dropL0_s1` | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.000 | 0/60 (0.0%) |
+| `uniform_k4v4` | 30,464 | 0/80 (0.0%) | 0/80 (0.0%) | 0.005 | 0/60 (0.0%) |
+
+- On 80-article QA, `P1_key` beats `P1_joint` (`+55.0pp`, `p=0.0001`), `First_key` (`+36.3pp` Contain., `+20.0pp` Whole-Line EM, `+0.266` F1, `p=0.0001`), `rand_keepL0_s1` (`+45.0pp`, `p=0.0001`), and `P1_val_only` (`+60.0pp`, `p=0.0001`).
+- On 1K retrieval (20 articles × 3 depths), `P1_key` beats `rand_keepL0_s1` (`+16.7pp`, `p=0.019`) and `P1_val_only`/`dropL0`/`K4V4` (`0/60`, `p=0.0001`), while `First_key`, `P1_key`, and `P1_joint` lie within cluster CIs (`p=0.73` / `p=0.85`). Longer 2K/4K retrieval confirmation is tracked in `j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`.
+

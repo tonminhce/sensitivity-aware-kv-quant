@@ -27,6 +27,7 @@ benchmarks/results/*.json
 
 # Milestone 4 raw per-run artifacts (dumped logits, work dir)
 benchmarks/.m4_work/
+benchmarks/j7_revision/raw_runs/
 
 # Downloaded external reference engines (e.g., llama.cpp binaries)
 tools/
@@ -52,3 +53,4 @@ Desktop.ini
 paper/build/*
 !paper/build/workshop_draft.pdf
 !paper/build/journal_draft.pdf
+!paper/build/arxiv_submission.tar.gz

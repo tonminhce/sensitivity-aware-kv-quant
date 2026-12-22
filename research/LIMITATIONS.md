@@ -158,3 +158,17 @@ These are the limitations that belong to the **workshop paper's central question
   - **Quantizer granularity and `MixKVQ` channel axis:** Evidence remains strictly scoped to symmetric per-token, per-head 4-bit/8-bit KV quantization at *layer* granularity; channel-level `MixKVQ` allocation, per-channel `KIVI`, `KVQuant`, and 2-bit asymmetric formats lie outside our claim scope.
   - **Model scale, task scope, and hardware:** `Qwen3.5-9B` (`~18 GB` BF16) and `Gemma-4-12B` (`~22.3 GB` BF16) exceed our `15.77 GiB` CPU RAM workstation without swap; `Gemma-4-E2B` was probed in PyTorch only (not native Rust); downstream tasks cover passkey retrieval and extractive QA rather than multi-step mathematical reasoning (e.g., AIME); and all runs remain on one Windows 11 x86-64 CPU host (Intel Core i5-14600K), with Apple Silicon ARM64/Metal and CUDA GPUs pending.
 
+## 11. J7 Major Revision Audit Corrections & Remaining Open Limits (`2026-12-22`)
+
+- **Audit findings resolved cleanly in J7:**
+  1. **QA metric labeling:** Legacy J3/J6 QA columns are re-scored on the first non-empty line into separated **Answer Containment**, **Whole-Line EM**, and **Untruncated F1** (`jtab4_fresh_retrieval_qa.tex`), and sealed 80-article QA on `Qwen3-1.7B` confirms `P1_key`/`RRF_key` beat `First_key` and `P1_joint` on all three metrics including strict Whole-Line EM (`28/80` vs `12/80` vs `2/80`).
+  2. **`Gemma-4-E2B-it` config correction & $2{\times}2$ factorial:** Verified `attention_k_eq_v = false` with separate `v_proj` (retracting prior "$K=V$ tying" claim), matched Figure 1a axes (both all-15 and 12-sliding matched subsets plotted), and verified `2.19x` overall / `3.72x` global pure Value > Key degradation from a common `K8V8` baseline (`j7_audit_gemma4_factorial_windows_x86_64.json`).
+  3. **Spread heuristic reframed & transition band addressed:** Framed `<2.5x` vs `>=3.0x` strictly as a proposed heuristic (explicitly acknowledging `[2.5x, 3.0x)` is untested and only one flat-scale homogeneous checkpoint exists), while natively implementing threshold-free `RRF` (`--kv-select rrf`) which wins #1 on `Phi-4-mini` (`p_Holm = 0.0008`).
+  4. **Exact gradient & channel diagnostics:** Renamed activation-level J2 baselines accurately, added Audit 3 true weight-gradient `KVmix` (`||dL/dW_K||_F`), true squared-gradient `RateQuant`, upgrade-direction asymmetry, and 10k-resample `M2 - Abs. Taylor` CI `[-0.122, +0.011]` (withdrawing "95% of RateQuant"), plus Audit 2 same-frame post-RoPE `MixKVQ` channel `r`.
+  5. **Zero-leakage confirmation & automated journal gate:** Enforced exact 128-token IDs, locked Stage 2 protocol prior to sealed test (`N=220` untouched `wiki.train.raw` articles + 80 QA + 1K+ retrieval), added native Rust `K4V8` control and L0-paired random controls, and wired `research/check_journal_claims.py` into `paper/build_journal.py`.
+- **Remaining open limitations:**
+  - Only one flat-scale homogeneous family (`Phi-4-mini`) is measured; additional flat-scale models in `[2.5x, 3.0x)` are needed before treating any numeric spread threshold as general.
+  - Sealed confirmation articles are drawn from `wiki.train.raw` (disjoint from `wiki.valid.raw`/`wiki.test.raw`), not an external non-Wikipedia corpus, and downstream reasoning benchmarks (e.g., GSM8K/AIME) remain future work.
+  - Single Windows x86-64 CPU workstation (`15.77 GiB` RAM); ARM64/Metal, CUDA GPUs, and `>= 8B` models remain pending.
+
+

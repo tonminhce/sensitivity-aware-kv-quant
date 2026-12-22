@@ -1437,9 +1437,14 @@ fn run_inference_cmd(args: impl Iterator<Item = String>) -> Result<()> {
                 auto.statistic,
                 KvSelectionStatistic::Scale
                     | KvSelectionStatistic::ScaleSq
+                    | KvSelectionStatistic::ScaleSqCvar10
+                    | KvSelectionStatistic::MeanPlusSd
+                    | KvSelectionStatistic::Rrf
+                    | KvSelectionStatistic::Pareto
                     | KvSelectionStatistic::QueryRms
                     | KvSelectionStatistic::ScaleQueryRms
                     | KvSelectionStatistic::ScaleSqQuerySq
+                    | KvSelectionStatistic::CausalPrefixQuery
             );
         let ranges: Vec<LayerKvRange> = if use_fast_scales {
             calib_cache.layer_kv_scales_only()

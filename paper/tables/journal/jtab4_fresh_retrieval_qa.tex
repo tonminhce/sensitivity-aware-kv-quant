@@ -1,35 +1,35 @@
 \begin{table}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
+\setlength{\tabcolsep}{3.0pt}
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{llrrrrrl}
+\begin{tabular}{llrrrrrrl}
 \toprule
-Model & Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA EM & QA F1 & Excl.\ 0 \\
+Model & Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA Contain. & Whole-Line EM & Full F1 & Excl.\ 0 \\
 \midrule
-Qwen3-1.7B (QK-Norm) & uniform\_k8v4 & 44,800 & 26/30 (87\%) & -3.3\% [-23.3, +16.7] & 17/20 & 0.355 & no \\
-Qwen3-1.7B (QK-Norm) & uniform\_k4v4 & 30,464 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0.000 & yes \\
-Qwen3-1.7B (QK-Norm) & \textbf{scale\_key\_P1} & 37,632 & 25/30 (83\%) & (reference) & 19/20 & 0.301 & -- \\
-Qwen3-1.7B (QK-Norm) & query\_key\_P4 & 37,632 & 25/30 (83\%) & +0.0\% [+0.0, +0.0] & 19/20 & 0.301 & no \\
-Qwen3-1.7B (QK-Norm) & scale\_joint\_P1 & 37,632 & 17/30 (57\%) & +26.7\% [+6.7, +46.7] & 7/20 & 0.122 & yes \\
-Qwen3-1.7B (QK-Norm) & query\_joint\_P4 & 37,632 & 17/30 (57\%) & +26.7\% [+6.7, +46.7] & 7/20 & 0.122 & yes \\
-Qwen3-1.7B (QK-Norm) & first\_key & 37,632 & 17/30 (57\%) & +26.7\% [+0.0, +46.7] & 17/20 & 0.310 & no \\
-Qwen3-1.7B (QK-Norm) & edges\_key & 37,632 & 18/30 (60\%) & +23.3\% [-6.7, +50.0] & 5/20 & 0.055 & no \\
-Qwen3-1.7B (QK-Norm) & random\_key\_s1 & 37,632 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0.000 & yes \\
-Qwen3-1.7B (QK-Norm) & inverted\_key & 37,632 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0.000 & yes \\
+Qwen3-1.7B (QK-Norm) & uniform\_k8v4 & 44,800 & 26/30 (87\%) & -3.3\% [-23.3, +16.7] & 17/20 & 3/20 & 0.352 & no \\
+Qwen3-1.7B (QK-Norm) & uniform\_k4v4 & 30,464 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0/20 & 0.000 & yes \\
+Qwen3-1.7B (QK-Norm) & \textbf{scale\_key\_P1} & 37,632 & 25/30 (83\%) & (reference) & 19/20 & 2/20 & 0.307 & -- \\
+Qwen3-1.7B (QK-Norm) & query\_key\_P4 & 37,632 & 25/30 (83\%) & +0.0\% [+0.0, +0.0] & 19/20 & 2/20 & 0.307 & no \\
+Qwen3-1.7B (QK-Norm) & scale\_joint\_P1 & 37,632 & 17/30 (57\%) & +26.7\% [+6.7, +46.7] & 7/20 & 0/20 & 0.121 & yes \\
+Qwen3-1.7B (QK-Norm) & query\_joint\_P4 & 37,632 & 17/30 (57\%) & +26.7\% [+6.7, +46.7] & 7/20 & 0/20 & 0.121 & yes \\
+Qwen3-1.7B (QK-Norm) & first\_key & 37,632 & 17/30 (57\%) & +26.7\% [+0.0, +46.7] & 17/20 & 2/20 & 0.307 & no \\
+Qwen3-1.7B (QK-Norm) & edges\_key & 37,632 & 18/30 (60\%) & +23.3\% [-6.7, +50.0] & 5/20 & 0/20 & 0.055 & no \\
+Qwen3-1.7B (QK-Norm) & random\_key\_s1 & 37,632 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0/20 & 0.000 & yes \\
+Qwen3-1.7B (QK-Norm) & inverted\_key & 37,632 & 0/30 (0\%) & +83.3\% [+66.7, +96.7] & 0/20 & 0/20 & 0.000 & yes \\
 \midrule
-Qwen2.5-0.5B (Control) & uniform\_k8v4 & 4,992 & 30/30 (100\%) & -3.3\% [-10.0, +0.0] & 18/20 & 0.625 & no \\
-Qwen2.5-0.5B (Control) & uniform\_k4v4 & 3,456 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0.000 & yes \\
-Qwen2.5-0.5B (Control) & \textbf{scale\_key12} & 4,224 & 29/30 (97\%) & (reference) & 17/20 & 0.517 & -- \\
-Qwen2.5-0.5B (Control) & first\_key12 & 4,224 & 21/30 (70\%) & +26.7\% [+13.3, +43.3] & 18/20 & 0.632 & yes \\
-Qwen2.5-0.5B (Control) & edges\_key12 & 4,224 & 11/30 (37\%) & +60.0\% [+40.0, +76.7] & 7/20 & 0.174 & yes \\
-Qwen2.5-0.5B (Control) & random\_keepL0\_key12\_s1 & 4,224 & 17/30 (57\%) & +40.0\% [+16.7, +63.3] & 11/20 & 0.153 & yes \\
-Qwen2.5-0.5B (Control) & random\_keepL0\_key12\_s2 & 4,224 & 25/30 (83\%) & +13.3\% [-3.3, +30.0] & 13/20 & 0.157 & no \\
-Qwen2.5-0.5B (Control) & inverted\_key12 & 4,224 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0.013 & yes \\
-Qwen2.5-0.5B (Control) & scale\_joint6 & 4,224 & 15/30 (50\%) & +46.7\% [+33.3, +60.0] & 14/20 & 0.311 & yes \\
-Qwen2.5-0.5B (Control) & edges\_joint6 & 4,224 & 5/30 (17\%) & +80.0\% [+66.7, +93.3] & 11/20 & 0.199 & yes \\
+Qwen2.5-0.5B (Control) & uniform\_k8v4 & 4,992 & 30/30 (100\%) & -3.3\% [-10.0, +0.0] & 18/20 & 9/20 & 0.621 & no \\
+Qwen2.5-0.5B (Control) & uniform\_k4v4 & 3,456 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0/20 & 0.000 & yes \\
+Qwen2.5-0.5B (Control) & \textbf{scale\_key12} & 4,224 & 29/30 (97\%) & (reference) & 17/20 & 6/20 & 0.514 & -- \\
+Qwen2.5-0.5B (Control) & first\_key12 & 4,224 & 21/30 (70\%) & +26.7\% [+13.3, +43.3] & 18/20 & 7/20 & 0.632 & yes \\
+Qwen2.5-0.5B (Control) & edges\_key12 & 4,224 & 11/30 (37\%) & +60.0\% [+40.0, +76.7] & 7/20 & 1/20 & 0.170 & yes \\
+Qwen2.5-0.5B (Control) & random\_keepL0\_key12\_s1 & 4,224 & 17/30 (57\%) & +40.0\% [+16.7, +63.3] & 11/20 & 0/20 & 0.157 & yes \\
+Qwen2.5-0.5B (Control) & random\_keepL0\_key12\_s2 & 4,224 & 25/30 (83\%) & +13.3\% [-3.3, +30.0] & 13/20 & 0/20 & 0.158 & no \\
+Qwen2.5-0.5B (Control) & inverted\_key12 & 4,224 & 0/30 (0\%) & +96.7\% [+90.0, +100.0] & 0/20 & 0/20 & 0.013 & yes \\
+Qwen2.5-0.5B (Control) & scale\_joint6 & 4,224 & 15/30 (50\%) & +46.7\% [+33.3, +60.0] & 14/20 & 3/20 & 0.310 & yes \\
+Qwen2.5-0.5B (Control) & edges\_joint6 & 4,224 & 5/30 (17\%) & +80.0\% [+66.7, +93.3] & 11/20 & 2/20 & 0.197 & yes \\
 \bottomrule
 \end{tabular}}
-\caption{Prospective fresh non-repeating WikiText-2 retrieval (10 distinct held-out documents $\times$ 10 new passkeys $\times$ 3 depths, strict \texttt{full\_key\_v1}) and fresh extractive fact-QA (20 items) across modern \texttt{Qwen3-1.7B} (QK-Norm) and \texttt{Qwen2.5-0.5B} (control). Confidence intervals use 10,000-resample document-cluster bootstrap over the 10 document-passkey clusters (Diff = Scale Key minus baseline).}
+\caption{Exploratory pilot retrieval (10 doc--passkey pairs $\times$ 3 depths, strict \texttt{full\_key\_v1}) and extractive fact-QA (20 items) on \texttt{Qwen3-1.7B} and \texttt{Qwen2.5-0.5B}. QA outputs are re-scored uniformly on the first non-empty line with three separated metrics: \textbf{QA Contain.} (boundary-safe gold containment, replacing the mislabeled EM column of earlier drafts), \textbf{Whole-Line EM} (exact normalized token-sequence match), and \textbf{Full F1} (untruncated token F1). Sealed 80-article QA and 1K--4K long-context retrieval confirmation appear in Table~\ref{tab:j7-confirm-tasks}.}
 \label{tab:j4-retrieval-qa}
 \end{table}

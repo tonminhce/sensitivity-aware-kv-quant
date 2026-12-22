@@ -1,0 +1,32 @@
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+Schedule & Tier / Control & Qwen3-1.7B half (37.6k) & Qwen3-1.7B tight (34.6k) & Phi-4-mini half (43.0k) & Phi-4-mini tight (38.9k) \\
+\midrule
+Unif.\ K8V4 (anchor) & Anchor & 16.336 & 16.336 & 10.287 & 10.287 \\
+$P_1$ Key ($S_l$) & Tier 1 & 16.467 & 19.340 & 10.855 & 11.154 \\
+CVaR$_{0.9}(s^2)$ Key & Tier 1 & 16.467 & 19.340 & 10.816 & 11.158 \\
+RRF Key (selected) & Tier 1 & 16.669 & 19.148 & 10.660 & 11.160 \\
+Pareto Key & Tier 1 & 16.895 & 19.340 & 10.677 & 11.028 \\
+First Key (static) & Static & 16.920 & 19.148 & 10.730 & 11.020 \\
+Edges Key (static) & Static & 21.325 & 38.028 & 10.869 & 11.263 \\
+$P_4$ same-$t$ Key & Tier 2 & 16.467 & 18.258 & 10.852 & 11.113 \\
+$P_4^{\mathrm{causal}}$ Key (selected) & Tier 2 & 16.467 & 18.258 & 10.836 & 11.113 \\
+Causal Attn Replay MSE & Tier 2 $O(T^2)$ & 24.8k & 118.7k & 10.879 & 11.278 \\
+3$\times$3 Local Swap (tune) & Tier 3 & 16.528 & 18.457 & 10.805 & 11.154 \\
+$P_1$ Joint ($k\times\texttt{K8V8}$) & Joint & 19.862 & 30.897 & 11.095 & 11.352 \\
+First Joint ($k\times\texttt{K8V8}$) & Joint & 21.979 & 38.280 & 10.958 & 11.241 \\
+Edges Joint ($k\times\texttt{K8V8}$) & Joint & 37.969 & 139.956 & 11.187 & 11.361 \\
+$P_1$ Val-Only ($2k\times\texttt{K4V8}$) & Val-only & 19.0k & 19.0k & 11.420 & 11.511 \\
+Rand Key (keep $L_0$, s1) & Control & 26.268 & 41.038 & 10.848 & 11.078 \\
+Rand Key (drop $L_0$, s1) & Control & 7.5k & 9.3k & 10.909 & 11.202 \\
+Unif.\ K4V4 (anchor) & Anchor & 17.7k & 17.7k & 11.561 & 11.561 \\
+\bottomrule
+\end{tabular}}
+\caption{Appendix Stage 2 validation matrix ($N{=}24$ disjoint articles $\times$ 512 tokens, exact 128-token calibration) used to lock Tier-1 (\texttt{RRF}) and Tier-2 (\texttt{P4\_causal}) challengers prior to opening the sealed test set. Note the catastrophic failure of $O(T^2)$ local \texttt{ReplayMSE} on \texttt{Qwen3-1.7B} ($24.8\text{k}$--$249.8\text{k}$ PPL) because raw attention-output MSE tracks deep residual norm growth and drops Layer 0, and note that \texttt{P1\_swap} already overfits \texttt{Qwen3-1.7B half} ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete J6 exploratory Joint controls (including \texttt{First Joint} $18.25$ on 4-segment \texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ \texttt{First Key} on $N{=}60$ sealed articles) are preserved in the committed JSON baselines.}
+\label{tab:j7-appendix-controls}
+\end{table}

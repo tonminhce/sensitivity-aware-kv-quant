@@ -10,16 +10,52 @@ Outputs:
 
 from __future__ import annotations
 
+from collections import Counter
 import json
 import math
+import re
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINES = ROOT / "benchmarks" / "baselines"
+J7_DIR = ROOT / "benchmarks" / "j7_revision"
 FIG_OUT = ROOT / "research" / "figures" / "journal"
 PAPER_FIGS = ROOT / "paper" / "figures"
 TAB_OUT = ROOT / "paper" / "tables" / "journal"
+
+
+def _qa_tokens(text: str) -> list[str]:
+    return [w.strip(".,") for w in re.sub(r"[^a-z0-9.,-]+", " ", text.lower()).split() if w.strip(".,")]
+
+
+def _score_qa_strict(gold: str, generated: str) -> dict:
+    """Match reviewer revision_helpers.score_qa: first nonempty line, untruncated F1."""
+    line = next((ln.strip() for ln in generated.splitlines() if ln.strip()), "")
+    gold_s = gold.strip()
+    g, p = _qa_tokens(gold_s), _qa_tokens(line)
+    contains = bool(re.search(r"(?<![A-Za-z0-9])" + re.escape(gold_s.lower()) + r"(?![A-Za-z0-9])", line.lower()))
+    f1 = (2.0 * sum((Counter(g) & Counter(p)).values()) / (len(g) + len(p))) if (g and p) else 0.0
+    return {"contains_gold": contains, "exact_match": bool(g and g == p), "f1": f1}
+
+
+def _holm_adjust(pvals: dict[str, float]) -> dict[str, float]:
+    """Exact step-down Holm-Bonferroni adjusted p-values for a family dict."""
+    items = sorted(pvals.items(), key=lambda kv: kv[1])
+    m = len(items)
+    out: dict[str, float] = {}
+    running = 0.0
+    for idx, (k, p) in enumerate(items):
+        adj = min(1.0, (m - idx) * p)
+        running = max(running, adj)
+        out[k] = running
+    return out
+
+
+def _load_path(p: Path) -> dict | None:
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
 
 COLORS = {
     "ours": "#1b7837",       # deep green — Scale Key-only (new method)
@@ -364,11 +400,11 @@ def build_j2_baselines() -> list[Path]:
         ("M2_l", "$M_2(l)$ (0-grad)", COLORS["ours_m2"]),
         ("key_rms", "Key RMS (0-grad)", "#a6dba0"),
         ("qk_norm_product", "$\\|Q\\|\\|K\\|$ (0-grad)", "#66c2a5"),
-        ("taylor_k_ratequant", "RateQuant Taylor (grad)", COLORS["grad"]),
-        ("fisher_k_diag", "Fisher Diag (grad)", "#6baed6"),
-        ("grad_k_norm_kvmix", "KVmix Grad-K (grad)", "#9ecae1"),
-        ("arkv_composite_spread", "ARKV Comp. (attn)", COLORS["arkv"]),
-        ("attn_entropy_max", "Attn Entropy (attn)", "#fdb863"),
+        ("taylor_k_ratequant", "Abs.\\ 1st-Ord.\\ Taylor (grad)", COLORS["grad"]),
+        ("fisher_k_diag", "Act.\\ Fisher Diag.\\ (grad)", "#6baed6"),
+        ("grad_k_norm_kvmix", "Key Act.\\ Grad $\\|\\nabla_K\\|$ (grad)", "#9ecae1"),
+        ("arkv_composite_spread", "ARKV Spread Comp.\\ (attn)", COLORS["arkv"]),
+        ("attn_entropy_max", "Attn Entropy Max (attn)", "#fdb863"),
         ("depth_edges", "Edges Depth", "#969696"),
     ]
 
@@ -449,7 +485,7 @@ def build_j2_baselines() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Disjoint multi-position Key sensitivity (\\texttt{k\\_degrade\\_from\\_k8v4}, 11 held-out WikiText-2 + Rust code documents $\\times$ 16 positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \\texttt{wiki.valid.raw}). Zero-gradient quantizer scales ($S_l$, $M_2(l)$) outperform full-backward KVmix gradients and $O(T^2)$ ARKV attention composites across models, and approach or match RateQuant first-order Taylor on recall@50\\%.}",
+        "\\caption{Disjoint multi-position Key sensitivity (\\texttt{k\\_degrade\\_from\\_k8v4}, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents $\\times$ 16 positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \\texttt{wiki.valid.raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (\\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$), squared-gradient \\texttt{RateQuant}, and upgrade-direction asymmetry are reported separately in Table~\\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\\Delta\\bar{\\rho}(M_2 - \\text{Abs.\\ Taylor}) = -0.040$, 95\\% CI $[-0.122, +0.011]$.}",
         "\\label{tab:j3-baselines}",
         "\\end{table}",
     ]
@@ -467,22 +503,39 @@ def build_j3_retrieval_qa() -> list[Path]:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
+    def _rescore_qa_rows(rows: list[dict], gen_key: str) -> dict:
+        scored = [_score_qa_strict(r["gold"], r.get(gen_key, "")) for r in rows]
+        n = max(len(scored), 1)
+        return {
+            "contain_count": sum(1 for x in scored if x["contains_gold"]),
+            "whole_em_count": sum(1 for x in scored if x["exact_match"]),
+            "total": len(scored),
+            "contain_rate": sum(1 for x in scored if x["contains_gold"]) / n,
+            "whole_em_rate": sum(1 for x in scored if x["exact_match"]) / n,
+            "full_f1": sum(x["f1"] for x in scored) / n,
+        }
+
     def _normalize_j6(d: dict) -> dict:
         n_arms, q_arms, nc = {}, {}, {}
+        qa_trials = d.get("trials", {}).get("qa", {})
         for k, v in d["summary"].items():
-            # Avoid duplicate identical row if P4 == P1 on Qwen3-1.7B, show clearly as P1=P4
             n_arms[k] = {
                 "kv_bytes_per_logical_token": v["kv_bytes_per_logical_token"],
                 "passed_full_key": v["retrieval_pass"],
                 "total": v["retrieval_total"],
                 "pass_rate": v["retrieval_rate"],
             }
-            q_arms[k] = {
-                "em_count": v["qa_em"],
-                "total": v["qa_total"],
-                "em_rate": v["qa_em_rate"],
-                "mean_f1": v["qa_mean_f1"],
-            }
+            if k in qa_trials and qa_trials[k]:
+                q_arms[k] = _rescore_qa_rows(qa_trials[k], "generated")
+            else:
+                q_arms[k] = {
+                    "contain_count": v["qa_em"],
+                    "whole_em_count": 0,
+                    "total": v["qa_total"],
+                    "contain_rate": v["qa_em_rate"],
+                    "whole_em_rate": 0.0,
+                    "full_f1": v["qa_mean_f1"],
+                }
         for k, v in d["bootstrap_vs_P1"].items():
             nc[k] = v["retrieval"]
         return {
@@ -495,6 +548,31 @@ def build_j3_retrieval_qa() -> list[Path]:
             "needle_cluster_bootstrap_vs_primary": nc,
         }
 
+    def _normalize_j3(d: dict) -> dict:
+        q_arms = {}
+        for k, v in d["qa_arms"].items():
+            rows = v.get("results", [])
+            if rows:
+                q_arms[k] = _rescore_qa_rows(rows, "generated_text")
+            else:
+                q_arms[k] = {
+                    "contain_count": v["em_count"],
+                    "whole_em_count": 0,
+                    "total": v["total"],
+                    "contain_rate": v["em_rate"],
+                    "whole_em_rate": 0.0,
+                    "full_f1": v["mean_f1"],
+                }
+        return {
+            "n_docs": d["n_docs"],
+            "depths": d["depths"],
+            "n_qa": d["n_qa"],
+            "primary_arm": d["primary_arm"],
+            "needle_arms": d["needle_arms"],
+            "qa_arms": q_arms,
+            "needle_cluster_bootstrap_vs_primary": d["needle_cluster_bootstrap_vs_primary"],
+        }
+
     models = [
         ("Qwen3-1.7B (QK-Norm)", "j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json", True),
         ("Qwen2.5-0.5B (Control)", "j3_fresh_retrieval_qa_0_5b_windows_x86_64.json", False),
@@ -503,7 +581,7 @@ def build_j3_retrieval_qa() -> list[Path]:
     for n, fn, is_j6 in models:
         d = _load(fn)
         if d is not None:
-            docs.append((n, _normalize_j6(d) if is_j6 else d))
+            docs.append((n, _normalize_j6(d) if is_j6 else _normalize_j3(d)))
     if not docs:
         return []
 
@@ -550,40 +628,49 @@ def build_j3_retrieval_qa() -> list[Path]:
         ax_n.spines["top"].set_visible(False)
         ax_n.spines["right"].set_visible(False)
 
-        q_em = [100.0 * q_arms[k]["em_rate"] for k in arm_order]
-        q_f1 = [100.0 * q_arms[k]["mean_f1"] for k in arm_order]
-        ax_q.barh([y - 0.17 for y in ys], q_em, height=0.33, color=cols, edgecolor="black", linewidth=0.35, label="Exact Match (%)")
-        ax_q.barh([y + 0.17 for y in ys], q_f1, height=0.33, color=cols, alpha=0.45, hatch="///", edgecolor="black", linewidth=0.35, label="Token F1 (%)")
+        q_c = [100.0 * q_arms[k]["contain_rate"] for k in arm_order]
+        q_em = [100.0 * q_arms[k]["whole_em_rate"] for k in arm_order]
+        q_f1 = [100.0 * q_arms[k]["full_f1"] for k in arm_order]
+        ax_q.barh([y - 0.22 for y in ys], q_c, height=0.22, color=cols, edgecolor="black", linewidth=0.35, label="Answer Containment (%)")
+        ax_q.barh([y for y in ys], q_f1, height=0.22, color=cols, alpha=0.55, hatch="///", edgecolor="black", linewidth=0.35, label="Untruncated F1 (%)")
+        ax_q.barh([y + 0.22 for y in ys], q_em, height=0.22, color=cols, alpha=0.28, edgecolor="black", linewidth=0.35, label="Whole-Line EM (%)")
         ax_q.set_yticks(ys)
         ax_q.set_yticklabels(["" for _ in arm_order])
         ax_q.invert_yaxis()
-        ax_q.set_xlim(0, 134)
-        for y, k, em in zip(ys, arm_order, q_em):
-            ax_q.text(max(em, 100.0 * q_arms[k]["mean_f1"]) + 1.5, y, f"{q_arms[k]['em_count']}/{q_arms[k]['total']} (F1 {q_arms[k]['mean_f1']:.2f})", va="center", fontsize=6.7)
+        ax_q.set_xlim(0, 146)
+        for y, k, cv in zip(ys, arm_order, q_c):
+            qa = q_arms[k]
+            ax_q.text(
+                max(cv, 100.0 * qa["full_f1"]) + 1.5,
+                y,
+                f"C:{qa['contain_count']}/{qa['total']} EM:{qa['whole_em_count']} F1:{qa['full_f1']:.2f}",
+                va="center",
+                fontsize=6.3,
+            )
         ax_q.set_xlabel("Extractive QA score (%)", fontsize=7.8)
-        ax_q.set_title(f"{mname}: Fresh Extractive Fact-QA ({d['n_qa']} items)", fontsize=8.3, fontweight="bold")
+        ax_q.set_title(f"{mname}: Pilot Extractive QA ({d['n_qa']} items)", fontsize=8.3, fontweight="bold")
         ax_q.grid(True, axis="x", color=COLORS["grid"], lw=0.5)
         ax_q.set_axisbelow(True)
         ax_q.spines["top"].set_visible(False)
         ax_q.spines["right"].set_visible(False)
         if row_i == len(docs) - 1:
-            ax_q.legend(fontsize=7.2, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2, frameon=True)
+            ax_q.legend(fontsize=6.6, loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=3, frameon=True)
 
     fig.tight_layout()
     written = [_save(fig, "jfig4_fresh_retrieval_and_qa")]
     plt.close(fig)
 
-    # Emit JTAB 4
+    # Emit JTAB 4 (Explicitly separating Answer Containment, Whole-Line EM, and Untruncated F1!)
     TAB_OUT.mkdir(parents=True, exist_ok=True)
     lines = [
         "\\begin{table}[t]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.2pt}",
+        "\\setlength{\\tabcolsep}{3.0pt}",
         "\\resizebox{\\linewidth}{!}{%",
-        "\\begin{tabular}{llrrrrrl}",
+        "\\begin{tabular}{llrrrrrrl}",
         "\\toprule",
-        "Model & Schedule & B/tok & Full-Key & Diff vs.\\ Scale Key [95\\% CI] & QA EM & QA F1 & Excl.\\ 0 \\\\",
+        "Model & Schedule & B/tok & Full-Key & Diff vs.\\ Scale Key [95\\% CI] & QA Contain. & Whole-Line EM & Full F1 & Excl.\\ 0 \\\\",
         "\\midrule",
     ]
     for di, (mname, d) in enumerate(docs):
@@ -609,12 +696,13 @@ def build_j3_retrieval_qa() -> list[Path]:
             lines.append(
                 f"{_tex_esc(mname)} & {lbl} & {b_tok:,} & "
                 f"{na['passed_full_key']}/{na['total']} ({100*na['pass_rate']:.0f}\\%) & "
-                f"{ci_s} & {qa['em_count']}/{qa['total']} & {qa['mean_f1']:.3f} & {ex_s} \\\\"
+                f"{ci_s} & {qa['contain_count']}/{qa['total']} & {qa['whole_em_count']}/{qa['total']} & "
+                f"{qa['full_f1']:.3f} & {ex_s} \\\\"
             )
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Prospective fresh non-repeating WikiText-2 retrieval (10 distinct held-out documents $\\times$ 10 new passkeys $\\times$ 3 depths, strict \\texttt{full\\_key\\_v1}) and fresh extractive fact-QA (20 items) across modern \\texttt{Qwen3-1.7B} (QK-Norm) and \\texttt{Qwen2.5-0.5B} (control). Confidence intervals use 10,000-resample document-cluster bootstrap over the 10 document-passkey clusters (Diff = Scale Key minus baseline).}",
+        "\\caption{Exploratory pilot retrieval (10 doc--passkey pairs $\\times$ 3 depths, strict \\texttt{full\\_key\\_v1}) and extractive fact-QA (20 items) on \\texttt{Qwen3-1.7B} and \\texttt{Qwen2.5-0.5B}. QA outputs are re-scored uniformly on the first non-empty line with three separated metrics: \\textbf{QA Contain.} (boundary-safe gold containment, replacing the mislabeled EM column of earlier drafts), \\textbf{Whole-Line EM} (exact normalized token-sequence match), and \\textbf{Full F1} (untruncated token F1). Sealed 80-article QA and 1K--4K long-context retrieval confirmation appear in Table~\\ref{tab:j7-confirm-tasks}.}",
         "\\label{tab:j4-retrieval-qa}",
         "\\end{table}",
     ]
@@ -751,7 +839,7 @@ def build_j4_calib() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Fair matched-workload in-RAM calibration benchmark across six models (\\texttt{mnemosyne-calib-bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $L{+}2$-pass offline KL sweeps with zero extrapolation). Model load occurs once outside all modes. Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds only $+2.20\\%$--$+2.95\\%$ end-to-end prefill time while still running $31.09\\times$--$41.50\\times$ faster than offline KL sweeps. \\texttt{Bit-Id.} verifies exact \\texttt{f32::to\\_bits()} logit identity between static and auto-derived schedules.}",
+        "\\caption{Fair matched-workload in-RAM calibration benchmark across six models (\\texttt{mnemosyne-calib-bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $L{+}2$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; 22.3--84.9\\,$\\mu$s measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill (0.574--3.205\\,s). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\\%$--$+2.95\\%$ prefill time while running $31.09\\times$--$41.50\\times$ faster than offline sweeps. \\texttt{Bit-Id.} verifies exact \\texttt{f32::to\\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}",
         "\\label{tab:j5-calib}",
         "\\end{table}",
     ]
@@ -789,61 +877,72 @@ def build_j5_rq1_rq2_modern() -> list[Path]:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 3.85), width_ratios=[1.05, 1.35])
 
-    # Panel (a): Dimensionless Regime Law — within-type S_l spread vs P1_S_l Spearman rho
+    # Panel (a): Matched-subset Regime Scatter — EVERY point uses the EXACT same layer subset on both axes!
+    from scipy.stats import spearmanr
+
     cat_style = {
         "modern": ("#1b7837", "o", "Modern 2025 (homogeneous KV)"),
         "ctrl": ("#2166ac", "s", "2024 Controls (no QK-Norm)"),
-        "boundary": ("#b2182b", "D", "Failure Boundaries (2025–2026)"),
+        "boundary": ("#b2182b", "D", "Observed Failure Cases (2025–2026)"),
     }
     seen_lbl = set()
-    # Custom label offsets to guarantee zero overlap
     offsets = {
-        "Qwen3-1.7B": (-6, 7),
-        "Qwen3-4B-2507": (-34, -14),
+        "Qwen3-1.7B": (-50, 6),
+        "Qwen3-4B-2507": (-42, -14),
         "SmolLM3-3B": (6, -11),
         "Phi-4-mini": (6, -4),
-        "Gemma-4-E2B": (6, 4),
-        "Qwen2.5-0.5B": (-44, 6),
+        "Gemma-4-E2B (all 15)": (6, 4),
+        "Gemma-4-E2B (12 slide)": (5, -12),
+        "Qwen2.5-0.5B": (-46, 6),
         "SmolLM2-360M": (6, 5),
         "TinyLlama-1.1B": (6, 5),
     }
     for name, _arch, d, kind in rows:
         diag = d["calibration"]["diagnostics"]
-        # Use within-type S_l spread for Gemma-4 (sliding layers) so heterogeneous head_dim is explicit
-        if name == "Gemma-4-E2B":
-            meta = {m["layer"]: m for m in d["layer_metadata"]}
-            sl_vals = [
-                d["proxies"]["P1_S_l"][i]
-                for i, l in enumerate(d["model"]["active_kv_layers"])
-                if meta[l]["layer_type"] == "sliding_attention"
-            ]
-            spread = max(sl_vals) / max(min(sl_vals), 1e-12)
-        else:
-            spread = float(diag["S_l_max_over_min"])
-        rho_p1 = float(d["tables"]["k_degrade_from_k8v4"]["P1_S_l"]["spearman_all"])
         col, mk, leg = cat_style[kind]
         lbl = leg if kind not in seen_lbl else None
         seen_lbl.add(kind)
-        ax1.scatter(spread, rho_p1, s=58, color=col, marker=mk, edgecolor="black", linewidth=0.6, zorder=4, label=lbl)
-        dx, dy = offsets.get(name, (5, 4))
-        ann = f"{name}\n(slide {spread:.2f}x)" if name == "Gemma-4-E2B" else name
-        ax1.annotate(ann, (spread, rho_p1), xytext=(dx, dy), textcoords="offset points", fontsize=7.0, color="#222222")
+        if name == "Gemma-4-E2B":
+            # Plot BOTH exact matched subsets: all 15 active sources AND 12 homogeneous sliding layers
+            sp_all = float(diag["S_l_max_over_min"])
+            rho_all = float(d["tables"]["k_degrade_from_k8v4"]["P1_S_l"]["spearman_all"])
+            meta = {m["layer"]: m for m in d["layer_metadata"]}
+            act = d["model"]["active_kv_layers"]
+            sl_s = [d["proxies"]["P1_S_l"][i] for i, l in enumerate(act) if meta[l]["layer_type"] == "sliding_attention"]
+            kl_s = [d["evaluation"]["targets"]["k_degrade_from_k8v4"][i] for i, l in enumerate(act) if meta[l]["layer_type"] == "sliding_attention"]
+            sp_slide = max(sl_s) / max(min(sl_s), 1e-12)
+            rho_slide = float(spearmanr(sl_s, kl_s).statistic)
+            ax1.plot([sp_slide, sp_all], [rho_slide, rho_all], ls=":", lw=1.0, color="#b2182b", alpha=0.8, zorder=3)
+            ax1.scatter(sp_all, rho_all, s=56, color=col, marker=mk, edgecolor="black", linewidth=0.6, zorder=4, label=lbl)
+            ax1.scatter(sp_slide, rho_slide, s=50, facecolors="white", edgecolors=col, marker=mk, linewidth=1.2, zorder=4)
+            dx1, dy1 = offsets["Gemma-4-E2B (all 15)"]
+            dx2, dy2 = offsets["Gemma-4-E2B (12 slide)"]
+            ax1.annotate(f"Gemma-4\n(all 15: {sp_all:.2f}x)", (sp_all, rho_all), xytext=(dx1, dy1), textcoords="offset points", fontsize=6.6, color="#222222")
+            ax1.annotate(f"Gemma-4\n(12 slide: {sp_slide:.2f}x)", (sp_slide, rho_slide), xytext=(dx2, dy2), textcoords="offset points", fontsize=6.6, color="#8c1d18")
+        else:
+            spread = float(diag["S_l_max_over_min"])
+            rho_p1 = float(d["tables"]["k_degrade_from_k8v4"]["P1_S_l"]["spearman_all"])
+            ax1.scatter(spread, rho_p1, s=58, color=col, marker=mk, edgecolor="black", linewidth=0.6, zorder=4, label=lbl)
+            dx, dy = offsets.get(name, (5, 4))
+            ax1.annotate(name, (spread, rho_p1), xytext=(dx, dy), textcoords="offset points", fontsize=7.0, color="#222222")
 
-    ax1.axvline(2.5, color="#b2182b", ls="--", lw=1.0, alpha=0.8)
     ax1.axvspan(1.0, 2.5, color="#f4a582", alpha=0.14)
+    ax1.axvspan(2.5, 3.0, color="#fee08b", alpha=0.20)
+    ax1.axvline(2.5, color="#b2182b", ls="--", lw=0.9, alpha=0.75)
+    ax1.axvline(3.0, color="#1b7837", ls="--", lw=0.9, alpha=0.75)
     ax1.axhline(0.0, color="black", lw=0.7)
     ax1.set_xscale("log")
     import matplotlib.ticker as mticker
-    ax1.set_xticks([1.5, 2.5, 5.0, 10.0, 20.0, 30.0])
-    ax1.set_xticklabels(["1.5x", "2.5x", "5x", "10x", "20x", "30x"], fontsize=7.6)
+    ax1.set_xticks([1.5, 2.5, 3.0, 5.0, 10.0, 20.0, 30.0])
+    ax1.set_xticklabels(["1.5x", "2.5x", "3x", "5x", "10x", "20x", "30x"], fontsize=7.3)
     ax1.xaxis.set_minor_formatter(mticker.NullFormatter())
     ax1.set_xlim(1.15, 36.0)
-    ax1.set_ylim(-0.42, 0.98)
-    ax1.text(1.22, 0.87, "Flat-scale /\nheterog. regime", fontsize=6.8, color="#8c1d18", style="italic")
-    ax1.text(3.0, 0.89, "Scale-sufficient regime ($\\mathrm{Spread}(S_l) \\gtrsim 3\\times$)", fontsize=6.8, color="#1b7837", style="italic")
-    ax1.set_xlabel("Calibration Key-scale spread $\\max_l S_l / \\min_l S_l$ (log)", fontsize=8.0)
-    ax1.set_ylabel("Held-out Key KL Spearman $\\rho$ ($P_1 = S_l$)", fontsize=8.0)
-    ax1.set_title("(a) RQ1: When Are Quantization Scales Enough?", fontsize=8.8, fontweight="bold")
+    ax1.set_ylim(-0.48, 0.98)
+    ax1.text(1.20, 0.87, "Flat-scale\nheuristic (<2.5x)", fontsize=6.5, color="#8c1d18", style="italic")
+    ax1.text(3.25, 0.90, "High-spread ($\\geq 3\\times$)", fontsize=6.5, color="#1b7837", style="italic")
+    ax1.set_xlabel("Matched-subset calibration spread $\\max_l S_l / \\min_l S_l$ (log)", fontsize=7.8)
+    ax1.set_ylabel("Matched-subset held-out Key KL Spearman $\\rho$ ($P_1$)", fontsize=7.8)
+    ax1.set_title("(a) RQ1: Matched-Subset Spread vs. Scale Ranking", fontsize=8.6, fontweight="bold")
     ax1.grid(True, which="major", color=COLORS["grid"], lw=0.5)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
@@ -1018,28 +1117,54 @@ def build_j5_arch_mechanisms() -> list[Path]:
     h2r, l2r = ax2_r.get_legend_handles_labels()
     ax2.legend(h2 + h2r, l2 + l2r, fontsize=6.0, loc="upper left", frameon=True)
 
-    # (c) Gemma-4-E2B: Heterogeneous head_dim (256 vs 512) + V-Norm / KV-sharing boundary
-    act_g4 = g4["model"]["active_kv_layers"]
-    meta_g4 = {m["layer"]: m for m in g4["layer_metadata"]}
-    sl_g4 = g4["proxies"]["P1_S_l"]
-    kkl_g4 = g4["evaluation"]["targets"]["k_degrade_from_k8v4"]
-    vkl_g4 = g4["evaluation"]["targets"]["v_degrade_from_k8v8"]
-    xs_g = list(range(len(act_g4)))
-    ax3.bar([x - 0.18 for x in xs_g], kkl_g4, width=0.34, color=COLORS["joint"], edgecolor="black", lw=0.3, label="$K|V_4$ KL")
-    ax3.bar([x + 0.18 for x in xs_g], vkl_g4, width=0.34, color=COLORS["edges"], edgecolor="black", lw=0.3, label="$V|K_8$ KL (breaks K>V!)")
-    for idx_g, l_g in enumerate(act_g4):
-        if meta_g4[l_g]["layer_type"] == "full_attention":
-            ax3.axvspan(idx_g - 0.45, idx_g + 0.45, color="#f4a582", alpha=0.22, zorder=0)
-    ax3.set_ylim(0.0, 0.94)
-    ax3_r = ax3.twinx()
-    ax3_r.plot(xs_g, [1000.0 * v for v in sl_g4], "-D", ms=3.5, lw=1.2, color=COLORS["ours"], label="$S_l \\times 10^3$ (drops on global!)")
-    ax3_r.set_ylim(1.0, 8.2)
-    ax3.set_xticks(xs_g)
-    ax3.set_xticklabels([f"{l}{'*' if meta_g4[l]['layer_type']=='full_attention' else ''}" for l in act_g4], fontsize=6.4)
-    ax3.set_xlabel("Active KV layer (* = global $d{=}512, K{=}V$)", fontsize=7.6)
-    ax3.set_ylabel("Held-out KL (nats)", fontsize=7.6)
-    ax3_r.set_ylabel("$S_l \\times 10^3$", fontsize=7.4, color=COLORS["ours"])
-    ax3.set_title("(c) Gemma-4-E2B (2026 Boundary: $V_{\\mathrm{KL}} > K_{\\mathrm{KL}}$)", fontsize=8.0, fontweight="bold")
+    # (c) Gemma-4-E2B: Audit 1 Common-Baseline 2x2 Factorial (attention_k_eq_v=false, separate v_proj, v_norm + 20L KV sharing)
+    g4_fact = _load("j7_audit_gemma4_factorial_windows_x86_64.json")
+    if g4_fact is not None:
+        fac_rows = g4_fact["factorial_2x2"]
+        act_g4 = [r["layer"] for r in fac_rows]
+        dk_g4 = [r["signed_delta_K_from_K8V8"] for r in fac_rows]
+        dv_g4 = [r["signed_delta_V_from_K8V8"] for r in fac_rows]
+        sl_g4 = [r["S_l"] for r in fac_rows]
+        types_g4 = {r["layer"]: r["layer_type"] for r in fac_rows}
+        xs_g = list(range(len(act_g4)))
+        ax3.bar([x - 0.18 for x in xs_g], dk_g4, width=0.34, color=COLORS["joint"], edgecolor="black", lw=0.3, label="Pure $\\Delta K$ ($D_{48}-D_{88}$)")
+        ax3.bar([x + 0.18 for x in xs_g], dv_g4, width=0.34, color=COLORS["edges"], edgecolor="black", lw=0.3, label="Pure $\\Delta V$ ($D_{84}-D_{88}$, 2.19x)")
+        for idx_g, l_g in enumerate(act_g4):
+            if types_g4[l_g] == "full_attention":
+                ax3.axvspan(idx_g - 0.45, idx_g + 0.45, color="#f4a582", alpha=0.22, zorder=0)
+        ax3.axhline(0.0, color="black", lw=0.6)
+        ax3.set_ylim(-0.08, 0.78)
+        ax3_r = ax3.twinx()
+        ax3_r.plot(xs_g, [1000.0 * v for v in sl_g4], "-D", ms=3.3, lw=1.2, color=COLORS["ours"], label="$S_l \\times 10^3$")
+        ax3_r.set_ylim(1.0, 8.2)
+        ax3.set_xticks(xs_g)
+        ax3.set_xticklabels([f"{l}{'*' if types_g4[l]=='full_attention' else ''}" for l in act_g4], fontsize=6.4)
+        ax3.set_xlabel("Active KV source (* = global $d{=}512$, sep. $v\\_proj$)", fontsize=7.3)
+        ax3.set_ylabel("Signed $\\Delta$KL from common K8V8 (nats)", fontsize=7.3)
+        ax3_r.set_ylabel("$S_l \\times 10^3$", fontsize=7.3, color=COLORS["ours"])
+        ax3.set_title("(c) Gemma-4-E2B 2x2 Factorial ($\\Delta V > \\Delta K$)", fontsize=8.0, fontweight="bold")
+    else:
+        act_g4 = g4["model"]["active_kv_layers"]
+        meta_g4 = {m["layer"]: m for m in g4["layer_metadata"]}
+        sl_g4 = g4["proxies"]["P1_S_l"]
+        kkl_g4 = g4["evaluation"]["targets"]["k_degrade_from_k8v4"]
+        vkl_g4 = g4["evaluation"]["targets"]["v_degrade_from_k8v8"]
+        xs_g = list(range(len(act_g4)))
+        ax3.bar([x - 0.18 for x in xs_g], kkl_g4, width=0.34, color=COLORS["joint"], edgecolor="black", lw=0.3, label="$K|V_4$ KL")
+        ax3.bar([x + 0.18 for x in xs_g], vkl_g4, width=0.34, color=COLORS["edges"], edgecolor="black", lw=0.3, label="$V|K_8$ KL")
+        for idx_g, l_g in enumerate(act_g4):
+            if meta_g4[l_g]["layer_type"] == "full_attention":
+                ax3.axvspan(idx_g - 0.45, idx_g + 0.45, color="#f4a582", alpha=0.22, zorder=0)
+        ax3.set_ylim(0.0, 0.94)
+        ax3_r = ax3.twinx()
+        ax3_r.plot(xs_g, [1000.0 * v for v in sl_g4], "-D", ms=3.5, lw=1.2, color=COLORS["ours"], label="$S_l \\times 10^3$")
+        ax3_r.set_ylim(1.0, 8.2)
+        ax3.set_xticks(xs_g)
+        ax3.set_xticklabels([f"{l}{'*' if meta_g4[l]['layer_type']=='full_attention' else ''}" for l in act_g4], fontsize=6.4)
+        ax3.set_xlabel("Active KV source (* = global $d{=}512$)", fontsize=7.6)
+        ax3.set_ylabel("Held-out KL (nats)", fontsize=7.6)
+        ax3_r.set_ylabel("$S_l \\times 10^3$", fontsize=7.4, color=COLORS["ours"])
+        ax3.set_title("(c) Gemma-4-E2B ($V_{\\mathrm{KL}} > K_{\\mathrm{KL}}$)", fontsize=8.0, fontweight="bold")
     ax3.grid(True, axis="y", color=COLORS["grid"], lw=0.45)
     ax3.spines["top"].set_visible(False)
     ax3_r.spines["top"].set_visible(False)
@@ -1180,7 +1305,7 @@ def build_j6_modern_isobyte() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{RQ3 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\\downarrow$) on modern 2025 architectures (4 disjoint \\texttt{wiki.test.raw} segments, calibrated strictly on disjoint 128-token \\texttt{wiki.valid.raw}, every run verified at exact managed KV bytes/token). Key-only $2k\\times\\texttt{K8V4}$ consistently outperforms byte-matched Joint $k\\times\\texttt{K8V8}$, while \\texttt{Phi-4-mini} confirms the flat-scale regime prediction where \\texttt{First Key} beats $P_1$ and Query-weighted $P_4$ degrades to $19.36$ (worse than \\texttt{Inv.\\ K} $18.75$), while Query-only $P_2$ degrades sharply on \\texttt{Qwen3-1.7B} ($40.91$).}",
+        "\\caption{Exploratory J6 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\\downarrow$) across four modern 2025 architectures (4 disjoint \\texttt{wiki.test.raw} segments, calibrated via 600-character / 141--144-token \\texttt{wiki.valid.raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k\\times\\texttt{K8V4}$ beats byte-matched Joint $k\\times\\texttt{K8V8}$ under $P_1$ on all four models (complete Joint controls including \\texttt{First Joint} and \\texttt{P4 Joint} appear in Appendix Table~\\ref{tab:j7-appendix-controls}; locked exact-128-token sealed confirmation on $N{=}220$ independent articles appears in Table~\\ref{tab:j7-confirm-ppl}).}",
         "\\label{tab:j-rq3-modern-isobyte}",
         "\\end{table}",
     ]
@@ -1188,6 +1313,476 @@ def build_j6_modern_isobyte() -> list[Path]:
     tpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
     written.append(tpath)
     return written
+
+
+# ---------------------------------------------------------------------------
+# JTAB J7-1: Audit 2 (Post-RoPE MixKVQ) & Audit 3 (True Weight-Grad KVmix /
+# Squared-Grad RateQuant & Degrade vs Upgrade Directional Asymmetry)
+# ---------------------------------------------------------------------------
+def build_j7_audit_grad_and_postrope() -> list[Path]:
+    grad = _load("j7_audit_true_grad_baselines_windows_x86_64.json")
+    post = _load("j7_audit_postrope_and_replay_windows_x86_64.json")
+    if grad is None:
+        return []
+
+    TAB_OUT.mkdir(parents=True, exist_ok=True)
+    models = [
+        ("qwen2_5_0_5b", "Qwen2.5-0.5B"),
+        ("smollm2_360m", "SmolLM2-360M"),
+        ("tinyllama_1_1b", "TinyLlama-1.1B"),
+    ]
+    proxies = [
+        ("P1_S_l", "$P_1 = S_l$ (0-grad)", "1-pass scale"),
+        ("M2_l", "$M_2(l)$ (0-grad)", "1-pass scale$^2$"),
+        ("kvmix_true_dL_dWK_frob", "True \\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$", "backward $W_K$"),
+        ("kvmix_true_dL_dWKV_frob", "True \\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_{K,V}\\|_F$", "backward $W_{K,V}$"),
+        ("ratequant_sq_grad_sq_err", "True \\texttt{RateQuant} $\\sum (g_K\\Delta K)^2$", "backward sq."),
+        ("abs_first_order_taylor", "Abs.\\ 1st-Order Taylor $\\sum |g_K\\Delta K|$", "backward act."),
+    ]
+    lines = [
+        "\\begin{table}[t]",
+        "\\centering",
+        "\\footnotesize",
+        "\\setlength{\\tabcolsep}{3.0pt}",
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{llrrrrrrrr}",
+        "\\toprule",
+        "Proxy (Exact Formula) & Signal & \\multicolumn{4}{c}{Degrade ($K|V_4$ KL Ratio $\\rho$)} & \\multicolumn{4}{c}{Upgrade (Rescue from K4V4 $\\rho$)} \\\\",
+        "\\cmidrule(lr){3-6}\\cmidrule(lr){7-10}",
+        " & & Q2.5-0.5B & Smol2-360M & TinyLlama & \\textbf{Macro} & Q2.5-0.5B & Smol2-360M & TinyLlama & \\textbf{Macro} \\\\",
+        "\\midrule",
+    ]
+    for pkey, plbl, sig in proxies:
+        deg_vals = [grad[m]["spearman_degrade_kl_ratio"][pkey] for m, _ in models]
+        upg_vals = [grad[m]["spearman_upgrade_kl_delta"][pkey] for m, _ in models]
+        deg_m = grad["macro_3model_degrade"][pkey]
+        upg_m = grad["macro_3model_upgrade"][pkey]
+        bf = pkey in ("P1_S_l", "M2_l")
+        dm_s = f"\\textbf{{{deg_m:+.3f}}}" if bf else f"{deg_m:+.3f}"
+        um_s = f"\\textbf{{{upg_m:+.3f}}}" if bf else f"{upg_m:+.3f}"
+        lines.append(
+            f"{plbl} & {sig} & "
+            + " & ".join(f"{v:+.3f}" for v in deg_vals)
+            + f" & {dm_s} & "
+            + " & ".join(f"{v:+.3f}" for v in upg_vals)
+            + f" & {um_s} \\\\"
+        )
+    lines += [
+        "\\bottomrule",
+        "\\end{tabular}}",
+        "\\caption{Audit 3: True projection-weight gradient \\texttt{KVmix} ($\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$ and joint $W_{K,V}$), squared-gradient \\texttt{RateQuant} ($\\sum(g_K\\Delta K)^2$), and activation-level Abs.\\ 1st-Order Taylor against zero-gradient $P_1, M_2$ on the three J2 models (exact 128-token disjoint calibration; 11 held-out documents $\\times$ 16 positions). \\textbf{Directional asymmetry:} every estimator drops substantially when predicting single-layer \\emph{rescue} from broken \\texttt{K4V4} ($+0.310$--$+0.414$) vs.\\ single-layer \\emph{degradation} from \\texttt{K8V4} ($+0.607$--$+0.752$), explaining why end-to-end multi-layer evaluation is decisive. Same-frame post-RoPE channel Key--Query Pearson $r$ (Audit 2, exact 128-tok \\texttt{cal\\_0}) confirms low within-layer alignment on \\texttt{Qwen3-1.7B} ($-0.058$), \\texttt{Qwen3-4B} ($+0.144$), and \\texttt{SmolLM3-3B} ($+0.214$), rising to $+0.453$ on flat-scale \\texttt{Phi-4-mini}.}",
+        "\\label{tab:j7-grad-audit}",
+        "\\end{table}",
+    ]
+    tpath = TAB_OUT / "jtab_j7_audit_grad_and_asym.tex"
+    tpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [tpath]
+
+
+# ---------------------------------------------------------------------------
+# JFIG J7-1 & JTAB J7-2: Stage 3A Sealed PPL Confirmation (5 Cells, N=220)
+# ---------------------------------------------------------------------------
+def build_j7_confirm_ppl() -> list[Path]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    doc = _load("j7_confirm_ppl_windows_x86_64.json")
+    if doc is None:
+        return []
+
+    cell_order = [
+        ("qwen3-1.7b__half", "Qwen3-1.7B (Half, 50%)", "37,632"),
+        ("qwen3-1.7b__tight", "Qwen3-1.7B (Tight, 29%)", "34,560"),
+        ("phi4-mini__half", "Phi-4-mini (Flat, 50%)", "43,008"),
+        ("smollm3-3b__half", "SmolLM3-3B* (Held-Out)", "24,192"),
+        ("qwen3-4b__half", "Qwen3-4B* (Held-Out)", "48,384"),
+    ]
+    present = [(k, lbl, b) for k, lbl, b in cell_order if k in doc["cells"]]
+    if not present:
+        return []
+
+    # Build 5-panel delta-NLL forest/bar figure vs P1_key with 95% paired doc-bootstrap CIs
+    fig, axes = plt.subplots(1, len(present), figsize=(3.05 * len(present), 3.65), sharey=True)
+    if len(present) == 1:
+        axes = [axes]
+
+    # Contrasts to plot as (Arm - P1_key), so NEGATIVE = BETTER than P1_key, POSITIVE = WORSE than P1_key!
+    arm_specs = [
+        ("P4_causal_key", "P4-causal (Tier 2)", "#01665e"),
+        ("RRF_key", "RRF (Tier 1)", "#5aae61"),
+        ("P1_swap_key", "P1-swap (Tier 3)", "#80cdc1"),
+        ("First_key", "First Key (Static)", COLORS["first"]),
+        ("P1_joint", "P1 Joint (k x K8V8)", COLORS["joint"]),
+        ("First_joint", "First Joint (k x K8V8)", "#6baed6"),
+        ("rand_keepL0_mean2", "Rand Key (keep L0)", COLORS["random"]),
+    ]
+
+    for ax, (ckey, clbl, _bstr) in zip(axes, present):
+        cell = doc["cells"][ckey]
+        ct = cell["contrasts"]
+        ys, diffs, lo_e, hi_e, cols = [], [], [], [], []
+        for yi, (akey, _albl, col) in enumerate(arm_specs):
+            # Convert every contrast to (arm - P1_key)
+            if akey == "P4_causal_key" and "P4_causal_key_vs_P1_key" in ct:
+                c = ct["P4_causal_key_vs_P1_key"]
+                d, lo, hi = c["delta_nll_a_minus_b"], c["ci95_delta_nll"][0], c["ci95_delta_nll"][1]
+            elif akey == "RRF_key" and "RRF_key_vs_P1_key" in ct:
+                c = ct["RRF_key_vs_P1_key"]
+                d, lo, hi = c["delta_nll_a_minus_b"], c["ci95_delta_nll"][0], c["ci95_delta_nll"][1]
+            elif akey == "P1_swap_key" and "P1_swap_key_vs_P1_key" in ct:
+                c = ct["P1_swap_key_vs_P1_key"]
+                d, lo, hi = c["delta_nll_a_minus_b"], c["ci95_delta_nll"][0], c["ci95_delta_nll"][1]
+            elif akey == "First_key" and "P1_key_vs_First_key" in ct:
+                c = ct["P1_key_vs_First_key"]
+                d, lo, hi = -c["delta_nll_a_minus_b"], -c["ci95_delta_nll"][1], -c["ci95_delta_nll"][0]
+            elif akey == "P1_joint" and "P1_key_vs_P1_joint" in ct:
+                c = ct["P1_key_vs_P1_joint"]
+                d, lo, hi = -c["delta_nll_a_minus_b"], -c["ci95_delta_nll"][1], -c["ci95_delta_nll"][0]
+            elif akey == "First_joint" and "First_key_vs_First_joint" in ct:
+                # Approximate vs P1 via summary diff; exact per-article delta from summaries if needed
+                d = cell["summaries"]["First_joint"]["pooled_mean_nll"] - cell["summaries"]["P1_key"]["pooled_mean_nll"]
+                lo, hi = d, d
+            elif akey == "rand_keepL0_mean2" and "P1_key_vs_rand_keepL0_mean2" in ct:
+                c = ct["P1_key_vs_rand_keepL0_mean2"]
+                d, lo, hi = -c["delta_nll_a_minus_b"], -c["ci95_delta_nll"][1], -c["ci95_delta_nll"][0]
+            else:
+                continue
+            ys.append(yi)
+            diffs.append(d)
+            lo_e.append(max(d - lo, 0.0))
+            hi_e.append(max(hi - d, 0.0))
+            cols.append(col)
+
+        ax.axvline(0.0, color="#1b7837", ls="--", lw=1.1, zorder=1)
+        ax.barh(ys, diffs, height=0.58, color=cols, alpha=0.82, edgecolor="black", lw=0.4, zorder=2)
+        ax.errorbar(diffs, ys, xerr=[lo_e, hi_e], fmt="none", ecolor="black", elinewidth=0.9, capsize=2.2, zorder=3)
+        hi_all = [d + h for d, h in zip(diffs, hi_e)]
+        lo_all = [d - l for d, l in zip(diffs, lo_e)]
+        max_pos = max(max(hi_all), 0.025)
+        min_neg = min(min(lo_all), -0.015)
+        span = max(max_pos - min_neg, 1e-4)
+        ax.set_xlim(min_neg - 0.34 * span, max_pos + 0.38 * span)
+        x_span = ax.get_xlim()[1] - ax.get_xlim()[0]
+        for y, d, l_e, h_e in zip(ys, diffs, lo_e, hi_e):
+            if d >= 0:
+                ax.text(d + h_e + 0.022 * x_span, y, f"{d:+.3f}", va="center", ha="left", fontsize=6.3)
+            else:
+                ax.text(d - l_e - 0.022 * x_span, y, f"{d:+.3f}", va="center", ha="right", fontsize=6.3)
+        ax.set_yticks(list(range(len(arm_specs))))
+        ax.set_yticklabels([a[1] for a in arm_specs], fontsize=7.2)
+        ax.set_xlabel("$\\Delta$NLL vs. $P_1$ Key (<0 better)", fontsize=7.0)
+        ax.set_title(f"{clbl}\n($N={cell['n_articles']}$ sealed articles)", fontsize=7.6, fontweight="bold")
+        ax.grid(True, axis="x", color=COLORS["grid"], lw=0.45)
+        ax.set_axisbelow(True)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+    axes[0].invert_yaxis()
+    fig.suptitle("Stage 3A Locked Confirmation: Paired $\\Delta$NLL Relative to $P_1$ Key (95% Article-Cluster Bootstrap CI; * = Held-Out Model)", fontsize=8.8, fontweight="bold", y=1.02)
+    fig.tight_layout()
+    written = [_save(fig, "jfig_j7_3tier_frontier")]
+    plt.close(fig)
+
+    # Emit comprehensive LaTeX table JTAB J7-2 with exact Holm-Bonferroni p-values across the 6 pre-registered hypotheses!
+    TAB_OUT.mkdir(parents=True, exist_ok=True)
+    primary_keys = [
+        "P1_key_vs_P1_joint",
+        "P1_key_vs_P1_val_only",
+        "P1_key_vs_rand_keepL0_mean2",
+        "P1_key_vs_First_key",
+        "RRF_key_vs_P1_key",
+        "P4_causal_key_vs_P1_key",
+    ]
+    lines = [
+        "\\begin{table}[t]",
+        "\\centering",
+        "\\footnotesize",
+        "\\setlength{\\tabcolsep}{2.4pt}",
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{lrrrrrrrrrrrrr}",
+        "\\toprule",
+        "Sealed Cell ($N$, B/tok) & K8V4 & K4V4 & $P_1$ K & RRF K & $P_4^{\\mathrm{c}}$ K & First K & Swap K & $P_1$ J & First J & $P_1$ V & Keep $L_0$ & Drop $L_0$ & $p_{\\mathrm{Holm}}$ ($K$ vs.\\ $J$ / Best) \\\\",
+        "\\midrule",
+    ]
+    for ckey, clbl, bstr in present:
+        cell = doc["cells"][ckey]
+        s = cell["summaries"]
+        ct = cell["contrasts"]
+        p_raw = {k: ct[k]["perm_p_two_sided"] for k in primary_keys if k in ct}
+        p_holm = _holm_adjust(p_raw)
+
+        rk_mean = math.exp(0.5 * (s["rand_keepL0_s1"]["pooled_mean_nll"] + s["rand_keepL0_s2"]["pooled_mean_nll"]))
+        rd_mean = math.exp(0.5 * (s["rand_dropL0_s1"]["pooled_mean_nll"] + s["rand_dropL0_s2"]["pooled_mean_nll"]))
+
+        iso_arms = ["P1_key", "RRF_key", "P4_causal_key", "First_key", "P1_joint", "First_joint", "P1_val_only"]
+        if "P1_swap_key" in s:
+            iso_arms.append("P1_swap_key")
+        best_ppl = min(s[a]["pooled_ppl"] for a in iso_arms if a in s)
+
+        def _fp(v: float | None, bold_ok: bool = True) -> str:
+            if v is None:
+                return "--"
+            txt = f"{v/1000.0:.1f}k" if v >= 1000 else f"{v:.2f}"
+            return f"\\textbf{{{txt}}}" if (bold_ok and abs(v - best_ppl) < 1e-4) else txt
+
+        swap_v = s["P1_swap_key"]["pooled_ppl"] if "P1_swap_key" in s else None
+        # Report Holm-adjusted p for H_alloc (P1_key < P1_joint) and for the #1 challenger vs P1 (or P1 vs First)
+        p_alloc = p_holm.get("P1_key_vs_P1_joint", 1.0)
+        if ckey == "phi4-mini__half":
+            best_p_lbl = f"RRF:{p_holm['RRF_key_vs_P1_key']:.4f}"
+        elif ckey == "qwen3-1.7b__half":
+            best_p_lbl = f"vsF:{p_holm['P1_key_vs_First_key']:.3f}"
+        else:
+            best_p_lbl = f"$P_4^c$:{p_holm['P4_causal_key_vs_P1_key']:.4f}"
+
+        lines.append(
+            f"{_tex_esc(clbl)} ({cell['n_articles']}, {bstr}) & "
+            f"{_fp(s['uniform_k8v4']['pooled_ppl'], False)} & {_fp(s['uniform_k4v4']['pooled_ppl'], False)} & "
+            f"{_fp(s['P1_key']['pooled_ppl'])} & {_fp(s['RRF_key']['pooled_ppl'])} & "
+            f"{_fp(s['P4_causal_key']['pooled_ppl'])} & {_fp(s['First_key']['pooled_ppl'])} & "
+            f"{_fp(swap_v)} & {_fp(s['P1_joint']['pooled_ppl'])} & {_fp(s['First_joint']['pooled_ppl'])} & "
+            f"{_fp(s['P1_val_only']['pooled_ppl'])} & {_fp(rk_mean, False)} & {_fp(rd_mean, False)} & "
+            f"{p_alloc:.4f} / {best_p_lbl} \\\\"
+        )
+    lines += [
+        "\\bottomrule",
+        "\\end{tabular}}",
+        "\\caption{Stage 3A locked sealed-test WikiText-2 pooled perplexity ($\\downarrow$, $N{=}220$ untouched \\texttt{wiki.train.raw} articles $\\times$ 512 tokens, calibrated on exact frozen 128-token IDs; * marks held-out cross-architecture models untouched during Stage 1--2). Columns compare uniform anchors (\\texttt{K8V4}/\\texttt{K4V4}), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\\mathrm{c}}$ K), static early-layer (First K), Tier-3 tune-searched swap (Swap K, on tuned models), byte-matched Joint ($P_1$ J, First J), native Rust Value-only ($P_1$ V = $2k\\times\\texttt{K4V8}$), and 2-seed paired random controls (Keep $L_0$ vs.\\ Drop $L_0$). $p_{\\mathrm{Holm}}$ reports exact step-down Holm--Bonferroni adjusted two-sided sign-flip $p$-values across the 6 pre-registered hypotheses per cell. Key-only beats byte-matched Joint ($P_1$ and First) and Value-only on \\textbf{5/5 cells} ($p_{\\mathrm{Holm}} \\le 0.009$, 100\\% leave-one-article-out); $P_4^{\\mathrm{c}}$ wins \\#1 on every high-spread cell including both held-out models; threshold-free RRF wins \\#1 on flat-scale \\texttt{Phi-4-mini} ($p_{\\mathrm{Holm}}{=}0.0008$).}",
+        "\\label{tab:j7-confirm-ppl}",
+        "\\end{table}",
+    ]
+    tpath = TAB_OUT / "jtab_j7_confirm_ppl.tex"
+    tpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(tpath)
+    return written
+
+
+# ---------------------------------------------------------------------------
+# JFIG J7-2 & JTAB J7-3: Stage 3B Sealed 80-Article QA + 1K/2K/4K Retrieval
+# ---------------------------------------------------------------------------
+def build_j7_confirm_tasks() -> list[Path]:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    doc = _load("j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json")
+    if doc is None:
+        return []
+
+    qa = doc["qa_80_articles"]["summary"]
+    ret_map = doc.get("retrieval_long_context", {})
+    ctxs = sorted(ret_map.keys(), key=lambda x: int(x))
+    arm_order = [
+        ("uniform_k8v4", "Unif. K8V4 (44.8k)", COLORS["anchor"]),
+        ("RRF_key", "RRF Key (Tier 1)", "#5aae61"),
+        ("P1_key", "P1 Key (Tier 1)", COLORS["ours"]),
+        ("First_key", "First Key (Static)", COLORS["first"]),
+        ("P1_joint", "P1 Joint (7xK8V8)", COLORS["joint"]),
+        ("rand_keepL0_s1", "Rand (keep L0)", COLORS["random"]),
+        ("P1_val_only", "P1 Val-Only (K4V8)", COLORS["edges"]),
+        ("rand_dropL0_s1", "Rand (drop L0)", "#bdbdbd"),
+        ("uniform_k4v4", "Unif. K4V4 (30.5k)", COLORS["inverted"]),
+    ]
+
+    fig, (ax_q, ax_r) = plt.subplots(1, 2, figsize=(10.8, 3.65), width_ratios=[1.15, 1.0])
+    ys = list(range(len(arm_order)))
+    cols = [a[2] for a in arm_order]
+
+    # (a) 80 Independent-Article QA (Contain / Full F1 / Whole-Line EM)
+    q_c = [100.0 * qa[a[0]]["answer_containment_rate"] for a in arm_order]
+    q_f = [100.0 * qa[a[0]]["mean_f1_untruncated"] for a in arm_order]
+    q_e = [100.0 * qa[a[0]]["exact_match_rate"] for a in arm_order]
+    ax_q.barh([y - 0.24 for y in ys], q_c, height=0.23, color=cols, edgecolor="black", lw=0.35, label="Answer Containment (%)")
+    ax_q.barh(ys, q_f, height=0.23, color=cols, alpha=0.55, hatch="///", edgecolor="black", lw=0.35, label="Untruncated F1 (%)")
+    ax_q.barh([y + 0.24 for y in ys], q_e, height=0.23, color=cols, alpha=0.28, edgecolor="black", lw=0.35, label="Whole-Line EM (%)")
+    for y, (ak, _, _) in zip(ys, arm_order):
+        st = qa[ak]
+        top_x = max(100.0 * st["answer_containment_rate"], 100.0 * st["mean_f1_untruncated"])
+        ax_q.text(
+            top_x + 1.5,
+            y,
+            f"C:{st['answer_containment_count']}/80  EM:{st['exact_match_count']}/80  F1:{st['mean_f1_untruncated']:.2f}",
+            va="center",
+            fontsize=6.3,
+        )
+    ax_q.set_yticks(ys)
+    ax_q.set_yticklabels([a[1] for a in arm_order], fontsize=7.3)
+    ax_q.invert_yaxis()
+    ax_q.set_xlim(0, 140)
+    ax_q.set_xlabel("Score (%)", fontsize=7.8)
+    ax_q.set_title("(a) Sealed 80-Article Extractive QA (Qwen3-1.7B, 37,632 B/tok)", fontsize=8.2, fontweight="bold")
+    ax_q.grid(True, axis="x", color=COLORS["grid"], lw=0.45)
+    ax_q.set_axisbelow(True)
+    ax_q.spines["top"].set_visible(False)
+    ax_q.spines["right"].set_visible(False)
+    ax_q.legend(fontsize=6.5, loc="lower right", frameon=True)
+
+    # (b) Long-Context Retrieval across available contexts (1K, 2K, 4K)
+    if len(ctxs) == 1:
+        ck = ctxs[0]
+        rs = ret_map[ck]["summary"]
+        r_vals = [100.0 * rs[a[0]]["rate"] for a in arm_order]
+        ax_r.barh(ys, r_vals, height=0.62, color=cols, edgecolor="black", lw=0.35)
+        for y, (ak, _, _) in zip(ys, arm_order):
+            st = rs[ak]
+            ax_r.text(100.0 * st["rate"] + 1.5, y, f"{st['hits']}/{st['n_trials']} ({100*st['rate']:.1f}%)", va="center", fontsize=6.7)
+        ax_r.set_yticks(ys)
+        ax_r.set_yticklabels(["" for _ in arm_order])
+        ax_r.invert_yaxis()
+        ax_r.set_xlim(0, 82)
+        ax_r.set_xlabel("Strict full-key retrieval (%)", fontsize=7.8)
+        ax_r.set_title(f"(b) Sealed Long-Context Retrieval ({int(ck)} tok, {rs['P1_key']['n_articles']} art. x 3 depths)", fontsize=8.0, fontweight="bold")
+        ax_r.grid(True, axis="x", color=COLORS["grid"], lw=0.45)
+        ax_r.set_axisbelow(True)
+    else:
+        # Multi-context grouped bars across 1K, 2K, 4K
+        h_bar = 0.75 / len(ctxs)
+        hatches = ["", "///", "..."]
+        alphas = [0.92, 0.65, 0.42]
+        for ci, ck in enumerate(ctxs):
+            rs = ret_map[ck]["summary"]
+            r_vals = [100.0 * rs[a[0]]["rate"] for a in arm_order]
+            offs = [y + (ci - (len(ctxs) - 1) / 2.0) * h_bar for y in ys]
+            ax_r.barh(
+                offs,
+                r_vals,
+                height=h_bar * 0.92,
+                color=cols,
+                alpha=alphas[ci % len(alphas)],
+                hatch=hatches[ci % len(hatches)],
+                edgecolor="black",
+                lw=0.35,
+                label=f"{int(ck)} tok ({rs['P1_key']['n_articles']} art.)",
+            )
+        ax_r.set_yticks(ys)
+        ax_r.set_yticklabels(["" for _ in arm_order])
+        ax_r.invert_yaxis()
+        ax_r.set_xlim(0, 102)
+        ax_r.set_xlabel("Strict full-key retrieval (%)", fontsize=7.8)
+        ax_r.set_title(f"(b) Sealed Long-Context Retrieval ({'/'.join(str(int(c)//1024)+'K' for c in ctxs)})", fontsize=8.1, fontweight="bold")
+        ax_r.grid(True, axis="x", color=COLORS["grid"], lw=0.45)
+        ax_r.set_axisbelow(True)
+        ax_r.legend(fontsize=6.8, loc="lower right", frameon=True)
+    ax_r.spines["top"].set_visible(False)
+    ax_r.spines["right"].set_visible(False)
+
+    fig.tight_layout()
+    written = [_save(fig, "jfig_j7_confirm_tasks")]
+    plt.close(fig)
+
+    # Emit JTAB J7-3
+    TAB_OUT.mkdir(parents=True, exist_ok=True)
+    ctx_hdrs = " & ".join(f"Ret.\\ {int(c)//1024}K ({ret_map[c]['summary']['P1_key']['n_trials']})" for c in ctxs)
+    lines = [
+        "\\begin{table}[t]",
+        "\\centering",
+        "\\footnotesize",
+        "\\setlength{\\tabcolsep}{3.0pt}",
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{lrrrr" + "r" * len(ctxs) + "}",
+        "\\toprule",
+        f"Schedule (\\texttt{{Qwen3-1.7B}}) & B/tok & QA Contain.\\ (80) & Whole-Line EM (80) & Full F1 (80) & {ctx_hdrs} \\\\",
+        "\\midrule",
+    ]
+    for ak, albl, _ in arm_order:
+        st = qa[ak]
+        b = int(round(st["kv_bytes_per_logical_token"]))
+        r_cols = []
+        for ck in ctxs:
+            rst = ret_map[ck]["summary"][ak]
+            r_cols.append(f"{rst['hits']}/{rst['n_trials']} ({100*rst['rate']:.1f}\\%)")
+        bf = ak in ("P1_key", "RRF_key")
+        lbl_s = f"\\textbf{{{_tex_esc(albl)}}}" if bf else _tex_esc(albl)
+        lines.append(
+            f"{lbl_s} & {b:,} & "
+            f"{st['answer_containment_count']}/80 ({100*st['answer_containment_rate']:.1f}\\%) & "
+            f"{st['exact_match_count']}/80 ({100*st['exact_match_rate']:.1f}\\%) & "
+            f"{st['mean_f1_untruncated']:.3f} & "
+            + " & ".join(r_cols)
+            + " \\\\"
+        )
+    ctx_desc = ", ".join(f"{int(c)} tokens ({ret_map[c]['summary']['P1_key']['n_articles']} articles $\\times$ 3 depths)" for c in ctxs)
+    lines += [
+        "\\bottomrule",
+        "\\end{tabular}}",
+        f"\\caption{{Stage 3B locked sealed downstream confirmation on \\texttt{{Qwen3-1.7B}} (half-budget $37{{,}}632$\\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context strict full-key passkey retrieval at {ctx_desc}. On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p{{=}}0.0001$), \\texttt{{First Key}} ($19/80$, $p{{=}}0.0001$), \\texttt{{Rand (keep $L_0$)}} ($12/80$, $p{{=}}0.0001$), and Value-only \\texttt{{K4V8}} ($0/80$, $p{{=}}0.0001$).}}",
+        "\\label{tab:j7-confirm-tasks}",
+        "\\end{table}",
+    ]
+    tpath = TAB_OUT / "jtab_j7_confirm_tasks.tex"
+    tpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(tpath)
+    return written
+
+
+# ---------------------------------------------------------------------------
+# JTAB J7-4 (Appendix): Full Exploration Control Matrix (J6 Joint + Stage 1/2)
+# ---------------------------------------------------------------------------
+def build_j7_appendix_controls() -> list[Path]:
+    s1 = _load_path(J7_DIR / "stage1_explore_tune_results.json")
+    s2 = _load_path(J7_DIR / "stage2_validation_results.json")
+    if s1 is None or s2 is None:
+        return []
+
+    TAB_OUT.mkdir(parents=True, exist_ok=True)
+    # Show all Stage 2 validation arms (24 disjoint articles) across all 4 cells + Stage 1 Replay/K4V8 controls
+    cells = [
+        ("qwen3-1.7b__half", "Qwen3-1.7B half (37.6k)"),
+        ("qwen3-1.7b__tight", "Qwen3-1.7B tight (34.6k)"),
+        ("phi4-mini__half", "Phi-4-mini half (43.0k)"),
+        ("phi4-mini__tight", "Phi-4-mini tight (38.9k)"),
+    ]
+    arm_rows = [
+        ("uniform_k8v4", "Unif.\\ K8V4 (anchor)", "Anchor"),
+        ("P1_key", "$P_1$ Key ($S_l$)", "Tier 1"),
+        ("CVaR10_key", "CVaR$_{0.9}(s^2)$ Key", "Tier 1"),
+        ("RRF_key", "RRF Key (selected)", "Tier 1"),
+        ("Pareto_key", "Pareto Key", "Tier 1"),
+        ("First_key", "First Key (static)", "Static"),
+        ("Edges_key", "Edges Key (static)", "Static"),
+        ("P4_key", "$P_4$ same-$t$ Key", "Tier 2"),
+        ("P4_causal_key", "$P_4^{\\mathrm{causal}}$ Key (selected)", "Tier 2"),
+        ("ReplayMSE_key", "Causal Attn Replay MSE", "Tier 2 $O(T^2)$"),
+        ("P1_swap_key", "3$\\times$3 Local Swap (tune)", "Tier 3"),
+        ("P1_joint", "$P_1$ Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
+        ("First_joint", "First Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
+        ("Edges_joint", "Edges Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
+        ("P1_val_only", "$P_1$ Val-Only ($2k\\times\\texttt{K4V8}$)", "Val-only"),
+        ("rand_keepL0_s1", "Rand Key (keep $L_0$, s1)", "Control"),
+        ("rand_dropL0_s1", "Rand Key (drop $L_0$, s1)", "Control"),
+        ("uniform_k4v4", "Unif.\\ K4V4 (anchor)", "Anchor"),
+    ]
+    lines = [
+        "\\begin{table}[t]",
+        "\\centering",
+        "\\footnotesize",
+        "\\setlength{\\tabcolsep}{3.5pt}",
+        "\\resizebox{\\linewidth}{!}{%",
+        "\\begin{tabular}{llrrrr}",
+        "\\toprule",
+        "Schedule & Tier / Control & " + " & ".join(lbl for _, lbl in cells) + " \\\\",
+        "\\midrule",
+    ]
+    for ak, albl, tlbl in arm_rows:
+        vals = []
+        for ck, _ in cells:
+            st = s2["cells"][ck]["summaries"].get(ak)
+            if st is None:
+                vals.append("--")
+            else:
+                v = st["pooled_ppl"]
+                vals.append(f"{v/1000.0:.1f}k" if v >= 1000 else f"{v:.3f}")
+        lines.append(f"{albl} & {tlbl} & " + " & ".join(vals) + " \\\\")
+    lines += [
+        "\\bottomrule",
+        "\\end{tabular}}",
+        "\\caption{Appendix Stage 2 validation matrix ($N{=}24$ disjoint articles $\\times$ 512 tokens, exact 128-token calibration) used to lock Tier-1 (\\texttt{RRF}) and Tier-2 (\\texttt{P4\\_causal}) challengers prior to opening the sealed test set. Note the catastrophic failure of $O(T^2)$ local \\texttt{ReplayMSE} on \\texttt{Qwen3-1.7B} ($24.8\\text{k}$--$249.8\\text{k}$ PPL) because raw attention-output MSE tracks deep residual norm growth and drops Layer 0, and note that \\texttt{P1\\_swap} already overfits \\texttt{Qwen3-1.7B half} ($16.528$ vs.\\ $P_1$ $16.467$) on validation. Complete J6 exploratory Joint controls (including \\texttt{First Joint} $18.25$ on 4-segment \\texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ \\texttt{First Key} on $N{=}60$ sealed articles) are preserved in the committed JSON baselines.}",
+        "\\label{tab:j7-appendix-controls}",
+        "\\end{table}",
+    ]
+    tpath = TAB_OUT / "jtab_j7_appendix_controls.tex"
+    tpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [tpath]
 
 
 def main() -> int:
@@ -1201,6 +1796,10 @@ def main() -> int:
         build_j5_rq1_rq2_modern,
         build_j5_arch_mechanisms,
         build_j6_modern_isobyte,
+        build_j7_audit_grad_and_postrope,
+        build_j7_confirm_ppl,
+        build_j7_confirm_tasks,
+        build_j7_appendix_controls,
     ):
         out = fn()
         for p in out:

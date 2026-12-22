@@ -12,14 +12,14 @@ Proxy & Cost & \multicolumn{2}{c}{Qwen2.5-0.5B} & \multicolumn{2}{c}{SmolLM2-360
 \textbf{$M_2(l)$ (0-grad)} & 0-grad, 0-attn & +0.804 & 0.92 & +0.690 & 0.88 & +0.643 & 0.64 & +0.713 & +0.686 \\
 Key RMS (0-grad) & 0-grad, 0-attn & +0.596 & 0.75 & +0.639 & 0.81 & +0.520 & 0.73 & +0.585 & +0.510 \\
 $\|Q\|\|K\|$ (0-grad) & 0-grad, Q+K & +0.652 & 0.75 & +0.353 & 0.75 & +0.558 & 0.82 & +0.521 & +0.473 \\
-RateQuant Taylor (grad) & backward pass & +0.820 & 0.83 & +0.795 & 0.88 & +0.642 & 0.82 & +0.752 & +0.716 \\
-Fisher Diag (grad) & backward pass & +0.803 & 0.75 & +0.739 & 0.81 & +0.196 & 0.45 & +0.580 & +0.505 \\
-KVmix Grad-K (grad) & backward pass & +0.563 & 0.67 & +0.480 & 0.69 & -0.083 & 0.45 & +0.320 & +0.177 \\
-ARKV Comp. (attn) & attn map $O(T^2)$ & +0.378 & 0.58 & +0.443 & 0.69 & -0.274 & 0.55 & +0.182 & +0.334 \\
-Attn Entropy (attn) & attn map $O(T^2)$ & +0.440 & 0.50 & +0.356 & 0.69 & -0.154 & 0.55 & +0.214 & +0.298 \\
+Abs.\ 1st-Ord.\ Taylor (grad) & backward pass & +0.820 & 0.83 & +0.795 & 0.88 & +0.642 & 0.82 & +0.752 & +0.716 \\
+Act.\ Fisher Diag.\ (grad) & backward pass & +0.803 & 0.75 & +0.739 & 0.81 & +0.196 & 0.45 & +0.580 & +0.505 \\
+Key Act.\ Grad $\|\nabla_K\|$ (grad) & backward pass & +0.563 & 0.67 & +0.480 & 0.69 & -0.083 & 0.45 & +0.320 & +0.177 \\
+ARKV Spread Comp.\ (attn) & attn map $O(T^2)$ & +0.378 & 0.58 & +0.443 & 0.69 & -0.274 & 0.55 & +0.182 & +0.334 \\
+Attn Entropy Max (attn) & attn map $O(T^2)$ & +0.440 & 0.50 & +0.356 & 0.69 & -0.154 & 0.55 & +0.214 & +0.298 \\
 Edges Depth & 0-cost static & +0.293 & 0.58 & -0.228 & 0.38 & -0.553 & 0.18 & -0.162 & -0.053 \\
 \bottomrule
 \end{tabular}}
-\caption{Disjoint multi-position Key sensitivity (\texttt{k\_degrade\_from\_k8v4}, 11 held-out WikiText-2 + Rust code documents $\times$ 16 positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \texttt{wiki.valid.raw}). Zero-gradient quantizer scales ($S_l$, $M_2(l)$) outperform full-backward KVmix gradients and $O(T^2)$ ARKV attention composites across models, and approach or match RateQuant first-order Taylor on recall@50\%.}
+\caption{Disjoint multi-position Key sensitivity (\texttt{k\_degrade\_from\_k8v4}, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents $\times$ 16 positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \texttt{wiki.valid.raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (\texttt{KVmix} $\|\partial\mathcal{L}/\partial W_K\|_F$), squared-gradient \texttt{RateQuant}, and upgrade-direction asymmetry are reported separately in Table~\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\Delta\bar{\rho}(M_2 - \text{Abs.\ Taylor}) = -0.040$, 95\% CI $[-0.122, +0.011]$.}
 \label{tab:j3-baselines}
 \end{table}

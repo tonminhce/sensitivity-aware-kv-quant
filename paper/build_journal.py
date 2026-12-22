@@ -39,6 +39,7 @@ def main() -> int:
     args = parser.parse_args()
 
     run([sys.executable, str(ROOT / "research" / "make_journal_artifacts.py")])
+    run([sys.executable, str(ROOT / "research" / "check_journal_claims.py")])
     run([
         sys.executable,
         str(PAPER / "make_bibliography.py"),

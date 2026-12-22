@@ -1,8 +1,9 @@
 \documentclass[10pt]{article}
 
-% Journal Manuscript Draft — Project Mnemosyne (Modern 2025-2026 Edition)
-% Every table and figure is generated directly from committed raw JSON artifacts
-% under benchmarks/baselines/ via `python paper/build_journal.py`.
+% Journal Manuscript — Project Mnemosyne (J7 Major Revision, 2026)
+% Every figure, table, and numerical claim is generated from committed raw JSON
+% artifacts under benchmarks/baselines/ and verified by
+% `python research/check_journal_claims.py` inside `python paper/build_journal.py`.
 
 \usepackage[T1]{fontenc}
 \usepackage{xurl}
@@ -26,8 +27,8 @@
 \newcommand{\Hq}{H_{\mathrm{q}}}
 \newcommand{\KL}{\mathrm{KL}}
 
-\title{When Are Quantization Scales Enough?\\
-Layer-Wise Sensitivity, Query Awareness, and Key-Only Precision Allocation for KV Caches}
+\title{Key-Only Precision Allocation for KV Caches under Fixed Byte Budgets:\\
+When Do Quantization Scales Help Select Layers?}
 
 \author{Nguyen Ton Minh\\
 \texttt{tonminhwork@gmail.com}}
@@ -37,281 +38,245 @@ Layer-Wise Sensitivity, Query Awareness, and Key-Only Precision Allocation for K
 \maketitle
 
 \begin{abstract}
-Mixed-precision Key-Value (KV) cache quantization is essential for long-context
-LLM inference on commodity hardware, yet identifying \emph{which} layers warrant
-higher precision normally requires $O(L)$-pass offline KL sweeps, backward-pass
-gradient estimators, or $O(T^2)$ attention-map statistics incompatible with
-FlashAttention-style tiled kernels. Under symmetric per-token, per-head KV
-quantization, however, the runtime already emits a Key quantization scale
-$s^{(K)}_{l,t,h} = \max_c |K_{l,t,h,c}|/q_{\max}$ on every write. Rather than
-claiming universal superiority for this metadata proxy, we ask three falsifiable
-questions across \textbf{eight models spanning six architectural families
-(2024--2026)}---\texttt{Qwen3-1.7B} and \texttt{Qwen3-4B-Instruct-2507}
-(\texttt{QK-Norm}), \texttt{SmolLM3-3B} ($3{:}1$ RoPE/NoPE hybrid),
-\texttt{Phi-4-mini-instruct} (Partial-RoPE $0.75$ + LongRoPE),
-\texttt{Gemma-4-E2B-it} (\texttt{QKV-Norm}, dual \texttt{head\_dim} $256/512$,
-$K{=}V$, and $20/35$ KV-sharing), and three non-\texttt{QK-Norm} controls
-(\texttt{Qwen2.5-0.5B/1.5B}, \texttt{SmolLM2-360M}, \texttt{TinyLlama-1.1B}):
-
-\textbf{RQ1 (When are quantization scales enough?)} Contrary to the intuitive
-objection that \texttt{QK-Norm} flattens inter-layer Key magnitudes,
-\texttt{Qwen3-1.7B} and \texttt{Qwen3-4B-Instruct-2507} retain $17.86\times$ and
-$19.90\times$ calibration scale spreads (driven by learned \texttt{k\_norm.weight}
-gains and within-token crest factors) and yield strong held-out multi-position
-Key KL rank correlation ($\rho = +0.818$ and $+0.627$; top-50\% recall $93\%$
-and $72\%$). On hybrid RoPE/NoPE \texttt{SmolLM3-3B}, $\Sl$ automatically
-separates RoPE from NoPE layers without inspecting model configuration ($2.54\times$
-mean scale gap matching the true $2.77\times$ Key KL gap; $\rho = +0.503$ vs.\
-$-0.392$ for Pyramid edges). Conversely, our sweep isolates \textbf{two exact,
-observable failure boundaries}: (a) a \emph{flat-scale regime}
-($\mathrm{Spread}(\Sl) < 2.5\times$) exemplified by \texttt{Phi-4-mini}
-($2.29\times$, $\rho = +0.190$, where static early-layer \texttt{depth\_first}
-reaches $+0.622$); and (b) a \emph{heterogeneous-geometry / V-Norm + KV-sharing
-regime} exemplified by \texttt{Gemma-4-E2B-it} (2026), where dual
-\texttt{head\_dim} ($256$ sliding vs.\ $512$ global) and flat within-type
-\texttt{k\_norm.weight} ($1.44\times$ sliding spread) invert raw per-coordinate
-$\Sl$ ($\rho = -0.273$), while \texttt{V-Norm} + $K{=}V$ tying + $20$-layer
-KV-sharing break the classical ``Keys $>$ Values'' assumption itself
-(uniform \texttt{K8V4} degrades by $1.59\;\text{nats}$ vs.\ $0.08\;\text{nats}$
-for \texttt{K8V8}, with global Value KL $0.430 >$ Key KL $0.330$).
-
-\textbf{RQ2 (Is Query information needed at layer granularity?)} Directly
-confronting \texttt{MixKVQ} (ACL 2026), we reproduce low within-layer channel
-Key--Query Pearson correlation across all eight models (mean $r \in [+0.008, +0.231]$),
-yet demonstrate that at \emph{layer} granularity, multiplying $\Sl$ by Query
-magnitude ($P_3 = \Sl\|Q_l\|_{\mathrm{RMS}}$ or GQA-aligned
-$P_4 = \mathbb{E}[s^2 \overline{\|Q\|_2^2}]$) \emph{degrades} rank correlation
-relative to pure scale ($P_1 / \Mtwo$) on \textbf{6 of 8 models} (even flipping
-\texttt{Phi-4-mini} to $-0.177$ and $0/8$ top-25\% overlap) because layer-wise
-$\|Q_l\|_{\mathrm{RMS}}$ correlates weakly or negatively with downstream KL
-($-0.399$ to $+0.263$ on $7/8$ models; $+0.628$ only on \texttt{Qwen3-1.7B},
-where $P_4$ reaches $+0.880$ yet selects the exact same top-50\% layers as $P_1$).
-Against full-backward gradient baselines across 11 disjoint documents ($176$
-positions/model), zero-gradient $\Mtwo$ ($\bar{\rho} = +0.713$) beats
-\texttt{KVmix} ($+0.320$), diagonal Fisher ($+0.580$), and $O(T^2)$ \texttt{ARKV}
-($+0.182$), capturing $95\%$ of full-backward \texttt{RateQuant} Taylor ($+0.752$).
-
-\textbf{RQ3 (Key-only sub-\texttt{K8V4} allocation and fair systems cost).}
-Conditioned on 4-bit Values, $\Sl$ tracks Key fragility ($\bar{\rho} = +0.601$)
-rather than Value fragility ($\bar{\rho} = +0.031$). Spending tight sub-\texttt{K8V4}
-budgets exclusively on \emph{Key-only} upgrades ($2k \times \texttt{K8V4}$)
-rather than joint upgrades ($k \times \texttt{K8V8}$) protects twice as many
-layers at identical managed bytes, beating byte-matched joint \texttt{K8V8} on
-\textbf{9 of 9 model-budget cells across 8 models} in our parity-verified Rust
-runtime---preventing catastrophic uniform-\texttt{K4V4} collapse on
-\texttt{Qwen3-1.7B} ($25.22$ matching full \texttt{K8V4} $25.32$ at $16\%$ less
-memory vs.\ $31.88$ joint and $22{,}242$ \texttt{K4V4}) and \texttt{Qwen3-4B}
-($16.45$ vs.\ $17.10$ joint and $4{,}540$ \texttt{K4V4}), winning \#1 outright on
-\texttt{SmolLM3-3B} ($15.43$ vs.\ $15.87$ joint and $15.51$ $P_4$), and
-confirming our exact \texttt{Phi-4-mini} boundary prediction ($P_1$ $18.69$
-beating joint $19.22$ yet trailing \texttt{First} $18.38$, while $P_4$ degrades
-to $19.36$, worse than inverted $18.75$). On prospective fresh non-repeating
-retrieval and extractive QA, Key-only scale allocation outperforms byte-matched
-joint allocation on \emph{both} \texttt{Qwen2.5-0.5B} ($29/30 = 96.7\%$ vs.\
-$15/30 = 50.0\%$ strict full-key retrieval, cluster 95\% CI $[+33.3\%, +60.0\%]$)
-and modern \texttt{QK-Norm} \texttt{Qwen3-1.7B} ($25/30 = 83.3\%$ vs.\
-$17/30 = 56.7\%$ joint, CI $[+6.7\%, +46.7\%]$; QA $19/20 = 95.0\%$ EM vs.\
-$7/20 = 35.0\%$ joint, CI $[+40.0\%, +80.0\%]$, and $5/20 = 25.0\%$ Pyramid, CI
-$[+50.0\%, +90.0\%]$).
-Implemented via a zero-dequantization fast path across six models, one-pass
-calibration runs $29.35\times$--$42.73\times$ faster than complete in-RAM
-$L{+}2$-pass offline KL sweeps ($31.09\times$--$41.50\times$ with opt-in GQA
-$P_4$ at $+2.20\%$--$+2.95\%$ overhead), scores in $22$--$85\;\mu\text{s}$
-($109.8\times$--$302.7\times$ faster than dequantization), and preserves
-bit-identical (\texttt{f32::to\_bits()}) inference logits.
+How should a limited Key-Value (KV) cache budget be split between upgrading Keys
+versus upgrading both Keys and Values, and how much calibration compute is
+justified to choose \emph{which} layers receive higher precision? We study
+symmetric per-token, per-head quantization starting from a 4-bit cache across
+ten checkpoints spanning six model families (2024--2026), explicitly separating
+\emph{bit allocation}, \emph{layer selection}, and \emph{runtime calibration
+cost}. At identical managed bytes per token, upgrading only Keys
+($2k{\times}\texttt{K8V4}$) protects twice as many homogeneous layers as joint
+K+V upgrades ($k{\times}\texttt{K8V8}$). In a zero-leakage
+\texttt{tune}~$\to$~\texttt{validation}~$\to$~\texttt{sealed-test} confirmation
+study ($N{=}220$ untouched Wikipedia articles across five cells, including
+held-out \texttt{SmolLM3-3B} and \texttt{Qwen3-4B}), Key-only allocation
+outperforms byte-matched Joint (under both scale and early-layer rankings) and
+native Value-only ($2k{\times}\texttt{K4V8}$) on \textbf{5/5 sealed cells}
+($p_{\mathrm{Holm}}\le 0.009$, 100\% leave-one-article-out), replicating across
+9/9 exploratory cells and raising sealed 80-article extractive QA answer
+containment on \texttt{Qwen3-1.7B} from $4/80$ (Joint) to $48/80$--$53/80$
+($p{=}0.0001$; whole-line EM $2/80 \to 28/80$). For layer selection across three
+calibration-compute tiers, zero-cost mean Key scale $P_1{=}\Sl$ beats
+Layer-0-preserving random subsets on high-spread models, while causal-prefix
+GQA Query alignment ($P_4^{\mathrm{causal}}$, $+2.20\%$--$+2.95\%$ prefill
+overhead, zero $O(T^2)$ attention maps) wins \#1 on every high-spread sealed
+cell including both held-out models ($p_{\mathrm{Holm}}\le 0.036$). Conversely,
+threshold-free Reciprocal Rank Fusion (\texttt{RRF}, 0\% extra cost) rescues the
+flat-scale regime (\texttt{Phi-4-mini}, spread $2.34\times$, \#1 at
+$p_{\mathrm{Holm}}{=}0.0008$), whereas $O(T^2)$ local attention replay fails
+catastrophically and multi-pass local swaps overfit at 50\% budget. A common-baseline
+$2{\times}2$ factorial audit on \texttt{Gemma-4-E2B-it} (verified
+\texttt{attention\_k\_eq\_v\,=\,false}, separate \texttt{v\_proj},
+\texttt{v\_norm}, 20-layer KV sharing) isolates a Value-dominated boundary
+($\overline{\Delta V} = 2.19\times\overline{\Delta K}$, $3.72\times$ on global
+sources). On a single CPU workstation across six models, one-pass calibration
+runs $29.35\times$--$42.73\times$ faster than complete in-RAM $L{+}2$-pass
+joint-KL sweeps ($22.3$--$84.9\;\mu\text{s}$ metadata scoring).
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
 Long-context Large Language Model (LLM) inference on commodity CPUs and
-memory-constrained workstations is bottlenecked by the Key-Value (KV) cache.
-Once 4-bit weight quantization shrinks model parameters to fit within $16\;\text{GiB}$
-of host RAM, an uncompressed KV cache grows linearly with context length and
-dominates both memory footprint and decode bandwidth~\citep{liu2025kvreview,yuan2024kvbench}.
-Uniform 4-bit symmetric per-token quantization cuts cache memory nearly in half
-relative to 8-bit, yet triggers severe perplexity collapse on modern grouped-query
-attention (GQA) checkpoints---for example exploding held-out WikiText-2
-perplexity from $25.32$ to $22{,}242$ on \texttt{Qwen3-1.7B} and from $15.48$
-to $4{,}540$ on \texttt{Qwen3-4B-Instruct-2507}.
+$16\;\text{GiB}$ workstations is memory-bound by the Key-Value (KV) cache. Once
+4-bit weight quantization shrinks parameters into host RAM, the KV cache grows
+linearly with sequence length and dominates both capacity and decode
+bandwidth~\citep{liu2025kvreview,yuan2024kvbench}. Uniform 4-bit symmetric
+per-token quantization halves cache payloads relative to 8-bit, yet causes
+severe perplexity collapse on modern grouped-query attention (GQA) models---for
+instance pushing \texttt{Qwen3-1.7B} from $17.94$ to $20{,}771$ pooled
+perplexity on untouched Wikipedia articles and \texttt{Qwen3-4B-Instruct-2507}
+from $10.76$ to $6{,}670$.
 
 Mixed-precision KV quantization allocates bits non-uniformly across
-\emph{components} (higher precision for Keys than Values;
+\emph{components} (more bits for Keys than Values;
 \citealp{liu2024kivi,hooper2024kvquant,hariri2026quantizewhatcounts}) and across
 \emph{layers}~\citep{li2025kvtuner,tao2025asymkv,li2026kvmix,zuo2026ratequant,nvidia2026autoquantkv}.
-Yet choosing \emph{which} layers deserve extra precision at deployment time
-remains costly under existing estimators:
+Existing layer-selection criteria span wide compute costs:
 \begin{enumerate}
   \item \textbf{Offline perturbation sweeps} (\texttt{KVTuner}, \citealp{li2025kvtuner};
   \texttt{AutoQuant KV}, \citealp{nvidia2026autoquantkv}; \texttt{MultiAlloc},
-  \citealp{zhou2026multialloc}) execute $O(L)$ single-layer passes plus search.
-  \item \textbf{Gradient criteria} (\texttt{KVmix}, \citealp{li2026kvmix};
+  \citealp{zhou2026multialloc}) run $O(L)$ single-layer passes plus search.
+  \item \textbf{Gradient estimators} (\texttt{KVmix}, \citealp{li2026kvmix};
   \texttt{RateQuant}, \citealp{zuo2026ratequant}) require backward passes through
-  attention projections, impractical inside forward-only CPU/edge runtimes.
-  \item \textbf{Attention-map statistics} (\texttt{ARKV}, \citealp{lei2025arkv};
-  \texttt{LuWu}, \citealp{lv2026luwu}) materialize $O(T^2)$ attention matrices or
-  attention-output errors, breaking tiled FlashAttention kernels~\citep{dao2024flashattention2}.
-  \item \textbf{Channel-level query-weighted rules} (\texttt{MixKVQ},
+  projection weights or KV activations, impractical in forward-only edge runtimes.
+  \item \textbf{Attention-map and local-replay probes} (\texttt{ARKV},
+  \citealp{lei2025arkv}; \texttt{LuWu}, \citealp{lv2026luwu}) materialize
+  $O(T^2)$ attention matrices or attention-output errors, breaking tiled
+  FlashAttention kernels~\citep{dao2024flashattention2}.
+  \item \textbf{Dynamic-range and query-weighted proxies} (\texttt{MixKVQ},
   \citealp{zhang2025mixkvq}; \texttt{TurboAttention}, \citealp{kang2025turboattention})
-  combine Key dynamic range with Query magnitude inside each layer or head,
-  raising the question of whether Query information is equally necessary when
-  allocating precision at \emph{layer} granularity.
+  combine Key dynamic range with Query magnitude at channel or head granularity,
+  raising whether Query alignment helps or hurts at \emph{layer} granularity.
 \end{enumerate}
-Static depth heuristics such as protecting the first and last layers
-(\texttt{Pyramid}-style edge allocation; \citealp{cai2024pyramidkv,shao2026flagrot})
-incur zero calibration cost but fail unpredictably across modern architectures:
-on \texttt{SmolLM3-3B}~\citep{bakouch2025smollm3}, the final layer ($L_{35}$) is
-a low-sensitivity NoPE layer, making edge allocation anti-correlated with true
-layer fragility ($\rho = -0.392$).
+Static depth heuristics such as protecting early layers (\texttt{First}) or both
+ends (\texttt{Pyramid}/\texttt{Edges}; \citealp{cai2024pyramidkv,shao2026flagrot})
+cost zero calibration compute, yet transfer poorly when layer types alternate---on
+hybrid $3{:}1$ RoPE/NoPE \texttt{SmolLM3-3B}~\citep{bakouch2025smollm3}, the
+final layer ($L_{35}$) is a low-sensitivity NoPE layer, flipping edge ranking to
+$\rho = -0.392$.
 
-\paragraph{Three falsifiable research questions.}
-Under symmetric per-token, per-head KV quantization, writing token $t$ and KV
-head $h$ into layer $l$ already computes a Key quantization scale
-$s^{(K)}_{l,t,h} = \max_c |K_{l,t,h,c}|/q_{\max}$. Rather than advocating this
-scale as a universal cure-all, this paper systematically characterizes its
-operating envelope, its relationship to Query magnitude, and its optimal
-sub-\texttt{K8V4} deployment strategy across eight models from 2024--2026:
+\paragraph{Three separated questions across fixed byte budgets.}
+Under symmetric per-token, per-head quantization, writing each token $t$ and KV
+head $h$ already emits a Key quantization scale
+$s^{(K)}_{l,t,h} = \max_c |K_{l,t,h,c}|/q_{\max}$. Rather than conflating
+precision direction, layer ranking, and runtime cost into a single claim, we
+disentangle three axes:
 \begin{itemize}
-  \item \textbf{RQ1 (Architectural Envelope):} \emph{When are Key quantization
-  scales enough to predict layer-wise KV sensitivity, and on which modern
-  architectures (\texttt{QK-Norm}, RoPE/NoPE hybrids, Partial-RoPE, or
-  \texttt{QKV-Norm} + KV-sharing) do they succeed or fail?}
-  \item \textbf{RQ2 (Query Awareness vs.\ Granularity):} \emph{Is Query
-  information ($P_2 = \|Q_l\|_{\mathrm{RMS}}$, $P_3 = \Sl\|Q_l\|_{\mathrm{RMS}}$,
-  GQA head-aligned $P_4$) necessary at layer granularity as \texttt{MixKVQ}
-  demonstrates at channel granularity, and how do metadata-only scales compare
-  against full-backward gradients and $O(T^2)$ attention baselines?}
-  \item \textbf{RQ3 (Component-Asymmetric Iso-Byte Allocation \& Cost):}
-  \emph{Under tight sub-\texttt{K8V4} byte budgets, does spending every upgrade
-  byte on Key-only layers ($2k \times \texttt{K8V4}$) consistently beat
-  byte-matched joint K+V allocation ($k \times \texttt{K8V8}$) in end-to-end
-  language modeling and downstream retrieval/QA, and what is the fair in-RAM
-  calibration overhead?}
+  \item \textbf{Axis 1 --- Bit Allocation (Key-Only vs.\ Joint vs.\ Value-Only):}
+  \emph{At exact byte equality above a 4-bit cache, how much of the end-to-end
+  gain comes simply from spending upgrade bytes on Key-only layers
+  ($2k{\times}\texttt{K8V4}$) instead of joint upgrades ($k{\times}\texttt{K8V8}$)
+  or Value-only upgrades ($2k{\times}\texttt{K4V8}$)?}
+  \item \textbf{Axis 2 --- Layer Selection and Calibration-Compute Frontier
+  (RQ1 \& RQ2):} \emph{Holding Key-only allocation fixed, when does zero-cost
+  scale metadata ($P_1{=}\Sl$, $M_2$, \texttt{RRF}) beat early-layer and
+  $L_0$-preserving random baselines, when does causal-prefix Query alignment
+  ($P_4^{\mathrm{causal}}$) improve further, when do expensive $O(T^2)$ replay
+  or local search fail, and on which 2025--2026 architectures (\texttt{QK-Norm},
+  RoPE/NoPE, Partial-RoPE, \texttt{QKV-Norm}+KV-sharing) does scale ranking break?}
+  \item \textbf{Axis 3 --- Fair Systems Cost (RQ3):} \emph{What is the exact
+  in-RAM calibration latency of zero-dequantization metadata scoring and opt-in
+  streaming Query accumulation relative to complete $L{+}2$-pass offline sweeps?}
 \end{itemize}
 
-\paragraph{Overview of contributions.}
-We separate scientific findings from systems engineering explicitly:
-(1) an \textbf{8-model empirical law and failure-boundary map} across 2024--2026
-architectures showing that \texttt{QK-Norm} preserves strong scale signal via
-learned affine gains and crest factors, $\Sl$ automatically discovers RoPE vs.\
-NoPE structure, and two exact runtime-detectable failure regimes exist
-(\texttt{Phi-4-mini} flat scale spread $<2.5\times$; \texttt{Gemma-4-E2B}
-heterogeneous \texttt{head\_dim} + \texttt{V-Norm}/$K{=}V$/KV-sharing breaking
-Keys-over-Values);
-(2) a \textbf{channel-vs-layer granularity resolution} confronting \texttt{MixKVQ},
-\texttt{RateQuant}, \texttt{KVmix}, and \texttt{ARKV} on disjoint multi-position
-KL ground truth plus a live forward-pass causal chain;
-(3) \textbf{Scale-Guided Key Precision Allocation} ($2k\times\texttt{K8V4}$ vs.\
-$k\times\texttt{K8V8}$) verified across 9 model-budget cells on 8 models and
-prospective fresh retrieval/QA; and
-(4) a \textbf{parity-verified, zero-dequantization Rust implementation}
-(\texttt{Mnemosyne}) with fair in-RAM $L{+}2$-pass sweep benchmarks across six
-models (including opt-in GQA $P_4$ accumulation at $+2.2\%$--$+3.0\%$ overhead).
+\paragraph{Summary of contributions (separating science from engineering).}
+(1) \textbf{Exact iso-byte proof and locked sealed confirmation of Key-only
+allocation:} Across $N{=}220$ untouched Wikipedia articles in five sealed cells
+(including two held-out 3B--4B architectures) plus 9/9 exploratory cells,
+Key-only $2k{\times}\texttt{K8V4}$ consistently beats byte-matched Joint
+$k{\times}\texttt{K8V8}$ (under identical scale or early-layer ranking) and
+native Value-only $2k{\times}\texttt{K4V8}$ ($p_{\mathrm{Holm}}\le 0.009$, 100\%
+leave-one-article-out).
+(2) \textbf{Zero-leakage 3-tier calibration-compute frontier:} We evaluate
+Tier-1 metadata ($P_1, M_2, \mathrm{CVaR}_{0.9}(s^2), \mathrm{MeanPlusSD}$,
+threshold-free \texttt{RRF}, \texttt{Pareto}), Tier-2 streaming Query
+($P_4, P_4^{\mathrm{causal}}$) and $O(T^2)$ \texttt{Causal Attention Replay},
+and Tier-3 $3{\times}3$ local swaps under a strict
+\texttt{tune}~$\to$~\texttt{validation}~$\to$~\texttt{sealed-test} lock.
+Causal-prefix GQA alignment ($P_4^{\mathrm{causal}}$) wins \#1 across all four
+high-spread sealed cells (including held-out \texttt{SmolLM3-3B} and
+\texttt{Qwen3-4B}), threshold-free \texttt{RRF} wins \#1 on flat-scale
+\texttt{Phi-4-mini}, local attention replay collapses catastrophically, and
+Tier-3 swaps overfit at 50\% budget.
+(3) \textbf{Architectural envelope and corrected \texttt{Gemma-4-E2B} factorial:}
+Across eight 2024--2026 models, we characterize \texttt{QK-Norm} scale
+preservation, automatic RoPE/NoPE separation, and two observed failure cases
+(\texttt{Phi-4-mini} flat scale spread; \texttt{Gemma-4-E2B-it} verified
+\texttt{attention\_k\_eq\_v\,=\,false} with $2.19\times$ stronger pure Value
+degradation in a common-baseline $2{\times}2$ factorial).
+(4) \textbf{Reproducible standalone Rust runtime and audit gate:} We implement
+native \texttt{Int4KInt8V} (\texttt{K4V8}), zero-dequantization metadata
+scoring, \texttt{RRF}, \texttt{P4\_causal}, an in-RAM batch evaluator, fair
+in-RAM calibration benchmarks across six models, and an automated journal claim
+consistency gate.
 
 \section{Background and Related Work}
 \label{sec:related}
 
-\paragraph{Intra-layer KV asymmetry and quantization granularity.}
+\paragraph{Intra-layer KV asymmetry and quantization layout.}
 \texttt{KIVI}~\citep{liu2024kivi} and \texttt{KVQuant}~\citep{hooper2024kvquant}
-documented persistent channel-wise outliers in post-RoPE Keys versus smoother
-Values, establishing per-channel Key and per-token Value quantization.
-\citet{hariri2026quantizewhatcounts} proved spectral and Frobenius norm bounds
-explaining why Keys warrant more bits than Values. \texttt{Kitty}~\citep{xia2025kitty}
+identified persistent channel-wise outliers in Keys versus smoother Values,
+motivating per-channel Key and per-token Value quantization.
+\citet{hariri2026quantizewhatcounts} derived spectral and Frobenius norm bounds
+supporting higher precision for Keys than Values. \texttt{Kitty}~\citep{xia2025kitty}
 and \texttt{IntactKV}~\citep{liu2023intactkv} isolate outlier channels or pivot
-tokens. Our work targets the \emph{symmetric per-token, per-head} streaming
-quantizer used in CPU/edge runtimes where each appended token is quantized
-immediately without buffering a per-channel token group; importantly,
-Section~\ref{sec:rq1-boundaries} shows that 2026 \texttt{V-Norm} + $K{=}V$ +
-KV-sharing (\texttt{Gemma-4}) is the first modern architecture we measure where
-the classical ``Keys $>$ Values'' ordering reverses on global layers.
+tokens. Recent work on speculative-decoding draft KV caches also examines how
+quantization grouping interacts with K/V bit allocation under token-acceptance
+objectives, which differs from our autoregressive perplexity and extractive-QA
+regime. Our study targets the \emph{symmetric per-token, per-head} streaming
+layout common in CPU/edge engines where each token is quantized immediately on
+write without waiting to buffer a per-channel token group. Section~\ref{sec:rq1-boundaries}
+further documents that \texttt{Gemma-4-E2B-it} (2026) breaks the classical
+Keys-over-Values ordering under a common-baseline $2{\times}2$ factorial.
 
 \paragraph{Layer-wise, head-wise, and channel-wise sensitivity estimators.}
-Offline search approaches (\texttt{KVTuner}, \citealp{li2025kvtuner};
+Offline perturbation approaches (\texttt{KVTuner}, \citealp{li2025kvtuner};
 \texttt{NVIDIA AutoQuant KV}, \citealp{nvidia2026autoquantkv};
-\texttt{MultiAlloc}, \citealp{zhou2026multialloc}) profile per-layer sensitivity
-with $O(L)$ passes and solve an optimization problem. Static depth heuristics
-(\texttt{AsymKV}, \citealp{tao2025asymkv}; \texttt{PyramidKV},
-\citealp{cai2024pyramidkv}; \texttt{FlagRot}, \citealp{shao2026flagrot}) avoid
-profiling but fail to transfer across model families (\texttt{TurboAngle},
-\citealp{patel2026turboangle}, even finds early layers least sensitive on
-\texttt{phi-1.5}). Gradient estimators (\texttt{KVmix}, \citealp{li2026kvmix};
-\texttt{RateQuant}, \citealp{zuo2026ratequant}) replace sweeps with backward
-passes, with \texttt{RateQuant} explicitly reporting a $1.07$-PPL gain for
-gradient importance over generic activation norms on \texttt{Qwen3-8B}.
-Forward-only attention-map methods (\texttt{ARKV}, \citealp{lei2025arkv};
-\texttt{LuWu}, \citealp{lv2026luwu}) score layers from attention entropy,
-variance, kurtosis, or attention-output error, breaking FlashAttention tiling.
-\texttt{FlattenQuant}~\citep{zhang2024flattenquant} uses KL divergence ratios on
-linear layers for weight/activation mixed precision.
+\texttt{MultiAlloc}, \citealp{zhou2026multialloc}) profile per-layer distortion
+with $O(L)$ passes and search for mixed-precision assignments. Static depth
+priors (\texttt{AsymKV}, \citealp{tao2025asymkv}; \texttt{PyramidKV},
+\citealp{cai2024pyramidkv}; \texttt{FlagRot}, \citealp{shao2026flagrot}) incur
+zero calibration cost but fail across heterogeneous layer schedules
+(\texttt{TurboAngle}, \citealp{patel2026turboangle}, finds early layers least
+sensitive on \texttt{phi-1.5}). Gradient criteria (\texttt{KVmix},
+\citealp{li2026kvmix}, using projection-weight gradients $\nabla_{W_K}, \nabla_{W_V}$;
+\texttt{RateQuant}, \citealp{zuo2026ratequant}, using per-head squared gradients
+with rate--distortion optimization) require backward passes; \texttt{RateQuant}
+reports a $1.07$-PPL gain for gradient importance over generic activation norms
+on \texttt{Qwen3-8B}. Forward attention-map methods (\texttt{ARKV},
+\citealp{lei2025arkv}; \texttt{LuWu}, \citealp{lv2026luwu}) score layers via
+attention entropy, variance, kurtosis, or attention-output error, breaking
+FlashAttention tiling. \texttt{FlattenQuant}~\citep{zhang2024flattenquant} uses
+KL ratios on linear layers.
 
-Closest to our signal family are three dynamic-range and query-aware estimators:
-(i) \texttt{QFeM}~\citep{yang2024qfem} uses activation scale ratios
-($\max/\text{median}$) as an outlier proxy for mixed-precision quantization;
-(ii) \texttt{TurboAttention}~\citep{kang2025turboattention} uses dynamic range
-combined with standard deviation at \emph{head} granularity to protect sensitive
-attention heads; and (iii) \texttt{MixKVQ}~\citep{zhang2025mixkvq} observes at
-\emph{channel} granularity that the quantizer scaling factor $s$ reflects
-sensitivity, yet reports low Key-scale vs.\ Query-magnitude Pearson correlation
-($r = 0.16$ on Layer 0 of \texttt{Qwen2.5-14B}, mean $0.21$) and demonstrates in
-their Table~7 that adding Query awareness boosts AIME accuracy from $53.33$ to
-$60.00$ and $33.33$ to $40.00$. We confront \texttt{MixKVQ} directly in
-Section~\ref{sec:rq2}, showing that while channel-level Key--Query correlation
-is indeed low ($0.008$--$0.231$), moving from \emph{channel} to \emph{layer}
-granularity changes the Jacobian physics so that multiplying by $\|Q_l\|$ hurts
-layer ranking on $6$ of $8$ models. Finally, \citet{li2026spendbytes} cautions
-that offline attention-error probes can misrank schedules, motivating our
-end-to-end Rust language-modeling and retrieval validation
-(Section~\ref{sec:rq3}).
+Closest to our signal family are three dynamic-range and query-aware methods:
+(i) \texttt{QFeM}~\citep{yang2024qfem} flags spike-prone modules via activation
+scale ratios ($\max/\text{median}$);
+(ii) \texttt{TurboAttention}~\citep{kang2025turboattention} combines dynamic
+range and standard deviation at \emph{head} granularity; and
+(iii) \texttt{MixKVQ}~\citep{zhang2025mixkvq} observes at \emph{channel}
+granularity that Key scale tracks quantization error yet correlates weakly with
+Query magnitude ($r = 0.16$ on Layer 0 of \texttt{Qwen2.5-14B}, mean $0.21$),
+and shows in their Table~7 that adding Query awareness improves AIME accuracy
+($53.33 \to 60.00$ and $33.33 \to 40.00$). We directly test \texttt{MixKVQ}'s
+hypothesis at \emph{layer} granularity in Sections~\ref{sec:rq2} and~\ref{sec:rq3},
+showing a striking distinction between naive same-token $P_4$ (which hurts KL
+correlation on 6/8 models) and \emph{causal-prefix GQA-aligned}
+$P_4^{\mathrm{causal}}$ (which consistently wins \#1 on high-spread models in
+end-to-end sealed PPL). We also evaluate Reciprocal Rank Fusion
+(\texttt{RRF}; \citealp{cormack2009rrf}) to combine scale and early-depth ranks
+without brittle spread cutoffs, and we verify \citet{li2026spendbytes}'s warning
+that local attention-error probes can catastrophically misrank schedules.
 
-\paragraph{KV eviction, paging, and modern 2025--2026 architectures.}
+\paragraph{Orthogonal KV management and 2025--2026 architectures.}
 Token eviction (\texttt{H2O}, \citealp{zhang2023h2o}; \texttt{Scissorhands},
 \citealp{liu2023scissorhands}; \texttt{StreamingLLM}, \citealp{xiao2024streamingllm};
 \texttt{SnapKV}, \citealp{li2024snapkv}; \texttt{Ada-KV}, \citealp{feng2025adakv}),
 joint eviction-quantization (\texttt{MiKV}, \citealp{yang2024mikv};
 \texttt{RDKV}, \citealp{zhang2026rdkv}), paging (\citealp{kwon2023pagedattention}),
 and tiered offloading (\citealp{sheng2023flexgen,liu2024cachegen,shu2026tierkv,yu2026mzcache})
-operate orthogonally to per-layer bit allocation. Crucially, most prior KV
-sensitivity papers evaluate 2023--2024 Llama-2/3 and Qwen2.5 models; we extend
-the study to 2025--2026 architectural shifts: per-head \texttt{QK-Norm}
-(\texttt{Qwen3}, \citealp{qwen2025qwen3,henry2020qknorm}), $3{:}1$ RoPE/NoPE
-hybrids (\texttt{SmolLM3}, \citealp{bakouch2025smollm3}), Partial-RoPE +
-LongRoPE (\texttt{Phi-4-mini}, \citealp{microsoft2025phi4mini}), and
-\texttt{QKV-Norm} + dual \texttt{head\_dim} + $K{=}V$ + cross-layer KV-sharing
+are orthogonal to layer-wise bit allocation. Most prior sensitivity studies
+evaluate 2023--2024 Llama/Qwen2.5 models; we include 2025--2026 architectural
+changes: per-head \texttt{QK-Norm} (\texttt{Qwen3}, \citealp{qwen2025qwen3,henry2020qknorm}),
+$3{:}1$ RoPE/NoPE hybrids (\texttt{SmolLM3}, \citealp{bakouch2025smollm3}),
+Partial-RoPE + LongRoPE (\texttt{Phi-4-mini}, \citealp{microsoft2025phi4mini}),
+and \texttt{QKV-Norm} + dual \texttt{head\_dim} + 20-layer KV sharing
 (\texttt{Gemma 4}, \citealp{gemma2026gemma4}). Table~\ref{tab:j-position}
-situates our approach.
+summarizes our positioning.
 
 \begin{table}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.2pt}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
-Method / Estimator Class & Signal & Granularity & 1-Pass & Grad-Free & FA-Safe & Key-Only Axis \\
+Method / Estimator Class & Signal & Granularity & 1-Pass & Grad-Free & FA-Safe & Bit Axis \\
 \midrule
 Static depth (\texttt{AsymKV}/\texttt{PyramidKV}) & Layer index & Layer & \checkmark & \checkmark & \checkmark & static only \\
 Offline sweep (\texttt{KVTuner}/\texttt{AutoQuant}/\texttt{MultiAlloc}) & Per-layer KL / error & Layer & $\times$ & \checkmark & \checkmark & K/V search \\
-Gradient / Fisher (\texttt{KVmix}/\texttt{RateQuant}) & $\nabla_K, \nabla_V$, Taylor & Layer / Head & $\times$ & $\times$ & $\times$ & K/V Taylor \\
-Attention stats (\texttt{ARKV}/\texttt{LuWu}) & Entropy, kurtosis, attn err & Layer & \checkmark & \checkmark & $\times$ & token/quant \\
-Dynamic range + Query (\texttt{MixKVQ}/\texttt{TurboAttn}/\texttt{QFeM}) & Key scale + $\|Q\|$ or std/med & Chan. / Head & \checkmark & \checkmark & \checkmark & chan./head \\
+Gradient / Fisher (\texttt{KVmix}/\texttt{RateQuant}) & $\nabla_{W_K}, \nabla_{W_V}$, sq.\ grad & Layer / Head & $\times$ & $\times$ & $\times$ & K/V rate--dist. \\
+Attention stats (\texttt{ARKV}/\texttt{LuWu}) & Entropy, kurtosis, attn MSE & Layer & \checkmark & \checkmark & $\times$ & token / quant \\
+Dynamic range + Query (\texttt{MixKVQ}/\texttt{TurboAttn}/\texttt{QFeM}) & Key scale + $\|Q\|$ or std/med & Chan.\ / Head & \checkmark & \checkmark & \checkmark & chan.\ / head \\
 \midrule
-\textbf{Ours: Scale-Guided Key Alloc.\ ($P_1, \Mtwo$)} & \textbf{Cached Key scale $s^{(K)}$} & \textbf{Layer} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{$2k{\times}\texttt{K8V4}$} \\
-\textbf{Ours: Opt-in GQA Query-Aware ($P_4$)} & \textbf{$\mathbb{E}[s^2 \overline{\|Q\|_2^2}]$} & \textbf{Layer (GQA)} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{$2k{\times}\texttt{K8V4}$} \\
+\textbf{Ours (Tier 1): $P_1 / M_2$ \& \texttt{RRF}} & \textbf{Cached Key scale $s^{(K)}$ (+ depth rank)} & \textbf{Layer} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{$2k{\times}\texttt{K8V4}$} \\
+\textbf{Ours (Tier 2): $P_4^{\mathrm{causal}}$ (opt-in)} & \textbf{Causal-prefix $\overline{\|Q_t\|^2}\cdot \bar{s}^2_{\le t}$} & \textbf{Layer (GQA)} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{$2k{\times}\texttt{K8V4}$} \\
 \bottomrule
 \end{tabular}}
-\caption{Positioning among KV-cache sensitivity estimators. FA-Safe indicates
-full compatibility with tiled FlashAttention kernels that never materialize the
-$O(T^2)$ attention matrix.}
+\caption{Positioning among KV-cache sensitivity estimators. FA-Safe denotes full
+compatibility with tiled FlashAttention kernels that never materialize $O(T^2)$
+attention matrices.}
 \label{tab:j-position}
 \end{table}
 
-\section{Formulation and Method}
+\section{Formulation and Three-Tier Methodology}
 \label{sec:method}
 
-\subsection{Symmetric Per-Token Quantization and Exact Iso-Byte Equality}
+\subsection{Symmetric Per-Token Quantization and Exact Three-Way Iso-Byte Equality}
 
 Consider an $L$-layer Transformer with $\Hq$ query heads, $\Hkv$ key-value heads
-($G = \Hq / \Hkv$ query heads per KV head), and head dimension $d$. Under
+($G = \Hq / \Hkv$ query heads per KV head), and even head dimension $d$. Under
 symmetric per-token, per-head quantization to signed $b$-bit integers
 ($b \in \{4, 8\}$, $q_{\max}(8) = 127$, $q_{\max}(4) = 7$), storing Key vector
 $K_{l,t,h} \in \mathbb{R}^d$ computes one FP32 scale and quantized payload:
@@ -325,32 +290,40 @@ $K_{l,t,h} \in \mathbb{R}^d$ computes one FP32 scale and quantized payload:
   \label{eq:quant}
 \end{equation}
 and analogously $s^{(V)}_{l,t,h}, \hat{V}_{l,t,h}$ for Values at bit-width $b_V$.
-Each layer $l$ using bit-widths $(b_K, b_V)$ occupies exactly
+Each homogeneous layer $l$ using bit-widths $(b_K, b_V)$ occupies exactly
 \begin{equation}
   B(b_K, b_V) \;=\; \Hkv\!\left(\frac{d\,b_K}{8} + 4 + \frac{d\,b_V}{8} + 4\right)
   \quad\text{bytes per logical token.}
   \label{eq:bytes-layer}
 \end{equation}
-Above the \texttt{K4V4} baseline $B(4,4) = \Hkv(d + 8)$, upgrading one layer to
-\texttt{K8V4} costs $\Delta B_{\mathrm{K8V4}} = \Hkv\,d/2$ bytes/token, exactly
-half the cost of a joint \texttt{K8V8} upgrade ($\Delta B_{\mathrm{K8V8}} = \Hkv\,d$).
-Therefore, for any $k \in \{1,\dots,\lfloor L/2 \rfloor\}$ on homogeneous-geometry
-layers,
+Above the \texttt{K4V4} baseline $B(4,4) = \Hkv(d + 8)$, upgrading one layer's
+Keys (\texttt{K8V4}) or Values (\texttt{K4V8}) costs
+$\Delta B_{\mathrm{K8V4}} = \Delta B_{\mathrm{K4V8}} = \Hkv\,d/2$ bytes/token,
+exactly half the cost of a joint \texttt{K8V8} upgrade
+($\Delta B_{\mathrm{K8V8}} = \Hkv\,d$). For any $k \in \{1,\dots,\lfloor L/2 \rfloor\}$
+on homogeneous layers, three distinct bit-allocation axes share \emph{exact}
+managed byte equality:
 \begin{equation}
-  \text{Bytes}\!\left(2k \times \texttt{K8V4} + (L - 2k)\times \texttt{K4V4}\right)
+  \underbrace{\text{Bytes}\!\left(2k{\times}\texttt{K8V4}\right)}_{\text{Key-only}}
   \;\equiv\;
-  \text{Bytes}\!\left(k \times \texttt{K8V8} + (L - k)\times \texttt{K4V4}\right)
+  \underbrace{\text{Bytes}\!\left(k{\times}\texttt{K8V8}\right)}_{\text{Joint K+V}}
+  \;\equiv\;
+  \underbrace{\text{Bytes}\!\left(2k{\times}\texttt{K4V8}\right)}_{\text{Value-only (control)}}
   \label{eq:isobyte}
 \end{equation}
-holds with \emph{exact} managed byte equality (e.g., on \texttt{Qwen3-1.7B} with
-$L{=}28, \Hkv{=}8, d{=}128$, both $14{\times}\texttt{K8V4}$ and $7{\times}\texttt{K8V8}$
-consume exactly $37{,}632\;\text{B/tok}$, $16.0\%$ below uniform \texttt{K8V4}'s
-$44{,}800\;\text{B/tok}$).
+(with remaining layers at \texttt{K4V4}). For example, on \texttt{Qwen3-1.7B}
+($L{=}28, \Hkv{=}8, d{=}128$), $14{\times}\texttt{K8V4}$, $7{\times}\texttt{K8V8}$,
+and $14{\times}\texttt{K4V8}$ all consume exactly $37{,}632\;\text{B/tok}$
+($16.0\%$ below uniform \texttt{K8V4}'s $44{,}800\;\text{B/tok}$), while the
+tighter budget $8{\times}\texttt{K8V4}$ vs.\ $4{\times}\texttt{K8V8}$ consumes
+$34{,}560\;\text{B/tok}$ ($22.9\%$ below uniform \texttt{K8V4}). We implement
+native Rust \texttt{KvPrecision::Int4KInt8V} (\texttt{K4V8}) so all three axes
+execute in the identical runtime without PyTorch simulation.
 
-\subsection{Multiplicative Scale Decomposition and Five Layer Proxies (\texorpdfstring{$P_1$--$P_4$}{P1-P4})}
+\subsection{Scale Decomposition and Three Calibration-Compute Tiers}
 
-From Eq.~\eqref{eq:quant}, every Key scale factors identically into absolute RMS
-magnitude and dimensionless within-token crest (outlier) factor:
+From Eq.~\eqref{eq:quant}, every Key scale factors into absolute RMS magnitude
+and dimensionless within-token crest factor:
 \begin{equation}
   s^{(K)}_{l,t,h}
   \;=\;
@@ -359,290 +332,376 @@ magnitude and dimensionless within-token crest (outlier) factor:
   \underbrace{\frac{\max_{c} |K_{l,t,h,c}|}{\mathrm{RMS}(K_{l,t,h})}}_{\kappa_{l,t,h}\;\in\;[1,\,\sqrt{d}]}.
   \label{eq:decomp}
 \end{equation}
-Under high-resolution quantization noise, rounding error $\Delta K_{l,t,h,c}$ has
-variance proportional to $(s^{(K)}_{l,t,h})^2 / 12$, so pre-softmax attention
-logit perturbation $\Delta(Q_{l,t,g}^\top K_{l,t',h}/\sqrt{d})$ has variance
-proportional to $\frac{1}{d}(s^{(K)}_{l,t',h})^2 \|Q_{l,t,g}\|_2^2$. Over a
-single short calibration prefill ($T{=}128$ tokens), this motivates five
-zero-gradient, FlashAttention-safe layer proxies:
+To map the quality-versus-calibration-compute frontier without confounding
+methods of unequal cost, we partition candidate layer-selection rules into three
+strictly separated tiers evaluated over a fixed $T{=}128$-token calibration pass:
+
+\paragraph{Tier 1 --- Zero-Extra-Cost Metadata (scales already emitted by the quantizer).}
+Reading only the cached FP32 Key scale array $s_{l,t,h} \equiv s^{(K)}_{l,t,h}$
+with zero K/V dequantization yields six candidate scores:
 \begin{align}
-  P_1(l) = \Sl &= \frac{1}{T\Hkv}\sum_{t,h} s^{(K)}_{l,t,h}, &
-  \Mtwo &= \frac{1}{T\Hkv}\sum_{t,h} \left(s^{(K)}_{l,t,h}\right)^2, \label{eq:p1m2}\\
-  P_2(l) &= \|Q_l\|_{\mathrm{RMS}}, &
-  P_3(l) &= \Sl \cdot \|Q_l\|_{\mathrm{RMS}}, \label{eq:p2p3}\\
-  P_4(l) &= \frac{1}{T\Hkv}\sum_{t=1}^{T}\sum_{h=1}^{\Hkv}
-    \left(s^{(K)}_{l,t,h}\right)^2
-    \!\left(\frac{1}{|G(h)|}\sum_{g \in G(h)} \|Q_{l,t,g}\|_2^2\right), \label{eq:p4}
+  P_1(l) = \Sl &= \frac{1}{T\Hkv}\sum_{t,h} s_{l,t,h}, &
+  \Mtwo &= \frac{1}{T\Hkv}\sum_{t,h} s_{l,t,h}^2, \label{eq:p1m2}\\
+  \mathrm{MeanPlusSD}(l) &= \Sl + \sqrt{\max(\Mtwo - \Sl^2,\, 0)}, &
+  \mathrm{CVaR}_{0.9}(l) &= \mathbb{E}\!\left[s_{l,t,h}^2 \;\middle|\; s_{l,t,h}^2 \ge q_{0.9}(s_l^2)\right], \label{eq:tail}\\
+  \mathrm{RRF}(l) &= \frac{1}{c + r_{\mathrm{scale}}(l)} + \frac{1}{c + r_{\mathrm{depth}}(l)}, \quad c = \lceil L/10 \rceil, \label{eq:rrf}
 \end{align}
-where $Q_{l,t,g}$ is the post-\texttt{QK-Norm} Query vector of head $g$ in GQA
-group $G(h)$ mapped to KV head $h$. Crucially, $P_1$ and $\Mtwo$ require
-\emph{zero} Query instrumentation (reading only existing cache scale arrays),
-whereas $P_2, P_3, P_4$ require a single $O(T \Hq d)$ streaming norm accumulation
-with zero $O(T^2)$ attention matrices. Note also that Eq.~\eqref{eq:decomp}
-implies that when $d$ varies across layers (e.g., \texttt{Gemma-4} $d{=}256$ vs.\
-$d{=}512$), raw per-coordinate $s^{(K)}_{l,t,h}$ scales as $1/\sqrt{d}$ for fixed
-vector norm---a dimensional mismatch we directly observe in
-Section~\ref{sec:rq1-boundaries}.
+plus non-dominated \texttt{Pareto} fronts over $(\text{high }\Sl, \text{early }l)$
+and 5-prompt averaged \texttt{P1\_cal5} ($5\times$ prefill control). Here
+$r_{\mathrm{scale}}(l) \in \{1,\dots,L\}$ ranks layers by descending $\Sl$ and
+$r_{\mathrm{depth}}(l) = l + 1$ ranks early layers first, adapting Reciprocal
+Rank Fusion~\citep{cormack2009rrf} to fuse scale magnitude with early-depth
+sensitivity without any spread threshold.
 
-\subsection{Scale-Guided Key Allocation with Runtime Sufficiency Check}
+\paragraph{Tier 2 --- Streaming Query Alignment ($O(T\Hq d)$) vs.\ $O(T^2)$ Causal Replay.}
+Because rounding error $\Delta K_{l,u,h,c}$ has variance $\propto s_{l,u,h}^2/12$,
+the pre-softmax logit perturbation at query $t$ attending to visible key $u \le t$
+has variance $\propto \frac{1}{d} s_{l,u,h}^2 \|Q_{l,t,g}\|_2^2$. Earlier
+same-token proxies $P_2(l) = \|Q_l\|_{\mathrm{RMS}}$,
+$P_3(l) = \Sl \|Q_l\|_{\mathrm{RMS}}$, and
+$P_4(l) = \frac{1}{T\Hkv}\sum_{t,h} s_{l,t,h}^2 \overline{\|Q_{l,t,G(h)}\|_2^2}$
+pair $Q_t$ only with $K_t$ at the same position $t$. We therefore introduce the
+\textbf{causal-prefix GQA-aligned proxy} $P_4^{\mathrm{causal}}(l)$:
+\begin{equation}
+  P_4^{\mathrm{causal}}(l) \;=\;
+  \frac{1}{T\Hkv}\sum_{h=1}^{\Hkv}\sum_{t=0}^{T-1}
+  \left(\frac{1}{|G(h)|}\sum_{g \in G(h)} \|Q_{l,t,g}\|_2^2\right)
+  \left(\frac{1}{d\min(t+1, W_l)}\sum_{u=\max(0, t-W_l+1)}^{t} s_{l,u,h}^2\right),
+  \label{eq:p4causal}
+\end{equation}
+computed in one streaming pass via a rolling prefix sum over $s_{l,u,h}^2$ in
+$O(T\Hq d)$ time with \emph{zero} $O(T^2)$ attention matrices (where $W_l$ is
+layer $l$'s sliding window or $T$ for full causal attention). As a heavier
+Tier-2 mechanistic control, we also evaluate exact FP64 \texttt{Causal Attention
+Replay} ($O(T^2)$, keeping $Q$ and 4-bit $V$ fixed while measuring pre-$W_O$
+attention-output MSE between \texttt{K4} and \texttt{K8}, both mean
+\texttt{ReplayMSE} and top-10\% query tail \texttt{ReplayCVaR}).
 
-Given a sub-\texttt{K8V4} budget $L \cdot B(4,4) < B_{\mathrm{target}} < L \cdot B(8,4)$
-and $m = \lfloor (B_{\mathrm{target}} - L\cdot B(4,4)) / \Delta B_{\mathrm{K8V4}} \rfloor$:
+\paragraph{Tier 3 --- Budgeted Multi-Pass Local Swap Search.}
+Starting from $P_1$'s top-$m$ schedule, \texttt{P1\_swap} tests one round of
+$3{\times}3$ boundary swaps (exchanging one of the 3 lowest-priority protected
+layers for one of the 3 highest-priority unprotected layers, $\le 10$ evaluations)
+on a dedicated \texttt{tune} split, measuring how much NLL headroom remains
+beyond one-pass heuristics and whether search overfits.
+
+\subsection{Proposed Spread Heuristic vs.\ Threshold-Free Runtime Selection}
+\label{sec:heuristic}
+
+In Section~\ref{sec:rq1}, two observed failure cases (\texttt{Phi-4-mini} with
+$\mathrm{Spread}(\Sl) = \max_l \Sl / \min_l \Sl = 2.29\times$ and
+\texttt{Gemma-4-E2B} with heterogeneous \texttt{head\_dim} + \texttt{v\_norm} +
+KV sharing) motivate a \textbf{proposed heuristic} rather than a proven universal
+law: (1) inspect static config for homogeneous KV geometry and absence of
+\texttt{v\_norm}/KV sharing; (2) if homogeneous and $\mathrm{Spread}(\Sl) \ge 3.0\times$,
+rank layers by $P_1$ (0\% extra cost) or $P_4^{\mathrm{causal}}$ ($+2.2\%$--$+3.0\%$
+prefill overhead); (3) if $\mathrm{Spread}(\Sl) < 2.5\times$, prefer early-layer
+protection; and (4) inside the untested transition band
+$2.5\times \le \mathrm{Spread}(\Sl) < 3.0\times$---or whenever an operator wants
+a \textbf{single threshold-free policy}---use \texttt{RRF} (Eq.~\ref{eq:rrf}).
+In our Rust CLI, \texttt{{-}{-}kv-profile auto} ranks layers directly using the
+user-selected \texttt{{-}{-}kv-select} statistic (\texttt{scale}, \texttt{rrf},
+\texttt{p4-causal}, \texttt{scale-tail}, \texttt{mean-plus-sd}, \texttt{pareto})
+without hidden threshold branches, keeping runtime behavior fully deterministic
+and auditable.
+
+\subsection{Zero-Leakage Four-Way Split, Metrics, and Statistical Controls}
+
+To eliminate test leakage, small-sample reuse, and metric ambiguity identified
+in an independent forensic audit of an earlier draft, our J7 confirmation study
+enforces five strict controls:
 \begin{enumerate}
-  \item \textbf{Architecture check (static config):} Verify homogeneous KV
-  geometry (constant $d$, non-shared KV layers, no \texttt{V-Norm}/$K{=}V$ tying).
-  If heterogeneous or \texttt{V-Norm}/KV-shared, do not apply Key-only
-  sub-\texttt{K8V4} reduction without protecting Values on shared/global layers.
-  \item \textbf{One-pass calibration ($T{=}128$ tokens):} Execute one forward
-  pass under the existing KV quantizer, read cached Key scales via
-  \texttt{layer\_kv\_scales\_only()} (zero K/V payload dequantization), and
-  compute $\Sl$, $\Mtwo$, and the dimensionless spread
-  $\mathrm{Spread}(\Sl) = \max_l \Sl / \min_l \Sl$.
-  \item \textbf{Regime-aware layer selection:} If $\mathrm{Spread}(\Sl) \ge 3.0\times$
-  (the \emph{scale-sufficient regime}), assign the top-$m$ layers ranked by $\Sl$
-  (or $\Mtwo$) to \texttt{K8V4} and the remaining $L - m$ layers to \texttt{K4V4}.
-  If $\mathrm{Spread}(\Sl) < 2.5\times$ (the \emph{flat-scale boundary}), fall
-  back to protecting early layers (\texttt{depth\_first}: layers $0,\dots,m{-}1$)
-  rather than trusting noisy scale differences or Query-weighted $P_4$.
+  \item \textbf{Four disjoint article-level splits from untouched \texttt{wiki.train.raw}:}
+  We parse 620 non-overlapping Wikipedia articles (zero overlap with
+  \texttt{wiki.valid.raw} or \texttt{wiki.test.raw} used in exploratory J1--J6)
+  and partition them strictly by source article into \texttt{calibration} (5
+  articles $\times$ exact 128 token IDs per tokenizer, SHA-256 logged),
+  \texttt{tune} (10 articles $\times$ 512 tokens), \texttt{validation} (24
+  articles $\times$ 512 tokens), and \texttt{sealed test} ($N{=}120$ PPL articles
+  $\times$ 512 tokens, $40$ long retrieval articles $\ge 4{,}200$ tokens across
+  all four tokenizers, and $80$ independent QA articles).
+  \item \textbf{Exact locked protocol before opening sealed test:} All 17
+  candidates are explored on \texttt{tune} and pruned on \texttt{validation}
+  using only \texttt{Qwen3-1.7B} and \texttt{Phi-4-mini}. Exactly one Tier-1
+  challenger (\texttt{RRF}) and one Tier-2 challenger ($P_4^{\mathrm{causal}}$)
+  are locked in \texttt{stage2\_locked\_protocol.json} before evaluating the
+  sealed test set, while \texttt{SmolLM3-3B} and \texttt{Qwen3-4B} remain
+  completely untouched as \emph{held-out cross-architecture test models}.
+  \item \textbf{Paired $L_0$ random controls:} Every cell pairs seeded random
+  size-$m$ schedules \texttt{rand\_keepL0} and \texttt{rand\_dropL0} differing by
+  exactly one layer swap ($L_0$), cleanly separating the effect of keeping Layer 0
+  from selecting the remaining $m{-}1$ layers.
+  \item \textbf{Primary inference and multiplicity control:} For PPL, our primary
+  statistic is token-weighted pooled $\Delta\mathrm{NLL}$ ($\mathrm{PPL}_{\mathrm{pool}}
+  = \exp(\sum_i N_i \bar{\ell}_i / \sum_i N_i)$) with 10,000-resample paired
+  article-cluster bootstrap 95\% CIs, two-sided paired sign-flip $p$-values,
+  exact step-down Holm--Bonferroni correction ($p_{\mathrm{Holm}}$) across the
+  6 pre-registered primary hypotheses per cell, and leave-one-article-out (LOO)
+  consistency.
+  \item \textbf{Separated extractive QA metrics:} Replacing an earlier mislabeled
+  EM column, every QA run reports three distinct metrics on the first non-empty
+  generated line with zero gold-length truncation: \textbf{Answer Containment}
+  (boundary-safe gold match), \textbf{Whole-Line EM} (exact normalized token
+  sequence equality), and \textbf{Untruncated F1}.
 \end{enumerate}
 
-\subsection{Conditional KL Ground Truth and Pooled Perplexity Hygiene}
-
-Let $D_{b_K,b_V}(l)$ denote the mean multi-position forward KL divergence
-$\KL(p_{\mathrm{ref}} \,\|\, p_{\mathrm{quant}})$ computed in FP64 via exact
-\texttt{log\_softmax} against an unquantized KV reference across $M{=}16$ evenly
-spaced causal positions per held-out document. We separate conditional Key
-fragility $\Delta_{K|V4}(l) = \max(D_{4,4}(l) - D_{8,4}, 0)$ (degrading only
-layer $l$'s Keys from \texttt{K8V4} to \texttt{K4V4}) from Value fragility
-$\Delta_{V|K8}(l) = \max(D_{8,4}(l) - D_{8,8}, 0)$ (degrading only layer $l$'s
-Values from \texttt{K8V8} to \texttt{K8V4}). For multi-segment perplexity over
-segments $i=1,\dots,M$ with $N_i$ evaluated tokens and mean NLL $\bar{\ell}_i$,
-we always report token-weighted pooled perplexity
-$\mathrm{PPL}_{\mathrm{pool}} = \exp(\sum_i N_i \bar{\ell}_i / \sum_i N_i)$.
-
-\section{Experimental Setup, Parity Verification, and Methodological Hygiene}
+\section{Experimental Setup, Preliminary Parity Checks, and Model Inventory}
 \label{sec:setup}
 
-\paragraph{Hardware, models, and strict parity verification.}
-All experiments execute on a single commodity CPU workstation: Windows 11
-(\texttt{10.0.26300}), Intel Core i5-14600K ($14$ cores / $20$ logical threads,
-\texttt{x86\_64-avx2-fma}), $15.77\;\text{GiB}$ RAM, compiled with
-\texttt{rustc 1.100.1} (\texttt{{-}{-}release}) and PyTorch \texttt{2.14.1+cpu}
-(\texttt{transformers 5.27.0}; using BF16 weight storage with FP32 AVX2 GEMM for
-$3\text{B}$--$4\text{B}$ PyTorch probes to avoid software BF16 emulation while
-staying under $15.77\;\text{GiB}$ RAM). We evaluate \textbf{eight models across
-six distinct families}: five modern 2025--2026 models---\texttt{Qwen3-1.7B}
-(28L, \texttt{QK-Norm}), \texttt{Qwen3-4B-Instruct-2507} (36L, \texttt{QK-Norm}),
-\texttt{SmolLM3-3B} (36L, $3{:}1$ RoPE/NoPE), \texttt{Phi-4-mini-instruct} (32L,
-Partial-RoPE $0.75$ + LongRoPE $m_{\text{scale}}{=}1.1902$, fused QKV/MLP), and
-\texttt{Gemma-4-E2B-it} (35L total / 15 active KV layers, \texttt{QKV-Norm},
-dual \texttt{head\_dim} $256/512$, $K{=}V$, $20/35$ KV-sharing)---plus three
-2024 non-\texttt{QK-Norm} controls (\texttt{Qwen2.5-0.5B/1.5B-Instruct},
-\texttt{SmolLM2-360M-Instruct}, \texttt{TinyLlama-1.1B-Chat-v1.0}).
-
-Before running any end-to-end Rust experiment on the four newly added modern
-architectures, we implemented native Rust support for per-head \texttt{QK-Norm},
-per-layer NoPE masks, Partial-RoPE with LongRoPE attention scaling, zero-copy
-row-sliced fused QKV/MLP weights, and GGML \texttt{Q4\_1} blocks, and verified
-strict logit parity against PyTorch HF Transformers
-(\texttt{verify\_modern\_rust\_parity.py}):
+\paragraph{Hardware, software, and exact model inventory per experiment.}
+All experiments run on one Windows 11 x86-64 workstation (Intel Core i5-14600K,
+14 cores / 20 logical threads, \texttt{AVX2+FMA}, $15.77\;\text{GiB}$ RAM,
+\texttt{rustc 1.100.1 --release}, PyTorch \texttt{2.14.1+cpu},
+\texttt{transformers 5.27.0}; BF16 weight storage with FP32 AVX2 GEMM for
+3B--4B PyTorch probes). Because different experiments target distinct questions
+and architectural constraints (e.g., \texttt{Gemma-4-E2B} cannot use homogeneous
+iso-byte formulas), we state exact checkpoint counts per experiment explicitly:
 \begin{itemize}
-  \item \texttt{Qwen3-1.7B}: Rust HF BF16 cosine \textbf{$0.999951$} (exact
-  top-1); Rust GGUF \texttt{Q4\_0} cosine \textbf{$0.961528$} (exact top-1).
-  \item \texttt{SmolLM3-3B}: Rust HF BF16 cosine \textbf{$0.999828$} (exact
-  top-1); Rust GGUF \texttt{Q4\_0} cosine \textbf{$0.992592$} (exact top-1).
-  \item \texttt{Phi-4-mini-instruct}: Rust HF BF16 cosine \textbf{$0.999997$}
-  (exact top-1); Rust GGUF \texttt{Q4\_0} cosine \textbf{$0.999844$} (top-1 in
-  PyTorch top-5, rank \#2).
-  \item \texttt{Qwen3-4B-Instruct-2507}: Rust HF BF16 cosine \textbf{$0.999989$}
-  (exact top-1); Rust GGUF \texttt{Q4\_0} cosine \textbf{$0.997739$} (exact
-  top-1).
+  \item \textbf{RQ1/RQ2 PyTorch Sensitivity Sweep (J5, 8 models, 6 families):}
+  \texttt{Qwen3-1.7B} (28L, \texttt{QK-Norm}), \texttt{Qwen3-4B-Instruct-2507}
+  (36L, \texttt{QK-Norm}), \texttt{SmolLM3-3B} (36L, $3{:}1$ RoPE/NoPE),
+  \texttt{Phi-4-mini-instruct} (32L, Partial-RoPE $0.75$ + LongRoPE),
+  \texttt{Gemma-4-E2B-it} (35L total / 15 active KV sources, \texttt{QKV-Norm},
+  dual \texttt{head\_dim} $256/512$, \texttt{attention\_k\_eq\_v\,=\,false},
+  20-layer KV sharing), plus three 2024 non-\texttt{QK-Norm} controls
+  (\texttt{Qwen2.5-0.5B-Instruct}, \texttt{SmolLM2-360M-Instruct},
+  \texttt{TinyLlama-1.1B-Chat-v1.0}).
+  \item \textbf{Historical K-vs-V Decomposition (Table~\ref{tab:j-kv-decomp}, 5 models):}
+  819 main rows across \texttt{Qwen2.5-0.5B/1.5B/7B}, \texttt{SmolLM2-360M}, and
+  \texttt{TinyLlama-1.1B}, plus 294 \texttt{Q8\_0}/\texttt{BF16} weight-precision
+  control rows on \texttt{Qwen2.5-0.5B} ($1{,}113$ rows total).
+  \item \textbf{Causal Chain \& Gradient/ARKV Baselines (J2 + Audit 3, 3 models):}
+  \texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M}, and \texttt{TinyLlama-1.1B}
+  across 11 disjoint held-out documents $\times$ 16 positions ($176$ positions/model).
+  \item \textbf{Exploratory Iso-Byte Rust PPL (J1 + J6, 8 models, 9 cells):}
+  4 modern 2025 models (\texttt{Qwen3-1.7B}, \texttt{SmolLM3-3B},
+  \texttt{Phi-4-mini}, \texttt{Qwen3-4B}) + 4 prior models (\texttt{Qwen2.5-0.5B}
+  at 2 budgets, \texttt{Qwen2.5-1.5B}, \texttt{SmolLM2-360M}, \texttt{TinyLlama-1.1B}).
+  Note that exploratory J6 calibrated on a 600-character prefix ($141$--$144$
+  tokens), whereas J7 enforces exact frozen $128$-token IDs.
+  \item \textbf{Locked Sealed Confirmation (J7, 4 modern models, 5 cells, $N{=}220$ articles):}
+  \texttt{Qwen3-1.7B} (half $N{=}60$, tight $N{=}40$), \texttt{Phi-4-mini} (half
+  $N{=}60$), plus held-out \texttt{SmolLM3-3B} ($N{=}30$) and \texttt{Qwen3-4B}
+  ($N{=}30$), plus Stage 3B 80-article QA and long-context retrieval on
+  \texttt{Qwen3-1.7B}.
+  \item \textbf{Fair In-RAM Calibration Timing (J4 + J6, 6 models):}
+  \texttt{Qwen3-1.7B}, \texttt{SmolLM3-3B}, \texttt{Phi-4-mini},
+  \texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M}, and \texttt{Qwen2.5-1.5B}.
 \end{itemize}
 
-\paragraph{Strict calibration/evaluation separation and audit transparency.}
-Every experiment calibrates proxies strictly on a fixed 128-token prompt
-(\texttt{calibration\_128\_v1.txt}) extracted from WikiText-2~\citep{merity2017wikitext}
-\texttt{wiki.valid.raw}. All held-out evaluations draw strictly from disjoint
-corpora: held-out \texttt{wiki.test.raw} passages + Rust source files for
-multi-position KL, non-overlapping \texttt{wiki.test.raw} segments for pooled
-PPL, and offset-disjoint \texttt{wiki.test.raw} haystacks ($400\text{k}+$ /
-$650\text{k}+$) for prospective retrieval and extractive QA. Four defects caught
-during an earlier independent audit (legacy part-based needle scoring accepting
-$20/230$ single-digit errors; arithmetic vs.\ pooled PPL hiding \texttt{K8V4}
-beating joint $12{\times}\texttt{K8V8}$; an invalid $216\times$ cold-process
-extrapolation; and overclaimed isolated-tensor causality) are corrected
-throughout this paper.
+\paragraph{Preliminary single-prompt Rust-vs-PyTorch logit checks and exact chunked PPL parity.}
+Before running Rust evaluations on the four 2025 architectures, we implemented
+native Rust support for per-head \texttt{QK-Norm}, per-layer NoPE masks,
+Partial-RoPE + LongRoPE scaling, zero-copy row-sliced fused QKV/MLP weights, and
+GGML \texttt{Q4\_1} blocks, and compared last-position logits against PyTorch HF
+Transformers on one short prompt (22--25 tokens) per model:
+HF BF16 cosine similarity was $0.999951$ (\texttt{Qwen3-1.7B}), $0.999828$
+(\texttt{SmolLM3-3B}), $0.999997$ (\texttt{Phi-4-mini}), and $0.999989$
+(\texttt{Qwen3-4B}), all matching top-1 token; GGUF \texttt{Q4\_0} cosine against
+BF16 PyTorch was $0.961528$ (\texttt{Qwen3-1.7B}), $0.992592$ (\texttt{SmolLM3-3B}),
+$0.999844$ (\texttt{Phi-4-mini}, top-1 at HF rank \#2), and $0.997739$
+(\texttt{Qwen3-4B}). We treat these single-prompt checks as preliminary sanity
+checks and separately verified exact \texttt{f32::to\_bits()} bit identity
+between fast and full scale extraction in Rust (Section~\ref{sec:systems}) as
+well as chunked-prefill causal PPL parity in \texttt{mnemosyne-batch-eval}
+(chunk=64 vs.\ token-by-token chunk=1 on \texttt{Qwen3-1.7B}: max mean-NLL diff
+$1.84\times 10^{-5}$, identical PPL $17.5546$, $2.69\times$--$3.4\times$ faster).
 
-\section{RQ1: When Are Quantization Scales Enough?}
+\paragraph{Multi-prompt calibration stability (Stage 0, exact 128 token IDs).}
+Across five disjoint 128-token Wikipedia calibration prompts (\texttt{cal\_0}..\texttt{cal\_4}),
+mean pairwise top-50\% $P_1$ layer overlap is \textbf{100.0\%} on
+\texttt{Qwen3-1.7B} (spread $17.33\times$--$17.91\times$), \textbf{97.8\%} on
+\texttt{SmolLM3-3B} ($4.67\times$--$4.89\times$), \textbf{96.7\%} on
+\texttt{Qwen3-4B} ($19.41\times$--$20.32\times$), and \textbf{92.5\%} on
+flat-scale \texttt{Phi-4-mini} ($2.32\times$--$2.43\times$), confirming that a
+single 128-token prompt is highly stable in the high-spread regime.
+
+\section{RQ1: Architectural Envelope, Failure Cases, and Causal Chain}
 \label{sec:rq1}
 
 Figure~\ref{fig:j-rq1-regime} and Table~\ref{tab:j-rq1-rq2-8models} summarize
-the unified RQ1 and RQ2 sweep across all eight models (calibrated strictly on
-128-token \texttt{wiki.valid.raw} and evaluated on held-out multi-domain
-multi-position conditional Key KL $\Delta_{K|V4}(l)$, 16 causal positions per
-document across disjoint WikiText-2 + Rust code documents).
+the 8-model RQ1/RQ2 sensitivity probe (calibrated on disjoint 128-token
+\texttt{wiki.valid.raw}, evaluated on held-out multi-domain multi-position
+conditional Key KL $\Delta_{K|V4}(l)$, 16 causal positions per document). To
+avoid cherry-picking subsets, we report \emph{both} macro scopes explicitly:
+across \textbf{all 8 models} (including the two failure cases), macro mean
+Spearman $\rho$ is $+0.477$ for $P_1$ (Recall@50\% $69.9\%$), $+0.373$ for
+same-token $P_4$ ($62.5\%$), and $+0.513$ for static \texttt{First} ($71.3\%$);
+across the \textbf{6 homogeneous high-spread models} ($\mathrm{Spread}(\Sl) \ge 3\times$),
+$P_1$ rises to \textbf{$+0.650$} (Recall@50\% $80\%$) vs.\ $+0.473$ for
+\texttt{First} and $+0.584$ for same-token $P_4$ (though same-token $P_4$ edges
+$P_1$ slightly on macro Recall@25\%, $65.9\%$ vs.\ $64.3\%$).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.99\textwidth]{figures/jfig_rq1_modern_regime.pdf}
-\caption{Unified RQ1 and RQ2 findings across eight models (2024--2026).
-(a) \textbf{RQ1 Dimensionless Regime Law:} calibration Key-scale spread
-$\mathrm{Spread}(\Sl) = \max_l \Sl / \min_l \Sl$ cleanly separates the
-scale-sufficient regime ($\ge 3\times$, six models including \texttt{QK-Norm}
-\texttt{Qwen3-1.7B/4B} and RoPE/NoPE \texttt{SmolLM3-3B}, $\rho \in [+0.503, +0.818]$)
-from the two failure boundaries (\texttt{Phi-4-mini} $2.29\times$ and
-\texttt{Gemma-4-E2B} sliding $1.44\times$). (b) \textbf{RQ2 Layer-Level Query
-Awareness:} multiplying by Query magnitude ($P_4$) degrades rank correlation
-below pure scale ($P_1$) on $6$ of $8$ models because layer-level
-$P_2 = \|Q_l\|_{\mathrm{RMS}}$ is weak or anti-correlated on $7$ of $8$ models.}
+\caption{Unified RQ1 and RQ2 sensitivity probe across eight models (2024--2026).
+(a) \textbf{RQ1 Matched-Subset Spread vs.\ Scale Ranking:} every marker uses the
+exact same layer subset on both axes---including \texttt{Gemma-4-E2B} shown both
+over all 15 active KV sources ($3.43\times, \rho{=}{-}0.273$) and within its 12
+homogeneous sliding layers ($1.45\times, \rho{=}{-}0.368$). Shaded bands mark
+our proposed flat-scale heuristic ($<2.5\times$) and the untested
+$2.5\times$--$3.0\times$ transition band. (b) \textbf{RQ2 Layer-Level Query
+Weighting:} same-token $P_4$ degrades Spearman correlation below $P_1$ on 6 of 8
+models because layer-level $P_2{=}\|Q_l\|_{\mathrm{RMS}}$ is weak or negative on
+7 of 8 models.}
 \label{fig:j-rq1-regime}
 \end{figure}
 
 \input{tables/journal/jtab_rq1_rq2_8models.tex}
 
-\subsection{Why \texorpdfstring{\texttt{QK-Norm}}{QK-Norm} Preserves and Strengthens \texorpdfstring{$\Sl$}{S\_l} (\texorpdfstring{\texttt{Qwen3-1.7B} \& \texttt{Qwen3-4B}}{Qwen3-1.7B and Qwen3-4B})}
+\subsection{Why \texorpdfstring{\texttt{QK-Norm}}{QK-Norm} Retains Strong Scale Dispersion (\texorpdfstring{\texttt{Qwen3-1.7B} \& \texttt{Qwen3-4B}}{Qwen3-1.7B and Qwen3-4B})}
 
-A natural theoretical objection is that per-head \texttt{QK-Norm}~\citep{henry2020qknorm}
-normalizes Key vectors to unit RMS, potentially flattening inter-layer $\Sl$
-spread and destroying its predictive power. Our measurements on both
-\texttt{Qwen3-1.7B} and \texttt{Qwen3-4B-Instruct-2507}~\citep{qwen2025qwen3}
-\textbf{refute this objection} and reveal a clean two-factor mechanism directly
-matching Eq.~\eqref{eq:decomp} (Figure~\ref{fig:j-arch-mech}a):
+A plausible objection is that per-head \texttt{QK-Norm}~\citep{henry2020qknorm}
+normalizes Keys to unit RMS and might flatten inter-layer $\Sl$. Our measurements
+on \texttt{Qwen3-1.7B} and \texttt{Qwen3-4B-Instruct-2507}~\citep{qwen2025qwen3}
+show that \texttt{QK-Norm} still permits wide scale dispersion via Eq.~\eqref{eq:decomp}
+(Figure~\ref{fig:j-arch-mech}a):
 \begin{itemize}
   \item \textbf{\texttt{Qwen3-1.7B} (28L, \texttt{QK-Norm}):} Calibration $\Sl$
-  still spans \textbf{$17.86\times$} because \texttt{k\_norm} applies a freely
-  learned per-layer affine weight vector $\gamma^{(K)}_l \in \mathbb{R}^{128}$
-  whose RMS spans \textbf{$4.08\times$} across depth ($1.76 \to 7.18$). Even
-  with \emph{zero calibration data}, static \texttt{k\_norm.weight} RMS
-  correlates $+0.868$ with $\Sl$ and $+0.756$ with held-out Key KL! Combining
-  learned gain with the within-token crest factor in $\Sl$ raises held-out
-  correlation to \textbf{$\rho = +0.818$} (interior $+0.820$, top-25\% $6/7$,
-  top-50\% \textbf{$93\%$}), with $\Mtwo = +0.834$ and $P_4 = +0.880$ (interior
-  $+0.896$, identical $6/7$ and $93\%$ top-$k$ sets). Single-layer Key
-  degradation reaches $5.28$--$7.21\;\text{nats}$ versus $0.002$--$0.049\;\text{nats}$
-  for Values ($>100\times$ Key-over-Value asymmetry).
+  spans $17.86\times$ as learned \texttt{k\_norm.weight} RMS varies $4.08\times$
+  across depth ($1.76 \to 7.18$, correlating $+0.868$ with $\Sl$ and $+0.756$
+  with Key KL even without calibration text). Combining learned gain with the
+  within-token crest factor yields $\rho = +0.818$ (interior $+0.820$, top-25\%
+  $6/7$, top-50\% $93\%$), with single-layer Key KL reaching $5.28$--$7.21\;\text{nats}$
+  vs.\ $0.002$--$0.049\;\text{nats}$ for Values.
   \item \textbf{\texttt{Qwen3-4B-Instruct-2507} (36L, \texttt{QK-Norm}):}
-  Calibration $\Sl$ spans \textbf{$19.90\times$} and achieves \textbf{$\rho = +0.627$}
-  (interior $+0.651$, top-25\% $6/9$, top-50\% $72\%$; Key KL up to
-  $6.51\;\text{nats}$ vs.\ Value KL $\le 0.0033\;\text{nats}$, $>1{,}000\times$
-  asymmetry). Interestingly, here \texttt{k\_norm.weight} RMS spans a narrower
-  $2.69\times$ and correlates only $+0.184$ with KL, while \texttt{k\_rms} gets
-  $+0.461$---yet the \emph{within-token crest factor} $\kappa_l$ correlates
-  $+0.653$ ($7/9$ top-25\%)! Because Eq.~\eqref{eq:decomp} multiplies both
-  factors ($\Sl \propto \mathrm{RMS}(K)\cdot\kappa_l$), $\Sl$ automatically
-  captures whichever factor dominates ($+0.818$ on 1.7B, $+0.627$ on 4B).
+  Calibration $\Sl$ spans $19.90\times$ ($\rho = +0.627$, interior $+0.651$,
+  top-50\% $72\%$; Key KL up to $6.51\;\text{nats}$ vs.\ Value KL $\le 0.0033$).
+  Here \texttt{k\_norm.weight} RMS varies less ($2.69\times$, $\rho{=}+0.184$)
+  and \texttt{k\_rms} gets $+0.461$, while the within-token crest factor
+  $\kappa_l$ correlates $+0.653$ ($7/9$ top-25\%). Because Eq.~\eqref{eq:decomp}
+  multiplies both factors, $\Sl$ tracks whichever dominates. (Establishing
+  whether \texttt{QK-Norm} \emph{causes} higher accuracy than non-\texttt{QK-Norm}
+  models would require paired pretraining controls.)
 \end{itemize}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.99\textwidth]{figures/jfig_rq1_arch_mechanisms.pdf}
-\caption{Per-layer architectural mechanisms behind RQ1 across three 2025--2026
-families. (a) \texttt{Qwen3-1.7B} (\texttt{QK-Norm}): learned
-\texttt{k\_norm.weight} RMS ($4.08\times$) and $\Sl$ ($17.86\times$) closely
-track held-out Key KL across both boundary and interior layers ($\rho=+0.82$).
+\caption{Per-layer architectural mechanisms across three 2025--2026 families.
+(a) \texttt{Qwen3-1.7B} (\texttt{QK-Norm}): learned \texttt{k\_norm.weight} RMS
+($4.1\times$) and $\Sl$ ($17.9\times$) closely track held-out Key KL ($\rho{=}+0.82$).
 (b) \texttt{SmolLM3-3B} ($3{:}1$ RoPE/NoPE): $\Sl$ separates RoPE ($0.077$) from
-NoPE ($0.030$, $2.54\times$) automatically, matching the $2.77\times$ Key KL gap.
-(c) \texttt{Gemma-4-E2B} (2026 boundary): wider global layers ($d{=}512, K{=}V$,
-shaded) have $2.48\times$ smaller per-coordinate $\Sl$ yet higher Key KL and
-$3.26\times$ higher Value KL (peaking at shared source $L_{14}$: $V_{\KL}=0.511 > K_{\KL}=0.250$).}
+NoPE ($0.030$, $2.54\times$), matching the $2.77\times$ Key KL gap.
+(c) \textbf{Audit 1 --- \texttt{Gemma-4-E2B-it} Common-Baseline $2{\times}2$
+Factorial} (verified \texttt{attention\_k\_eq\_v\,=\,false}, separate
+\texttt{v\_proj}, parameterless \texttt{v\_norm}, 20-layer KV sharing): holding
+all other 14 active sources at \texttt{K8V8}, signed pure Value degradation
+($D_{84}{-}D_{88}$) exceeds pure Key degradation ($D_{48}{-}D_{88}$) by
+$2.19\times$ overall and $3.72\times$ on global $d{=}512$ sources ($L_4, L_9, L_{14}$).}
 \label{fig:j-arch-mech}
 \end{figure}
 
-\subsection{Automatic RoPE vs.\ NoPE Discovery (\texorpdfstring{\texttt{SmolLM3-3B}}{SmolLM3-3B})}
+\subsection{Automatic RoPE vs.\ NoPE Separation (\texorpdfstring{\texttt{SmolLM3-3B}}{SmolLM3-3B})}
 
 On \texttt{SmolLM3-3B} (36L, interleaving 3 RoPE layers with 1 NoPE layer at
-indices $3,7,11,\dots,35$), held-out evaluation reveals a clean architectural
-split (Figure~\ref{fig:j-arch-mech}b): the 27 RoPE layers suffer \textbf{$2.77\times$
-higher} mean Key quantization KL than the 9 NoPE layers ($0.007095$ vs.\
-$0.002559\;\text{nats}$), while Value KL is nearly identical across types
-($0.000647$ vs.\ $0.000606$, $1.07\times$). Without inspecting \texttt{config.json}
-or layer metadata, calibration $\Sl$ produces a \textbf{$2.54\times$ mean scale
-gap} ($0.0769$ RoPE vs.\ $0.0302$ NoPE), selects \textbf{18/18 RoPE layers and
-0/9 NoPE layers} in its top-50\% schedule, ranks overall at $\rho = +0.503$
-(and $+0.379$ within the 27 RoPE layers alone), and beats static
-\texttt{depth\_first} ($+0.343$) and \texttt{depth\_edges} ($-0.392$, which
-fails because final layer $L_{35}$ is NoPE).
+$3, 7, 11, \dots, 35$), the 27 RoPE layers suffer $2.77\times$ higher mean Key
+KL than the 9 NoPE layers ($0.007095$ vs.\ $0.002559\;\text{nats}$; Value KL is
+$0.000647$ vs.\ $0.000606$, Figure~\ref{fig:j-arch-mech}b). Without reading
+model config, calibration $\Sl$ exhibits a $2.54\times$ mean gap ($0.0769$ RoPE
+vs.\ $0.0302$ NoPE), selects 18/18 RoPE and 0/9 NoPE layers in its top-50\%
+schedule, and reaches $\rho = +0.503$ overall vs.\ $+0.343$ for \texttt{First}
+and $-0.392$ for \texttt{Edges}. Within-type correlations are $+0.379$ across
+the 27 RoPE layers, $+0.117$ across the 9 NoPE layers, and $+0.320$ after
+dividing $\Sl$ by each layer type's mean---indicating that $\Sl$ both separates
+RoPE from NoPE layers cleanly and retains moderate within-RoPE ranking.
 
-\subsection{Two Exact, Observable Failure Boundaries (\texorpdfstring{\texttt{Phi-4-mini} \& \texttt{Gemma-4-E2B}}{Phi-4-mini and Gemma-4-E2B})}
+\subsection{Two Observed Failure Cases and Corrected \texorpdfstring{\texttt{Gemma-4-E2B}}{Gemma-4-E2B} Factorial Audit}
 \label{sec:rq1-boundaries}
 
-Equally important for scientific rigor, our 8-model sweep pinpoints \textbf{two
-distinct architectural failure regimes} where raw quantization scales are
-\emph{not} enough:
+Two observed failure cases motivate our proposed spread heuristic and bound
+where Key-only scale allocation should \emph{not} be applied blindly:
 \begin{enumerate}
-  \item \textbf{Boundary 1 — Flat-Scale Regime ($\mathrm{Spread}(\Sl) < 2.5\times$,
-  \texttt{Phi-4-mini-instruct}):} On \texttt{Phi-4-mini} (32L, Partial-RoPE
-  $0.75$ + LongRoPE), inter-layer Key scale variation compresses to just
-  \textbf{$2.29\times$} (the narrowest homogeneous spread in our entire study,
-  smaller than its own $\|Q_l\|_{\mathrm{RMS}}$ spread of $2.70\times$). With
-  minimal Key-scale dispersion, depth-dependent downstream Jacobian decay
-  dominates: \texttt{depth\_first} achieves $\rho = +0.622$ (interior $+0.665$,
-  top-50\% $75\%$), whereas $P_1 = \Sl$ drops to $+0.190$ (top-50\% $56\%$) and
-  Query-weighted $P_4$ collapses to \textbf{$-0.177$} ($0/8$ top-25\%). Because
-  $\mathrm{Spread}(\Sl)$ is observed directly during the 128-token calibration
-  pass, a runtime threshold ($\mathrm{Spread}(\Sl) < 2.5\times \Rightarrow$
-  \texttt{depth\_first} fallback) detects this regime automatically at zero cost.
-  \item \textbf{Boundary 2 — Heterogeneous \texttt{head\_dim} + \texttt{V-Norm}
-  + KV-Sharing (\texttt{Gemma-4-E2B-it}, 2026):} \texttt{Gemma-4-E2B} combines
-  three 2026 architectural innovations across 35 total / 15 active KV layers
-  (12 sliding layers with $d{=}256$; 3 global layers $L_4, L_9, L_{14}$ with
-  $d{=}512$ and $K{=}V$; plus 20 KV-shared layers $L_{15}\dots L_{34}$ reading
-  $L_{13}$ and $L_{14}$, and per-head \texttt{q\_norm}, \texttt{k\_norm},
-  \texttt{v\_norm}). Figure~\ref{fig:j-arch-mech}c reveals three simultaneous
-  breaks: (i) wider global layers ($d{=}512$) have $2\times$ smaller
-  \texttt{k\_norm.weight} RMS ($0.060$--$0.065$ vs.\ $0.120$--$0.132$ on
-  sliding $d{=}256$), giving $2.48\times$ smaller per-coordinate $\Sl$
-  ($0.00202$ vs.\ $0.00502$) despite higher Key KL ($0.330$ vs.\ $0.249$);
-  (ii) within the 12 homogeneous sliding layers, \texttt{k\_norm.weight} RMS is
-  virtually constant ($1.10\times$) and $\mathrm{Spread}(\Sl)$ is only
-  \textbf{$1.44\times$}---confirming our exact flat-scale threshold, with
-  \texttt{depth\_first} reaching $+0.643$ ($+0.798$ interior) while $P_1$
-  ($-0.273$) and $P_4$ ($-0.338$) invert; and (iii) \textbf{most remarkably,
-  classical Keys-over-Values asymmetry breaks}: uniform \texttt{K8V4} incurs
-  $1.16$--$1.89\;\text{nats}$ KL (mean $1.59$ vs.\ $0.08\;\text{nats}$ for
-  \texttt{K8V8}), single-layer Value KL ($0.43$--$0.81\;\text{nats}$) rivals Key
-  KL ($0.81$--$1.22\;\text{nats}$), and across the 3 global $K{=}V$ layers Value
-  KL ($0.430$) \emph{exceeds} Key KL ($0.330$), peaking at shared global source
-  $L_{14}$ ($V_{\KL} = 0.511$ vs.\ $K_{\KL} = 0.250$, despite $L_{14}$ having
-  the smallest $\Sl = 0.00176$)!
+  \item \textbf{Observed Failure 1 --- Flat-Scale Regime (\texttt{Phi-4-mini-instruct}):}
+  On \texttt{Phi-4-mini} (32L, Partial-RoPE $0.75$ + LongRoPE), inter-layer
+  calibration spread compresses to $2.29\times$ in J5 ($2.32\times$--$2.43\times$
+  across the five exact-128-token J7 prompts), the narrowest homogeneous spread
+  in our study. Static early-layer \texttt{First} reaches $\rho = +0.622$
+  (top-50\% $75\%$), whereas $P_1$ drops to $+0.190$ ($56\%$) and same-token
+  $P_4$ flips negative ($-0.177$, $0/8$ top-25\%). Because the next-smallest
+  homogeneous spread in our sample is \texttt{SmolLM2-360M} at $3.18\times$, the
+  $[2.5\times, 3.0\times)$ gap remains untested; we therefore frame
+  $\mathrm{Spread}(\Sl) < 2.5\times$ as a \emph{proposed heuristic} and show in
+  Section~\ref{sec:rq3} that threshold-free \texttt{RRF} resolves
+  \texttt{Phi-4-mini} outright without tuning a hard cutoff.
+  \item \textbf{Observed Failure 2 --- \texttt{Gemma-4-E2B-it} Common-Baseline
+  $2{\times}2$ Factorial (Audit 1):} Direct inspection of the local
+  \texttt{google/gemma-4-E2B-it} checkpoint (config SHA-256
+  \texttt{1b28f3d2c310...}) reveals \textbf{\texttt{attention\_k\_eq\_v\,=\,false}}
+  with distinct \texttt{k\_proj} and \texttt{v\_proj} tensors on all 15 active
+  KV source layers ($L_0\dots L_{14}$: 12 sliding $d{=}256$, 3 global $d{=}512$
+  at $L_4, L_9, L_{14}$), MQA ($\Hkv{=}1$), parameterless \texttt{v\_norm}
+  (no learned affine scale), and 20 downstream KV-shared reader layers
+  ($L_{15}\dots L_{34}$). Earlier drafts erroneously attributed \texttt{Gemma-4}'s
+  behavior to $K{=}V$ tying; our audit corrects that attribution. Because J5
+  measured Key degradation from a degraded \texttt{K8V4} baseline ($1.59\;\text{nats}$)
+  and Value degradation from \texttt{K8V8} ($0.08\;\text{nats}$), we ran a
+  controlled \textbf{common-baseline $2{\times}2$ factorial} (Audit 1, 4 fresh
+  256-token articles $\times$ 16 positions, holding the other 14 active sources
+  fixed at \texttt{K8V8} and recording signed differences from $D_{88} = 0.1379\;\text{nats}$,
+  Figure~\ref{fig:j-arch-mech}c):
+  \begin{itemize}
+    \item Across all 15 active sources, pure Value degradation
+    $\overline{\Delta V} = \overline{D_{84} - D_{88}} = +0.1601\;\text{nats}$
+    is \textbf{2.19$\times$ larger} than pure Key degradation
+    $\overline{\Delta K} = \overline{D_{48} - D_{88}} = +0.0730\;\text{nats}$,
+    with mild sub-additive K--V interaction
+    $\overline{D_{44} - D_{48} - D_{84} + D_{88}} = -0.0195\;\text{nats}$.
+    \item Across the 3 global $d{=}512$ sources ($L_4, L_9, L_{14}$), pure Value
+    degradation reaches $+0.3017\;\text{nats}$ vs.\ $+0.0811\;\text{nats}$ for
+    Keys (\textbf{3.72$\times$}), confirming that parameterless \texttt{v\_norm}
+    plus MQA and 20-layer KV sharing invert the classical ``Keys $>$ Values''
+    ordering even without $K{=}V$ tying.
+    \item On matched subsets in Audit 1, $\Sl$ fails across all 15 sources
+    (spread $3.11\times$, $\rho(\Sl, \Delta K) = +0.029$, $\rho(\Sl, \Delta V) = -0.500$),
+    within the 12 sliding sources ($1.54\times$, $\rho{=}+0.245$), and across
+    the 3 global sources ($1.26\times$, $\rho{=}-1.000$); multiplying $\Sl$ by
+    $\sqrt{d}$ yields the exact same $\rho{=}+0.029$ (and $-0.273$ on J5),
+    proving dual \texttt{head\_dim} alone does not explain the ranking failure.
+  \end{itemize}
 \end{enumerate}
 
-\subsection{Mechanistic Proof: Forward-Pass Causal Chain and Granularity Boundary}
+\subsection{Mechanistic Evidence: Forward-Pass Causal Chain and Granularity Scope}
 \label{sec:mech}
 
-To explain \emph{why} $\Sl$ drives Key KL in the scale-sufficient regime---and
-avoid the formal rescaling counterexample where simultaneously setting
-$K' = 4K, Q' = Q/4$ leaves $Q'(K')^\top = QK^\top$ invariant despite $4\times$
-larger $\|\Delta K\|$---we verified two mechanistic pillars:
+An important theoretical caveat is scale invariance: simultaneously rescaling
+$K' = cK$ and $Q' = Q/c$ increases $\|\Delta K'\|$ by $c\times$ while leaving
+$Q'(K')^\top = QK^\top$ unchanged, so isolated reconstruction error cannot by
+itself prove causal sensitivity. We therefore verify three empirical links on
+real pretrained weights:
 \begin{enumerate}
-  \item \textbf{Conditional K-vs-V separation across 1,113 historical KL rows
-  (Table~\ref{tab:j-kv-decomp}):} Across five non-\texttt{V-Norm} models
-  (\texttt{Qwen2.5-0.5B/1.5B/7B}, \texttt{SmolLM2-360M}, \texttt{TinyLlama-1.1B}),
-  $\Sl$ tracks conditional Key fragility $F_{K|V4}$ ($\bar{\rho} = +0.601$) while
-  being uncorrelated with Value-only fragility $F_{V|K8}$ ($\bar{\rho} = +0.031$).
-  Weight-precision controls on \texttt{Qwen2.5-0.5B} confirm that removing
-  weight quantization strengthens $\Sl$ correlation ($+0.657$ \texttt{Q4\_0}
-  $\to +0.831$ \texttt{Q8\_0} and $+0.825$ \texttt{BF16}), proving \texttt{Q4\_0}
-  results are conservative lower bounds.
-  \item \textbf{End-to-end live forward-pass perturbation chain
+  \item \textbf{Conditional K-vs-V separation (Table~\ref{tab:j-kv-decomp}):}
+  Across 819 historical main rows on five non-\texttt{v\_norm} models (plus 294
+  \texttt{Q8\_0}/\texttt{BF16} weight-precision control rows on \texttt{Qwen2.5-0.5B},
+  $1{,}113$ total), $\Sl$ correlates $+0.601$ with conditional Key fragility
+  $F_{K|V4}$ vs.\ $+0.031$ with Value-only fragility $F_{V|K8}$ (on the newer
+  J5 multi-position $\Delta V$ vector, $\bar{\rho}(\Sl, \Delta V)$ is $+0.073$
+  across all 8 models and $+0.218$ across the 6 high-spread models). Removing
+  weight quantization on \texttt{Qwen2.5-0.5B} strengthens $\Sl$ correlation
+  ($+0.657$ \texttt{Q4\_0} $\to +0.831$ \texttt{Q8\_0}, $+0.825$ \texttt{BF16}),
+  confirming \texttt{Q4\_0} results are conservative lower bounds.
+  \item \textbf{End-to-end forward-pass perturbation chain
   (Figure~\ref{fig:j2-causal}, Table~\ref{tab:j2-causal}):} Intervening on one
   layer at a time via $K_l^{(\alpha)} = K_l + \alpha(\mathcal{R}_4(K_l) - K_l)$
   ($\alpha \in \{0.5, 1.0\}$ plus matched-norm isotropic Gaussian noise) across
-  16 causal positions on \texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M}, and
-  \texttt{TinyLlama-1.1B} confirms: (a) near-deterministic step-size coupling
-  ($\rho(\Sl, \|\Delta K_l\|) \ge +0.986$); (b) \emph{positive} $\Sl$--$\|Q_l\|$
-  coupling on real weights ($+0.170$ to $+0.340$), ruling out inverse $Q/K$
-  cancellation and driving strong score-error propagation
-  ($\rho(\Sl, \|\Delta(QK^\top/\sqrt{d})\|) \in [+0.793, +0.951]$); and
-  (c) quadratic small-perturbation KL scaling ($4.06\times$--$4.19\times$ for
-  $\alpha: 0.5 \to 1.0$) with matched-norm isotropic noise reproducing per-layer
-  ranking ($\rho = +0.974$ on \texttt{0.5B}, $+0.787$ on \texttt{SmolLM2}).
-  \item \textbf{Per-token vs.\ per-channel boundary:} Under RMS-conserving
-  $4\times$ single-element spikes across all 78 layers of those three models,
-  per-channel symmetric quantization suffers $2.76\times$--$3.50\times$ higher
+  78/78 layers of \texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M}, and
+  \texttt{TinyLlama-1.1B} shows: (a) $\rho(\Sl, \|\Delta K_l\|) \ge +0.986$;
+  (b) \emph{positive} empirical $\Sl$--$\|Q_l\|$ coupling ($+0.170$ to $+0.340$),
+  showing real weights do not cancel $\Sl$ via inverse $Q/K$ rescaling, yielding
+  strong score-error propagation ($\rho(\Sl, \|\Delta(QK^\top/\sqrt{d})\|) \in
+  [+0.793, +0.951]$); and (c) monotonic KL growth on all 78/78 layers with
+  near-quadratic $\alpha$-scaling ($4.06\times$--$4.19\times$ for
+  $\alpha: 0.5 \to 1.0$) and high agreement with matched-norm isotropic noise
+  ($\rho = +0.974$ on \texttt{0.5B}, $+0.787$ on \texttt{SmolLM2}). Because this
+  intervention scales Key error rather than holding all downstream Jacobians
+  fixed, we treat downstream Jacobian attenuation as a consistent hypothesis
+  rather than a directly measured factor.
+  \item \textbf{Per-token vs.\ per-channel granularity boundary:} Under
+  RMS-conserving $4\times$ single-element spikes across those 78 layers,
+  per-channel symmetric quantization suffers $2.76\times$--$3.50\times$ larger
   relative spike inflation ($3.54\times$--$4.66\times$ vs.\ $1.25\times$--$1.33\times$
-  per-token), while retaining lower absolute NMSE on 77/78 layers; we therefore
-  scope our findings strictly to \emph{per-token symmetric} caches.
+  per-token), yet retains lower absolute NMSE on 77/78 layers; we therefore
+  scope all claims strictly to \emph{per-token symmetric} caches.
 \end{enumerate}
 
 \begin{table}[t]
@@ -661,276 +720,371 @@ TinyLlama-1.1B (\texttt{Q4\_0}) & 22 & $+0.586$ & $+0.540$ & $+0.049$ \\
 \textbf{5-Model Macro Mean} & -- & $\mathbf{+0.582}$ & $\mathbf{+0.601}$ & $\mathbf{+0.031}$ \\
 \bottomrule
 \end{tabular}
-\caption{Conditional K-vs-V sensitivity decomposition across 1,113 historical KL
-rows on five non-\texttt{V-Norm} models: $\Sl$ tracks Key fragility ($+0.601$)
-and carries negligible signal for Value-only fragility ($+0.031$).}
+\caption{Conditional K-vs-V sensitivity decomposition across 819 main rows on
+five non-\texttt{v\_norm} models (plus 294 \texttt{Q8\_0}/\texttt{BF16}
+weight-precision control rows on \texttt{Qwen2.5-0.5B}, 1,113 rows total): $\Sl$
+tracks conditional Key fragility ($+0.601$) while carrying negligible signal for
+Value-only fragility ($+0.031$). On the newer J5 multi-position $\Delta V$
+vector, $\bar{\rho}(\Sl, \Delta V) = +0.073$ (8 models) and $+0.218$ (6
+high-spread models).}
 \label{tab:j-kv-decomp}
 \end{table}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/jfig2_causal_chain.pdf}
-\caption{End-to-end forward-pass causal propagation chain across three
+\caption{End-to-end forward-pass causal perturbation chain across three
 architectures (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M},
 \texttt{TinyLlama-1.1B}): (a) step-by-step Spearman correlations from $\Sl$
 through $\|\Delta K_l\|$, $\|Q_l\|$, and $\|\Delta(QK^\top/\sqrt{d})\|$ to
-multi-position final-logit KL; (b) log-log $\Sl$ vs.\ KL with near-quadratic
-$\alpha$-scaling ($4.06\times$--$4.19\times$).}
+multi-position final-logit KL; (b) log-log $\Sl$ vs.\ KL showing near-quadratic
+$\alpha$-scaling ($4.06\times$--$4.19\times$, monotonic across 78/78 layers).}
 \label{fig:j2-causal}
 \end{figure}
 
 \input{tables/journal/jtab2_causal_chain.tex}
 
-\section{RQ2: Is Query Information Needed at Layer Granularity?}
+\section{RQ2: Query Alignment, True Gradient Baselines, and Directional Asymmetry}
 \label{sec:rq2}
 
-\subsection{Confronting \texorpdfstring{\texttt{MixKVQ}}{MixKVQ} (ACL 2026): Channel vs.\ Layer Granularity}
+\subsection{Reconciling \texorpdfstring{\texttt{MixKVQ}}{MixKVQ}: Channel vs.\ Layer Granularity and Causal Prefix Alignment}
 
-\texttt{MixKVQ}~\citep{zhang2025mixkvq} demonstrated that \emph{within} a layer
-(channel granularity), Key scales correlate poorly with Query magnitudes
-($r = 0.16$ on Layer 0 of \texttt{Qwen2.5-14B}, mean $0.21$), so incorporating
-Query magnitude improves channel-level bit allocation substantially. Our
-eight-model probe (Table~\ref{tab:j-rq1-rq2-8models} and
-Figure~\ref{fig:j-rq1-regime}b) directly reconciles \texttt{MixKVQ} with
-layer-level allocation:
+\texttt{MixKVQ}~\citep{zhang2025mixkvq} reported low within-layer channel
+Pearson correlation between Key scales and Query magnitudes ($r = 0.16$ on
+Layer 0 of \texttt{Qwen2.5-14B}, mean $0.21$) and showed substantial gains from
+Query awareness at \emph{channel} granularity. Our forensic audit (Audit 2) and
+J5/J7 experiments clarify two distinct effects:
 \begin{enumerate}
-  \item \textbf{Independent reproduction of \texttt{MixKVQ} at channel level:}
-  Across all eight models, the within-layer channel Pearson correlation between
-  per-channel Key $\max$ and per-channel Query RMS averages just $+0.008$
-  (\texttt{Qwen3-1.7B}) to $+0.231$ (\texttt{SmolLM2-360M})---closely matching
-  \texttt{MixKVQ}'s reported $0.21$.
-  \item \textbf{Why Query weighting frequently \emph{hurts} at layer level:}
-  Across the six scale-sufficient models, pure scale achieves macro mean
-  \textbf{$+0.650$ ($P_1$)} and \textbf{$+0.651$ ($\Mtwo$)}, outperforming
-  Query-weighted $P_3$ ($+0.581$) and GQA head-aligned $P_4$ ($+0.584$) as well
-  as Query-only $P_2$ ($+0.219$). Specifically, adding Query hurts Spearman
-  correlation on \textbf{6 of 8 models}: \texttt{SmolLM2-360M} ($+0.616 \to +0.327$),
-  \texttt{TinyLlama-1.1B} ($+0.704 \to +0.579$), \texttt{Qwen3-4B-2507}
-  ($+0.627 \to +0.549$), \texttt{SmolLM3-3B} ($+0.503 \to +0.458$, though $P_4$
-  lifts top-25\% from $3/9$ to $5/9$), \texttt{Phi-4-mini} ($+0.190 \to -0.177$,
-  $0/8$ top-25\%), and \texttt{Gemma-4-E2B} ($-0.273 \to -0.338$). Only on
-  \texttt{Qwen3-1.7B} ($+0.818 \to +0.880$) and \texttt{Qwen2.5-0.5B}
-  ($+0.682 \to +0.715$) does Query weighting raise Spearman, and on \emph{both}
-  models $P_1$ and $P_4$ achieve \textbf{identical top-25\% ($6/7$, $6/6$) and
-  top-50\% ($93\%$, $75\%$) recall}.
-  \item \textbf{Physical explanation:} Within a single layer (\texttt{MixKVQ}'s
-  channel axis), all channels share the \emph{exact same} attention softmax,
-  value projection, and downstream residual Jacobian $\partial \mathcal{L} / \partial \text{AttnOut}_l$;
-  multiplying each channel's Key step size by its Query norm therefore weights
-  errors accurately. Across \emph{different layers}, however, $\|Q_l\|_{\mathrm{RMS}}$
-  often grows in deeper layers whose residual-stream Jacobian is smaller---giving
-  $P_2 = \|Q_l\|_{\mathrm{RMS}}$ weak or negative correlation on $7$ of $8$
-  models ($-0.399$ to $+0.263$). Consequently, at layer granularity, pure scale
-  metadata ($P_1 / \Mtwo$) is both cheaper (zero Query hooks) and strictly more
-  robust than naive $S_l \cdot \|Q_l\|$ or $P_4$ weighting.
+  \item \textbf{Same-frame post-RoPE channel diagnostic (Audit 2):} Earlier J5
+  diagnostics mixed pre-RoPE $Q$ with post-RoPE $K$. Re-measuring both tensors
+  in the \emph{same post-RoPE coordinate frame} on exact 128-token \texttt{cal\_0}
+  confirms low within-layer channel Pearson correlation across the three
+  high-spread 2025 models: \texttt{Qwen3-1.7B} $-0.058$ (pre-RoPE $+0.063$),
+  \texttt{Qwen3-4B} $+0.144$ ($+0.078$), and \texttt{SmolLM3-3B} $+0.214$
+  ($+0.214$), rising to $+0.453$ ($+0.432$) on flat-scale \texttt{Phi-4-mini}.
+  \item \textbf{Same-token $P_4$ vs.\ causal-prefix $P_4^{\mathrm{causal}}$ at
+  layer granularity:} In the J5 single-layer KL probe (Table~\ref{tab:j-rq1-rq2-8models},
+  Figure~\ref{fig:j-rq1-regime}b), naive same-token $P_4$ lowers Spearman $\rho$
+  below $P_1$ on 6 of 8 models ($+0.584$ vs.\ $+0.650$ on the 6 high-spread
+  models; flipping \texttt{Phi-4-mini} to $-0.177$) because layer-wise
+  $P_2{=}\|Q_l\|_{\mathrm{RMS}}$ correlates weakly or negatively with KL on 7 of
+  8 models ($-0.399$ to $+0.263$). Crucially, however, when we replace
+  same-token pairing with \emph{causal-prefix} GQA alignment
+  ($P_4^{\mathrm{causal}}$, Eq.~\ref{eq:p4causal}) and evaluate \emph{end-to-end
+  multi-layer PPL} in Stage 3A (Section~\ref{sec:rq3-confirm}),
+  $P_4^{\mathrm{causal}}$ wins \#1 on \textbf{all four high-spread sealed cells}
+  (including both held-out models \texttt{SmolLM3-3B} and \texttt{Qwen3-4B},
+  as well as tight-budget \texttt{Qwen3-1.7B} where swapping just $L_6 \to L_7$
+  cuts PPL from $21.38$ to $19.99$, $p_{\mathrm{Holm}}{=}0.0006$), while still
+  failing on flat-scale \texttt{Phi-4-mini} ($11.03$ vs.\ \texttt{RRF} $10.78$).
+  Thus Query information \emph{does} help at layer granularity inside the
+  high-spread regime when properly aligned to the causal Key prefix, whereas
+  pure scale + depth fusion (\texttt{RRF}) dominates when Key scales are flat.
 \end{enumerate}
 
-\subsection{Head-to-Head Against Full-Backward Gradients and \texorpdfstring{$O(T^2)$}{O(T\^{}2)} Attention Maps}
+\subsection{True Projection-Weight Gradients, \texorpdfstring{$O(T^2)$}{O(T\^{}2)} Attention Maps, and Directional Asymmetry}
 \label{sec:baselines}
 
-To directly address \texttt{RateQuant}~\citep{zuo2026ratequant},
-\texttt{KVmix}~\citep{li2026kvmix}, and \texttt{ARKV}~\citep{lei2025arkv}, we
-benchmark 23 proxies calibrated strictly on 128-token \texttt{wiki.valid.raw}
-against 11 disjoint held-out WikiText-2 + Rust source documents ($176$ evaluated
-positions/model) across \texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-360M}, and
-\texttt{TinyLlama-1.1B} (Figure~\ref{fig:j3-baselines},
-Table~\ref{tab:j3-baselines}). Zero-gradient $\Mtwo$ ($\bar{\rho}_{\mathrm{all}} = +0.713$,
-interior $+0.686$) and $\Sl$ ($+0.698$, interior $+0.667$) decisively beat
-full-backward diagonal Fisher ($+0.580$), full-backward \texttt{KVmix} Key
-gradient norm ($+0.320$, interior $+0.177$), $O(T^2)$ \texttt{ARKV} composites
-($+0.182$), and static Pyramid edges ($-0.162$), while capturing $94.8\%$ of the
-rank correlation of full-backward \texttt{RateQuant} first-order Taylor ($+0.752$)
-and matching or exceeding Taylor's top-50\% recall on \texttt{Qwen2.5-0.5B}
-($0.92$ vs.\ $0.83$) and \texttt{SmolLM2-360M} ($0.88$ vs.\ $0.88$). We also
-note an honest direction-consistency nuance: single-layer degradation from
-\texttt{K8V4} and single-layer rescue from broken \texttt{K4V4} correlate only
-moderately ($+0.214$--$+0.561$), underscoring why multi-layer end-to-end
-evaluation (Section~\ref{sec:rq3}) is decisive.
+To match every baseline's exact published definition rather than relying solely
+on activation-level proxies, we report both our original 11-document
+($176$-position/model) activation-gradient/attention sweep with corrected exact
+names (Figure~\ref{fig:j3-baselines}, Table~\ref{tab:j3-baselines}) and our
+\textbf{Audit 3 reproduction of true parameter-gradient \texttt{KVmix}
+($\|\partial\mathcal{L}/\partial W_K\|_F$, $\|\partial\mathcal{L}/\partial W_{K,V}\|_F$)
+and squared-gradient \texttt{RateQuant} ($\sum(g_K \Delta K)^2$)} across both
+degradation and upgrade directions (Table~\ref{tab:j7-grad-audit}):
+\begin{itemize}
+  \item \textbf{Degrade direction ($K|V_4$ multiplicative KL ratio):} On exact
+  128-token calibration across the 3 J2 models, zero-gradient $P_1$ ($+0.696$)
+  and $\Mtwo$ ($+0.714$) substantially outperform true projection-weight
+  \texttt{KVmix} ($\|\partial\mathcal{L}/\partial W_K\|_F = +0.221$, joint
+  $W_{K,V} = +0.143$), activation-level $\|\nabla_K\|$ ($+0.320$), true
+  squared-gradient \texttt{RateQuant} ($+0.607$, which drops to $+0.258$ on
+  \texttt{TinyLlama-1.1B}), and $O(T^2)$ \texttt{ARKV} spread composite
+  ($+0.182$; the sum variant scores $-0.231$). Activation-level absolute
+  first-order Taylor ($\sum |g_K \Delta K|$) attains $+0.752$; on 10,000 paired
+  document resamples across the 11 held-out documents,
+  $\Delta\bar{\rho}(\Mtwo - \text{Abs.\ Taylor}) = -0.040$ with 95\% CI
+  $[-0.122, +0.011]$---close in sample, though not statistically equivalent.
+  \item \textbf{Directional asymmetry (degrade vs.\ rescue from \texttt{K4V4}):}
+  When predicting single-layer \emph{rescue} from uniform \texttt{K4V4}
+  (Table~\ref{tab:j7-grad-audit}, right), \emph{every} estimator's correlation
+  drops sharply: $P_1$ ($+0.312$), $\Mtwo$ ($+0.326$), true \texttt{KVmix} $W_K$
+  ($-0.008$) and $W_{K,V}$ ($+0.276$), true \texttt{RateQuant} ($+0.310$), and
+  Abs.\ Taylor ($+0.414$). Because real mixed-precision schedules perturb
+  $m$ layers jointly rather than one layer in isolation, this directional
+  asymmetry motivates our locked end-to-end multi-layer evaluation in
+  Section~\ref{sec:rq3}.
+\end{itemize}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/jfig3_gradient_and_arkv_baselines.pdf}
-\caption{Head-to-head comparison against full-backward gradient baselines
-(\texttt{RateQuant} Taylor, Fisher, \texttt{KVmix}) and $O(T^2)$ attention-map
-composites (\texttt{ARKV}) across 11 disjoint documents ($176$ positions/model).
-Solid bars show all layers; hatched bars show interior layers $1\dots L{-}2$.}
+\caption{Activation-level gradient and $O(T^2)$ attention-map baselines across
+11 disjoint documents ($176$ positions/model; exact names matching implemented
+quantities). True projection-weight \texttt{KVmix}, squared-gradient
+\texttt{RateQuant}, and upgrade-direction asymmetry appear in
+Table~\ref{tab:j7-grad-audit}.}
 \label{fig:j3-baselines}
 \end{figure}
 
 \input{tables/journal/jtab3_proxy_baselines.tex}
+\input{tables/journal/jtab_j7_audit_grad_and_asym.tex}
 
-\section{RQ3: End-to-End Iso-Byte Evaluation (PPL, Retrieval, and Extractive QA)}
+\section{RQ3: Locked 3-Stage Confirmation --- Bit Allocation, Layer Selection, and Downstream Tasks}
 \label{sec:rq3}
 
-\subsection{Modern 2025 Architectures on Held-Out WikiText-2}
-\label{sec:rq3-modern}
+\subsection{Stage 1--2 Exploration and Validation (Locking the Protocol)}
+\label{sec:rq3-stages12}
 
-We execute all 17 byte-matched schedules (anchors \texttt{K8V4}/\texttt{K4V4};
-Key-only $2k\times\texttt{K8V4}$ under $P_1$, $\Mtwo$, $P_2$, $P_3$, $P_4$,
-\texttt{First}, \texttt{Edges}, 3 random seeds, and \texttt{Inverted}; plus
-byte-matched Joint $k\times\texttt{K8V8}$ under $P_1$, $P_4$, \texttt{First},
-and \texttt{Edges}) inside our parity-verified Rust runtime on 4 non-overlapping
-held-out \texttt{wiki.test.raw} segments per model, asserting exact managed
-\texttt{kv\_bytes\_per\_logical\_token} on every run
-(Figure~\ref{fig:j-rq3-modern}, Table~\ref{tab:j-rq3-modern-isobyte}).
+Before touching the sealed test set, we screened all 17 schedules across all
+three compute tiers on \texttt{Qwen3-1.7B} (half $37{,}632$ and tight $34{,}560\;\text{B/tok}$)
+and \texttt{Phi-4-mini} (half $43{,}008$ and tight $38{,}912\;\text{B/tok}$)
+first on \texttt{tune} ($N{=}10$ articles, $1{,}330$ Rust runs) and then on
+\texttt{validation} ($N{=}24$ disjoint articles, $1{,}800$ Rust runs; full matrix
+in Appendix Table~\ref{tab:j7-appendix-controls}). Three negative findings
+emerged cleanly prior to locking:
+\begin{enumerate}
+  \item \textbf{Catastrophic failure of $O(T^2)$ local \texttt{Causal Attention
+  Replay}:} Both \texttt{ReplayMSE} and \texttt{ReplayCVaR} collapse completely
+  on \texttt{Qwen3-1.7B} ($96{,}188$ tune / $24{,}780$ validation PPL at half
+  budget; $249{,}825$ at tight budget) and underperform random on
+  \texttt{Phi-4-mini} ($10.921$ tight) because raw pre-$W_O$ attention-output
+  MSE scales with deep-layer residual-stream norm growth ($6.81$ at $L_{27}$ vs.\
+  $0.010$ at $L_0$ on \texttt{Qwen3-1.7B}), causing replay to discard Layer~0
+  and select late layers `[20..27]`.
+  \item \textbf{Collapse of native Value-only $2k{\times}\texttt{K4V8}$:}
+  Spending the exact same upgrade bytes on Values instead of Keys
+  (\texttt{P1\_val\_only}) collapses on \texttt{Qwen3-1.7B} ($18{,}970$--$52{,}706$
+  PPL, worse than uniform \texttt{K4V4}) and trails every Key-only arm on
+  \texttt{Phi-4-mini}.
+  \item \textbf{Overfitting of Tier-3 local swaps (\texttt{P1\_swap}):}
+  Although 1-round $3{\times}3$ local search on \texttt{tune} improved
+  \texttt{Qwen3-1.7B half} by $-0.0050\;\text{nat/tok}$ (swapping $L_{27} \to L_{24}$),
+  that swap immediately degraded \texttt{validation} PPL ($16.528$ vs.\ $P_1$
+  $16.467$, $p{=}0.185$). By contrast, \texttt{RRF} ranked \#1 among Tier-1
+  challengers across the 4 validation cells (mean $\Delta\mathrm{NLL} = -0.00384$
+  vs.\ $P_1$, beating \texttt{CVaR10} $-0.00081$ and \texttt{Pareto} $-0.00055$),
+  and $P_4^{\mathrm{causal}}$ ranked \#1 among Tier-2 challengers
+  ($-0.01575$ vs.\ $P_1$, beating same-token $P_4$ $-0.01539$ and \texttt{ReplayMSE}
+  $+4.013$). Both challengers and all 6 primary hypotheses were frozen in
+  \texttt{stage2\_locked\_protocol.json} before opening the sealed test set.
+\end{enumerate}
+
+\subsection{Stage 3A Sealed PPL Confirmation (\texorpdfstring{$N{=}220$}{N=220} Untouched Articles, Incl.\ Two Held-Out Models)}
+\label{sec:rq3-confirm}
+
+Figure~\ref{fig:j7-frontier} and Table~\ref{tab:j7-confirm-ppl} present the
+locked sealed-test results across all five cells ($N{=}220$ untouched Wikipedia
+articles $\times$ 512 tokens, exact managed KV bytes asserted on every run),
+cleanly separating bit allocation from layer selection:
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.99\textwidth]{figures/jfig_rq3_modern_isobyte.pdf}
-\caption{RQ3 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\downarrow$)
-across four modern 2025 architectures (disjoint 128-token \texttt{wiki.valid.raw}
-calibration; exact managed KV bytes asserted on every run). Key-only
-$2k\times\texttt{K8V4}$ beats byte-matched Joint $k\times\texttt{K8V8}$ on all
-four models, while \texttt{Phi-4-mini} confirms our exact flat-scale regime
-prediction.}
-\label{fig:j-rq3-modern}
+\includegraphics[width=0.99\textwidth]{figures/jfig_j7_3tier_frontier.pdf}
+\caption{Stage 3A locked sealed-test paired $\Delta\mathrm{NLL}$ relative to
+$P_1$ Key ($<0$ better; 95\% article-cluster bootstrap CIs across $N{=}220$
+untouched articles; * marks held-out cross-architecture models untouched during
+Stage 1--2). Across all five cells, Key-only ($P_1$, \texttt{RRF},
+$P_4^{\mathrm{causal}}$) beats byte-matched Joint ($P_1$ Joint, \texttt{First}
+Joint) decisively; $P_4^{\mathrm{causal}}$ wins \#1 on every high-spread cell
+including both held-out models, while threshold-free \texttt{RRF} wins \#1 on
+flat-scale \texttt{Phi-4-mini}.}
+\label{fig:j7-frontier}
 \end{figure}
 
-\input{tables/journal/jtab_rq3_modern_isobyte.tex}
+\input{tables/journal/jtab_j7_confirm_ppl.tex}
 
-Every end-to-end Rust result aligns tightly with our RQ1 and RQ2 predictions:
+\paragraph{Axis 1 --- Bit allocation is the dominant, universal gain (5/5 sealed cells).}
+Holding the layer-selection rule fixed, Key-only $2k{\times}\texttt{K8V4}$ beats
+byte-matched Joint $k{\times}\texttt{K8V8}$ under \emph{both} $P_1$ and
+\texttt{First} rankings, and beats byte-matched Value-only $2k{\times}\texttt{K4V8}$,
+on \textbf{5 of 5 sealed cells} with 100\% leave-one-article-out stability and
+every $p_{\mathrm{Holm}} \le 0.009$:
 \begin{itemize}
-  \item \textbf{\texttt{Qwen3-1.7B} (\texttt{QK-Norm}, $37{,}632\;\text{B/tok}$,
-  $16.0\%$ below \texttt{K8V4}, $N{=}2{,}183$ tokens):} Uniform \texttt{K4V4}
-  collapses catastrophically ($22{,}241.81$), as do all three random Key-only
-  seeds ($7{,}894$--$44{,}208$) and \texttt{Inverted} ($79{,}388$). Scale-Guided
-  Key-only \texttt{scale\_key\_P1} ($14\times\texttt{K8V4}$, identical layer set
-  to $\Mtwo, P_3, P_4$) achieves \textbf{$25.22$ pooled PPL}---matching (slightly
-  beating) full \texttt{uniform\_k8v4} ($25.32$) at $16.0\%$ less KV memory,
-  beating byte-matched Joint \texttt{scale\_joint\_P1} ($31.88$) by $6.66$ PPL
-  ($+0.234\;\text{nat/tok}$), \texttt{edges\_key} ($33.70$), Query-only $P_2$
-  ($40.91$), and \texttt{edges\_joint} ($64.34$), while \texttt{first\_key}
-  reaches $24.55$ (and \texttt{scale\_joint\_P1} $31.88$ beats \texttt{first\_joint}
-  $35.27$).
-  \item \textbf{\texttt{SmolLM3-3B} ($3{:}1$ RoPE/NoPE, $24{,}192\;\text{B/tok}$,
-  $16.0\%$ below \texttt{K8V4}, $N{=}1{,}294$ tokens):} \textbf{\texttt{scale\_key\_P1}
-  ($= \Mtwo$, selecting 18/18 RoPE and 0/9 NoPE layers) ranks \#1 outright at
-  $15.43$ pooled PPL}, recovering $92.6\%$ of the entire \texttt{K4V4} ($16.93$)
-  $\to$ \texttt{K8V4} ($15.31$) gap with half the extra Key bytes, outperforming
-  \texttt{first\_key} ($15.44$, which wastes 4 slots on early NoPE layers),
-  Query-aware \texttt{query\_key\_P3/P4} ($15.51$, confirming RQ2 in live PPL!),
-  Query-only $P_2$ ($15.67$), byte-matched Joint \texttt{scale\_joint\_P1}
-  ($15.87$), all three random seeds ($15.85$--$16.04$), \texttt{edges\_key}
-  ($16.40$), \texttt{inverted\_key} ($16.66$), and \texttt{edges\_joint} ($16.78$).
-  \item \textbf{\texttt{Qwen3-4B-Instruct-2507} (\texttt{QK-Norm},
-  $48{,}384\;\text{B/tok}$, $16.0\%$ below \texttt{K8V4}, $N{=}1{,}336$ tokens):}
-  Uniform \texttt{K4V4} ($4{,}540.38$), all three random seeds ($3{,}195$--$4{,}340$),
-  and \texttt{Inverted} ($4{,}603.09$) collapse completely. Key-only
-  \texttt{scale\_key\_P1} ($16.45$) and \texttt{query\_key\_P4} ($16.39$) prevent
-  collapse completely and outperform \texttt{first\_key} ($16.54$),
-  \texttt{edges\_key} ($16.73$), and byte-matched Joint \texttt{scale\_joint\_P1}
-  ($17.10$). Notably, Query-only $P_2$ ($16.20$) edges out $P_1$/$P_4$ slightly
-  on this checkpoint (while degrading sharply to $40.91$ on \texttt{Qwen3-1.7B}
-  and $15.67$ on \texttt{SmolLM3-3B}).
-  \item \textbf{\texttt{Phi-4-mini-instruct} (Flat-scale boundary,
-  $\mathrm{Spread}(\Sl) = 2.29\times$, $43{,}008\;\text{B/tok}$, $N{=}1{,}292$
-  tokens):} Confirming our RQ1 regime boundary end-to-end, Key-only
-  \texttt{scale\_key\_P1} ($18.69$) still beats Joint \texttt{scale\_joint\_P1}
-  ($19.22$), yet trails \texttt{first\_key} ($18.38$) and \texttt{edges\_key}
-  ($18.43$) and barely edges out \texttt{inverted\_key} ($18.75$)---while
-  Query-weighted \textbf{\texttt{query\_key\_P4} degrades to $19.36$, worse than
-  both \texttt{inverted\_key} ($18.75$) and the 3-seed random mean ($18.95$)}!
-  Our zero-cost $\mathrm{Spread}(\Sl) < 2.5\times$ fallback rule cleanly avoids
-  this failure by switching to \texttt{first\_key} ($18.38$).
+  \item \texttt{Qwen3-1.7B half} ($N{=}60$, $37{,}632\;\text{B/tok}$): $P_1$ Key
+  ($17.89$, matching full \texttt{K8V4} $17.94$ at $16.0\%$ less memory!) vs.\
+  $P_1$ Joint ($21.18$, $\Delta\mathrm{NLL}=-0.1686$, $60/60$, $p_{\mathrm{Holm}}{=}0.0006$),
+  \texttt{First} Key ($18.12$) vs.\ \texttt{First} Joint ($23.08$, $60/60$), and
+  Value-only $P_1$ \texttt{K4V8} ($24{,}270$, $60/60$).
+  \item \texttt{Qwen3-1.7B tight} ($N{=}40$, $34{,}560\;\text{B/tok}$): $P_1$ Key
+  ($21.38$) vs.\ $P_1$ Joint ($32.51$, $\Delta\mathrm{NLL}=-0.4191$, $40/40$,
+  $p_{\mathrm{Holm}}{=}0.0006$) and \texttt{K4V8} ($26{,}230$, $40/40$).
+  \item \texttt{Phi-4-mini half} ($N{=}60$, $43{,}008\;\text{B/tok}$): even on
+  this flat-scale model---reversing a 4-segment exploratory J6 fluke where
+  \texttt{First Joint} edged \texttt{First Key}---Key-only beats Joint under
+  both $P_1$ ($10.98$ vs.\ $11.26$, $53/60$, $p_{\mathrm{Holm}}{=}0.0006$) and
+  \texttt{First} ($10.81$ vs.\ $11.03$, $48/60$, $p{=}0.0001$) as well as
+  Value-only \texttt{K4V8} ($11.59$, $60/60$).
+  \item \textbf{Held-out \texttt{SmolLM3-3B} ($N{=}30$, $24{,}192\;\text{B/tok}$)}
+  and \textbf{held-out \texttt{Qwen3-4B} ($N{=}30$, $48{,}384\;\text{B/tok}$):}
+  $P_1$ Key beats $P_1$ Joint ($10.06$ vs.\ $10.21$, $26/30$,
+  $p_{\mathrm{Holm}}{=}0.0010$; $11.32$ vs.\ $11.52$, $25/30$,
+  $p_{\mathrm{Holm}}{=}0.0090$), \texttt{First} Key beats \texttt{First} Joint
+  ($21/30$ and $22/30$, $p{=}0.0003$), and $P_1$ Key beats \texttt{K4V8}
+  ($10.36$ and $6{,}695$, $p_{\mathrm{Holm}}\le 0.0006$).
 \end{itemize}
 
-\subsection{Cross-Generation Replication on Four Prior Models}
-\label{sec:p1}
+\paragraph{Axis 2 --- Layer selection across the three compute tiers and $L_0$-paired controls.}
+Decomposing layer selection cleanly via paired \texttt{rand\_keepL0} vs.\
+\texttt{rand\_dropL0} reveals four sharp scientific conclusions:
+\begin{enumerate}
+  \item \textbf{$L_0$ alone prevents collapse on \texttt{Qwen3}, yet scale
+  selection adds large further gains:} Keeping $L_0$ drops \texttt{Qwen3-1.7B}
+  random PPL from $11{,}615$ to $46.07$ ($\Delta\mathrm{NLL}=-5.53$, $60/60$)
+  and \texttt{Qwen3-4B} from $5{,}692$ to $11.97$ ($-6.16$, $30/30$);
+  selecting the remaining $m{-}1$ layers by $P_1$ yields a further $-0.946\;\text{nat/tok}$
+  ($60/60$, $p_{\mathrm{Holm}}{=}0.0006$) on \texttt{Qwen3-1.7B half}, $-1.545$
+  ($40/40$) on \texttt{tight}, and $-0.056$ ($30/30$, $p_{\mathrm{Holm}}{=}0.0006$)
+  on held-out \texttt{Qwen3-4B}. On held-out \texttt{SmolLM3-3B}, $L_0$ has no
+  special role (\texttt{keepL0} vs.\ \texttt{dropL0} $+0.0021$, $p{=}0.567$),
+  yet $P_1$ still beats both \texttt{rand\_keepL0} ($23/30$, $p_{\mathrm{Holm}}{=}0.028$)
+  and \texttt{First} ($10.06$ vs.\ $10.16$, $20/30$, $p_{\mathrm{Holm}}{=}0.036$)
+  by selecting 18/18 RoPE and 0/9 NoPE layers.
+  \item \textbf{Tier-2 $P_4^{\mathrm{causal}}$ wins \#1 on every high-spread
+  sealed cell (4/4), including both held-out architectures:} On \texttt{Qwen3-1.7B
+  tight} ($m{=}8$), $P_4^{\mathrm{causal}}$ swaps a single layer ($L_6 \to L_7$)
+  and lowers PPL from $21.38$ ($P_1$) and $21.01$ (\texttt{First}/\texttt{RRF})
+  to \textbf{$19.99$} ($\Delta\mathrm{NLL}=-0.0675$, $35/40$, $p_{\mathrm{Holm}}{=}0.0006$,
+  $40/40$ LOO), even beating Tier-3 tune-searched \texttt{P1\_swap} ($20.58$).
+  On held-out \texttt{SmolLM3-3B}, $P_4^{\mathrm{causal}}$ swaps $L_6 \to L_{30}$
+  (keeping 18/18 RoPE) to reach \textbf{$9.99$} ($19/30$, $p_{\mathrm{Holm}}{=}0.036$,
+  $30/30$ LOO). On held-out \texttt{Qwen3-4B}, it swaps $L_{16}, L_{18} \to L_{28}, L_{32}$
+  to reach \textbf{$11.11$} ($28/30$, $p_{\mathrm{Holm}}{=}0.0006$, $30/30$ LOO).
+  On \texttt{Qwen3-1.7B half}, $P_4^{\mathrm{causal}}$ selects the exact same
+  14 layers as $P_1$ ($17.89$, \#1 tied).
+  \item \textbf{Tier-1 threshold-free \texttt{RRF} wins \#1 on flat-scale
+  \texttt{Phi-4-mini}:} Confirming our flat-scale boundary, $P_1$ ($10.98$) is
+  indistinguishable from \texttt{rand\_keepL0} ($10.94$, $p{=}0.375$) and
+  trails \texttt{First} ($10.81$, $p{=}0.0011$), while $P_4^{\mathrm{causal}}$
+  ($11.03$) also loses because Query norm drifts deeper. Threshold-free
+  \texttt{RRF} fuses early layers (`L0..L6`) with high-scale mid/late layers to
+  win \textbf{\#1 outright at $10.78$} ($\Delta\mathrm{NLL}=-0.0177$ vs.\ $P_1$,
+  $42/60$, $p_{\mathrm{Holm}}{=}0.0008$, $60/60$ LOO), edging even \texttt{First}
+  ($10.81$) without a hard spread threshold. As expected from its early-depth
+  bias, \texttt{RRF} slightly lags pure scale on \texttt{SmolLM3-3B} ($10.10$
+  vs.\ $10.06$, pulling in early NoPE layer $L_3$).
+  \item \textbf{Tier-3 local swap search (\texttt{P1\_swap}) is dominated:}
+  On \texttt{Qwen3-1.7B half}, \texttt{P1\_swap} overfits \texttt{tune} and
+  loses to $P_1$ on sealed test ($17.94$ vs.\ $17.89$, $p{=}0.128$); on
+  \texttt{tight} ($20.58$) and \texttt{Phi-4-mini} ($10.92$), it improves over
+  $P_1$ yet still trails one-pass $P_4^{\mathrm{causal}}$ ($19.99$) and
+  \texttt{RRF} ($10.78$) despite $10\times$ tune cost.
+\end{enumerate}
 
-Across our four earlier 2024 models (5 model-budget cells on 6--8 disjoint
-\texttt{wiki.test.raw} segments; Figure~\ref{fig:j1-isobyte} and
-Table~\ref{tab:j1-isobyte}), Scale-Guided Key-only allocation similarly beats
-byte-matched Joint \texttt{K8V8} on \textbf{5 of 5 cells} and ranks \#1 outright
-on \textbf{4 of 5}:
-\texttt{Qwen2.5-0.5B} achieves $20.46$ vs.\ $23.19$ joint at $4{,}224\;\text{B/tok}$
-(even beating random subsets constrained to keep both $L_0$ and $L_8$: $25.74$--$27.90$)
-and $22.96$ vs.\ $30.15$ joint at $3{,}840\;\text{B/tok}$ (beating the larger
-$4{,}224\;\text{B/tok}$ joint schedule at $384\;\text{B/tok}$ less memory);
-\texttt{SmolLM2-360M} ranks \#1 at $13.77$ vs.\ $14.27$ joint and $14.19$
-\texttt{first\_key} (discovering the mid-network sensitivity cluster without
-$L_0$); \texttt{Qwen2.5-1.5B} rescues complete \texttt{K4V4} collapse
-($46{,}424 \to 11.99$ vs.\ $12.14$ joint and $12.68$ \texttt{first\_key}); and
-on \texttt{TinyLlama-1.1B} (narrow $0.065\;\text{nat/tok}$ total gap), Key-only
-($9.63$) beats Joint ($9.75$) and \texttt{first\_key} ($9.69$) while saturating
-within $0.003\;\text{nat/tok}$ of random ($9.61$). Combining Sections~\ref{sec:rq3-modern}
-and~\ref{sec:p1}, \textbf{Key-only $2k\times\texttt{K8V4}$ outperforms
-byte-matched Joint $k\times\texttt{K8V8}$ on 9 of 9 model-budget cells spanning
-8 models and 5 distinct model families}.
+\subsection{Stage 3B Sealed Downstream Confirmation: 80-Article Extractive QA and Long-Context Retrieval}
+\label{sec:rq3-tasks}
+
+Figure~\ref{fig:j7-tasks} and Table~\ref{tab:j7-confirm-tasks} report our locked
+sealed downstream evaluation on \texttt{Qwen3-1.7B} at half budget
+($37{,}632\;\text{B/tok}$, exact frozen 128-token calibration):
+\begin{itemize}
+  \item \textbf{80 Independent-Article Extractive QA (three separated metrics):}
+  Full \texttt{K8V4} ($44{,}800\;\text{B/tok}$) reaches $66/80$ ($82.5\%$)
+  Answer Containment, $43/80$ ($53.8\%$) strict Whole-Line EM, and $0.657$
+  Untruncated F1, while \texttt{K4V4}, \texttt{P1\_val\_only} (\texttt{K4V8}),
+  and \texttt{rand\_dropL0} collapse completely ($0/80$ on all metrics). At
+  $37{,}632\;\text{B/tok}$, \textbf{\texttt{RRF\_key} ($53/80 = 66.2\%$ Contain.,
+  $25/80 = 31.2\%$ Whole-Line EM, $0.448$ F1) and \texttt{P1\_key} ($48/80 = 60.0\%$
+  Contain., $28/80 = 35.0\%$ Whole-Line EM, $0.449$ F1)} dramatically outperform
+  every equal-byte competitor across \emph{all three} metrics:
+  vs.\ byte-matched \texttt{P1\_joint} ($4/80 = 5.0\%$ Contain., $2/80$ EM,
+  $0.047$ F1; $+55.0\;\text{pp}$, 95\% CI $[+43.8, +66.3]\;\text{pp}$,
+  $p{=}0.0001$);
+  vs.\ \texttt{First\_key} ($19/80 = 23.8\%$ Contain., $12/80$ EM, $0.183$ F1;
+  $+36.3\;\text{pp}$ Contain., $+20.0\;\text{pp}$ Whole-Line EM, $+0.266$ F1,
+  $p{=}0.0001$); and
+  vs.\ \texttt{rand\_keepL0\_s1} ($12/80 = 15.0\%$ Contain., $7/80$ EM, $0.119$
+  F1; $+45.0\;\text{pp}$, $p{=}0.0001$). Notably, protecting mid-late
+  scale-selected layers ($L_{15}, L_{17}, L_{27}$) yields a far larger advantage
+  on factual extraction ($+36.3\;\text{pp}$ over \texttt{First\_key}) than on
+  WikiText-2 PPL ($-0.013\;\text{nat/tok}$).
+  \item \textbf{Sealed Long-Context Retrieval (strict \texttt{full\_key\_v1},
+  clustered by source article):} At $1{,}024$ tokens ($20$ unique Wikipedia
+  articles $\times$ 3 depths $= 60$ trials/arm), \texttt{K8V4} reaches $31/60$
+  ($51.7\%$) while \texttt{K4V4}, \texttt{P1\_val\_only}, and \texttt{rand\_dropL0}
+  all score $0/60$ ($p{=}0.0001$). At $37{,}632\;\text{B/tok}$, \texttt{P1\_key}
+  ($25/60 = 41.7\%$) and \texttt{RRF\_key} ($24/60 = 40.0\%$) significantly beat
+  \texttt{rand\_keepL0\_s1} ($15/60 = 25.0\%$, $+16.7\;\text{pp}$, 95\% CI
+  $[+3.3, +31.7]\;\text{pp}$, $p{=}0.019$), while differences among
+  \texttt{First\_key} ($28/60$), \texttt{P1\_key} ($25/60$), and \texttt{P1\_joint}
+  ($23/60$) fall within article-cluster confidence intervals at 1K context
+  ($p{=}0.73$ and $p{=}0.85$; longer-context 2K/4K confirmation runs are tracked
+  in Table~\ref{tab:j7-confirm-tasks}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.99\textwidth]{figures/jfig_j7_confirm_tasks.pdf}
+\caption{Stage 3B locked sealed downstream confirmation on \texttt{Qwen3-1.7B}
+($37{,}632\;\text{B/tok}$, exact frozen 128-token calibration): (a) 80
+independent Wikipedia articles for extractive QA separating Answer Containment,
+Untruncated F1, and Whole-Line EM; (b) long-context strict full-key passkey
+retrieval across independent source articles ($\times 3$ depths).}
+\label{fig:j7-tasks}
+\end{figure}
+
+\input{tables/journal/jtab_j7_confirm_tasks.tex}
+
+\subsection{Exploratory Cross-Generation Replication and Re-Scored Pilot Tasks (J1, J3, J6)}
+\label{sec:rq3-exploratory}
+
+For full continuity with our earlier exploratory sweeps (drawn from
+\texttt{wiki.test.raw} and preserved unchanged), Figures~\ref{fig:j1-isobyte},
+\ref{fig:j-rq3-modern}, and~\ref{fig:j4-retrieval-qa} with
+Tables~\ref{tab:j1-isobyte}, \ref{tab:j-rq3-modern-isobyte},
+and~\ref{tab:j4-retrieval-qa} document two complementary patterns:
+(1) across 9 exploratory model-budget cells spanning 8 models (four 2024 models
+in J1 plus four 2025 models in J6, the latter using 600-character / 141--144-token
+calibration), $P_1$ Key-only beats byte-matched $P_1$ Joint on \textbf{9/9 cells}
+(100\% leave-one-segment-out), and beats \texttt{First} Key on 7/9 cells overall
+(2/4 modern checkpoints in 4-segment J6; on \texttt{SmolLM3-3B}, $P_1$ achieves
+the lowest pooled PPL $15.43$, tied with $M_2$, edging \texttt{First} $15.44$
+despite winning 1/4 segments---an uncertainty resolved cleanly by our 30-article
+sealed test in Table~\ref{tab:j7-confirm-ppl}, where $P_1$ wins $20/30$,
+$p{=}0.012$). Note also that in 4-segment exploratory J6 on \texttt{Phi-4-mini},
+\texttt{First Joint} ($18.25$) narrowly edged \texttt{First Key} ($18.38$);
+Table~\ref{tab:j7-confirm-ppl} ($N{=}60$ sealed articles) resolves that fluke in
+favor of Key-only ($10.81$ vs.\ $11.03$, $48/60$, $p{=}0.0001$).
+(2) Re-scoring all 400 exploratory J3/J6 QA outputs on the first non-empty line
+with separated metrics (Table~\ref{tab:j4-retrieval-qa}) shows that
+\texttt{Qwen3-1.7B} responses are typically full sentences containing the exact
+gold entity (e.g., $P_1$ Key: $19/20$ Answer Containment, $2/20$ Whole-Line EM,
+$0.307$ Full F1 vs.\ $P_1$ Joint: $7/20$ Contain., $0/20$ EM, $0.121$ F1), while
+\texttt{Qwen2.5-0.5B} reaches $17/20$ Contain., $6/20$ EM, $0.514$ F1 ($P_1$ Key)
+vs.\ $14/20$ Contain., $3/20$ EM, $0.310$ F1 ($P_1$ Joint), and $29/30$ vs.\
+$15/30$ strict full-key retrieval (cluster 95\% CI $[+33.3\%, +60.0\%]$).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/jfig1_isobyte_key_vs_joint.pdf}
-\caption{Cross-generation iso-byte Key-only ($2k\times\texttt{K8V4}$) vs.\ Joint
-($k\times\texttt{K8V8}$) replication across four 2024 models (5 model-budget
-cells on held-out \texttt{wiki.test.raw}, disjoint 128-token calibration).}
+\caption{Exploratory cross-generation iso-byte replication across four 2024
+models (J1, 5 model-budget cells on 6--8 \texttt{wiki.test.raw} segments,
+disjoint 128-token calibration).}
 \label{fig:j1-isobyte}
 \end{figure}
 
 \input{tables/journal/jtab1_isobyte_ppl.tex}
 
-\subsection{Prospective Fresh Non-Repeating Retrieval and Extractive Fact-QA}
-\label{sec:rq3-downstream}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.99\textwidth]{figures/jfig_rq3_modern_isobyte.pdf}
+\caption{Exploratory 4-segment J6 modern iso-byte WikiText-2 PPL (600-char /
+141--144-token calibration; locked exact-128-token sealed confirmation on
+$N{=}220$ untouched articles appears in Figure~\ref{fig:j7-frontier} and
+Table~\ref{tab:j7-confirm-ppl}).}
+\label{fig:j-rq3-modern}
+\end{figure}
 
-To verify downstream fidelity beyond perplexity---without synthetic filler
-reuse, post-hoc thresholds, or unclustered p-values---we run a prospective
-evaluation on both \texttt{Qwen2.5-0.5B} ($4{,}224\;\text{B/tok}$, mean context
-$1{,}535$ tokens) and modern \texttt{Qwen3-1.7B} ($37{,}632\;\text{B/tok}$,
-\texttt{QK-Norm}, mean context $692$ tokens):
-(a) 10 distinct held-out \texttt{wiki.test.raw} documents ($400\text{k}+$ offset)
-$\times$ 10 brand-new passkeys $\times$ 3 depths ($0.15, 0.50, 0.85$) $= 30$
-paired trials per arm under strict \texttt{full\_key\_v1} scoring with
-10,000-resample \emph{document-cluster bootstrap} 95\% CIs; and
-(b) 20 fresh extractive fact-QA items ($650\text{k}+$ offset, boundary-safe EM
-and Token F1). Every trial asserts exact managed KV bytes/token
-(Figure~\ref{fig:j4-retrieval-qa}, Table~\ref{tab:j4-retrieval-qa}).
-
-\begin{itemize}
-  \item \textbf{\texttt{Qwen2.5-0.5B} ($4{,}224\;\text{B/tok}$, $15.4\%$ below
-  \texttt{K8V4}):} Anchors cleanly separate ($30/30$ \texttt{K8V4} vs.\ $0/30$
-  \texttt{K4V4}). \textbf{\texttt{scale\_key12} achieves $29/30$ ($96.7\%$)}---statistically
-  indistinguishable from full \texttt{K8V4} ($-3.3\%$, CI $[-10.0\%, +0.0\%]$),
-  nearly doubling byte-matched Joint \texttt{scale\_joint6} ($15/30 = 50.0\%$,
-  $+46.7\%$, CI $[+33.3\%, +60.0\%]$) and beating \texttt{first\_key12}
-  ($21/30 = 70.0\%$, $+26.7\%$, CI $[+13.3\%, +43.3\%]$), \texttt{edges\_key12}
-  ($11/30$, $+60.0\%$), \texttt{edges\_joint6} ($5/30$), \texttt{random\_keepL0\_s1}
-  ($17/30$, $+40.0\%$), and \texttt{inverted\_key12} ($0/30$) with all cluster
-  CIs strictly excluding zero (vs.\ lucky random seed $2$: $25/30$, $+13.3\%$,
-  CI $[-3.3\%, +30.0\%]$). On fresh extractive QA, \texttt{scale\_key12} reaches
-  $17/20$ ($85\%$ EM, F1 $0.517$) vs.\ $14/20$ joint, $11/20$--$13/20$
-  random-keeping-$L_0$, $7/20$ \texttt{edges\_key12}, and $0/20$ inverted
-  (\texttt{first\_key12} edges by 1 item on the shorter 550-token QA prompt:
-  $18/20$).
-  \item \textbf{\texttt{Qwen3-1.7B} (\texttt{QK-Norm}, $37{,}632\;\text{B/tok}$,
-  $16.0\%$ below \texttt{K8V4}, mean retrieval context $692$ tokens, QA $372$
-  tokens):} Anchors separate cleanly ($26/30 = 86.7\%$ \texttt{K8V4} vs.\
-  $0/30$ \texttt{K4V4}; QA $17/20$ vs.\ $0/20$). At $37{,}632\;\text{B/tok}$,
-  \textbf{\texttt{scale\_key\_P1} ($= \texttt{query\_key\_P4}$) wins \#1
-  outright on both tasks}: \textbf{$25/30$ ($83.3\%$) strict full-key
-  retrieval}---statistically indistinguishable from full \texttt{K8V4}
-  ($-3.3\%$, cluster CI $[-23.3\%, +16.7\%]$) while beating byte-matched Joint
-  \texttt{scale\_joint\_P1} ($17/30 = 56.7\%$, $+26.7\%$, CI $[+6.7\%, +46.7\%]$,
-  strictly excluding zero), \texttt{first\_key} ($17/30 = 56.7\%$, $+26.7\%$,
-  CI $[+0.0\%, +46.7\%]$---showing that protecting mid-late layers $L_{15}, L_{17},
-  L_{27}$ matters dramatically for retrieval even though \texttt{first\_key}
-  narrowly edged PPL!), \texttt{edges\_key} ($18/30 = 60.0\%$, $+23.3\%$, CI
-  $[-6.7\%, +50.0\%]$), and both \texttt{random\_key\_s1} and
-  \texttt{inverted\_key} ($0/30$ each, $+83.3\%$, CI $[+66.7\%, +96.7\%]$).
-  On fresh extractive QA, \textbf{\texttt{scale\_key\_P1} achieves $19/20$
-  ($95.0\%$ EM, F1 $0.301$)}, outperforming \texttt{first\_key} ($17/20 = 85.0\%$),
-  and statistically crushing byte-matched Joint \texttt{scale\_joint\_P1}
-  ($7/20 = 35.0\%$, $+60.0\%$, CI $[+40.0\%, +80.0\%]$), \texttt{edges\_key}
-  ($5/20 = 25.0\%$, $+70.0\%$, CI $[+50.0\%, +90.0\%]$), and
-  \texttt{random\_key\_s1}/\texttt{inverted\_key} ($0/20$, $+95.0\%$, CI
-  $[+85.0\%, +100.0\%]$).
-\end{itemize}
+\input{tables/journal/jtab_rq3_modern_isobyte.tex}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.98\textwidth]{figures/jfig4_fresh_retrieval_and_qa.pdf}
-\caption{Prospective fresh non-repeating WikiText-2 retrieval (10 distinct
-held-out documents $\times$ 10 brand-new passkeys $\times$ 3 depths, strict
-\texttt{full\_key\_v1}) and fresh extractive fact-QA (20 items, EM and F1) across
-modern \texttt{Qwen3-1.7B} (\texttt{QK-Norm}) and \texttt{Qwen2.5-0.5B}.}
+\caption{Exploratory pilot retrieval (10 doc--passkey pairs $\times$ 3 depths)
+and re-scored extractive QA (20 items; separating Answer Containment,
+Untruncated F1, and Whole-Line EM) on \texttt{Qwen3-1.7B} and
+\texttt{Qwen2.5-0.5B}.}
 \label{fig:j4-retrieval-qa}
 \end{figure}
 
@@ -939,44 +1093,48 @@ modern \texttt{Qwen3-1.7B} (\texttt{QK-Norm}) and \texttt{Qwen2.5-0.5B}.}
 \section{Systems Architecture and Fair In-RAM Calibration Cost}
 \label{sec:systems}
 
-\paragraph{Zero-dequantization metadata fast path and opt-in GQA $P_4$.}
+\paragraph{Zero-dequantization metadata path and streaming GQA Query hooks.}
 Inside our standalone Rust runtime (\texttt{Mnemosyne}),
-\texttt{ManagedKvCache::layer\_kv\_scales\_only()} computes $\Sl$ and $\Mtwo$ by
-scanning only the packed per-token FP32 Key scale arrays in
-$O(L \cdot T \cdot \Hkv)$ scalar additions with zero K/V payload reads and zero
-temporary allocations. For controlled RQ2 timing comparison, we also implemented
-opt-in streaming GQA-aligned Query accumulation
-(\texttt{set\_record\_query\_stats(true)}), computing $P_2, P_3, P_4$ on the fly
-from post-\texttt{QK-Norm} Queries without ever materializing an $O(T^2)$
-attention matrix.
+\texttt{ManagedKvCache::layer\_kv\_scales\_only()} computes $\Sl$, $\Mtwo$,
+$\mathrm{MeanPlusSD}$, $\mathrm{CVaR}_{0.9}(s^2)$, \texttt{RRF}, and
+\texttt{Pareto} directly from the packed FP32 per-token Key scale arrays in
+$O(L \cdot T \cdot \Hkv)$ scalar operations with zero K/V payload reads and zero
+temporary tensor allocations. Opt-in streaming GQA Query instrumentation
+(\texttt{set\_record\_query\_stats(true)}) computes $P_2, P_3, P_4$, and
+causal-prefix $P_4^{\mathrm{causal}}$ (via a per-head running sum of $s_{l,u,h}^2$)
+during prefill without ever materializing an $O(T^2)$ attention matrix. Native
+\texttt{KvPrecision::Int4KInt8V} (\texttt{K4V8}) mirrors \texttt{Int8KInt4V}
+with fused AVX2/FMA dot-product and value-accumulation kernels, and
+\texttt{mnemosyne-batch-eval} executes crash-safe in-RAM multi-article batches
+with hard per-run byte assertions.
 
-\paragraph{Fair matched-workload in-RAM benchmarking across six models.}
+\paragraph{Fair matched-workload in-RAM calibration (six models).}
 Using \texttt{mnemosyne-calib-bench}, we load each model \emph{once} in RAM,
-execute 1 warmup pass, and time 5 repetitions each of \texttt{auto\_fast}
-($P_1/\Mtwo$, zero dequantization), \texttt{auto\_query\_p4} (on the three
-modern 2025 models), \texttt{auto\_full} (full K/V dequantization), and 5
-\emph{complete, actual} $L{+}2$-pass \texttt{offline\_kl\_sweep} runs (FP32 ref
-+ \texttt{K8V8} base + $L$ single-layer perturbations + FP64 KL---zero
-extrapolation), recording Windows PSAPI peak RSS, host CPU busy fraction
-(\texttt{host\_load.py}), and \texttt{f32::to\_bits()} logit identity against
-static \texttt{LayerList} schedules (Figure~\ref{fig:j5-calib},
-Table~\ref{tab:j5-calib}):
+run 1 warmup pass, and measure 5 repetitions each of \texttt{auto\_fast}
+($P_1/\Mtwo$, zero dequantization), \texttt{auto\_query\_p4} (three modern 2025
+models), \texttt{auto\_full} (full K/V dequantization), and 5 \emph{complete,
+actual} $L{+}2$-pass runs of \texttt{offline\_kl\_sweep} (FP32 reference +
+\texttt{K8V8} base + $L$ single-layer joint-K+V perturbations to \texttt{K4V4}
+scored on last-position logits in FP64---zero extrapolation; note that this
+measures joint last-position sweep cost rather than J5's multi-position
+conditional Key sweep, and we do not extrapolate calibration ratios to token
+decode throughput). Figure~\ref{fig:j5-calib} and Table~\ref{tab:j5-calib} show:
 \begin{itemize}
-  \item \textbf{Matched speedups ($29.35\times$--$42.73\times$):} Across all six
-  models (\texttt{Qwen3-1.7B} 28L, \texttt{SmolLM3-3B} 36L, \texttt{Phi-4-mini}
-  32L, \texttt{Qwen2.5-0.5B} 24L, \texttt{SmolLM2-360M} 32L,
-  \texttt{Qwen2.5-1.5B} 28L), \texttt{auto\_fast} completes in $573.6\;\text{ms}$
-  to $3{,}204.6\;\text{ms}$ versus $17.49\;\text{s}$ to $123.72\;\text{s}$ for
-  complete $L{+}2$-pass sweeps---tracking $L{+}2$ cleanly.
-  \item \textbf{Negligible scoring and opt-in $P_4$ overhead:} Zero-dequantization
-  metadata scoring takes just \textbf{$22$--$85\;\mu\text{s}$}
-  ($109.8\times$--$302.7\times$ faster than full dequantization, $<0.01\%$ of
-  prefill). Enabling GQA-aligned $P_4$ adds only \textbf{$+2.20\%$--$+2.95\%$}
-  end-to-end prefill time ($+32.9$ to $+85.5\;\text{ms}$), still running
-  $31.09\times$--$41.50\times$ faster than offline KL sweeps.
-  \item \textbf{Exact bit identity and modest memory:} Every model achieves
-  \texttt{max\_abs\_diff = 0.0} (\texttt{f32::to\_bits()} exact) between auto
-  and static schedules at identical KV bytes/token and $537.9$--$2{,}394.7\;\text{MiB}$
+  \item \textbf{Matched in-RAM speedups ($29.35\times$--$42.73\times$):}
+  Across six models (\texttt{Qwen3-1.7B} 28L, \texttt{SmolLM3-3B} 36L,
+  \texttt{Phi-4-mini} 32L, \texttt{Qwen2.5-0.5B} 24L, \texttt{SmolLM2-360M} 32L,
+  \texttt{Qwen2.5-1.5B} 28L), total 128-token \texttt{auto\_fast} calibration
+  (including prefill) takes $0.574$--$3.205\;\text{s}$ vs.\ $17.49$--$123.72\;\text{s}$
+  for complete $L{+}2$-pass sweeps.
+  \item \textbf{Metadata scoring and opt-in Query overhead:} The zero-dequantization
+  scoring step alone takes just \textbf{$22.3$--$84.9\;\mu\text{s}$}
+  ($109.8\times$--$302.7\times$ faster than dequantizing payloads, $<0.01\%$ of
+  prefill). Opt-in GQA Query accumulation adds only \textbf{$+2.20\%$--$+2.95\%$}
+  to total 128-token prefill time ($+32.9$ to $+85.5\;\text{ms}$), still running
+  $31.09\times$--$41.50\times$ faster than offline sweeps.
+  \item \textbf{Bit identity and memory:} Fast and full scale extraction produce
+  identical schedules and \texttt{f32::to\_bits()} bit-identical last-position
+  logits (\texttt{max\_abs\_diff = 0.0}) within $537.9$--$2{,}394.7\;\text{MiB}$
   OS peak RSS.
 \end{itemize}
 
@@ -985,118 +1143,143 @@ Table~\ref{tab:j5-calib}):
 \includegraphics[width=0.98\textwidth]{figures/jfig5_fair_calibration_cost.pdf}
 \caption{Fair matched-workload in-RAM calibration benchmark across six models
 (128 disjoint calibration tokens, 5 repetitions per mode including 5 complete
-actual $L{+}2$-pass offline KL sweeps). (a) End-to-end matched speedups
-($29.3\times$--$42.7\times$) plus opt-in $P_4$ overhead ($+2.2\%$--$+3.0\%$).
-(b) Zero-dequantization fast path cuts scoring latency by $110\times$--$303\times$
-down to $22$--$85\;\mu\text{s}$.}
+actual $L{+}2$-pass offline joint-K+V sweeps on last-position logits). (a)
+End-to-end matched speedups ($29.35\times$--$42.73\times$) and opt-in GQA Query
+overhead ($+2.20\%$--$+2.95\%$). (b) Zero-dequantization metadata scoring stage
+alone ($22.3$--$84.9\;\mu\text{s}$, $109.8\times$--$302.7\times$ faster than
+dequantization).}
 \label{fig:j5-calib}
 \end{figure}
 
 \input{tables/journal/jtab5_fair_calib.tex}
 
-\section{Deployment Guidelines, Limitations, and Threats to Validity}
+\section{Practical Deployment Guidelines, Limitations, and Threats to Validity}
 \label{sec:discussion}
 
-\paragraph{Actionable deployment decision tree.}
-Synthesizing all eight models yields a simple, zero-search deployment protocol
-for symmetric per-token KV caches under tight sub-\texttt{K8V4} budgets:
-(1) inspect static architecture config---if the model uses \texttt{V-Norm} +
-$K{=}V$ tying or cross-layer KV-sharing with heterogeneous \texttt{head\_dim}
-(\texttt{Gemma-4}), protect Values on global/shared source layers rather than
-applying Key-only reduction;
-(2) otherwise, run one 128-token calibration pass and check
-$\mathrm{Spread}(\Sl) = \max_l \Sl / \min_l \Sl$: if $\ge 3\times$ (which
-holds for \texttt{Qwen3} \texttt{QK-Norm}, \texttt{SmolLM3} RoPE/NoPE,
-\texttt{Qwen2.5}, \texttt{SmolLM2}, and \texttt{TinyLlama}), upgrade the
-top-$2k$ $\Sl$-ranked layers to \texttt{K8V4} (without Query weighting);
-(3) if $\mathrm{Spread}(\Sl) < 2.5\times$ (\texttt{Phi-4-mini}), fall back to
-upgrading the first $2k$ layers to \texttt{K8V4} (\texttt{depth\_first}).
+\paragraph{Actionable deployment guidelines.}
+Synthesizing our locked confirmation and architectural audits yields a concise,
+three-step recipe for symmetric per-token KV caches under sub-\texttt{K8V4}
+budgets:
+\begin{enumerate}
+  \item \textbf{Check KV architecture first:} If the checkpoint uses
+  parameterless \texttt{v\_norm} with MQA/cross-layer KV sharing and
+  heterogeneous \texttt{head\_dim} (\texttt{Gemma-4-E2B}), do \emph{not} apply
+  Key-only reduction---Values on global shared sources are $3.72\times$ more
+  fragile than Keys.
+  \item \textbf{Spend every upgrade byte on Keys ($2k{\times}\texttt{K8V4}$):}
+  On homogeneous non-\texttt{v\_norm} checkpoints, Key-only upgrades dominate
+  byte-matched Joint and Value-only schedules across every tested model and
+  budget ($5/5$ sealed cells, $9/9$ exploratory cells).
+  \item \textbf{Choose layer selection by calibration compute and spread:}
+  If a single threshold-free zero-overhead policy is desired across unknown
+  architectures, use \textbf{\texttt{RRF}} (0\% extra cost; \#1 on flat-scale
+  \texttt{Phi-4-mini} and competitive on high-spread models, winning $53/80$ QA
+  on \texttt{Qwen3-1.7B}). When $\mathrm{Spread}(\Sl) \ge 3\times$ and $+2$--$3\%$
+  calibration-prefill overhead is acceptable, enable \textbf{$P_4^{\mathrm{causal}}$}
+  (\#1 on all four high-spread sealed cells including both held-out 3B--4B
+  models). Avoid $O(T^2)$ raw attention-output MSE replay and avoid multi-pass
+  local swap search on small tune sets.
+\end{enumerate}
 
-\paragraph{Scope, hardware, and remaining limitations.}
-First, all results apply strictly to symmetric per-token, per-head 4-bit/8-bit
-KV quantization; per-channel (\texttt{KIVI}) and 2-bit asymmetric caches exhibit
-different outlier physics (Section~\ref{sec:mech}) and require dedicated study.
-Second, all timings and Rust runs were executed on one Windows 11 x86-64 CPU
-workstation (Intel Core i5-14600K, $15.77\;\text{GiB}$ RAM); Apple Silicon
-ARM64/Metal and CUDA GPU evaluations remain pending, and models above $4\text{B}$
-in BF16 (\texttt{Qwen3-8B/14B}, \texttt{Gemma-4-12B}) exceed local RAM for
-PyTorch sweeps without swapping. Third, our \texttt{Gemma-4-E2B} study is a
-PyTorch RQ1/RQ2 architectural stress-test rather than a native Rust inference
-run, and our downstream suite evaluates passkey retrieval and extractive QA
-rather than multi-step mathematical reasoning (e.g., AIME). Finally, as detailed
-in \texttt{research/AI\_USAGE\_DISCLOSURE.md}, substantial engineering,
-experiment scripting, and manuscript drafting involved AI coding agents under
-human direction and automated artifact verification; independent external
-replication remains essential prior to archival publication.
+\paragraph{Limitations and threats to validity.}
+First, all conclusions are scoped strictly to \emph{symmetric per-token,
+per-head} 4-bit/8-bit KV quantization; per-channel (\texttt{KIVI}) and 2-bit
+asymmetric caches obey different outlier physics (Section~\ref{sec:mech}).
+Second, our proposed spread threshold ($<2.5\times$ vs.\ $\ge 3.0\times$) rests
+on a single flat-scale homogeneous checkpoint (\texttt{Phi-4-mini}) and leaves
+the $[2.5\times, 3.0\times)$ band untested; testing additional flat-scale
+families remains necessary before calling any numeric cutoff universal.
+Third, all measurements were collected on one Windows 11 x86-64 CPU workstation
+($15.77\;\text{GiB}$ RAM); Apple Silicon ARM64/Metal and CUDA GPU evaluations
+and $>4\text{B}$ BF16 models remain pending. Fourth, \texttt{Gemma-4-E2B-it}
+was evaluated via PyTorch $2{\times}2$ factorial probes rather than native Rust
+inference, our downstream tasks evaluate Wikipedia-based extractive QA and
+passkey retrieval rather than multi-step reasoning (e.g., AIME), and our
+Stage 3A/3B confirmation uses \texttt{wiki.train.raw} articles disjoint from
+\texttt{wiki.valid.raw}/\texttt{wiki.test.raw} rather than an external
+non-Wikipedia benchmark. Finally, as disclosed in
+\texttt{research/AI\_USAGE\_DISCLOSURE.md}, substantial code, scripting, and
+drafting used AI coding assistants under human direction and automated
+artifact checks; independent external replication remains essential.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We answered \emph{when quantization scales are enough} for mixed-precision
-KV-cache allocation across eight models spanning six architectural families
-(2024--2026). Contrary to naive assumptions, modern per-head \texttt{QK-Norm}
-(\texttt{Qwen3-1.7B/4B}) preserves $17.9\times$--$19.9\times$ scale dispersion
-and strong sensitivity prediction ($\rho = +0.818 / +0.627$), while hybrid
-RoPE/NoPE (\texttt{SmolLM3-3B}) is separated automatically by $\Sl$ ($2.54\times$
-scale matching $2.77\times$ KL). At the same time, we pinpointed two exact,
-observable failure boundaries---flat scale spread ($<2.5\times$,
-\texttt{Phi-4-mini}) and heterogeneous \texttt{head\_dim} / \texttt{V-Norm} +
-$K{=}V$ + KV-sharing (\texttt{Gemma-4-E2B}, where classical Keys-over-Values
-asymmetry itself breaks)---and resolved the \texttt{MixKVQ} granularity tension
-by showing that Query weighting degrades layer ranking on $6$ of $8$ models even
-while channel-level Key--Query correlation is low. Inside the scale-sufficient
-regime, spending tight sub-\texttt{K8V4} budgets solely on Key-only upgrades
-($2k\times\texttt{K8V4}$) outperforms byte-matched Joint \texttt{K8V8} on $9$ of
-$9$ model-budget cells across $8$ models while calibrating in $22$--$85\;\mu\text{s}$
-of zero-dequantization metadata scoring and $29.4\times$--$42.7\times$ less time
-than complete in-RAM offline KL sweeps.
+Separating bit allocation, layer selection, and runtime calibration cost under
+exact managed byte budgets clarifies how to quantize per-token KV caches on
+commodity hardware. First, \textbf{Key-only precision allocation
+($2k{\times}\texttt{K8V4}$)} is the largest and most reliable lever: protecting
+twice as many homogeneous layers outperforms byte-matched Joint
+($k{\times}\texttt{K8V8}$) and native Value-only ($2k{\times}\texttt{K4V8}$) on
+5/5 locked sealed-test cells ($N{=}220$ untouched articles, $p_{\mathrm{Holm}}\le 0.009$,
+100\% LOO), 9/9 exploratory cells, and 80-article sealed QA ($48/80$--$53/80$
+vs.\ $4/80$ Joint, $p{=}0.0001$). Second, across a locked three-tier
+calibration-compute study, \textbf{causal-prefix GQA Query alignment
+($P_4^{\mathrm{causal}}$)} wins \#1 on every high-spread sealed cell---including
+held-out \texttt{SmolLM3-3B} and \texttt{Qwen3-4B}---at only $+2.20\%$--$+2.95\%$
+prefill overhead, while \textbf{threshold-free \texttt{RRF}} (0\% extra cost)
+wins \#1 on flat-scale \texttt{Phi-4-mini} ($p_{\mathrm{Holm}}{=}0.0008$), and
+both dominate $O(T^2)$ local attention replay and 1-round local swap search.
+Third, a common-baseline $2{\times}2$ factorial audit on \texttt{Gemma-4-E2B-it}
+(\texttt{attention\_k\_eq\_v\,=\,false}) demonstrates a clear Value-dominated
+boundary ($\overline{\Delta V} = 2.19\times\overline{\Delta K}$). Combined with
+$29.35\times$--$42.73\times$ in-RAM calibration speedups and an automated claim
+consistency gate, these results provide an honest, reproducible foundation for
+budget-constrained mixed-precision KV inference.
 
 \clearpage
 \input{generated_journal_references}
 
 \clearpage
 \appendix
-\section{Reproducibility, Parity, and Artifact Provenance}
+\section{Complete Stage 2 Validation Control Matrix and Reproducibility Provenance}
 \label{app:repro}
 
-Every figure, table, and numerical claim in this manuscript traces directly to
-committed JSON artifacts under \texttt{benchmarks/baselines/} generated by our
-open-source Rust runtime (\texttt{mnemosyne.exe}, \texttt{mnemosyne-calib-bench.exe})
-and Python verification scripts:
+To ensure no exploratory or validation baseline remains hidden in raw JSON logs,
+Table~\ref{tab:j7-appendix-controls} reports the complete Stage 2 validation
+matrix ($N{=}24$ disjoint articles $\times$ 512 tokens across 4 cells) covering
+all three calibration tiers, Joint controls (\texttt{P1 Joint}, \texttt{First
+Joint}, \texttt{Edges Joint}), native Value-only \texttt{K4V8}, and $L_0$-paired
+random baselines.
+
+\input{tables/journal/jtab_j7_appendix_controls.tex}
+
+Every figure, table, and numerical claim in this manuscript is generated
+directly from committed JSON baselines and checked automatically by
+\path{research/check_journal_claims.py} inside \path{paper/build_journal.py}:
 \begin{itemize}
-  \item \textbf{Disjoint calibration corpus:}
-  \path{benchmarks/corpora/calibration_128_v1.txt} ($1{,}924$ characters from
-  \path{wiki.valid.raw}, SHA-256
-  \path{bd219cf19b225a18f2251299edaf3041f43404bfc408485b32e8e5e968c055d3}).
-  \item \textbf{Strict modern Rust-vs-PyTorch logit parity (4 architectures):}
-  \path{research/verify_modern_rust_parity.py} $\to$
-  \path{j5_modern_rust_parity_windows_x86_64.json}.
-  \item \textbf{RQ1 \& RQ2 8-model modern + control probe:}
-  \path{research/probe_modern_rq1_rq2.py} $\to$
-  \path{j5_modern_rq1_rq2_{qwen3_1_7b,qwen3_4b,smollm3_3b,phi4_mini,gemma4_e2b,qwen2_5_0_5b,smollm2_360m,tinyllama_1_1b}_windows_x86_64.json}.
-  \item \textbf{RQ2 forward-pass causal chain and gradient/\texttt{ARKV} baselines:}
-  \path{research/probe_causal_chain.py} $\to$ \path{j2_causal_chain_*.json};
-  \path{research/probe_gradient_and_arkv_composite.py} $\to$ \path{j2_multipos_kl_and_baselines_*.json}.
-  \item \textbf{RQ3 iso-byte Key-only vs.\ Joint WikiText-2 PPL (8 models):}
-  \path{benchmarks/run_j6_modern_isobyte_and_query.py} $\to$
-  \path{j6_modern_isobyte_ppl_{qwen3_1_7b,smollm3_3b,phi4_mini,qwen3_4b}_windows_x86_64.json};
-  \path{benchmarks/run_j1_key_allocation_isobyte.py} $\to$
-  \path{j1_key_allocation_wikitext2_{0_5b,smollm2_360m,tinyllama_1_1b,1_5b}_windows_x86_64.json}.
-  \item \textbf{RQ3 prospective fresh retrieval and extractive QA:}
-  \path{benchmarks/run_j6_modern_retrieval_qa.py} $\to$
-  \path{j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json};
-  \path{benchmarks/run_j3_fresh_retrieval_and_qa.py} $\to$
-  \path{j3_fresh_retrieval_qa_0_5b_windows_x86_64.json}.
-  \item \textbf{Fair matched-workload in-RAM calibration benchmark (6 models):}
-  \path{crates/mnemosyne-cli/src/bin/mnemosyne_calib_bench.rs} via
-  \path{benchmarks/run_j6_modern_calib_bench.py} $\to$
-  \path{j6_modern_calib_bench_windows_x86_64.json} and
-  \path{benchmarks/run_j4_fair_calibration_bench.py} $\to$
-  \path{j4_fair_calibration_bench_windows_x86_64.json}.
-  \item \textbf{Automated paper pipeline:}
-  \texttt{python} \path{paper/build_journal.py} regenerates all figures, LaTeX
-  tables, and bibliography entries from raw JSONs and compiles
-  \path{paper/build/journal_draft.pdf} with \texttt{tectonic}.
+  \item \textbf{Frozen disjoint J7 splits (620 untouched \texttt{wiki.train.raw}
+  articles):} \path{benchmarks/j7_revision/build_corpus_splits.py} $\to$
+  \path{dev_splits_v1.json} and \path{sealed_test_splits_v1.json} (article IDs,
+  exact 128-token IDs, and SHA-256 hashes per tokenizer).
+  \item \textbf{P0 Forensic Audits 1--3:} \path{research/audit_gemma_and_baselines_j7.py}
+  $\to$ \path{j7_audit_gemma4_factorial_windows_x86_64.json},
+  \path{j7_audit_postrope_and_replay_windows_x86_64.json}, and
+  \path{j7_audit_true_grad_baselines_windows_x86_64.json}.
+  \item \textbf{Stage 0--3 Locked Confirmation Pipeline:}
+  \path{benchmarks/j7_revision/run_j7_pipeline.py} + Rust
+  \path{mnemosyne-batch-eval} $\to$ \path{stage0_calibration_exact128.json},
+  \path{stage1_explore_tune_results.json}, \path{stage2_validation_results.json},
+  \path{stage2_locked_protocol.json},
+  \path{j7_confirm_ppl_windows_x86_64.json}, and
+  \path{j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json}.
+  \item \textbf{Exploratory J1--J6 Baselines (preserved unchanged):}
+  \path{j5_modern_rust_parity_windows_x86_64.json},
+  \path{j5_modern_rq1_rq2_*_windows_x86_64.json},
+  \path{j2_causal_chain_*_windows_x86_64.json},
+  \path{j2_multipos_kl_and_baselines_*_windows_x86_64.json},
+  \path{j1_key_allocation_wikitext2_*_windows_x86_64.json},
+  \path{j6_modern_isobyte_ppl_*_windows_x86_64.json},
+  \path{j3_fresh_retrieval_qa_0_5b_windows_x86_64.json},
+  \path{j6_modern_retrieval_qa_qwen3_1_7b_windows_x86_64.json},
+  \path{j4_fair_calibration_bench_windows_x86_64.json}, and
+  \path{j6_modern_calib_bench_windows_x86_64.json}.
+  \item \textbf{Automated build, claim gate, and arXiv packaging:}
+  \texttt{python} \path{paper/build_journal.py} regenerates all 21 artifacts,
+  runs \path{research/check_journal_claims.py}, generates the verified
+  bibliography from \path{research/references.bib}, and compiles
+  \path{paper/build/journal_draft.pdf}. \texttt{python} \path{paper/build_arxiv.py}
+  packages and standalone-verifies \path{paper/build/arxiv_submission.tar.gz}.
 \end{itemize}
 
 \end{document}

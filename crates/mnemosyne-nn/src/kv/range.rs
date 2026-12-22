@@ -18,16 +18,9 @@ pub struct LayerKvRange {
     /// Mean quantization scale over all Key tokens and heads.
     pub k_scale_mean: f64,
     /// Mean of the **squared** quantization scale over all Key tokens and heads.
-    ///
-    /// For a symmetric uniform quantizer the per-token rounding error is
-    /// uniform on `[-Delta/2, Delta/2]` with `Delta = 2 * max_abs / qmax`, so
-    /// the expected squared error of a token is proportional to
-    /// `max_abs^2 / qmax^2` - that is, to the **square** of the scale. This
-    /// statistic therefore predicts the *accumulated* quantization error of a
-    /// layer, whereas [`Self::k_scale_mean`] predicts its *worst-case* error.
-    /// Comparing the two separates "which layer is worst" from "which layer
-    /// loses the most energy".
     pub k_scale_sq_mean: f64,
+    /// Upper-10% expected shortfall (`CVaR_0.9(s^2)`) of squared Key scales across `(token, kv_head)`.
+    pub k_scale_sq_cvar10: f64,
     /// Maximum quantization scale over all Key tokens and heads.
     pub k_scale_max: f64,
     /// Mean quantization scale over all Value tokens and heads.
@@ -70,6 +63,8 @@ pub struct LayerKvRange {
     pub scale_q_rms: f64,
     /// GQA head-aligned expected squared Key scale times squared Query L2 norm (`P4`).
     pub scale_sq_q_sq_mean: f64,
+    /// Causal-prefix aligned `E[ (1/(d*(t+1))) * ||Q_t||^2 * sum_{u<=t} s_u^2 ]` across KV heads.
+    pub scale_sq_q_sq_causal_mean: f64,
 }
 
 /// A percentile of a slice of values, sorted in place.
@@ -170,25 +165,42 @@ pub enum KvSelectionStatistic {
     /// expected squared quantization error of the layer under a symmetric
     /// uniform quantizer.
     ScaleSq,
+    /// Upper-10% expected shortfall (`CVaR_0.9(s^2)`) of squared Key scales (`scale_tail`).
+    ScaleSqCvar10,
+    /// Mean plus standard deviation of Key scale: `E[s] + sqrt(max(E[s^2] - E[s]^2, 0))`.
+    MeanPlusSd,
+    /// Reciprocal Rank Fusion combining Key-scale rank and early-depth rank (`c = ceil(L/10)`).
+    Rrf,
+    /// Non-dominated Pareto fronts over `(high scale, early depth)`, breaking ties by scale.
+    Pareto,
     /// Layer-level Query RMS (`P2`).
     QueryRms,
     /// Product of mean Key scale and Query RMS (`P3`).
     ScaleQueryRms,
     /// GQA head-aligned expected squared Key scale times squared Query L2 norm (`P4`).
     ScaleSqQuerySq,
+    /// Causal-prefix aligned GQA Query-norm squared times rolling mean of visible squared Key scales.
+    CausalPrefixQuery,
 }
 
 impl KvSelectionStatistic {
-    /// The value of this statistic for one layer.
+    /// The value of this statistic for one layer (for single-layer statistics).
     pub fn value(self, range: &LayerKvRange) -> f64 {
         match self {
-            Self::Scale => range.k_scale_mean,
+            Self::Scale | Self::Rrf | Self::Pareto => range.k_scale_mean,
             Self::Rms => range.k_rms,
             Self::TrimmedMax => range.k_trimmed_max,
             Self::ScaleSq => range.k_scale_sq_mean,
+            Self::ScaleSqCvar10 => range.k_scale_sq_cvar10,
+            Self::MeanPlusSd => {
+                let var =
+                    (range.k_scale_sq_mean - range.k_scale_mean * range.k_scale_mean).max(0.0);
+                range.k_scale_mean + var.sqrt()
+            }
             Self::QueryRms => range.q_rms,
             Self::ScaleQueryRms => range.scale_q_rms,
             Self::ScaleSqQuerySq => range.scale_sq_q_sq_mean,
+            Self::CausalPrefixQuery => range.scale_sq_q_sq_causal_mean,
         }
     }
 
@@ -196,7 +208,7 @@ impl KvSelectionStatistic {
     pub const fn needs_query_stats(self) -> bool {
         matches!(
             self,
-            Self::QueryRms | Self::ScaleQueryRms | Self::ScaleSqQuerySq
+            Self::QueryRms | Self::ScaleQueryRms | Self::ScaleSqQuerySq | Self::CausalPrefixQuery
         )
     }
 
@@ -207,24 +219,34 @@ impl KvSelectionStatistic {
             Self::Rms => "rms",
             Self::TrimmedMax => "trimmed-max",
             Self::ScaleSq => "scale-sq",
+            Self::ScaleSqCvar10 => "scale-tail",
+            Self::MeanPlusSd => "mean-plus-sd",
+            Self::Rrf => "rrf",
+            Self::Pareto => "pareto",
             Self::QueryRms => "q-rms",
             Self::ScaleQueryRms => "scale-q-rms",
             Self::ScaleSqQuerySq => "scale-sq-q-sq",
+            Self::CausalPrefixQuery => "p4-causal",
         }
     }
 
     /// Parses a command-line identifier for this statistic.
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "scale" | "k-scale" => Ok(Self::Scale),
+            "scale" | "k-scale" | "p1" => Ok(Self::Scale),
             "rms" | "k-rms" => Ok(Self::Rms),
             "trimmed-max" | "k-trimmed-max" | "trimmed" => Ok(Self::TrimmedMax),
-            "scale-sq" | "k-scale-sq" | "scale-sq-mean" => Ok(Self::ScaleSq),
+            "scale-sq" | "k-scale-sq" | "scale-sq-mean" | "m2" => Ok(Self::ScaleSq),
+            "scale-tail" | "cvar10" | "scale-sq-cvar10" => Ok(Self::ScaleSqCvar10),
+            "mean-plus-sd" | "mean_plus_sd" => Ok(Self::MeanPlusSd),
+            "rrf" => Ok(Self::Rrf),
+            "pareto" => Ok(Self::Pareto),
             "q-rms" | "p2" => Ok(Self::QueryRms),
             "scale-q-rms" | "s-q-rms" | "p3" => Ok(Self::ScaleQueryRms),
             "scale-sq-q-sq" | "s2-q2" | "p4" => Ok(Self::ScaleSqQuerySq),
+            "p4-causal" | "causal-q" | "causal-prefix" => Ok(Self::CausalPrefixQuery),
             other => Err(format!(
-                "unknown KV selection statistic `{other}`; expected scale, scale-sq, rms, trimmed-max, q-rms, scale-q-rms, or scale-sq-q-sq"
+                "unknown KV selection statistic `{other}`; expected scale, scale-sq, scale-tail, mean-plus-sd, rrf, pareto, rms, trimmed-max, q-rms, scale-q-rms, scale-sq-q-sq, or p4-causal"
             )),
         }
     }
@@ -286,15 +308,68 @@ pub fn schedule_from_statistic(
         ));
     }
 
-    let mut ordered: Vec<&LayerKvRange> = ranges.iter().collect();
-    // Descending by the selected statistic. Ties are broken by layer index so
+    // Compute cross-layer composite scores for RRF and Pareto when requested,
+    // matching `candidates.py::metadata_scores` with deterministic layer-index tie-breaks.
+    let scores: Vec<(usize, f64)> = match statistic {
+        KvSelectionStatistic::Rrf | KvSelectionStatistic::Pareto => {
+            let mut by_layer: Vec<&LayerKvRange> = ranges.iter().collect();
+            by_layer.sort_by_key(|r| r.layer);
+            let n = by_layer.len();
+            let mut scale_order: Vec<usize> = (0..n).collect();
+            scale_order.sort_by(|&a, &b| {
+                by_layer[b]
+                    .k_scale_mean
+                    .partial_cmp(&by_layer[a].k_scale_mean)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(by_layer[a].layer.cmp(&by_layer[b].layer))
+            });
+            let mut rank_scale = vec![0_usize; n];
+            for (pos, &idx) in scale_order.iter().enumerate() {
+                rank_scale[idx] = pos + 1;
+            }
+            if statistic == KvSelectionStatistic::Rrf {
+                let c = (n.div_ceil(10)).max(1);
+                #[allow(clippy::cast_precision_loss)]
+                (0..n)
+                    .map(|i| {
+                        let rs = rank_scale[i];
+                        let rd = i + 1;
+                        let score = 1.0 / ((c + rs) as f64) + 1.0 / ((c + rd) as f64);
+                        (by_layer[i].layer, score)
+                    })
+                    .collect()
+            } else {
+                let mut front = vec![1_usize; n];
+                for i in 1..n {
+                    let mut max_dom = 0_usize;
+                    for j in 0..i {
+                        if by_layer[j].k_scale_mean >= by_layer[i].k_scale_mean {
+                            max_dom = max_dom.max(front[j]);
+                        }
+                    }
+                    if max_dom > 0 {
+                        front[i] = 1 + max_dom;
+                    }
+                }
+                #[allow(clippy::cast_precision_loss)]
+                (0..n)
+                    .map(|i| {
+                        let key = -((front[i] * (n + 1) + rank_scale[i]) as f64);
+                        (by_layer[i].layer, key)
+                    })
+                    .collect()
+            }
+        }
+        other => ranges.iter().map(|r| (r.layer, other.value(r))).collect(),
+    };
+
+    let mut ordered = scores;
+    // Descending by the selected score. Ties are broken by layer index so
     // the selection is deterministic.
     ordered.sort_by(|a, b| {
-        statistic
-            .value(b)
-            .partial_cmp(&statistic.value(a))
+        b.1.partial_cmp(&a.1)
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.layer.cmp(&b.layer))
+            .then(a.0.cmp(&b.0))
     });
 
     // The protected count is derived in floating point **without any
@@ -310,10 +385,10 @@ pub fn schedule_from_statistic(
     let threshold = protected_fraction * depth;
     let mut selected: Vec<usize> = Vec::new();
     let mut rank = 0.0_f64;
-    for r in &ordered {
+    for &(layer_idx, _) in &ordered {
         rank += 1.0;
         if rank - 0.5 <= threshold {
-            selected.push(r.layer);
+            selected.push(layer_idx);
         }
     }
 
