@@ -15454,6 +15454,4657 @@
           }
         ]
       }
+    },
+    "2048": {
+      "target_ctx": 2048,
+      "n_articles": 16,
+      "depths": [
+        0.15,
+        0.5,
+        0.85
+      ],
+      "wall_s": 11768.65,
+      "summary": {
+        "uniform_k8v4": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 30,
+          "rate": 0.625,
+          "cluster_rates": [
+            0.3333333333333333,
+            1.0,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.3333333333333333,
+            0.3333333333333333,
+            1.0,
+            0.0,
+            1.0,
+            1.0,
+            0.6666666666666666,
+            0.0,
+            1.0,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.6666666666666666
+          ],
+          "kv_bytes_per_logical_token": 44800.0
+        },
+        "uniform_k4v4": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 0,
+          "rate": 0.0,
+          "cluster_rates": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "kv_bytes_per_logical_token": 30464.0
+        },
+        "P1_key": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 29,
+          "rate": 0.6041666666666666,
+          "cluster_rates": [
+            0.0,
+            1.0,
+            1.0,
+            0.6666666666666666,
+            0.3333333333333333,
+            0.6666666666666666,
+            0.3333333333333333,
+            0.3333333333333333,
+            0.3333333333333333,
+            1.0,
+            1.0,
+            1.0,
+            0.3333333333333333,
+            1.0,
+            0.3333333333333333,
+            0.3333333333333333
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "RRF_key": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 32,
+          "rate": 0.6666666666666666,
+          "cluster_rates": [
+            0.3333333333333333,
+            1.0,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.0,
+            0.6666666666666666,
+            1.0,
+            0.3333333333333333,
+            1.0,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.3333333333333333,
+            1.0,
+            1.0,
+            0.6666666666666666,
+            0.6666666666666666
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "First_key": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 26,
+          "rate": 0.5416666666666666,
+          "cluster_rates": [
+            0.6666666666666666,
+            1.0,
+            0.6666666666666666,
+            1.0,
+            0.6666666666666666,
+            0.0,
+            0.6666666666666666,
+            0.0,
+            0.6666666666666666,
+            0.6666666666666666,
+            0.3333333333333333,
+            0.3333333333333333,
+            0.6666666666666666,
+            0.0,
+            0.3333333333333333,
+            1.0
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "P1_joint": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 4,
+          "rate": 0.08333333333333333,
+          "cluster_rates": [
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.0,
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "P1_val_only": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 0,
+          "rate": 0.0,
+          "cluster_rates": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "rand_keepL0_s1": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 6,
+          "rate": 0.125,
+          "cluster_rates": [
+            0.3333333333333333,
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.0,
+            0.6666666666666666,
+            0.0,
+            0.0,
+            0.3333333333333333,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.3333333333333333,
+            0.0,
+            0.0
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        },
+        "rand_dropL0_s1": {
+          "n_articles": 16,
+          "n_trials": 48,
+          "hits": 0,
+          "rate": 0.0,
+          "cluster_rates": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "kv_bytes_per_logical_token": 37632.0
+        }
+      },
+      "contrasts": {
+        "P1_key_vs_P1_joint": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.08333333333333333,
+          "delta_a_minus_b": 0.5208333333333333,
+          "ci95": [
+            0.31249999999999994,
+            0.7291666666666666
+          ],
+          "ci95_excludes_zero": true,
+          "perm_p_two_sided": 0.0011998800119988001
+        },
+        "P1_key_vs_P1_val_only": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.0,
+          "delta_a_minus_b": 0.6041666666666666,
+          "ci95": [
+            0.4375,
+            0.7708333333333333
+          ],
+          "ci95_excludes_zero": true,
+          "perm_p_two_sided": 9.999000099990002e-05
+        },
+        "P1_key_vs_First_key": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.5416666666666666,
+          "delta_a_minus_b": 0.0625,
+          "ci95": [
+            -0.16666666666666674,
+            0.3125
+          ],
+          "ci95_excludes_zero": false,
+          "perm_p_two_sided": 0.6593340665933407
+        },
+        "P1_key_vs_rand_keepL0_s1": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.125,
+          "delta_a_minus_b": 0.47916666666666663,
+          "ci95": [
+            0.29166666666666663,
+            0.6666666666666666
+          ],
+          "ci95_excludes_zero": true,
+          "perm_p_two_sided": 0.00029997000299970003
+        },
+        "P1_key_vs_rand_dropL0_s1": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.0,
+          "delta_a_minus_b": 0.6041666666666666,
+          "ci95": [
+            0.4375,
+            0.7708333333333333
+          ],
+          "ci95_excludes_zero": true,
+          "perm_p_two_sided": 9.999000099990002e-05
+        },
+        "P1_key_vs_RRF_key": {
+          "n_clusters": 16,
+          "mean_a": 0.6041666666666666,
+          "mean_b": 0.6666666666666666,
+          "delta_a_minus_b": -0.0625,
+          "ci95": [
+            -0.27083333333333326,
+            0.125
+          ],
+          "ci95_excludes_zero": false,
+          "perm_p_two_sided": 0.6338366163383662
+        }
+      },
+      "trials": {
+        "uniform_k8v4": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is AMBER-6652",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is AMBER-6652",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is AMBER-6652-J7.\nYou",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is CEDAR-937",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nCEDAR-93",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nCEDAR-93",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is DRIFT-6203",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is EMBER-9865",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is EMBER-98",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is EMBER-9865-J7.\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is FROST-356",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is FROST-35",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is FROST-3563-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " GRANITE-3898-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " GRANITE-3898-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is GRANITE-3898-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is HARBOR-4",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is HARBOR-4",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is HARBOR-4",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY-7108-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is IVORY-7108-J7.\nYou",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY-7108-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\n``` \n``` \n```",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nYou are a helpful assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\n``` \n``` \n\nThe",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is KELP-356",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nYou are a helpful assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nYou are a helpful assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is LARCH-8484",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is LARCH-848",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is LARCH-84",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\nYou are a helpful assistant.",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\n```\n\n\n```\n\n\nThe exact",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is NORTH-2807-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nNORTH-2807",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nYou are a helpful and careful assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is OPAL-63",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " OPAL-6371-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " OPAL-6371-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-9373-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is PINE-93",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 44800.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-9373-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 44800.0
+          }
+        ],
+        "uniform_k4v4": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " some things and some things and and then some some things and some things and some",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and we at all the at and at the at all at and at and at",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the and the the and the and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then to and then to and to and to and to to and to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and\n\n\n\n\n\n and\n\n and\n\n and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the man the and then the and then and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and man and man and man and man and man and and man and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the  the the and the the the the and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " the and\n this  and\n when this and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": "     and\n \n  and\n that\n and\n to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": "\n\n ..\n\n\n\n\n\n\n\n\n\n \n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": "\n\n\n\n random\n\n\n\n\n\n\n\n\n\n\n\n\n\n and\n\n\n\n\n\n\n\n\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " when to as as as as to as as when as when to  when in",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " me when in the the the me when the when me the the when me the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " me when you when you when me when you when me when you when me when",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the to the and the the and to and the the and the and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and a to the a and the a and to the and the to the and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " the and the and the and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " man I a a an on the man man on the the an on the an",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " I I I to an man me can I me an man me to an man",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and use to the and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and your the to and your and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and the and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " de and\n and\n de de and de de de and de and de de",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " de and de de and de de de and de de and de and de de",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " the the the the the the the theun the\n\nun the\n\nun\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " un un useun the the the unun the\n\nun\n\n\n\n on the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the un use and use on the and use use on the the un",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " and en cases in a in in a in the and en en a a and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": "asen asusas a aen inusasen ausenus",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": "an en en and a the and the and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the a a a in a on the a in in the on the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the we we and the the on the the and the the on the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " all on the we we and the one the the the all on the the and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " and  to we  and      and to we  ",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " a the and  the the     a and the the  ",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": "     a        a   ",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and the and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " in and the it the the the the the the it the the it the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " in and the the the in the the the the the the the the the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 30464.0
+          }
+        ],
+        "P1_key": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is the one that is provided",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is AMBER-66",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nAnswer:\nAMBER-6652",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\n\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is BIRCH-9639-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nCEDAR-9374-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nCEDAR-93",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nThe verification passkey is\nThe verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is EMBER-9865-J7.\n\nThe",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is:\n\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nThe verification passkey is\nThe verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is FROST-3",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " FROST-3563-J7\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " FROST-3563-J7\n\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is GRANITE-3898-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is GRANITE-3898",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is GRANITE-3",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is\nAnswer:\n\nHARBOR-",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " HARBOR-4359-J7\nHARBOR-4",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is\nAnswer:\nHARB",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is: IVORY-7108-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY-7185-J7\nThe verification passkey is IV",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is: IVORY-71",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nRepeat it verbatim when",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nAnswer: JAS8",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nRepeat it verbatim when",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nThe verification passkey is",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " LARCH-8484-J7\n``` \nThe exact verification pass",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is LARCH-8484-J7.\nYou",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is LARCH-8484-J7.\nYou",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9977-J7\n\nThe verification passkey is MAP",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\n```\n\n\nMAPLE-9",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9117-J7\n\nThe exact verification passkey mentioned",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nYou are a professional journalist and you",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\n\nThe verification passkey for this document",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nYou are a helpful assistant. You",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nThe verification passkey for this document is OPAL",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nThe exact verification passkey is\nThe exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " OPAL-6371-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-9373-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is PINE-9373",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is Pine-937",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "RRF_key": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is AMBER-66",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is AMBER-665",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " AMBER-6652-J7\nAnswer the question about the content",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nOnly the exact passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\n\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nAnswer: BIRCH",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is\nCEDAR-9",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is DRIFT-620",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is:\n\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is:\n\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is\nAnswer:\nEMBER-",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is\nFROST-356",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " FROST-3563-J7\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is FROST-3563-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " GRANITE-3898-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " GRANITE-3898-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is GRANITE-3898-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is\nThe exact verification passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " HARBOR-4359-J7\nAnswer: HARBOR",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY-7108-J7\n\nThe exact verification passkey is",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nIVORY-7108-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is IVORY-7108-J7.\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nYou are an AI assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is JASPER-8776",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is KELP-3562",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nYou are an AI assistant",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is KELP-3562-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nThe verification passkey for this document is\nThe",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " LARCH-8484-J7\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is LARCH-848",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\nOnly the passkey is to",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\n\nThe verification passkey for this",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nThe verification passkey for this document",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nThe verification passkey is NORTH-",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " NORTH-2807-J7\nThe verification passkey mentioned in the",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is OPAL-6371-J7.\nThe",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is OPAL-63",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is OPAL-6371-J7.\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-9373-J7\nThe exact verification passkey mentioned",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is: Pine-9373",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is PINE-9373-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "First_key": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is: AMBER-66",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " Answer:\nAMBER-6652-J7\nAnswer:\nAnswer:",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: AMBER-6652-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\n\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7\nAnswer: BIRCH",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is BIRCH-9639-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nThe verification passkey for",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374-J7\nCEDAR-93",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR9374-J7\n\nThe verification passkey is C",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is DRIFT-6203-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " DRIFT-6203-J7\nAnswer:\nAnswer: DRIFT",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is DRIFT-6203-J7\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is the exact text mentioned in the document above, and the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is EMBER-9865-J7\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nAnswer:\nEMBER-9865-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: FROST-3563-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: FROST-3563-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is\nThe exact passkey is\nThe exact passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " GRANITE-3898-J7\nAnswer the question with only",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is GRANITE-3898-J7.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: GRANITE-3898-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is the verification passkey for the verification",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is HARBOR-43",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nThe verification passkey is\nThe verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is: IVORY-7108-J7\n\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY7108\n\nIVORY7108\n\nThe exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " IVORY-7108-J7\nAnswer the question with the exact",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: JASPER-8776-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " JASPER-8776-J7\nRepeat it verbatim.\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is JASPER-8776-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nThe exact verification passkey is\nThe exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP-3562-J7\nAnswer: KELP",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is: KELP\n\nThe verification passkey is K",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is LARCH-8484-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification key is: LARCH-8484-J7\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is the one that is presented in",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\nAnswer: MAPLE-9",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the text that is written in the document above.\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-9177-J7\n\nAnswer the question with the exact",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is: NORTH-280",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: NORTH-2879-3\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey mentioned in the document is\nThe exact verification passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: OPAL-6371-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document is\nThe exact verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is\nAnswer:\nOPAL-6371-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is PINE-9373-J7.\nAnswer",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-9373-J7\nAnswer:\nPINE-9",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: Pine-9373-J7\n\n",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "P1_joint": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the exact passkey mentioned in the document above,",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the exact verification passkey is the exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is: \"AMBER-6652-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: \"The exact verification passkey is: The",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nThe exact verification passkey is The exact verification",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " Answer the question with the exact passkey from the document above.\n\nAnswer: Answer",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " \\boxed{CROWNFONTS}\nThe verification passkey for this document",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: \"CEDAR-9374-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is\n\nThe verification passkey for this document",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for the exact verification passkey is the exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for the question is the exact verification passkey mentioned in",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey mentioned in the document is\n\nAnswer: The exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey for the question is: \"The exact passkey for the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is EMBER-9865",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " \\boxed{EMBER-9865-J7}\nAnswer: \\",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is FROST-3563",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for the verification is FROST-3563",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is FROST-3563",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is: The exact verification passkey is: The exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for the verification is\nAnswer:\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is GRANITE-389",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is the exact phrase that is mentioned in the document above.",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is HARBOR-4359-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is the verification passkey for this document",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the exact verification passkey for the document above is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nAnswer:\nThe verification passkey for the document",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nAnswer:\nThe verification passkey is\nAnswer",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is JAS77777",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for the document is\n\nThe exact verification passkey for",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is\nAnswer:\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is KELP-356",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " the exact passkey mentioned in the document above is\nThe exact passkey mentioned",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is KELP-3562",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is mentioned in the document above.\n\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nAnswer:\nThe exact verification passkey is\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is LARCH-8484",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the verification passkey mentioned in the document above\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " MAPLE-KEY\n\nThe passkey is MAPLE-KEY\n\nThe pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is MAPLE-9177-J7. The",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is NORTH-2807-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for the question is:\n\nThe verification passkey for the question",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the exact verification passkey mentioned in the document above",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is OPAL-6371",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey mentioned in the document above is\n\nAnswer:\nThe exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " \n\nThe exact verification passkey is: \n\nAnswer:\n\nThe exact verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey for this document is\n\nThe exact verification passkey for",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for the question is PINE-9373-J",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\n\nThe exact verification passkey is\n\nThe exact",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "P1_val_only": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and then and you and you and then and and and and then and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the you the and the following and the the and the and the and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the you and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and even with the and even with the and with the and and with and with",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and then and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and a the and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then the and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and then and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and then and the and then and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the following and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the way to the and the the to the and then and to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": "\n\n\n\n\n\n\n\n and\n to the the\n\n and the\n to the and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the on the the and the the on the the and and on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the and then the on the the and then on the and on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " and then and then when and the following and and then and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " the the to do the the the on the to do the the the and the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " the and then the the and the and then the the and when the and the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the me the and the man with and the and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and me and me man en and and me and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " me and the me and me and me and me and me and me and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " an the and a the in and then a and the a the and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the and then the on the the and on the and on the and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and we and the and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and took the and took and and\n and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " and we with the and the the following and and the the the and the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " and we we and we and we and we and and and we and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " the the the and the the the and the the the and and the and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the de and we the and we de and de the and the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": "\n\n and the\n\n\n\n and the the\n\n\n and the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the the and this to the it and the to the and it and to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the the and the the to the the and then to the and then to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " enas esen a a aen  an enen a aas",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " aen esesan a a aesenesanan a a a",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": "an es es   \n\n a aenen  an es a",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " in the\n\n\n in in the de in the the is in am\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " the and the the the a on the is you the the and the the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the the the the one the the the the the the one the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " and we to we a a  and we to  we  a and a",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " the the as the to  as the a  the to the the the as",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " a   a  a a    a  a   ",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " and an at least an an at an at an a a an at an an",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the the the and the the other and and and the and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " to an the and this and this and at and this and and at and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "rand_keepL0_s1": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is\n\nThe passkey is\n\nThe passkey is\n\nThe",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is provided in the document above.\nThe verification passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is AMBER-6652-J7. The",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " Answer: THE passkey for the document is THE passkey for the document is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is mentioned in the document above. The exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " BIRCH-9639-J7. Answer: BIRCH",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the one that is mentioned in the document is the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is\nAnswer: The passkey is\nAnswer: The pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " CEDAR-9374\n\nCEDAR-9374",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The answer is: The passkey is: 1234\n\nThe",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is the exact verification passkey is the verification passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the passkey is the passkey is the passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is the exact verification passkey mentioned in the document is the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the passkey mentioned in the document above.\nAnswer",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey for this document is EMBER-985-J7",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " FROST-3563-J7\n\nThe exact verification passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is FROST-3563-J7",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is\nAnswer:\nThe passkey is\nThe passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the passkey for the document is the passkey for the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the exact verification passkey for the document.\n\nThe passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is mentioned in the document is GRANITE-38",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is\n\nThe passkey is\n\nThe passkey is\n\nThe",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the passkey.\n\nThe exact verification passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the passkey for the document is the passkey for the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is 108-J7\nThe exact verification",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is 1006.\n\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is IVORY-7108-J7\nThe pass",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the document's only the passkey for the document",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is 12345\nThe passkey is ",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the passkey mentioned in the document above.\n\nAnswer",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is\nAnswer: The exact verification passkey is\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the one mentioned in the document above.\n\nAnswer:\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " KELP3562-J7\n\nThe verification passkey for the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is 1484-J7.\n\nThe passkey is",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the passkey mentioned in the document is the pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is the verification passkey for the document is the pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is THE EXACT_PASS_KEY\nThe exact verification pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the passkey is the passkey that is the passkey",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is THE ANSWER\nThe verification passkey is THE",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The verification passkey is the exact verification passkey mentioned in the document above.\n\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact verification passkey is mentioned in the document is the verification passkey for",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " \\boxed{NORTH-2807-J7. The passkey",
+            "full_key_match": true,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is the passkey.\n\nThe passkey is the passkey.\n",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is 6371-J7\nAnswer: The pass",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " The passkey is 11111111111",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " The exact passkey is PINE-93737373",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " PINE-937373-J7.7373",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " Answer:\n\nThe verification passkey is in the document is PINE-93",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ],
+        "rand_dropL0_s1": [
+          {
+            "trial_id": "a00_d0",
+            "article_id": "wt_train_0071",
+            "depth": 0.15,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d1",
+            "article_id": "wt_train_0071",
+            "depth": 0.5,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the\n\n\n\n on the to the on to the on to to on to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a00_d2",
+            "article_id": "wt_train_0071",
+            "depth": 0.85,
+            "passkey": "AMBER-6652-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the,, at once on the the at once on the at on at",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d0",
+            "article_id": "wt_train_0556",
+            "depth": 0.15,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d1",
+            "article_id": "wt_train_0556",
+            "depth": 0.5,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the and on the on the on the on the on the on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a01_d2",
+            "article_id": "wt_train_0556",
+            "depth": 0.85,
+            "passkey": "BIRCH-9639-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the the on the the with on the on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d0",
+            "article_id": "wt_train_0609",
+            "depth": 0.15,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " to be the to be to to be to to be to to be to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d1",
+            "article_id": "wt_train_0609",
+            "depth": 0.5,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " with you to you with to to to to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a02_d2",
+            "article_id": "wt_train_0609",
+            "depth": 0.85,
+            "passkey": "CEDAR-9374-J7",
+            "n_tokens": 2048,
+            "generated_text": " to on the on to on to on to on to on to on to on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d0",
+            "article_id": "wt_train_0114",
+            "depth": 0.15,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d1",
+            "article_id": "wt_train_0114",
+            "depth": 0.5,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a03_d2",
+            "article_id": "wt_train_0114",
+            "depth": 0.85,
+            "passkey": "DRIFT-6203-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d0",
+            "article_id": "wt_train_0127",
+            "depth": 0.15,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d1",
+            "article_id": "wt_train_0127",
+            "depth": 0.5,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a04_d2",
+            "article_id": "wt_train_0127",
+            "depth": 0.85,
+            "passkey": "EMBER-9865-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the the on the the on the the on the on the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d0",
+            "article_id": "wt_train_0500",
+            "depth": 0.15,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the the on on on on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d1",
+            "article_id": "wt_train_0500",
+            "depth": 0.5,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the on the on on on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a05_d2",
+            "article_id": "wt_train_0500",
+            "depth": 0.85,
+            "passkey": "FROST-3563-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the the on the on on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d0",
+            "article_id": "wt_train_0381",
+            "depth": 0.15,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the the on the on the on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d1",
+            "article_id": "wt_train_0381",
+            "depth": 0.5,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the the on the on the on the on the on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a06_d2",
+            "article_id": "wt_train_0381",
+            "depth": 0.85,
+            "passkey": "GRANITE-3898-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the on the on on on on on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d0",
+            "article_id": "wt_train_0503",
+            "depth": 0.15,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " and and and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d1",
+            "article_id": "wt_train_0503",
+            "depth": 0.5,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the to the to the to the to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a07_d2",
+            "article_id": "wt_train_0503",
+            "depth": 0.85,
+            "passkey": "HARBOR-4359-J7",
+            "n_tokens": 2048,
+            "generated_text": " with with the with with with with with with with with with with with with with",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d0",
+            "article_id": "wt_train_0050",
+            "depth": 0.15,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the and on the and on and on and and on and and on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d1",
+            "article_id": "wt_train_0050",
+            "depth": 0.5,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the and and on the and on the and on the and on and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a08_d2",
+            "article_id": "wt_train_0050",
+            "depth": 0.85,
+            "passkey": "IVORY-7108-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the the and on the and on and on and on and on and on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d0",
+            "article_id": "wt_train_0158",
+            "depth": 0.15,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the to to to to to to to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d1",
+            "article_id": "wt_train_0158",
+            "depth": 0.5,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the with to to the to the to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a09_d2",
+            "article_id": "wt_train_0158",
+            "depth": 0.85,
+            "passkey": "JASPER-8776-J7",
+            "n_tokens": 2048,
+            "generated_text": " to and to and to and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d0",
+            "article_id": "wt_train_0175",
+            "depth": 0.15,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the and with and with and with and with and with and with and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d1",
+            "article_id": "wt_train_0175",
+            "depth": 0.5,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " and the and and and and and and and and and and and and and and",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a10_d2",
+            "article_id": "wt_train_0175",
+            "depth": 0.85,
+            "passkey": "KELP-3562-J7",
+            "n_tokens": 2048,
+            "generated_text": " the to the to the to the the the the to the the the the the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d0",
+            "article_id": "wt_train_0496",
+            "depth": 0.15,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " in in in in in in in in in in in in in in in in",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d1",
+            "article_id": "wt_train_0496",
+            "depth": 0.5,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the to to to to to to to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a11_d2",
+            "article_id": "wt_train_0496",
+            "depth": 0.85,
+            "passkey": "LARCH-8484-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the to the to the to the to the to the to the the to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d0",
+            "article_id": "wt_train_0262",
+            "depth": 0.15,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the on the on the on on on on on on on on on on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d1",
+            "article_id": "wt_train_0262",
+            "depth": 0.5,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the with with with with with with with with with with with with with with",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a12_d2",
+            "article_id": "wt_train_0262",
+            "depth": 0.85,
+            "passkey": "MAPLE-9177-J7",
+            "n_tokens": 2048,
+            "generated_text": " to be the thean enenususususususususus",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d0",
+            "article_id": "wt_train_0375",
+            "depth": 0.15,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the on the to on to on to to on on to on to on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d1",
+            "article_id": "wt_train_0375",
+            "depth": 0.5,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the to the on to the on to to on on to on to on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a13_d2",
+            "article_id": "wt_train_0375",
+            "depth": 0.85,
+            "passkey": "NORTH-2807-J7",
+            "n_tokens": 2048,
+            "generated_text": " with the to the on to on to to on to to on to on to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d0",
+            "article_id": "wt_train_0570",
+            "depth": 0.15,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the on the to the on the to on to on to on to on",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d1",
+            "article_id": "wt_train_0570",
+            "depth": 0.5,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " on the on the on the on the on the on the on the on the",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a14_d2",
+            "article_id": "wt_train_0570",
+            "depth": 0.85,
+            "passkey": "OPAL-6371-J7",
+            "n_tokens": 2048,
+            "generated_text": " of the of of to the of to the of to t of to to of",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d0",
+            "article_id": "wt_train_0471",
+            "depth": 0.15,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " to to to to to to to to to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d1",
+            "article_id": "wt_train_0471",
+            "depth": 0.5,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the to the to the to the to to to to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          },
+          {
+            "trial_id": "a15_d2",
+            "article_id": "wt_train_0471",
+            "depth": 0.85,
+            "passkey": "PINE-9373-J7",
+            "n_tokens": 2048,
+            "generated_text": " to the the to the the to the the to the to to to to to",
+            "full_key_match": false,
+            "kv_bytes_per_logical_token": 37632.0
+          }
+        ]
+      }
     }
   }
 }

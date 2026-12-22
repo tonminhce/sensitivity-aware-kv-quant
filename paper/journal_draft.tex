@@ -53,9 +53,11 @@ held-out \texttt{SmolLM3-3B} and \texttt{Qwen3-4B}), Key-only allocation
 outperforms byte-matched Joint (under both scale and early-layer rankings) and
 native Value-only ($2k{\times}\texttt{K4V8}$) on \textbf{5/5 sealed cells}
 ($p_{\mathrm{Holm}}\le 0.009$, 100\% leave-one-article-out), replicating across
-9/9 exploratory cells and raising sealed 80-article extractive QA answer
+9/9 exploratory cells, raising sealed 80-article extractive QA answer
 containment on \texttt{Qwen3-1.7B} from $4/80$ (Joint) to $48/80$--$53/80$
-($p{=}0.0001$; whole-line EM $2/80 \to 28/80$). For layer selection across three
+($p{=}0.0001$; whole-line EM $2/80 \to 28/80$), and preventing Joint collapse in
+2K-token sealed retrieval ($29/48$--$32/48$ vs.\ $4/48$ Joint, $+52.1\;\text{pp}$,
+$p{=}0.0012$). For layer selection across three
 calibration-compute tiers, zero-cost mean Key scale $P_1{=}\Sl$ beats
 Layer-0-preserving random subsets on high-spread models, while causal-prefix
 GQA Query alignment ($P_4^{\mathrm{causal}}$, $+2.20\%$--$+2.95\%$ prefill
@@ -1003,14 +1005,22 @@ sealed downstream evaluation on \texttt{Qwen3-1.7B} at half budget
   clustered by source article):} At $1{,}024$ tokens ($20$ unique Wikipedia
   articles $\times$ 3 depths $= 60$ trials/arm), \texttt{K8V4} reaches $31/60$
   ($51.7\%$) while \texttt{K4V4}, \texttt{P1\_val\_only}, and \texttt{rand\_dropL0}
-  all score $0/60$ ($p{=}0.0001$). At $37{,}632\;\text{B/tok}$, \texttt{P1\_key}
-  ($25/60 = 41.7\%$) and \texttt{RRF\_key} ($24/60 = 40.0\%$) significantly beat
-  \texttt{rand\_keepL0\_s1} ($15/60 = 25.0\%$, $+16.7\;\text{pp}$, 95\% CI
-  $[+3.3, +31.7]\;\text{pp}$, $p{=}0.019$), while differences among
-  \texttt{First\_key} ($28/60$), \texttt{P1\_key} ($25/60$), and \texttt{P1\_joint}
-  ($23/60$) fall within article-cluster confidence intervals at 1K context
-  ($p{=}0.73$ and $p{=}0.85$; longer-context 2K/4K confirmation runs are tracked
-  in Table~\ref{tab:j7-confirm-tasks}).
+  all score $0/60$ ($p{=}0.0001$); \texttt{P1\_key} ($25/60 = 41.7\%$) beats
+  \texttt{rand\_keepL0\_s1} ($15/60 = 25.0\%$, $+16.7\;\text{pp}$, $p{=}0.019$),
+  while \texttt{First\_key} ($28/60$), \texttt{P1\_key} ($25/60$), and
+  \texttt{P1\_joint} ($23/60$) remain within article-cluster CIs ($p{=}0.73$ /
+  $p{=}0.85$). Doubling context to \textbf{$2{,}048$ tokens} ($16$ unique
+  articles $\times$ 3 depths $= 48$ trials/arm) sharply separates allocation
+  strategies: \textbf{\texttt{RRF\_key} ($32/48 = 66.7\%$) and \texttt{P1\_key}
+  ($29/48 = 60.4\%$) match or exceed full \texttt{K8V4} ($30/48 = 62.5\%$) at
+  16.0\% less KV memory}, edging \texttt{First\_key} ($26/48 = 54.2\%$),
+  whereas byte-matched \textbf{\texttt{P1\_joint} collapses from $38.3\%$ at 1K
+  to $4/48$ ($8.3\%$) at 2K} ($P_1$ Key vs.\ Joint: $+52.1\;\text{pp}$, 95\% CI
+  $[+31.2, +72.9]\;\text{pp}$, $p{=}0.0012$), \texttt{rand\_keepL0\_s1} drops to
+  $6/48$ ($12.5\%$, $+47.9\;\text{pp}$, CI $[+29.2, +66.7]\;\text{pp}$,
+  $p{=}0.0003$), and \texttt{K4V8}/\texttt{dropL0}/\texttt{K4V4} score $0/48$
+  ($p{=}0.0001$; 4K retrieval confirmation is tracked in
+  Table~\ref{tab:j7-confirm-tasks}).
 \end{itemize}
 
 \begin{figure}[t]
@@ -1212,8 +1222,10 @@ commodity hardware. First, \textbf{Key-only precision allocation
 twice as many homogeneous layers outperforms byte-matched Joint
 ($k{\times}\texttt{K8V8}$) and native Value-only ($2k{\times}\texttt{K4V8}$) on
 5/5 locked sealed-test cells ($N{=}220$ untouched articles, $p_{\mathrm{Holm}}\le 0.009$,
-100\% LOO), 9/9 exploratory cells, and 80-article sealed QA ($48/80$--$53/80$
-vs.\ $4/80$ Joint, $p{=}0.0001$). Second, across a locked three-tier
+100\% LOO), 9/9 exploratory cells, 80-article sealed QA ($48/80$--$53/80$
+vs.\ $4/80$ Joint, $p{=}0.0001$), and 2K-token sealed retrieval ($29/48$--$32/48$
+matching full \texttt{K8V4} $30/48$ vs.\ $4/48$ Joint, $p{=}0.0012$). Second,
+across a locked three-tier
 calibration-compute study, \textbf{causal-prefix GQA Query alignment
 ($P_4^{\mathrm{causal}}$)} wins \#1 on every high-spread sealed cell---including
 held-out \texttt{SmolLM3-3B} and \texttt{Qwen3-4B}---at only $+2.20\%$--$+2.95\%$
