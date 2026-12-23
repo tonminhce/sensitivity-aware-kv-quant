@@ -5,7 +5,7 @@
 \fitbox{%
 \begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
-Model ($L$) & Load & Auto-fast & Auto-$P_4$ ($+\Delta\%$) & Score (fast) & Score $\times$ & Actual Sweep & Fast $\times$ & $P_4$ $\times$ & RSS (MiB) & Bit-Id. \\
+Model ($L$) & Load & Scale Scan & Query-$P_4$ ($+\Delta\%$) & Score (fast) & Score $\times$ & Offline Sweep & Fast $\times$ & $P_4$ $\times$ & RSS (MiB) & Bit-Id. \\
 \midrule
 Qwen3-1.7B (28) & 1167\,ms & 1494.8\,ms & 1527.7\,ms (+2.20\%) & 0.068\,ms & 298.1$\times$ & 47.50\,s (30p) & \textbf{31.77$\times$} & 31.09$\times$ & 1156.6 & exact \\
 SmolLM3-3B (36) & 1969\,ms & 2895.7\,ms & 2981.2\,ms (+2.95\%) & 0.062\,ms & 217.5$\times$ & 123.72\,s (38p) & \textbf{42.73$\times$} & 41.50$\times$ & 1879.4 & exact \\
@@ -16,6 +16,6 @@ SmolLM2-360M (32) & 1358\,ms & 718.5\,ms & -- & 0.062\,ms & 175.3$\times$ & 24.8
 Qwen2.5-1.5B (28) & 1291\,ms & 1813.2\,ms & -- & 0.033\,ms & 220.9$\times$ & 53.21\,s (30p) & \textbf{29.35$\times$} & -- & 1146.3 & exact \\
 \bottomrule
 \end{tabular}}
-\caption{Fair matched-workload in-RAM calibration benchmark across six models (\texttt{mnemosyne-\allowbreak calib-\allowbreak bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $(L + 2)$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; $22.3$--$84.9\;\mu\text{s}$ measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill ($0.574$--$3.205\;\text{s}$). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\%$--$+2.95\%$ prefill time while running $31.09\times$--$41.50\times$ faster than offline sweeps. Bit-Id.\ verifies exact \texttt{f32::to\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}
+\caption{Fair matched-workload in-RAM calibration benchmark across six models (128 disjoint calibration tokens, 5 repetitions per mode after a single model load, including 5 complete actual $(L + 2)$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; $22.3$--$84.9\;\mu\text{s}$ measures the zero-dequantization metadata scoring stage alone, while Scale Scan total includes the 128-token prefill ($0.574$--$3.205\;\text{s}$). Streaming GQA-aligned Query-aware $P_4^{\mathrm{causal}}$ accumulation adds $+2.20\%$--$+2.95\%$ prefill time while running $31.09\times$--$41.50\times$ faster than offline sweeps. Bit-Id.\ verifies IEEE-754 bit-identical FP32 last-position logits between metadata-only and full-dequantization extraction schedules.}
 \label{tab:j5-calib}
 \end{table}

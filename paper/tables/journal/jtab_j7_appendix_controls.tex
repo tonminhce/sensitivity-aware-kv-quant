@@ -2,7 +2,7 @@
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.8pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}@{}llrrrr@{}}
+\begin{autotabular}{llrrrr}
 \toprule
 Schedule & Tier / Control & \shortstack[r]{Qwen3-1.7B\\half (37.6k)} & \shortstack[r]{Qwen3-1.7B\\tight (34.6k)} & \shortstack[r]{Phi-4-mini\\half (43.0k)} & \shortstack[r]{Phi-4-mini\\tight (38.9k)} \\
 \midrule
@@ -25,7 +25,7 @@ Rand Key ($L_0$-Preserved, seed 1) & Control & 26.268 & 41.038 & 10.848 & 11.078
 Rand Key ($L_0$-Dropped, seed 1) & Control & 7.5k & 9.3k & 10.909 & 11.202 \\
 Unif.\ K4V4 (anchor) & Anchor & 17.7k & 17.7k & 11.561 & 11.561 \\
 \bottomrule
-\end{tabular*}
-\caption{Validation control matrix ($N = 24$ disjoint articles $\times$ $512$ tokens, exact 128-token calibration) used to lock Tier-1 (RRF) and Tier-2 ($P_4^{\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on Qwen3-1.7B ($24.8\text{k}$--$118.7\text{k}$ validation PPL; $96.2\text{k}$--$249.8\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3 \times 3$ local boundary swaps already overfit Qwen3-1.7B at 50\% budget ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete 4-segment WikiText-2 Joint controls (including Early-Layer Joint $18.25$ on 4-segment Phi-4-mini, reversed to $11.03 > 10.81$ Early-Layer Key on $N = 60$ held-out articles) are preserved in the committed JSON baselines.}
+\end{autotabular}
+\caption{Validation control matrix ($N = 24$ disjoint articles $\times$ $512$ tokens, exact 128-token calibration) used to lock Tier-1 (RRF) and Tier-2 ($P_4^{\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on Qwen3-1.7B ($24.8\text{k}$--$118.7\text{k}$ validation PPL; $96.2\text{k}$--$249.8\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3 \times 3$ local boundary swaps already overfit Qwen3-1.7B at 50\% budget ($16.528$ vs.\ $P_1$ $16.467$) on validation. Supplementary 4-segment WikiText-2 evaluations (including Early-Layer Joint $18.25$ on 4-segment Phi-4-mini, reversed to $11.03 > 10.81$ Early-Layer Key on $N = 60$ held-out articles) appear in Appendix~\ref{app:exploratory}.}
 \label{tab:j7-appendix-controls}
 \end{table}

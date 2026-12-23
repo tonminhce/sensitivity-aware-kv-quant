@@ -87,8 +87,10 @@ def main() -> int:
     ratio_glob = glob3["mean_dV"] / glob3["mean_dK"]
     g.check(f"{ratio_all:.2f}" in tex, f"Expected Gemma-4 2x2 factorial all-15 dV/dK ratio {ratio_all:.2f} in journal_draft.tex")
     g.check(f"{ratio_glob:.2f}" in tex, f"Expected Gemma-4 2x2 factorial global-3 dV/dK ratio {ratio_glob:.2f} in journal_draft.tex")
-    tex_nobrk = tex.replace("\\allowbreak ", "").replace("\\allowbreak", "")
-    g.check("attention\\_k\\_eq\\_v" in tex_nobrk and "false" in tex_nobrk.lower(), "Must explicitly state attention_k_eq_v = false for Gemma-4")
+    g.check(
+        re.search(r"untied\s+Key\s+and\s+Value\s+projections", tex) is not None,
+        "Must explicitly state untied Key and Value projections for Gemma-4",
+    )
 
     # ------------------------------------------------------------------
     # 4. Audit 3: True projection-weight gradient baselines & directional asymmetry
@@ -192,25 +194,30 @@ def main() -> int:
         m = re.search(pat, tex)
         g.check(m is None, f"{err}: matched {m.group(0)!r}" if m else err)
 
-    g.check("kv-auto-" in tex and "scale-sq" in tex, "Must document actual CLI flag --kv-auto-statistic and scale-sq")
     g.check("76.7\\%" in tex and "-0.169" in tex and "+0.219" in tex, "Must match Table jtab_rq1_rq2_8models 6-model macro means")
     g.check("+0.698" in tex and "+0.713" in tex, "Must match Table jtab3_proxy_baselines 3-model macro means")
     g.check("118{,}650" in tex and "0.63" in tex, "Must report Stage-2 tight validation ReplayMSE 118,650 and 1K p >= 0.63")
 
     # ------------------------------------------------------------------
-    # 11. Top-Venue arXiv Cleanliness Gate (Zero Internal Lab/Audit Jargon)
+    # 11. Top-Venue arXiv Cleanliness & Zero-Source / Zero-Mnemosyne Gate
     # ------------------------------------------------------------------
     def _strip_meta(src: str) -> str:
-        # Remove LaTeX comments, \path{...}, \label{...}, \ref{...}, \includegraphics{...}, \input{...}
+        # Remove LaTeX comments, \label{...}, \ref{...}, \includegraphics{...}, \input{...}
         out = re.sub(r"(?<!\\)%.*", "", src)
-        out = re.sub(r"\\(?:path|label|ref|eqref|includegraphics(?:\[[^\]]*\])?|input)\{[^}]*\}", "", out)
+        out = re.sub(r"\\(?:label|ref|eqref|includegraphics(?:\[[^\]]*\])?|input)\{[^}]*\}", "", out)
         return out
 
     prose_tex = _strip_meta(tex)
+    prose_without_author = re.sub(r"\\author\{[^}]*(?:\{[^}]*\}[^}]*)*\}", "", prose_tex)
     all_tabs_txt = "\n".join(_strip_meta(p.read_text(encoding="utf-8")) for p in sorted(TABS.glob("jtab*.tex")))
-    combined_visible = prose_tex + "\n" + all_tabs_txt
+    combined_visible = prose_without_author + "\n" + all_tabs_txt
 
     jargon_patterns = [
+        (r"mnemosyne|\\sysname", "Project codename 'Mnemosyne' leaked into manuscript"),
+        (r"github\.com|tonminhce|\\url\{|\\path\{", "Source repository URL or file \\path{} leaked into manuscript"),
+        (r"\\texttt\{", "Typewriter source-code token \\texttt{} leaked into manuscript body/tables"),
+        (r"\.(?:py|rs|json|raw|md)\b", "Raw source/data filename (.py/.rs/.json/.raw/.md) leaked into manuscript"),
+        (r"auto\\_?fast|auto\\_?query|auto\\_?full|offline\\_?kl|f32::|Vec<", "Internal source identifier leaked into manuscript"),
         (r"\bJ[1-7]\b", "Internal milestone tag J1..J7 leaked into visible prose/tables"),
         (r"\bStage[\s~-]*(?:0|1|2|3[AB]?)\b", "Internal pipeline tag 'Stage 0..3B' leaked into visible prose/tables"),
         (r"\bAudit[\s~-]*[123]\b", "Internal revision tag 'Audit 1..3' leaked into visible prose/tables"),
@@ -219,13 +226,13 @@ def main() -> int:
         (r"rand\\_(?:keep|drop)L0|cal\\_[0-4]|full\\_key\\_v1|k\\_degrade\\_from\\_k8v4", "Raw JSON identifier leaked"),
     ]
     for pat, err in jargon_patterns:
-        m = re.search(pat, combined_visible)
+        m = re.search(pat, combined_visible, flags=re.IGNORECASE)
         g.check(m is None, f"{err}: matched {m.group(0)!r}" if m else err)
 
     raw_tab_dashes = re.findall(r".{0,18}[\u2013\u2014].{0,18}", all_tabs_txt)
     g.check(len(raw_tab_dashes) == 0, f"Raw Unicode en/em-dash found in jtab*.tex (use '--' or '---'): {raw_tab_dashes[:3]}")
     g.check("jfig0_teaser_overview.pdf" in tex, "Page-2 Overview Teaser Figure (jfig0_teaser_overview.pdf) must be included")
-    g.check("https://github.com/tonminhce/sensitivity-aware-kv-quant" in tex, "Abstract/Intro must include public GitHub repository URL")
+    g.check("\\usepackage[preprint,nonatbib]{neurips_2024}" in tex, "Must use official neurips_2024 preprint style")
 
     if g.failures:
         print(f"JOURNAL CLAIM GATE FAILED: {len(g.failures)} failures ({g.passed} passed):")

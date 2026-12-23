@@ -1937,3 +1937,36 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 
 - **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Sessions 19–20; no changes to experimental data, hypotheses, or claims.
 - **Next recommended task:** Human author sign-off on `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).
+
+
+---
+
+## Session 21 — 2026-12-23 (Work PC: Windows 11 x86-64, Google Antigravity): Official `neurips_2024.sty` Adoption and Zero-Codename / Zero-Source-Leakage Gate
+
+### 1. Completed work
+
+- **Adopted Authentic `neurips_2024.sty` Preprint Stylesheet (`paper/neurips_2024.sty`, `paper/journal_draft.tex`, `paper/build_arxiv.py`):**
+  - Replaced our hand-rolled frontmatter (which suffered from uneven title leading when `\LARGE` closed before `\par`, plus XeTeX `microtype` punctuation protrusion making the Abstract right edge look jagged) with the official NeurIPS 2024 stylesheet (`\usepackage[preprint,nonatbib]{neurips_2024}` — `10pt` Times Roman `ptm`, `5.5in x 9in` geometry, solid `4pt`/`1pt` title rules with uniform `17pt/20pt` title leading, official `abstract` environment, honest `Preprint.` notice, and `\usepackage{placeins}` without `[section]` so Page 1's `noticebox` float never ejects Section 1 to Page 2).
+  - Added `\NewEnviron{autotabular}` so every narrow table stretches inter-column gaps to `1.0\linewidth` without glyph inflation and every wide table scales down cleanly to `1.0\linewidth` with zero `Overfull \hbox`, and restored `5.5pt` bottom-caption clearance on all tables.
+  - Updated `paper/build_arxiv.py` to bundle `paper/neurips_2024.sty` automatically into `paper/build/arxiv_submission.tar.gz` and verify isolated standalone compilation.
+- **Purged All `Mnemosyne` Codenames and Source/Repository References (`paper/journal_draft.tex`, `research/make_journal_artifacts.py`, `research/check_journal_claims.py`):**
+  - Per user request, removed every occurrence of `Mnemosyne` / `\sysname`, the GitHub URL, CLI flags (`--kv-profile`, `--kv-auto-statistic`), Rust crate/struct/function identifiers (`mnemosyne-*`, `ManagedKvCache`, `MemoryLedger`, `dot_f32_*`, `f32::to_bits()`, `Vec<f32>`, `auto_fast`, `auto_query_p4`, `offline_kl_sweep`), Hugging Face config keys (`attention_k_eq_v`, `k_norm.weight`, `v_norm`, `v_proj`), raw dataset/doc filenames (`wiki.*.raw`, `AI_USAGE_DISCLOSURE.md`), and Appendix source-file manifest Table 12 (`tab:j-provenance`), describing all runtime, SIMD, and dataset details in pure academic prose and math notation.
+  - Expanded `research/check_journal_claims.py` to **150 automated checks**, hard-banning `mnemosyne`, `github.com`, `tonminhce`, `\url{`, `\path{`, body/table `\texttt{`, `.py/.rs/.json/.raw/.md` filenames, and internal code identifiers while preserving 100% of raw-JSON numerical assertions.
+
+### 2. Tests & verification gates executed
+
+- `python paper/build_journal.py`: PASS (`22` journal artifacts generated, `150/150` claim & zero-source/zero-codename checks PASS, `52` cited keys verified, `paper/build/journal_draft.pdf` built with `0 unresolved refs`, `0 Overfull \hbox`, `0 Overfull \vbox`, `0 warnings`)
+- `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz` packed including `neurips_2024.sty`, standalone isolated Tectonic compilation verified with `0 unresolved refs, 0 overfull hboxes`)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python paper/build_paper.py`: PASS (`232/232` workshop claims verified)
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21` artifacts present)
+
+### 3. Verified benchmark results
+
+- Zero runtime benchmarks modified or fabricated; all figures, tables, and `150/150` claim assertions derive directly from committed raw JSON baselines.
+
+### 4. Known caveats, technical debt, and research updates
+
+- **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Session 21; repository documentation (`DEVLOG.md`, `AI_USAGE_DISCLOSURE.md`, raw JSONs) remains intact in the workspace while keeping the manuscript PDF completely free of project codenames and source paths per author preference.
+- **Next recommended task:** Human author sign-off on `paper/build/journal_draft.pdf`.

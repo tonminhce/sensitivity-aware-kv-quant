@@ -13,6 +13,6 @@ Phi-4-mini (Flat-Scale Boundary) & 43,008 & 17.51 & 20.14 & 18.69 & 19.36 & \tex
 Qwen3-4B-2507 (QK-Norm) & 48,384 & 15.48 & 4,540.4 & 16.45 & 16.39 & \textbf{16.20} & 16.54 & 17.10 & 16.73 & 3,631.0 & 4,603.1 \\
 \bottomrule
 \end{tabular}}
-\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four 2025 architectures (4 disjoint \texttt{wiki.\allowbreak test.\allowbreak raw} segments, calibrated via 600-character / 141--144-token \texttt{wiki.\allowbreak valid.\allowbreak raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k \times \mathrm{K8V4}$ beats byte-matched Joint $k \times \mathrm{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation on $N = 220$ independent articles appears in Table~\ref{tab:j7-confirm-ppl}).}
+\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four 2025 architectures (4 disjoint WikiText-2 test segments, calibrated via a 600-character / 141--144-token WikiText-2 validation prefix; exact managed KV bytes asserted on every run). Key-only $2k \times \mathrm{K8V4}$ beats byte-matched Joint $k \times \mathrm{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation on $N = 220$ independent articles appears in Table~\ref{tab:j7-confirm-ppl}).}
 \label{tab:j-rq3-modern-isobyte}
 \end{table}

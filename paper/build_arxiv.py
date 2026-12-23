@@ -27,20 +27,30 @@ OUT_TAR = PAPER / "build" / "arxiv_submission.tar.gz"
 TECTONIC = ROOT / "tools" / "tectonic" / "tectonic.exe"
 
 
-def collect_referenced_files(tex_text: str) -> tuple[list[str], list[str]]:
+def collect_referenced_files(tex_text: str) -> tuple[list[str], list[str], list[str]]:
     figs = sorted(set(re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", tex_text)))
     inputs = sorted(set(re.findall(r"\\input\{([^}]+)\}", tex_text)))
-    return figs, inputs
+    pkgs = sorted(set(re.findall(r"\\usepackage(?:\[[^\]]*\])?\{([^}]+)\}", tex_text)))
+    local_stys: list[str] = []
+    for pkg_group in pkgs:
+        for pkg in pkg_group.split(","):
+            sty_name = f"{pkg.strip()}.sty"
+            if (PAPER / sty_name).exists() and sty_name not in local_stys:
+                local_stys.append(sty_name)
+    return figs, inputs, local_stys
 
 
 def main() -> int:
     if not TEX_SRC.exists():
         raise FileNotFoundError(TEX_SRC)
     tex_text = TEX_SRC.read_text(encoding="utf-8")
-    figs, inputs = collect_referenced_files(tex_text)
+    figs, inputs, local_stys = collect_referenced_files(tex_text)
 
     OUT_TAR.parent.mkdir(parents=True, exist_ok=True)
     files_to_pack: list[tuple[Path, str]] = [(TEX_SRC, "main.tex")]
+
+    for sty_rel in local_stys:
+        files_to_pack.append((PAPER / sty_rel, sty_rel))
 
     for rel in figs:
         p = PAPER / rel

@@ -16,9 +16,8 @@ Qwen3-4B* (30) & 48,384 & 10.76 & 6.7k & 11.32 & 11.25 & \textbf{11.11} & 11.37 
 \bottomrule
 \end{tabular}}\\[6pt]
 \textbf{Panel B: Pre-Registered Paired $\Delta\mathrm{NLL}$ Contrasts, Article Win Counts, and Step-Down $p_{\mathrm{Holm}}$}\\[3pt]
-\setlength{\tabcolsep}{3.4pt}
-\fitbox{%
-\begin{tabular}{@{}lrrll@{}}
+\setlength{\tabcolsep}{3.0pt}
+\begin{autotabular}{lrrll}
 \toprule
 Held-Out Cell & $P_1$ K $-$ $P_1$ J [95\% CI] (Wins) & $p_{\mathrm{Holm}}(K < J)$ & $P_1$ K $-$ Early K (Wins, $p_{\mathrm{Holm}}$) & Best Challenger $-$ $P_1$ K ($p_{\mathrm{Holm}}$) \\
 \midrule
@@ -28,7 +27,7 @@ Phi-4-mini Flat & $-0.025$ $[-0.031,-0.020]$ (53/60) & 0.0006 & $+0.015$ (18/60,
 SmolLM3-3B* & $-0.015$ $[-0.020,-0.008]$ (26/30) & 0.0010 & $-0.010$ (20/30, 0.036) & $P_4^{\mathrm{c}}$ K: $-0.007$ (0.0360) \\
 Qwen3-4B* & $-0.018$ $[-0.028,-0.007]$ (25/30) & 0.0090 & $-0.005$ (15/30, 0.322) & $P_4^{\mathrm{c}}$ K: $-0.018$ (0.0006) \\
 \bottomrule
-\end{tabular}}
-\caption{Held-out perplexity evaluation ($N = 220$ untouched \texttt{wiki.\allowbreak train.\allowbreak raw} articles $\times$ $512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), native Rust Value-only ($P_1$ V $= 2k \times \mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}
+\end{autotabular}
+\caption{Held-out perplexity evaluation ($N = 220$ untouched WikiText-103 articles $\times$ $512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), Value-only ($P_1$ V $= 2k \times \mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}
 \label{tab:j7-confirm-ppl}
 \end{table}
