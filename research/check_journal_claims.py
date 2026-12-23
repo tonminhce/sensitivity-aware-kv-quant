@@ -170,10 +170,30 @@ def main() -> int:
     g.check(f"{min_sp:.2f}" in tex and f"{max_sp:.2f}" in tex, f"Expected exact calibration speedup range {min_sp:.2f}--{max_sp:.2f}x in journal_draft.tex")
 
     # ------------------------------------------------------------------
-    # 10. Figure 1a matched-subset code verification
+    # 10. Figure 1a matched-subset code verification & [M6] Prose/CLI Fidelity
     # ------------------------------------------------------------------
     mja = (ROOT / "research" / "make_journal_artifacts.py").read_text(encoding="utf-8")
     g.check("rho_slide = float(spearmanr(sl_s, kl_s).statistic)" in mja, "Figure 1a must compute matched 12-sliding Spearman rho (no axis mismatch)")
+
+    stale_patterns = [
+        (r"kv-select", "Non-existent CLI flag '--kv-select' found (use '--kv-auto-statistic')"),
+        (r"scale-squared", "Invalid CLI statistic 'scale-squared' found (use 'scale-sq')"),
+        (r"Recall@50\\%\s*\$?=\s*80\\%", "Stale 6-model Recall@50% = 80% found (actual is 76.7% / 77%)"),
+        (r"-0\.088", "Stale 6-model Edges macro mean -0.088 found (actual is -0.169)"),
+        (r"\+0\.223", "Stale 6-model P_2 macro mean +0.223 found (actual is +0.219)"),
+        (r"\+0\.695|\+0\.708|\+0\.748", "Stale Table jtab3 macro mean (+0.695/+0.708/+0.748) found"),
+        (r"249\{,\}825\$\s+validation", "Stage-1 tune ReplayMSE 249,825 mislabeled as Stage-2 validation"),
+        (r"52\{,\}706\$\s+validation", "Stage-1 tune P1_val_only 52,706 mislabeled as Stage-2 validation"),
+        (r"p\s*\\ge\s*0\.73", "Inaccurate 1K retrieval p >= 0.73 lower bound found (actual p >= 0.63)"),
+    ]
+    for pat, err in stale_patterns:
+        m = re.search(pat, tex)
+        g.check(m is None, f"{err}: matched {m.group(0)!r}" if m else err)
+
+    g.check("kv-auto-" in tex and "scale-sq" in tex, "Must document actual CLI flag --kv-auto-statistic and scale-sq")
+    g.check("76.7\\%" in tex and "-0.169" in tex and "+0.219" in tex, "Must match Table jtab_rq1_rq2_8models 6-model macro means")
+    g.check("+0.698" in tex and "+0.713" in tex, "Must match Table jtab3_proxy_baselines 3-model macro means")
+    g.check("118{,}650" in tex and "0.63" in tex, "Must report Stage-2 tight validation ReplayMSE 118,650 and 1K p >= 0.63")
 
     if g.failures:
         print(f"JOURNAL CLAIM GATE FAILED: {len(g.failures)} failures ({g.passed} passed):")

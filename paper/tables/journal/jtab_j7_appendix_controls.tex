@@ -1,11 +1,11 @@
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\linewidth}{!}{%
+\setlength{\tabcolsep}{3.8pt}
+\fitbox{%
 \begin{tabular}{llrrrr}
 \toprule
-Schedule & Tier / Control & Qwen3-1.7B half (37.6k) & Qwen3-1.7B tight (34.6k) & Phi-4-mini half (43.0k) & Phi-4-mini tight (38.9k) \\
+Schedule & Tier / Control & \shortstack[r]{Qwen3-1.7B\\half (37.6k)} & \shortstack[r]{Qwen3-1.7B\\tight (34.6k)} & \shortstack[r]{Phi-4-mini\\half (43.0k)} & \shortstack[r]{Phi-4-mini\\tight (38.9k)} \\
 \midrule
 Unif.\ K8V4 (anchor) & Anchor & 16.336 & 16.336 & 10.287 & 10.287 \\
 $P_1$ Key ($S_l$) & Tier 1 & 16.467 & 19.340 & 10.855 & 11.154 \\
@@ -27,6 +27,6 @@ Rand Key (drop $L_0$, s1) & Control & 7.5k & 9.3k & 10.909 & 11.202 \\
 Unif.\ K4V4 (anchor) & Anchor & 17.7k & 17.7k & 11.561 & 11.561 \\
 \bottomrule
 \end{tabular}}
-\caption{Appendix Stage 2 validation matrix ($N{=}24$ disjoint articles $\times$ 512 tokens, exact 128-token calibration) used to lock Tier-1 (\texttt{RRF}) and Tier-2 (\texttt{P4\_causal}) challengers prior to opening the sealed test set. Note the catastrophic failure of $O(T^2)$ local \texttt{ReplayMSE} on \texttt{Qwen3-1.7B} ($24.8\text{k}$--$249.8\text{k}$ PPL) because raw attention-output MSE tracks deep residual norm growth and drops Layer 0, and note that \texttt{P1\_swap} already overfits \texttt{Qwen3-1.7B half} ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete J6 exploratory Joint controls (including \texttt{First Joint} $18.25$ on 4-segment \texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ \texttt{First Key} on $N{=}60$ sealed articles) are preserved in the committed JSON baselines.}
+\caption{Appendix Stage 2 validation matrix ($N{=}24$ disjoint articles ${\times}\,512$ tokens, exact 128-token calibration) used to lock Tier-1 (\texttt{RRF}) and Tier-2 (\texttt{P4\_causal}) challengers prior to opening the sealed test set. Note the catastrophic failure of $O(T^2)$ local \texttt{ReplayMSE} on \texttt{Qwen3-1.7B} ($24.8\text{k}$--$118.7\text{k}$ validation PPL; $96.2\text{k}$--$249.8\text{k}$ on Stage-1 \texttt{tune}) because raw attention-output MSE tracks deep residual norm growth and drops Layer 0, and note that \texttt{P1\_swap} already overfits \texttt{Qwen3-1.7B half} ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete J6 exploratory Joint controls (including \texttt{First Joint} $18.25$ on 4-segment \texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ \texttt{First Key} on $N{=}60$ sealed articles) are preserved in the committed JSON baselines.}
 \label{tab:j7-appendix-controls}
 \end{table}

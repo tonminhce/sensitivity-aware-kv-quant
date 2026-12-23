@@ -1,26 +1,26 @@
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.0pt}
-\resizebox{\linewidth}{!}{%
+\setlength{\tabcolsep}{2.8pt}
+\fitbox{%
 \begin{tabular}{llcrrrrrrrrrr}
 \toprule
 Model & Architecture & $L_{\mathrm{kv}}/L$ & Spread$(S_l)$ & Ch.\ $r$ & $P_1(S_l)$ & $M_2$ & $P_2(\|Q\|)$ & $P_3$ & $P_4$(GQA) & First & Edges & R@50\%($P_1$) \\
 \midrule
-Qwen3-1.7B & QK-Norm (2025) & 28/28 & 17.86$\times$ & +0.01 & +0.818 & +0.834 & +0.628 & +0.874 & \textbf{+0.880} & +0.821 & +0.103 & 93\% \\
-Qwen3-4B-2507 & QK-Norm (2025) & 36/36 & 19.90$\times$ & +0.17 & \textbf{+0.627} & +0.626 & +0.263 & +0.554 & +0.549 & +0.608 & +0.132 & 72\% \\
-SmolLM3-3B & 3:1 RoPE/NoPE (2025) & 36/36 & 4.73$\times$ & +0.13 & \textbf{+0.503} & +0.479 & +0.219 & +0.459 & +0.458 & +0.343 & -0.392 & 72\% \\
-Phi-4-mini & Part-RoPE 0.75 (2025) & 32/32 & 2.29$\times$ & +0.11 & \textbf{+0.190} & +0.183 & -0.399 & -0.144 & -0.177 & +0.622 & -0.046 & 56\% \\
-Gemma-4-E2B & QKV-N+Share (2026) & 15/35 & 3.43$\times^\dagger$ & +0.13 & -0.273 & -0.316 & \textbf{-0.045} & -0.284 & -0.338 & +0.643 & -0.025 & 43\% \\
+Qwen3-1.7B & QK-Norm (2025) & 28/28 & 17.86$\times$ & $+0.01$ & $+0.818$ & $+0.834$ & $+0.628$ & $+0.874$ & $\mathbf{+0.880}$ & $+0.821$ & $+0.103$ & 93\% \\
+Qwen3-4B-2507 & QK-Norm (2025) & 36/36 & 19.90$\times$ & $+0.17$ & $\mathbf{+0.627}$ & $+0.626$ & $+0.263$ & $+0.554$ & $+0.549$ & $+0.608$ & $+0.132$ & 72\% \\
+SmolLM3-3B & 3:1 RoPE/NoPE (2025) & 36/36 & 4.73$\times$ & $+0.13$ & $\mathbf{+0.503}$ & $+0.479$ & $+0.219$ & $+0.459$ & $+0.458$ & $+0.343$ & $-0.392$ & 72\% \\
+Phi-4-mini & Part-RoPE 0.75 (2025) & 32/32 & 2.29$\times$ & $+0.11$ & $\mathbf{+0.190}$ & $+0.183$ & $-0.399$ & $-0.144$ & $-0.177$ & $+0.622$ & $-0.046$ & 56\% \\
+Gemma-4-E2B & QKV-N+Share (2026) & 15/35 & 3.43$\times^\dagger$ & $+0.13$ & $-0.273$ & $-0.316$ & $\mathbf{-0.045}$ & $-0.284$ & $-0.338$ & $+0.643$ & $-0.025$ & 43\% \\
 \midrule
-Qwen2.5-0.5B & No QK-Norm (ctrl) & 24/24 & 23.44$\times$ & +0.21 & +0.682 & +0.667 & +0.095 & \textbf{+0.715} & +0.709 & +0.787 & +0.007 & 75\% \\
-SmolLM2-360M & No QK-Norm (ctrl) & 32/32 & 3.18$\times$ & +0.23 & +0.565 & \textbf{+0.616} & -0.138 & +0.297 & +0.327 & +0.335 & -0.175 & 75\% \\
-TinyLlama-1.1B & No QK-Norm (ctrl) & 22/22 & 3.89$\times$ & +0.07 & \textbf{+0.704} & +0.683 & +0.247 & +0.588 & +0.579 & -0.056 & -0.686 & 73\% \\
+Qwen2.5-0.5B & No QK-Norm (ctrl) & 24/24 & 23.44$\times$ & $+0.21$ & $+0.682$ & $+0.667$ & $+0.095$ & $\mathbf{+0.715}$ & $+0.709$ & $+0.787$ & $+0.007$ & 75\% \\
+SmolLM2-360M & No QK-Norm (ctrl) & 32/32 & 3.18$\times$ & $+0.23$ & $+0.565$ & $\mathbf{+0.616}$ & $-0.138$ & $+0.297$ & $+0.327$ & $+0.335$ & $-0.175$ & 75\% \\
+TinyLlama-1.1B & No QK-Norm (ctrl) & 22/22 & 3.89$\times$ & $+0.07$ & $\mathbf{+0.704}$ & $+0.683$ & $+0.247$ & $+0.588$ & $+0.579$ & $-0.056$ & $-0.686$ & 73\% \\
 \midrule
-\textbf{6-Model Scale-Suff.\ Mean} & (Spread $\ge 3\times$) & -- & -- & -- & \textbf{+0.650} & +0.651 & +0.219 & +0.581 & +0.584 & +0.473 & -0.169 & 77\% \\
-\textbf{All 8 Models Mean} & (incl.\ 2 boundaries) & -- & -- & -- & \textbf{+0.477} & +0.471 & +0.109 & +0.382 & +0.373 & +0.513 & -0.135 & 70\% \\
+\textbf{6-Model Scale-Suff.\ Mean} & (Spread $\ge 3\times$) & -- & -- & -- & $\mathbf{+0.650}$ & $+0.651$ & $+0.219$ & $+0.581$ & $+0.584$ & $+0.473$ & $-0.169$ & 77\% \\
+\textbf{All 8 Models Mean} & (incl.\ 2 boundaries) & -- & -- & -- & $\mathbf{+0.477}$ & $+0.471$ & $+0.109$ & $+0.382$ & $+0.373$ & $+0.513$ & $-0.135$ & 70\% \\
 \bottomrule
 \end{tabular}}
-\caption{Unified RQ1 and RQ2 evaluation across eight models spanning six architectural families (2024--2026), calibrated strictly on disjoint 128-token \texttt{wiki.valid.raw} and evaluated on held-out multi-domain multi-position conditional Key KL ($K|V_4$, 16 positions/doc). Ch.\ $r$ reports the \texttt{MixKVQ} within-layer channel Pearson correlation between per-channel Key max and Query RMS. Bold marks the best among the five metadata/query proxies ($P_1, M_2, P_2, P_3, P_4$) per model. $^\dagger$On Gemma-4-E2B, overall $3.43\times$ reflects dual \texttt{head\_dim} ($256$ sliding vs.\ $512$ global); within homogeneous sliding layers, $\mathrm{Spread}(S_l)$ is only $1.44\times$.}
+\caption{Unified RQ1 and RQ2 evaluation across eight models spanning six architectural families (2024--2026), calibrated strictly on disjoint 128-token \texttt{wiki.\allowbreak valid.\allowbreak raw} and evaluated on held-out multi-domain multi-position conditional Key KL ($K|V_4$, 16 positions/doc). Ch.\ $r$ reports the \texttt{MixKVQ} within-layer channel Pearson correlation between per-channel Key max and Query RMS. Bold marks the best among the five metadata/query proxies ($P_1, M_2, P_2, P_3, P_4$) per model. $^\dagger$On Gemma-4-E2B, overall $3.43\times$ reflects dual \texttt{head\_dim} ($256$ sliding vs.\ $512$ global); within homogeneous sliding layers, $\mathrm{Spread}(S_l)$ is only $1.45\times$.}
 \label{tab:j-rq1-rq2-8models}
 \end{table}

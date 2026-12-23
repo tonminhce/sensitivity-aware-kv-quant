@@ -1,8 +1,8 @@
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
-\resizebox{\linewidth}{!}{%
+\fitbox{%
 \begin{tabular}{llrrrrrrrrrr}
 \toprule
 Model & Iso B/tok & K8V4 & K4V4 & \textbf{Key $P_1$} & Key $P_4$ & Key $P_2$ & First K & Joint $P_1$ & Edges K & Rand K & Inv.\ K \\
@@ -13,6 +13,6 @@ Phi-4-mini (Flat-Scale Boundary) & 43,008 & 17.51 & 20.14 & 18.69 & 19.36 & \tex
 Qwen3-4B-2507 (QK-Norm) & 48,384 & 15.48 & 4,540.4 & 16.45 & 16.39 & \textbf{16.20} & 16.54 & 17.10 & 16.73 & 3,631.0 & 4,603.1 \\
 \bottomrule
 \end{tabular}}
-\caption{Exploratory J6 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four modern 2025 architectures (4 disjoint \texttt{wiki.test.raw} segments, calibrated via 600-character / 141--144-token \texttt{wiki.valid.raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k\times\texttt{K8V4}$ beats byte-matched Joint $k\times\texttt{K8V8}$ under $P_1$ on all four models (complete Joint controls including \texttt{First Joint} and \texttt{P4 Joint} appear in Appendix Table~\ref{tab:j7-appendix-controls}; locked exact-128-token sealed confirmation on $N{=}220$ independent articles appears in Table~\ref{tab:j7-confirm-ppl}).}
+\caption{Exploratory J6 end-to-end Rust iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four modern 2025 architectures (4 disjoint \texttt{wiki.\allowbreak test.\allowbreak raw} segments, calibrated via 600-character / 141--144-token \texttt{wiki.\allowbreak valid.\allowbreak raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k\times\texttt{K8V4}$ beats byte-matched Joint $k\times\texttt{K8V8}$ under $P_1$ on all four models (complete Joint controls including \texttt{First Joint} and \texttt{P4 Joint} appear in Appendix Table~\ref{tab:j7-appendix-controls}; locked exact-128-token sealed confirmation on $N{=}220$ independent articles appears in Table~\ref{tab:j7-confirm-ppl}).}
 \label{tab:j-rq3-modern-isobyte}
 \end{table}

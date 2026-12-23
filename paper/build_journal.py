@@ -81,7 +81,20 @@ def main() -> int:
     full_text = "\n".join((p.extract_text() or "") for p in reader.pages)
     if "??" in full_text or re.search(r"\[\?\]", full_text):
         raise SystemExit("ERROR: unresolved ?? or [?] reference found in journal_draft.pdf")
-    print(f"built {pdf.relative_to(ROOT)} ({pdf.stat().st_size // 1024} KiB, {len(reader.pages)} pages, 0 unresolved refs)")
+
+    log_path = BUILD / "journal_draft.log"
+    if log_path.exists():
+        log_txt = log_path.read_text(encoding="utf-8", errors="ignore")
+        over_h = re.findall(r"Overfull \\hbox.*", log_txt)
+        if over_h:
+            for ln in over_h[:10]:
+                print(f"  [OVERFULL] {ln}", file=sys.stderr)
+            raise SystemExit(f"ERROR: {len(over_h)} Overfull \\hbox warning(s) in journal_draft.log")
+
+    print(
+        f"built {pdf.relative_to(ROOT)} ({pdf.stat().st_size // 1024} KiB, "
+        f"{len(reader.pages)} pages, 0 unresolved refs, 0 Overfull \\hbox)"
+    )
     return 0
 
 

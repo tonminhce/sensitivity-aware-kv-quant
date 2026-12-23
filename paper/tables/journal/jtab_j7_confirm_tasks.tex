@@ -1,8 +1,8 @@
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
-\resizebox{\linewidth}{!}{%
+\fitbox{%
 \begin{tabular}{lrrrrrrr}
 \toprule
 Schedule (\texttt{Qwen3-1.7B}) & B/tok & QA Contain.\ (80) & Whole-Line EM (80) & Full F1 (80) & Ret.\ 1K (60) & Ret.\ 2K (48) & Ret.\ 4K (30) \\
@@ -18,6 +18,6 @@ Rand (drop L0) & 37,632 & 0/80 (0.0\%) & 0/80 (0.0\%) & 0.000 & 0/60 (0.0\%) & 0
 Unif. K4V4 (30.5k) & 30,464 & 0/80 (0.0\%) & 0/80 (0.0\%) & 0.005 & 0/60 (0.0\%) & 0/48 (0.0\%) & 0/30 (0.0\%) \\
 \bottomrule
 \end{tabular}}
-\caption{Stage 3B locked sealed downstream confirmation on \texttt{Qwen3-1.7B} (half-budget $37{,}632$\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context strict full-key passkey retrieval at 1024 tokens (20 articles $\times$ 3 depths), 2048 tokens (16 articles $\times$ 3 depths), 4096 tokens (10 articles $\times$ 3 depths). On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p{=}0.0001$), \texttt{First Key} ($19/80$, $p{=}0.0001$), \texttt{Rand (keep $L_0$)} ($12/80$, $p{=}0.0001$), and Value-only \texttt{K4V8} ($0/80$, $p{=}0.0001$).}
+\caption{Stage 3B locked sealed downstream confirmation on \texttt{Qwen3-1.7B} (half-budget $37{,}632$\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context strict full-key passkey retrieval at 1,024 tokens (20 articles ${\times}\,3$ depths), 2,048 tokens (16 articles ${\times}\,3$ depths), 4,096 tokens (10 articles ${\times}\,3$ depths). On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p{=}0.0001$), \texttt{First Key} ($19/80$, $p{=}0.0001$), \texttt{Rand (keep $L_0$)} ($12/80$, $p{=}0.0001$), and Value-only \texttt{K4V8} ($0/80$, $p{=}0.0001$).}
 \label{tab:j7-confirm-tasks}
 \end{table}

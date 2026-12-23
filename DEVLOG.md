@@ -1825,3 +1825,42 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 
 - Final human author review of `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to `https://arxiv.org/submit` (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list); future follow-on work on Apple Silicon Metal / CUDA GPUs, `>= 8B` models, and additional flat-scale architectures in `[2.5x, 3.0x)`.
 
+
+---
+
+## Session 18 — 2026-12-23 (Work PC: Windows 11 x86-64, Google Antigravity): Archival Journal Manuscript Overhaul, Typography & Layout Redesign, and Two-Round Independent Subagent Peer Review
+
+### 1. Completed work
+
+- **Standard Archival Typography, Float Discipline, and Scholarly Prose Rewrite (`paper/journal_draft.tex`):**
+  - Replaced the flat `10pt` `margin=1.82cm` (~100+ chars/line) layout with standard archival journal/preprint typography (`11pt`, `lmodern`, `letterpaper`, `top=1.0in, bottom=1.05in, left=1.08in, right=1.08in, headheight=22.5pt` -> `6.34in` line measure, ~74–80 chars/line, TMLR/JMLR-style horizontal title rules, concise ~280-word structured abstract opening Section 1 cleanly on Page 1, `fancyhdr` running headers, non-hyphenated section headings, `\clubpenalty=10000`, `\widowpenalty=10000`, and a dedicated `algorithm` float counter eliminating `Algorithm`/`Table` counter collisions).
+  - Enforced strict float ordering and section containment (`\usepackage{flafter}` + `\usepackage[section]{placeins}` + `[!htbp]` + explicit `\FloatBarrier` at section boundaries) so every figure and table renders strictly after its first textual reference and inside its own section, with historical J1/J3/J6 exploratory replication figures and tables cleanly organized in Appendix B.
+  - Elevated prose across Sections 1–10 from report-style bullet lists into cohesive archival academic narrative, adding formal **Proposition 1** (*Exact Three-Way Iso-Byte Equivalence* with proof), **Proposition 2** (*Expected Causal Pre-Softmax Score Perturbation Variance* deriving $P_4^{\mathrm{causal}}$ with proof), a ruled **Algorithm 1** float, unified $0$-based indexing across $l, t, h, g, c$ with explicit GQA head-group definition $G(h) = \{hG,\dots,(h+1)G-1\}$, mechanistic softmax-denominator distractor analysis for 1K->2K->4K retrieval scaling, and a register-accurate Section 8 Systems Architecture matching `crates/mnemosyne-{core,cpu,nn,cli}` (`+8`-biased unsigned 4-bit nibble packing, `unpack_i4x8_avx2`, 64-key stack-resident online-softmax `sdpa`, outer scalar Key-scale multiply, fused $\alpha_u = w_u s^{(V)}_{l,u,h}$ AXPY, `224 KiB` K+V scale scan + `8 KiB` CVaR sort buffer vs `5.25 MiB` payload dequantization, and exact CLI flags `--kv-profile auto --kv-auto-statistic` with `scale-sq`).
+- **Publication Figure, Table, and Bibliography Generator Upgrades (`research/make_journal_artifacts.py`, `paper/make_bibliography.py`):**
+  - `research/make_journal_artifacts.py`: embedded Type 42 vector fonts (`pdf.fonttype = 42`), switched all generated tables to `[!htbp]` with a non-stretching `\fitbox` width limiter, eliminated literal `\ ` backslashes in Figure 4 y-tick labels, redesigned Figure 5 (`jfig_j7_3tier_frontier.pdf`) into a crisp `2×3` layout including Stage-2 failure controls and split Table 8 (`jtab_j7_confirm_ppl.tex`) into readable Panel A + Panel B, removed bogus `120%`/`140%` ticks on percentage axes in Figures 6(a) and 10, added white text bounding pills in Figures 8–9 to prevent reference-line collisions, added `w_pad=2.0` twin-axis spacing in Figure 2, standardized mathematical minus signs (`$-$`) across all signed correlation/CI cells, mapped canonical model names in Table 10 (`Qwen2.5-0.5B`, `Qwen2.5-1.5B`, etc.), and grouped Table 15 by bold model headers.
+  - `paper/make_bibliography.py`: upgraded author formatting to archival `Surname, Given, Given Surname, ..., and Given Surname` (eliminating raw BibTeX `and` tokens and `M..`/`?.` double punctuation), italicized conference/journal/arXiv venues, and sorted cited references alphabetically for author-year `natbib`.
+- **Two-Round Independent Subagent Peer-Review Loop & Hardened Automated Gates (`research/check_journal_claims.py`, `paper/build_journal.py`):**
+  - Defined and invoked two independent read-only review subagents: `pdf-layout-reviewer` (inspecting all 38 rendered 150-DPI PNG pages and `journal_draft.log`) and `academic-manuscript-reviewer` (auditing prose depth, mathematical rigor, Rust codebase fidelity, and raw-JSON statistical fidelity).
+  - Resolved all 23 Round-1 typographic/layout findings and all 13 Round-1 factual/math/codebase findings (including aligning Section 5.1 6-model macro means `76.7% / -0.169 / +0.219`, Section 6.2 macro means `+0.698 / +0.713 / +0.752`, Stage-1 `tune` vs Stage-2 `validation` PPL labels for `ReplayMSE` and `P1_val_only`, `p >= 0.63` 1K retrieval bound, Axis-2 vs Axis-1 attribution in Section 7.4, and `--kv-auto-statistic` / `scale-sq`).
+  - Expanded `research/check_journal_claims.py` from 123 to **136 automated checks** and added a hard **`0 Overfull \hbox`** failure gate in `paper/build_journal.py`.
+  - Round-2 independent sign-off: **`10.0 / 10`** from `pdf-layout-reviewer` (`0 Overfull \hbox`, `0 Overfull \vbox`, `0 Underfull \hbox`, `0 LaTeX/natbib warnings` across all 38 pages) and **`9.5–10.0 / 10` (Accept / Sign-Off)** from `academic-manuscript-reviewer`.
+
+### 2. Tests & verification gates executed
+
+- `python paper/build_journal.py`: PASS (`21` journal artifacts generated, `136/136` claim checks PASS, `52` cited keys verified, `paper/build/journal_draft.pdf` built at `902 KiB`, `38 pages`, `0 unresolved refs`, `0 Overfull \hbox`, `0 LaTeX warnings`)
+- `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz` packed with `24 files`, `521 KiB`, standalone isolated Tectonic compilation verified with `0 unresolved refs, 0 overfull hboxes`)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python paper/build_paper.py`: PASS (`232/232` workshop claims verified)
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21` artifacts present)
+- `cargo fmt --all -- --check`: PASS
+- `cargo clippy --workspace --all-targets -- -D warnings`: PASS
+
+### 3. Verified benchmark results
+
+- No new runtime benchmarks were executed or modified in this manuscript-engineering session; all 21 figures/tables and all 136 automated claim checks were regenerated and verified directly against the committed raw JSON baselines from Sessions 14–17.
+
+### 4. Known caveats, technical debt, and research updates
+
+- **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Sessions 17–18; no protocol amendments or changes to experimental verdicts. All limitations in Section 9.2 (per-token symmetric scope, `[2.5x, 3.0x)` unpopulated flat-scale band, single Windows x86-64 CPU benchmark host, Wikipedia-derived confirmation splits, and AI-assistance disclosure) remain explicitly stated.
+- **Next recommended task:** Final human author inspection of `paper/build/journal_draft.pdf` and upload of `paper/build/arxiv_submission.tar.gz` to `https://arxiv.org/submit` (`cs.LG` primary, `cs.CL` / `cs.DC` secondary).
