@@ -178,3 +178,15 @@ The model identifiers above are those available in local logs/system context. Ex
 “This work was developed with assistance from AI coding agents (Google Antigravity with Gemini-family models, 2026-12-11 to 2026-12-14; DeepSeek Harness/DeepSeek-Flash, 2026-12-15; DeepSeek Harness/MiniMax-M3.1-Flash, 2026-12-16) used for code implementation, debugging, test/benchmark orchestration, literature search, and drafting of research documentation. The human authors defined the research direction, verified [describe verification], and are solely responsible for the content. All reported measurements were produced by executing the provided code; raw data and commands are available at [artifact URL]. AI-generated citations and claims were independently checked by [person(s)/procedure].”
 
 *The final sentence must only be used once such verification has actually occurred.*
+
+## 8. Codex editorial review on 2026-12-23 (preprint at `1967bff`)
+
+OpenAI Codex reviewed a 24-page preprint, wrote a [Vietnamese review with optional English revisions](../paper/reviews/journal_draft_review_vi.md), produced a separate annotated PDF and example figure, and authored a read-only Python audit. It checked the split manifests, recomputed PPL and task scores from saved records, checked timing labels and selected primary literature, and ran an exploratory 4K sign-flip enumeration. The corrections in RESULTS §11.5 and LIMITATIONS §11.1 record this assistance. No new model benchmark, protocol amendment, full bibliography verification, independent human review or publication occurred in this task. The original manuscript was left for the author to revise.
+
+## 9. Claude Code format pass on 2026-12-23 (journal preprint)
+
+Claude Code redrew the figures, restructured table columns and headers, moved captions above tables and adjusted float placement for the journal preprint. It used the existing baseline JSON files and ran no new experiments. Body prose and measured values were not changed. Captions gained short notes on the redrawn marks, and Table 9's constant bit-identity column became a caption sentence. No independent human review is claimed.
+
+## 10. Claude Code factual corrections on 2026-12-23 (journal preprint)
+
+At the author's request, Claude Code edited body prose and captions of the journal preprint to correct the dataset name (WikiText-2, not WikiText-103), the attribution of the P4 timing (same-token, not causal-prefix) and the perplexity sample count (220 article-cell pairs over 60 distinct articles). It checked each correction against the split builder, the saved baseline JSON and the git history, and added matching checks to the claim gate. It ran no new experiments and changed no measured values.

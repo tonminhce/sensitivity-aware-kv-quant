@@ -1,22 +1,23 @@
 \begin{table}[!htbp]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.8pt}
-\fitbox{%
-\begin{tabular}{@{}llrrrrrrrr@{}}
-\toprule
-Proxy (Exact Formula) & Signal & \multicolumn{4}{c}{Degrade ($K|V_4$ KL Ratio $\rho$)} & \multicolumn{4}{c}{Upgrade (Rescue from K4V4 $\rho$)} \\
-\cmidrule(lr){3-6}\cmidrule(lr){7-10}
- & & Q2.5-0.5B & Smol2-360M & TinyLlama & \textbf{Macro} & Q2.5-0.5B & Smol2-360M & TinyLlama & \textbf{Macro} \\
-\midrule
-$P_1 = S_l$ (0-grad) & 1-pass scale & $+0.790$ & $+0.668$ & $+0.628$ & $\mathbf{+0.696}$ & $+0.443$ & $+0.295$ & $+0.199$ & $\mathbf{+0.312}$ \\
-$M_2(l)$ (0-grad) & 1-pass scale$^2$ & $+0.804$ & $+0.690$ & $+0.647$ & $\mathbf{+0.714}$ & $+0.423$ & $+0.343$ & $+0.213$ & $\mathbf{+0.326}$ \\
-True KVmix $\|\nabla_{W_K}\mathcal{L}\|_F$ & bwd $W_K$ & $+0.031$ & $+0.270$ & $+0.362$ & $+0.221$ & $-0.174$ & $-0.045$ & $+0.195$ & $-0.008$ \\
-True KVmix $\|\nabla_{W_{K,V}}\mathcal{L}\|_F$ & bwd $W_{K,V}$ & $+0.481$ & $+0.211$ & $-0.263$ & $+0.143$ & $+0.346$ & $+0.374$ & $+0.108$ & $+0.276$ \\
-RateQuant $\sum (g_K\Delta K)^2$ & bwd sq. & $+0.794$ & $+0.770$ & $+0.258$ & $+0.607$ & $+0.453$ & $+0.194$ & $+0.283$ & $+0.310$ \\
-Abs.\ Taylor $\sum |g_K\Delta K|$ & bwd act. & $+0.817$ & $+0.799$ & $+0.641$ & $+0.752$ & $+0.365$ & $+0.402$ & $+0.474$ & $+0.414$ \\
-\bottomrule
-\end{tabular}}
 \caption{True projection-weight gradient KVmix ($\|\partial\mathcal{L}/\partial W_K\|_F$ and joint $W_{K,V}$), squared-gradient RateQuant ($\sum(g_K\Delta K)^2$), and activation-level Abs.\ 1st-Order Taylor against zero-gradient $P_1, M_2$ across three checkpoints (exact 128-token disjoint calibration; 11 held-out documents $\times$ $16$ positions). \textbf{Directional asymmetry:} every estimator drops substantially when predicting single-layer \emph{rescue} from collapsed K4V4 ($+0.310$--$+0.414$) vs.\ single-layer \emph{degradation} from K8V4 ($+0.607$--$+0.752$), explaining why end-to-end multi-layer evaluation is decisive. Same-frame post-RoPE channel Key--Query Pearson $r$ on exact 128-token calibration text confirms weak within-layer alignment on Qwen3-1.7B ($-0.058$), Qwen3-4B ($+0.144$), and SmolLM3-3B ($+0.214$), rising to $+0.453$ on flat-scale Phi-4-mini.}
 \label{tab:j7-grad-audit}
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\fitbox{%
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Proxy & \multicolumn{4}{c}{Degrade ($K|V_4$ KL Ratio $\rho$)} & \multicolumn{4}{c}{Upgrade (Rescue from K4V4 $\rho$)} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+ & Qwen2.5 & SmolLM2 & TinyLlama & & Qwen2.5 & SmolLM2 & TinyLlama & \\
+(exact formula) & 0.5B & 360M & 1.1B & \textbf{Macro} & 0.5B & 360M & 1.1B & \textbf{Macro} \\
+\midrule
+\textbf{\boldmath $P_1 = S_l$ (0-grad)} & $+0.790$ & $+0.668$ & $+0.628$ & $+0.696$ & $+0.443$ & $+0.295$ & $+0.199$ & $+0.312$ \\
+\textbf{\boldmath $M_2(l)$ (0-grad)} & $+0.804$ & $+0.690$ & $+0.647$ & $+0.714$ & $+0.423$ & $+0.343$ & $+0.213$ & $+0.326$ \\
+True KVmix $\|\nabla_{W_K}\mathcal{L}\|_F$ & $+0.031$ & $+0.270$ & $+0.362$ & $+0.221$ & $-0.174$ & $-0.045$ & $+0.195$ & $-0.008$ \\
+True KVmix $\|\nabla_{W_{K,V}}\mathcal{L}\|_F$ & $+0.481$ & $+0.211$ & $-0.263$ & $+0.143$ & $+0.346$ & $+0.374$ & $+0.108$ & $+0.276$ \\
+RateQuant $\sum (g_K\Delta K)^2$ & $+0.794$ & $+0.770$ & $+0.258$ & $+0.607$ & $+0.453$ & $+0.194$ & $+0.283$ & $+0.310$ \\
+Abs.\ Taylor $\sum |g_K\Delta K|$ & $+0.817$ & $+0.799$ & $+0.641$ & $+0.752$ & $+0.365$ & $+0.402$ & $+0.474$ & $+0.414$ \\
+\bottomrule
+\end{tabular}}
 \end{table}

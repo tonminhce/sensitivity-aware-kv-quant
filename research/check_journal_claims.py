@@ -113,13 +113,21 @@ def main() -> int:
         g.check(f"{ov:.1f}" in tex, f"Stage 0 5-prompt overlap {m}={ov:.1f}% missing from journal_draft.tex")
 
     # ------------------------------------------------------------------
-    # 6. Stage 3A Locked Sealed PPL Confirmation (5 cells, N=220)
+    # 6. Stage 3A Locked Sealed PPL Confirmation (5 cells, 220 article-cell pairs over 60 articles)
     # ------------------------------------------------------------------
     s3 = _load(BASELINES / "j7_confirm_ppl_windows_x86_64.json")
     t_ppl = (TABS / "jtab_j7_confirm_ppl.tex").read_text(encoding="utf-8")
     total_articles = sum(c["n_articles"] for c in s3["cells"].values())
-    g.check(total_articles == 220, f"Expected 220 total sealed PPL articles, got {total_articles}")
-    g.check("220" in tex, "Expected total sealed PPL article count 220 in journal_draft.tex")
+    g.check(total_articles == 220, f"Expected 220 sealed PPL article-cell pairs, got {total_articles}")
+    g.check("220" in tex, "Expected sealed PPL article-cell pair count 220 in journal_draft.tex")
+    # The five cells reuse the same articles, so 220 counts article-cell pairs, not independent articles.
+    unique_articles = {a["article_id"] for c in s3["cells"].values() for arm in c["per_article"].values() for a in arm}
+    g.check(len(unique_articles) == 60, f"Expected 60 distinct sealed PPL articles, got {len(unique_articles)}")
+    for where, src in (("journal_draft.tex", tex), ("jtab_j7_confirm_ppl.tex", t_ppl)):
+        flat = re.sub(r"\s+", " ", src)
+        g.check("$60$ distinct" in flat, f"{where} must state that the 220 pairs cover $60$ distinct articles")
+        m = re.search(r"N ?= ?220|220\$?[ -]+(?:\w+[ -]+)?articles?\b(?!--)", flat)
+        g.check(m is None, f"{where} counts 220 article-cell pairs as articles: {m.group(0)!r}" if m else where)
 
     key_vs_joint_wins = 0
     key_vs_val_wins = 0
@@ -228,6 +236,13 @@ def main() -> int:
     for pat, err in jargon_patterns:
         m = re.search(pat, combined_visible, flags=re.IGNORECASE)
         g.check(m is None, f"{err}: matched {m.group(0)!r}" if m else err)
+
+    # All corpora are WikiText-2 (benchmarks/j7_revision/build_corpus_splits.py reads wikitext-2-raw-v1).
+    g.check("WikiText-103" not in combined_visible, "Corpus is WikiText-2 raw; 'WikiText-103' is a wrong dataset name")
+    # The calibration benchmark timed ScaleSqQuerySq (same-token P4), never CausalPrefixQuery.
+    for sent in re.split(r"(?<=[.;])\s+", combined_visible):
+        if re.search(r"\+2\.20?\\%\$--|31\.09\\times", sent):
+            g.check("same-token" in sent, f"P4 timing must be attributed to same-token P4: {' '.join(sent.split())[:140]!r}")
 
     raw_tab_dashes = re.findall(r".{0,18}[\u2013\u2014].{0,18}", all_tabs_txt)
     g.check(len(raw_tab_dashes) == 0, f"Raw Unicode en/em-dash found in jtab*.tex (use '--' or '---'): {raw_tab_dashes[:3]}")

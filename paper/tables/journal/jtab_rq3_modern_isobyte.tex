@@ -1,5 +1,7 @@
 \begin{table}[!htbp]
 \centering
+\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four 2025 architectures (4 disjoint WikiText-2 test segments, calibrated via a 600-character / 141--144-token WikiText-2 validation prefix; exact managed KV bytes asserted on every run). Key-only $2k \times \mathrm{K8V4}$ beats byte-matched Joint $k \times \mathrm{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation appears in Table~\ref{tab:j7-confirm-ppl}).}
+\label{tab:j-rq3-modern-isobyte}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
 \fitbox{%
@@ -7,12 +9,10 @@
 \toprule
 Model & Iso B/tok & K8V4 & K4V4 & \textbf{Key $P_1$} & Key $P_4$ & Key $P_2$ & First K & Joint $P_1$ & Edges K & Rand K & Inv.\ K \\
 \midrule
-Qwen3-1.7B (QK-Norm) & 37,632 & 25.32 & 22,241.8 & 25.22 & 25.22 & 40.91 & \textbf{24.55} & 31.88 & 33.70 & 20,207.4 & 79,388.2 \\
-SmolLM3-3B (3:1 RoPE/NoPE) & 24,192 & 15.31 & 16.93 & \textbf{15.43} & 15.51 & 15.67 & 15.44 & 15.87 & 16.40 & 15.92 & 16.66 \\
-Phi-4-mini (Flat-Scale Boundary) & 43,008 & 17.51 & 20.14 & 18.69 & 19.36 & \textbf{18.13} & 18.38 & 19.22 & 18.43 & 18.95 & 18.75 \\
-Qwen3-4B-2507 (QK-Norm) & 48,384 & 15.48 & 4,540.4 & 16.45 & 16.39 & \textbf{16.20} & 16.54 & 17.10 & 16.73 & 3,631.0 & 4,603.1 \\
+Qwen3-1.7B & 37,632 & 25.32 & 22.2k & 25.22 & 25.22 & 40.91 & \textbf{24.55} & 31.88 & 33.70 & 20.2k & 79.4k \\
+SmolLM3-3B & 24,192 & 15.31 & 16.93 & \textbf{15.43} & 15.51 & 15.67 & 15.44 & 15.87 & 16.40 & 15.92 & 16.66 \\
+Phi-4-mini & 43,008 & 17.51 & 20.14 & 18.69 & 19.36 & \textbf{18.13} & 18.38 & 19.22 & 18.43 & 18.95 & 18.75 \\
+Qwen3-4B-2507 & 48,384 & 15.48 & 4.5k & 16.45 & 16.39 & \textbf{16.20} & 16.54 & 17.10 & 16.73 & 3.6k & 4.6k \\
 \bottomrule
 \end{tabular}}
-\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\downarrow$) across four 2025 architectures (4 disjoint WikiText-2 test segments, calibrated via a 600-character / 141--144-token WikiText-2 validation prefix; exact managed KV bytes asserted on every run). Key-only $2k \times \mathrm{K8V4}$ beats byte-matched Joint $k \times \mathrm{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation on $N = 220$ independent articles appears in Table~\ref{tab:j7-confirm-ppl}).}
-\label{tab:j-rq3-modern-isobyte}
 \end{table}

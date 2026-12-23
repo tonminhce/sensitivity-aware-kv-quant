@@ -1,23 +1,25 @@
 \begin{table}[!htbp]
 \centering
+\caption{Held-out downstream evaluation on Qwen3-1.7B (half-budget $37{,}632$\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context exact full-key passkey retrieval at 1,024 tokens (20 articles $\times$ $3$ depths), 2,048 tokens (16 articles $\times$ $3$ depths), 4,096 tokens (10 articles $\times$ $3$ depths). On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p = 0.0001$), Early-Layer Key ($19/80$, $p = 0.0001$), $L_0$-Preserved Random ($12/80$, $p = 0.0001$), and Value-only K4V8 ($0/80$, $p = 0.0001$).}
+\label{tab:j7-confirm-tasks}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
 \fitbox{%
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Schedule (Qwen3-1.7B) & B/tok & QA Contain.\ (80) & Whole-Line EM (80) & Full F1 (80) & Ret.\ 1K (60) & Ret.\ 2K (48) & Ret.\ 4K (30) \\
+ & & \multicolumn{3}{c}{Extractive QA, hits (\%)} & \multicolumn{3}{c}{Passkey retrieval, hits (\%)} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+Schedule & B/tok & \multicolumn{1}{c}{Contain.} & Whole-Line EM & Full F1 & \multicolumn{1}{c}{1K} & \multicolumn{1}{c}{2K} & \multicolumn{1}{c}{4K} \\
 \midrule
-Unif.\ K8V4 (44.8k) & 44,800 & 66/80 (82.5\%) & 43/80 (53.8\%) & 0.657 & 31/60 (51.7\%) & 30/48 (62.5\%) & 20/30 (66.7\%) \\
-\textbf{RRF Key (Tier 1)} & 37,632 & 53/80 (66.2\%) & 25/80 (31.2\%) & 0.448 & 24/60 (40.0\%) & 32/48 (66.7\%) & 25/30 (83.3\%) \\
-\textbf{$P_1$ Key (Tier 1)} & 37,632 & 48/80 (60.0\%) & 28/80 (35.0\%) & 0.449 & 25/60 (41.7\%) & 29/48 (60.4\%) & 21/30 (70.0\%) \\
-Early-Layer Key & 37,632 & 19/80 (23.8\%) & 12/80 (15.0\%) & 0.183 & 28/60 (46.7\%) & 26/48 (54.2\%) & 12/30 (40.0\%) \\
-$P_1$ Joint ($7 \times \mathrm{K8V8}$) & 37,632 & 4/80 (5.0\%) & 2/80 (2.5\%) & 0.047 & 23/60 (38.3\%) & 4/48 (8.3\%) & 6/30 (20.0\%) \\
-Rand ($L_0$-Preserved) & 37,632 & 12/80 (15.0\%) & 7/80 (8.8\%) & 0.119 & 15/60 (25.0\%) & 6/48 (12.5\%) & 9/30 (30.0\%) \\
-$P_1$ Val-Only (K4V8) & 37,632 & 0/80 (0.0\%) & 0/80 (0.0\%) & 0.006 & 0/60 (0.0\%) & 0/48 (0.0\%) & 0/30 (0.0\%) \\
-Rand ($L_0$-Dropped) & 37,632 & 0/80 (0.0\%) & 0/80 (0.0\%) & 0.000 & 0/60 (0.0\%) & 0/48 (0.0\%) & 0/30 (0.0\%) \\
-Unif.\ K4V4 (30.5k) & 30,464 & 0/80 (0.0\%) & 0/80 (0.0\%) & 0.005 & 0/60 (0.0\%) & 0/48 (0.0\%) & 0/30 (0.0\%) \\
+Unif.\ K8V4 (44.8k) & 44,800 & 66/80 (82.5) & 43/80 (53.8) & 0.657 & 31/60 (51.7) & 30/48 (62.5) & 20/30 (66.7) \\
+\textbf{\boldmath RRF Key (Tier 1)} & 37,632 & 53/80 (66.2) & 25/80 (31.2) & 0.448 & 24/60 (40.0) & 32/48 (66.7) & 25/30 (83.3) \\
+\textbf{\boldmath $P_1$ Key (Tier 1)} & 37,632 & 48/80 (60.0) & 28/80 (35.0) & 0.449 & 25/60 (41.7) & 29/48 (60.4) & 21/30 (70.0) \\
+Early-Layer Key & 37,632 & 19/80 (23.8) & 12/80 (15.0) & 0.183 & 28/60 (46.7) & 26/48 (54.2) & 12/30 (40.0) \\
+$P_1$ Joint ($7 \times \mathrm{K8V8}$) & 37,632 & 4/80 (5.0) & 2/80 (2.5) & 0.047 & 23/60 (38.3) & 4/48 (8.3) & 6/30 (20.0) \\
+Rand ($L_0$-Preserved) & 37,632 & 12/80 (15.0) & 7/80 (8.8) & 0.119 & 15/60 (25.0) & 6/48 (12.5) & 9/30 (30.0) \\
+$P_1$ Val-Only (K4V8) & 37,632 & 0/80 (0.0) & 0/80 (0.0) & 0.006 & 0/60 (0.0) & 0/48 (0.0) & 0/30 (0.0) \\
+Rand ($L_0$-Dropped) & 37,632 & 0/80 (0.0) & 0/80 (0.0) & 0.000 & 0/60 (0.0) & 0/48 (0.0) & 0/30 (0.0) \\
+Unif.\ K4V4 (30.5k) & 30,464 & 0/80 (0.0) & 0/80 (0.0) & 0.005 & 0/60 (0.0) & 0/48 (0.0) & 0/30 (0.0) \\
 \bottomrule
 \end{tabular}}
-\caption{Held-out downstream evaluation on Qwen3-1.7B (half-budget $37{,}632$\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context exact full-key passkey retrieval at 1,024 tokens (20 articles $\times$ $3$ depths), 2,048 tokens (16 articles $\times$ $3$ depths), 4,096 tokens (10 articles $\times$ $3$ depths). On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p = 0.0001$), Early-Layer Key ($19/80$, $p = 0.0001$), $L_0$-Preserved Random ($12/80$, $p = 0.0001$), and Value-only K4V8 ($0/80$, $p = 0.0001$).}
-\label{tab:j7-confirm-tasks}
 \end{table}

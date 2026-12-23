@@ -1,5 +1,7 @@
 \begin{table}[!htbp]
 \centering
+\caption{End-to-end forward-pass causal intervention ($K_l \leftarrow K_l + \alpha(\mathcal{R}_4(K_l) - K_l)$ across 16 causal positions on 128-token disjoint calibration text). On all three models, $S_l$ predicts $\|\Delta K_l\|$ ($\rho \ge +0.986$), correlates positively with $\|Q_l\|$ (ruling out inverse $Q' = Q/4$ cancellation on real weights), propagates into pre-softmax $\|\Delta(QK^\top/\sqrt{d})\|$ ($\rho \in [+0.793, +0.951]$), and exhibits near-quadratic small-perturbation KL scaling ($4.06\times$--$4.19\times$). On TinyLlama-1.1B, high inter-layer $\|Q_l\|$ variance makes $\|Q_l\|\|K_l\|$ ($+0.626$) stronger than $S_l$ ($+0.444$).}
+\label{tab:j2-causal}
 \footnotesize
 \setlength{\tabcolsep}{2.4pt}
 \begin{autotabular}{lrrrrrrrr}
@@ -11,6 +13,4 @@ SmolLM2-360M & $+0.986$ & $+0.170$ & $+0.793$ & $+0.789$ & $+0.766$ & $+0.625$ &
 TinyLlama-1.1B & $+0.993$ & $+0.340$ & $+0.840$ & $+0.444$ & $+0.379$ & $+0.626$ & $+0.604$ & $4.19\times$ \\
 \bottomrule
 \end{autotabular}
-\caption{End-to-end forward-pass causal intervention ($K_l \leftarrow K_l + \alpha(\mathcal{R}_4(K_l) - K_l)$ across 16 causal positions on 128-token disjoint calibration text). On all three models, $S_l$ predicts $\|\Delta K_l\|$ ($\rho \ge +0.986$), correlates positively with $\|Q_l\|$ (ruling out inverse $Q' = Q/4$ cancellation on real weights), propagates into pre-softmax $\|\Delta(QK^\top/\sqrt{d})\|$ ($\rho \in [+0.793, +0.951]$), and exhibits near-quadratic small-perturbation KL scaling ($4.06\times$--$4.19\times$). On TinyLlama-1.1B, high inter-layer $\|Q_l\|$ variance makes $\|Q_l\|\|K_l\|$ ($+0.626$) stronger than $S_l$ ($+0.444$).}
-\label{tab:j2-causal}
 \end{table}

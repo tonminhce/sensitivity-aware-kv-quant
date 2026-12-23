@@ -1,5 +1,7 @@
 \begin{table}[!htbp]
 \centering
+\caption{Iso-byte Key-only ($2k \times \mathrm{K8V4}$) versus joint K+V ($k \times \mathrm{K8V8}$) allocation on the held-out WikiText-2 test split (token-weighted pooled perplexity $\downarrow$), strictly calibrated on a disjoint 128-token WikiText-2 validation passage. Unif.\ K8V4 uses a strictly larger byte budget and serves as the upper reference; Rand.\ Key averages across seeded random subsets (preserving Layer~0 on Qwen models). Bold marks the best iso-byte schedule in each row.}
+\label{tab:j1-isobyte}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
 \fitbox{%
@@ -14,6 +16,4 @@ Qwen2.5-1.5B (Q4\_0) & 9,408 (14K/7J) & 11.42 & \textbf{11.99} & 12.68 & 12.14 &
 TinyLlama-1.1B (Q4\_0) & 7,616 (10K/5J) & 9.31 & 9.63 & 9.69 & 9.75 & 9.74 & \textbf{9.61} & 9.73 \\
 \bottomrule
 \end{tabular}}
-\caption{Iso-byte Key-only ($2k \times \mathrm{K8V4}$) versus joint K+V ($k \times \mathrm{K8V8}$) allocation on the held-out WikiText-2 test split (token-weighted pooled perplexity $\downarrow$), strictly calibrated on a disjoint 128-token WikiText-2 validation passage. Unif.\ K8V4 uses a strictly larger byte budget and serves as the upper reference; Rand.\ Key averages across seeded random subsets (preserving Layer~0 on Qwen models). Bold marks the best iso-byte schedule in each row.}
-\label{tab:j1-isobyte}
 \end{table}

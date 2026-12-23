@@ -200,7 +200,7 @@ def main() -> None:
         "% Do not edit by hand: run `python paper/make_bibliography.py`.",
         "\\begin{thebibliography}{99}",
         "\\small",
-        "\\setlength{\\itemsep}{3pt plus 1pt}",
+        "\\setlength{\\itemsep}{3pt plus 1pt minus 1pt}",
         "\\setlength{\\parskip}{0pt}",
     ]
     for key in cited_sorted:
