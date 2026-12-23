@@ -1,9 +1,8 @@
 \begin{table}[!htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\fitbox{%
-\begin{tabular}{llrrrrrrrr}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}@{}llrrrrrrrr@{}}
 \toprule
 Proxy & Cost & \multicolumn{2}{c}{Qwen2.5-0.5B} & \multicolumn{2}{c}{SmolLM2-360M} & \multicolumn{2}{c}{TinyLlama-1.1B} & \multicolumn{2}{c}{Macro Mean} \\
  & & $\rho_{\mathrm{all}}$ & R@50\% & $\rho_{\mathrm{all}}$ & R@50\% & $\rho_{\mathrm{all}}$ & R@50\% & $\bar{\rho}_{\mathrm{all}}$ & $\bar{\rho}_{\mathrm{int}}$ \\
@@ -19,7 +18,7 @@ ARKV Spread Comp.\ (attn) & attn map $O(T^2)$ & $+0.378$ & 0.58 & $+0.443$ & 0.6
 Attn Entropy Max (attn) & attn map $O(T^2)$ & $+0.440$ & 0.50 & $+0.356$ & 0.69 & $-0.154$ & 0.55 & $+0.214$ & $+0.298$ \\
 Edges Depth & 0-cost static & $+0.293$ & 0.58 & $-0.228$ & 0.38 & $-0.553$ & 0.18 & $-0.162$ & $-0.053$ \\
 \bottomrule
-\end{tabular}}
-\caption{Disjoint multi-position Key sensitivity (conditional Key degradation $K|V_4$, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents ${\times}\,16$ positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \texttt{wiki.\allowbreak valid.\allowbreak raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (\texttt{KVmix} $\|\partial\mathcal{L}/\partial W_K\|_F$), squared-gradient \texttt{RateQuant}, and upgrade-direction asymmetry are reported separately in Table~\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\Delta\bar{\rho}(M_2 - \text{Abs.\ Taylor}) = -0.040$, 95\% CI $[-0.122, +0.011]$.}
+\end{tabular*}
+\caption{Disjoint multi-position Key sensitivity (conditional Key degradation $K|V_4$, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents $\times$ $16$ positions/doc $= 176$ evaluated positions; all proxies calibrated strictly on disjoint 128-token \texttt{wiki.\allowbreak valid.\allowbreak raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (KVmix $\|\partial\mathcal{L}/\partial W_K\|_F$), squared-gradient RateQuant, and upgrade-direction asymmetry are reported separately in Table~\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\Delta\bar{\rho}(M_2 - \text{Abs.\ Taylor}) = -0.040$, 95\% CI $[-0.122, +0.011]$.}
 \label{tab:j3-baselines}
 \end{table}

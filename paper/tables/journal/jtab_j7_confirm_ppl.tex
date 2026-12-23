@@ -1,10 +1,10 @@
 \begin{table}[!htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.2pt}
-\textbf{Panel A: Held-Out Token-Weighted Pooled Perplexity ($\downarrow$, $N{=}220$ Untouched Articles)}\\[3pt]
+\setlength{\tabcolsep}{2.9pt}
+\textbf{Panel A: Held-Out Token-Weighted Pooled Perplexity ($\downarrow$, $N = 220$ Untouched Articles)}\\[3pt]
 \fitbox{%
-\begin{tabular}{llrrrrrrrrrrr}
+\begin{tabular}{@{}llrrrrrrrrrrr@{}}
 \toprule
 Held-Out Cell ($N$) & B/tok & K8V4 & K4V4 & $P_1$ K & RRF K & $P_4^{\mathrm{c}}$ K & Early K & Swap K & $P_1$ J & Early J & $P_1$ V & Keep $L_0$ \\
 \midrule
@@ -16,19 +16,19 @@ Qwen3-4B* (30) & 48,384 & 10.76 & 6.7k & 11.32 & 11.25 & \textbf{11.11} & 11.37 
 \bottomrule
 \end{tabular}}\\[6pt]
 \textbf{Panel B: Pre-Registered Paired $\Delta\mathrm{NLL}$ Contrasts, Article Win Counts, and Step-Down $p_{\mathrm{Holm}}$}\\[3pt]
-\setlength{\tabcolsep}{3.6pt}
+\setlength{\tabcolsep}{3.4pt}
 \fitbox{%
-\begin{tabular}{lrrll}
+\begin{tabular}{@{}lrrll@{}}
 \toprule
-Held-Out Cell & $P_1$ K $-$ $P_1$ J [95\% CI] (Wins) & $p_{\mathrm{Holm}}(K{<}J)$ & $P_1$ K $-$ Early K (Wins, $p_{\mathrm{Holm}}$) & Best Challenger $-$ $P_1$ K \\
+Held-Out Cell & $P_1$ K $-$ $P_1$ J [95\% CI] (Wins) & $p_{\mathrm{Holm}}(K < J)$ & $P_1$ K $-$ Early K (Wins, $p_{\mathrm{Holm}}$) & Best Challenger $-$ $P_1$ K ($p_{\mathrm{Holm}}$) \\
 \midrule
-Qwen3-1.7B Half & $-0.169$ $[-0.187,-0.149]$ (60/60) & 0.0006 & $-0.013$ (37/60, $p_{\mathrm{H}}{=}0.108$) & $P_4^{\mathrm{c}}$ K: $+0.000$ ($p_{\mathrm{H}}{=}1.0000$) \\
-Qwen3-1.7B Tight & $-0.419$ $[-0.453,-0.387]$ (40/40) & 0.0006 & $+0.018$ (16/40, $p_{\mathrm{H}}{=}0.085$) & $P_4^{\mathrm{c}}$ K: $-0.067$ ($p_{\mathrm{H}}{=}0.0006$) \\
-Phi-4-mini Flat & $-0.025$ $[-0.031,-0.020]$ (53/60) & 0.0006 & $+0.015$ (18/60, $p_{\mathrm{H}}{=}0.003$) & RRF K: $-0.018$ ($p_{\mathrm{H}}{=}0.0008$) \\
-SmolLM3-3B* & $-0.015$ $[-0.020,-0.008]$ (26/30) & 0.0010 & $-0.010$ (20/30, $p_{\mathrm{H}}{=}0.036$) & $P_4^{\mathrm{c}}$ K: $-0.007$ ($p_{\mathrm{H}}{=}0.0360$) \\
-Qwen3-4B* & $-0.018$ $[-0.028,-0.007]$ (25/30) & 0.0090 & $-0.005$ (15/30, $p_{\mathrm{H}}{=}0.322$) & $P_4^{\mathrm{c}}$ K: $-0.018$ ($p_{\mathrm{H}}{=}0.0006$) \\
+Qwen3-1.7B Half & $-0.169$ $[-0.187,-0.149]$ (60/60) & 0.0006 & $-0.013$ (37/60, 0.108) & $P_4^{\mathrm{c}}$ K: $+0.000$ (1.0000) \\
+Qwen3-1.7B Tight & $-0.419$ $[-0.453,-0.387]$ (40/40) & 0.0006 & $+0.018$ (16/40, 0.085) & $P_4^{\mathrm{c}}$ K: $-0.067$ (0.0006) \\
+Phi-4-mini Flat & $-0.025$ $[-0.031,-0.020]$ (53/60) & 0.0006 & $+0.015$ (18/60, 0.003) & RRF K: $-0.018$ (0.0008) \\
+SmolLM3-3B* & $-0.015$ $[-0.020,-0.008]$ (26/30) & 0.0010 & $-0.010$ (20/30, 0.036) & $P_4^{\mathrm{c}}$ K: $-0.007$ (0.0360) \\
+Qwen3-4B* & $-0.018$ $[-0.028,-0.007]$ (25/30) & 0.0090 & $-0.005$ (15/30, 0.322) & $P_4^{\mathrm{c}}$ K: $-0.018$ (0.0006) \\
 \bottomrule
 \end{tabular}}
-\caption{Held-out perplexity evaluation ($N{=}220$ untouched \texttt{wiki.\allowbreak train.\allowbreak raw} articles ${\times}\,512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \textbf{Panel A} reports pooled perplexity across anchors (\texttt{K8V4}, \texttt{K4V4}), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), native Rust Value-only ($P_1$ V = $2k{\times}\texttt{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($<0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}
+\caption{Held-out perplexity evaluation ($N = 220$ untouched \texttt{wiki.\allowbreak train.\allowbreak raw} articles $\times$ $512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), native Rust Value-only ($P_1$ V $= 2k \times \mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}
 \label{tab:j7-confirm-ppl}
 \end{table}

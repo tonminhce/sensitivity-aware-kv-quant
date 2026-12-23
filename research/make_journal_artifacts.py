@@ -376,7 +376,7 @@ def build_j1() -> list[Path]:
         else:
             span = max(max(vals), u44) - min(min(vals), u84)
             left_lim = max(0.0, min(min(vals), u84) - 0.18 * span)
-            right_lim = max(max(vals), u44) + 0.88 * span
+            right_lim = max(max(vals), u44) + 1.15 * span
             ax.set_xlim(left=left_lim, right=right_lim)
             xlabel = "Pooled WikiText-2 PPL (linear, lower better)"
 
@@ -388,15 +388,15 @@ def build_j1() -> list[Path]:
             ax.axvline(u44, color="#b2182b", ls=":", lw=1.05, alpha=0.75, label=f"Unif. K4V4 ({u44_lbl})")
         for y, v in zip(ys, vals):
             lbl_v = f"{v/1000.0:.1f}k" if v >= 1000 else f"{v:.2f}"
-            x_txt = v * 1.12 if use_log else v + 0.04 * (right_lim - left_lim)
+            x_txt = v * 1.12 if use_log else v + 0.035 * (right_lim - left_lim)
             ax.text(
                 x_txt,
                 y,
                 lbl_v,
                 va="center",
                 ha="left",
-                fontsize=7.3,
-                bbox=dict(boxstyle="round,pad=0.08", facecolor="white", edgecolor="none", alpha=0.84),
+                fontsize=7.1,
+                bbox=dict(boxstyle="round,pad=0.10", facecolor="white", edgecolor="none", alpha=0.92),
                 zorder=5,
             )
         ax.set_xlabel(xlabel, fontsize=7.5)
@@ -420,11 +420,11 @@ def build_j1() -> list[Path]:
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.5pt}",
+        "\\setlength{\\tabcolsep}{3.0pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{llrrrrrrr}",
+        "\\begin{tabular}{@{}llrrrrrrr@{}}",
         "\\toprule",
-        "Model & Budget (B/tok) & Unif.\\ K8V4 & \\textbf{Scale Key} & First Key & Scale Joint & Edges Key & Rand.\\ Key & Inv.\\ Key \\\\",
+        "Model & Budget (B/tok) & Unif.\\ K8V4 & \\textbf{Scale Key} & Early Key & Scale Joint & Edges Key & Rand.\\ Key & Inv.\\ Key \\\\",
         "\\midrule",
     ]
     for title, tag, b_bytes, kk, kj, summ, nseg in panels:
@@ -451,7 +451,7 @@ def build_j1() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Iso-byte Key-only ($2k\\times\\texttt{K8V4}$) versus joint K+V ($k\\times\\texttt{K8V8}$) allocation on held-out \\texttt{wiki.\\allowbreak test.\\allowbreak raw} (token-weighted pooled perplexity $\\downarrow$), strictly calibrated on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw}. Unif.\\ K8V4 uses a strictly larger byte budget and serves as the upper reference; Rand.\\ Key averages across seeded random subsets (preserving Layer 0 on Qwen models). Bold marks the best iso-byte schedule in each row.}",
+        "\\caption{Iso-byte Key-only ($2k \\times \\mathrm{K8V4}$) versus joint K+V ($k \\times \\mathrm{K8V8}$) allocation on held-out \\texttt{wiki.\\allowbreak test.\\allowbreak raw} (token-weighted pooled perplexity $\\downarrow$), strictly calibrated on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw}. Unif.\\ K8V4 uses a strictly larger byte budget and serves as the upper reference; Rand.\\ Key averages across seeded random subsets (preserving Layer~0 on Qwen models). Bold marks the best iso-byte schedule in each row.}",
         "\\label{tab:j1-isobyte}",
         "\\end{table}",
     ]
@@ -539,11 +539,10 @@ def build_j2_causal() -> list[Path]:
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.5pt}",
-        "\\fitbox{%",
-        "\\begin{tabular}{lrrrrrrrr}",
+        "\\setlength{\\tabcolsep}{2.4pt}",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}@{}lrrrrrrrr@{}}",
         "\\toprule",
-        "Model & $S_l{\\to}\\|\\Delta K\\|$ & $S_l{\\to}\\|Q\\|$ & $S_l{\\to}\\|\\Delta QK\\|$ & $S_l{\\to}\\mathrm{KL}$ & $S_l{\\to}\\mathrm{KL}_{\\mathrm{int}}$ & $\\|Q\\|\\|K\\|{\\to}\\mathrm{KL}$ & $\\mathrm{KL}_{\\mathrm{q/iso}}$ $\\rho$ & $\\frac{\\mathrm{KL}(1.0)}{\\mathrm{KL}(0.5)}$ \\\\",
+        "Model & $S_l{\\to}\\|\\Delta K\\|$ & $S_l{\\to}\\|Q\\|$ & $S_l{\\to}\\|\\Delta QK\\|$ & $S_l{\\to}\\mathrm{KL}$ & $S_l{\\to}\\mathrm{KL}_{\\mathrm{int}}$ & $\\|Q\\|\\|K\\|{\\to}\\mathrm{KL}$ & $\\mathrm{KL}_{\\mathrm{q/iso}}$ $\\rho$ & $\\mathrm{KL}(1.0)/\\mathrm{KL}(0.5)$ \\\\",
         "\\midrule",
     ]
     for name, d, _ in docs:
@@ -553,15 +552,15 @@ def build_j2_causal() -> list[Path]:
         ci = s["interior_only_1_to_L_minus_2"]
         al = s["alpha_scaling"]
         lines.append(
-            f"{_tex_esc(name)} & {cf['S_l_vs_key_abs_rms']:+.3f} & {cf['S_l_vs_q_rms']:+.3f} & "
-            f"{cf['S_l_vs_qk_score_rms']:+.3f} & {ct['S_l_to_kl']:+.3f} & {ci['S_l_to_kl']:+.3f} & "
-            f"{ct['qk_rms_product_to_kl']:+.3f} & {ct['quant_kl_vs_iso_noise_kl']:+.3f} & "
-            f"{al['median_kl_a1_over_a05']:.2f}$\\times$ \\\\"
+            f"{_tex_esc(name)} & ${cf['S_l_vs_key_abs_rms']:+.3f}$ & ${cf['S_l_vs_q_rms']:+.3f}$ & "
+            f"${cf['S_l_vs_qk_score_rms']:+.3f}$ & ${ct['S_l_to_kl']:+.3f}$ & ${ci['S_l_to_kl']:+.3f}$ & "
+            f"${ct['qk_rms_product_to_kl']:+.3f}$ & ${ct['quant_kl_vs_iso_noise_kl']:+.3f}$ & "
+            f"${al['median_kl_a1_over_a05']:.2f}\\times$ \\\\"
         )
     lines += [
         "\\bottomrule",
-        "\\end{tabular}}",
-        "\\caption{End-to-end forward-pass causal intervention ($K_l \\leftarrow K_l + \\alpha(\\mathcal{R}_4(K_l)-K_l)$ across 16 causal positions on 128-token disjoint calibration text). On all three models, $S_l$ predicts $\\|\\Delta K_l\\|$ ($\\rho\\ge+0.986$), correlates positively with $\\|Q_l\\|$ (ruling out inverse $Q' = Q/4$ cancellation on real weights), propagates into pre-softmax $\\|\\Delta(QK^\\top/\\sqrt{d})\\|$ ($\\rho\\in[+0.793,+0.951]$), and exhibits near-quadratic small-perturbation KL scaling ($4.06\\times$--$4.19\\times$). On TinyLlama-1.1B, high inter-layer $\\|Q_l\\|$ variance makes $\\|Q_l\\|\\|K_l\\|$ ($+0.626$) stronger than $S_l$ ($+0.444$).}",
+        "\\end{tabular*}",
+        "\\caption{End-to-end forward-pass causal intervention ($K_l \\leftarrow K_l + \\alpha(\\mathcal{R}_4(K_l) - K_l)$ across 16 causal positions on 128-token disjoint calibration text). On all three models, $S_l$ predicts $\\|\\Delta K_l\\|$ ($\\rho \\ge +0.986$), correlates positively with $\\|Q_l\\|$ (ruling out inverse $Q' = Q/4$ cancellation on real weights), propagates into pre-softmax $\\|\\Delta(QK^\\top/\\sqrt{d})\\|$ ($\\rho \\in [+0.793, +0.951]$), and exhibits near-quadratic small-perturbation KL scaling ($4.06\\times$--$4.19\\times$). On TinyLlama-1.1B, high inter-layer $\\|Q_l\\|$ variance makes $\\|Q_l\\|\\|K_l\\|$ ($+0.626$) stronger than $S_l$ ($+0.444$).}",
         "\\label{tab:j2-causal}",
         "\\end{table}",
     ]
@@ -636,9 +635,8 @@ def build_j2_baselines() -> list[Path]:
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.2pt}",
-        "\\fitbox{%",
-        "\\begin{tabular}{ll" + "rr" * len(docs) + "rr}",
+        "\\setlength{\\tabcolsep}{2.4pt}",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}@{}ll" + "rr" * len(docs) + "rr@{}}",
         "\\toprule",
         "Proxy & Cost & "
         + " & ".join(f"\\multicolumn{{2}}{{c}}{{{_tex_esc(n)}}}" for n, _ in docs)
@@ -678,8 +676,8 @@ def build_j2_baselines() -> list[Path]:
         )
     lines += [
         "\\bottomrule",
-        "\\end{tabular}}",
-        "\\caption{Disjoint multi-position Key sensitivity (conditional Key degradation $K|V_4$, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents ${\\times}\\,16$ positions/doc = 176 evaluated positions; all proxies calibrated strictly on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (\\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$), squared-gradient \\texttt{RateQuant}, and upgrade-direction asymmetry are reported separately in Table~\\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\\Delta\\bar{\\rho}(M_2 - \\text{Abs.\\ Taylor}) = -0.040$, 95\\% CI $[-0.122, +0.011]$.}",
+        "\\end{tabular*}",
+        "\\caption{Disjoint multi-position Key sensitivity (conditional Key degradation $K|V_4$, multiplicative KL ratio over 11 held-out WikiText-2 + Rust code documents $\\times$ $16$ positions/doc $= 176$ evaluated positions; all proxies calibrated strictly on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw}). Baseline names match the exact activation-level quantities computed in this probe; true projection-weight gradients (KVmix $\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$), squared-gradient RateQuant, and upgrade-direction asymmetry are reported separately in Table~\\ref{tab:j7-grad-audit}. On 10,000 paired document resamples, $\\Delta\\bar{\\rho}(M_2 - \\text{Abs.\\ Taylor}) = -0.040$, 95\\% CI $[-0.122, +0.011]$.}",
         "\\label{tab:j3-baselines}",
         "\\end{table}",
     ]
@@ -884,9 +882,9 @@ def build_j3_retrieval_qa() -> list[Path]:
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.6pt}",
+        "\\setlength{\\tabcolsep}{3.2pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{lrrrrrrl}",
+        "\\begin{tabular}{@{}lrrrrrrl@{}}",
         "\\toprule",
         "Schedule & B/tok & Full-Key & Diff vs.\\ Scale Key [95\\% CI] & QA Contain. & Whole-Line EM & Full F1 & Excl.\\ 0 \\\\",
         "\\midrule",
@@ -922,7 +920,7 @@ def build_j3_retrieval_qa() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Supplementary pilot passkey retrieval (10 document--passkey pairs ${\\times}\\,3$ depths, exact full-key match) and extractive fact-QA (20 items) on \\texttt{Qwen3-1.7B} and \\texttt{Qwen2.5-0.5B}. QA outputs are scored uniformly on the first non-empty line under three separated metrics: \\textbf{QA Contain.} (word-boundary-safe gold containment), \\textbf{Whole-Line EM} (exact normalized token-sequence match), and \\textbf{Full F1} (untruncated token F1). Held-out 80-article QA and 1K--4K long-context retrieval appear in Table~\\ref{tab:j7-confirm-tasks}.}",
+        "\\caption{Supplementary pilot passkey retrieval (10 document--passkey pairs $\\times$ $3$ depths, exact full-key match) and extractive fact-QA (20 items) on Qwen3-1.7B and Qwen2.5-0.5B. QA outputs are scored uniformly on the first non-empty line under three separated metrics: \\textbf{QA Contain.} (word-boundary-safe gold containment), \\textbf{Whole-Line EM} (exact normalized token-sequence match), and \\textbf{Full F1} (untruncated token F1). Held-out 80-article QA and 1K--4K long-context retrieval appear in Table~\\ref{tab:j7-confirm-tasks}.}",
         "\\label{tab:j4-retrieval-qa}",
         "\\end{table}",
     ]
@@ -1027,7 +1025,7 @@ def build_j4_calib() -> list[Path]:
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{2.8pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{lrrrrrrrrrr}",
+        "\\begin{tabular}{@{}lrrrrrrrrrr@{}}",
         "\\toprule",
         "Model ($L$) & Load & Auto-fast & Auto-$P_4$ ($+\\Delta\\%$) & Score (fast) & Score $\\times$ & Actual Sweep & Fast $\\times$ & $P_4$ $\\times$ & RSS (MiB) & Bit-Id. \\\\",
         "\\midrule",
@@ -1068,7 +1066,7 @@ def build_j4_calib() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Fair matched-workload in-RAM calibration benchmark across six models (\\texttt{mnemosyne-\\allowbreak calib-\\allowbreak bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $L{+}2$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; 22.3--84.9\\,$\\mu$s measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill (0.574--3.205\\,s). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\\%$--$+2.95\\%$ prefill time while running $31.09\\times$--$41.50\\times$ faster than offline sweeps. \\texttt{Bit-Id.} verifies exact \\texttt{f32::to\\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}",
+        "\\caption{Fair matched-workload in-RAM calibration benchmark across six models (\\texttt{mnemosyne-\\allowbreak calib-\\allowbreak bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $(L + 2)$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; $22.3$--$84.9\\;\\mu\\text{s}$ measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill ($0.574$--$3.205\\;\\text{s}$). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\\%$--$+2.95\\%$ prefill time while running $31.09\\times$--$41.50\\times$ faster than offline sweeps. Bit-Id.\\ verifies exact \\texttt{f32::to\\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}",
         "\\label{tab:j5-calib}",
         "\\end{table}",
     ]
@@ -1213,7 +1211,7 @@ def build_j5_rq1_rq2_modern() -> list[Path]:
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{2.8pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{llcrrrrrrrrrr}",
+        "\\begin{tabular}{@{}llcrrrrrrrrrr@{}}",
         "\\toprule",
         "Model & Architecture & $L_{\\mathrm{kv}}/L$ & Spread$(S_l)$ & Ch.\\ $r$ & $P_1(S_l)$ & $M_2$ & $P_2(\\|Q\\|)$ & $P_3$ & $P_4$(GQA) & First & Edges & R@50\\%($P_1$) \\\\",
         "\\midrule",
@@ -1269,7 +1267,7 @@ def build_j5_rq1_rq2_modern() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Cross-architecture layer-sensitivity evaluation across eight models spanning six architectural families (2024--2026), calibrated strictly on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw} and evaluated on held-out multi-domain multi-position conditional Key KL ($K|V_4$, 16 positions/doc). Ch.\\ $r$ reports the \\texttt{MixKVQ} within-layer channel Pearson correlation between per-channel Key max and Query RMS. Bold marks the best among the five metadata/query proxies ($P_1, M_2, P_2, P_3, P_4$) per model. $^\\dagger$On Gemma-4-E2B, overall $3.43\\times$ reflects dual \\texttt{head\\_dim} ($256$ sliding vs.\\ $512$ global); within homogeneous sliding layers, $\\mathrm{Spread}(S_l)$ is only $1.45\\times$.}",
+        "\\caption{Cross-architecture layer-sensitivity evaluation across eight models spanning six architectural families (2024--2026), calibrated strictly on disjoint 128-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw} and evaluated on held-out multi-domain multi-position conditional Key KL ($K|V_4$, 16 positions/doc). Ch.\\ $r$ reports the MixKVQ within-layer channel Pearson correlation between per-channel Key max and Query RMS. Bold marks the best among the five metadata/query proxies ($P_1, M_2, P_2, P_3, P_4$) per model. $^\\dagger$On Gemma-4-E2B, overall $3.43\\times$ reflects dual \\texttt{head\\_dim} ($256$ sliding vs.\\ $512$ global); within homogeneous sliding layers, $\\operatorname{Spread}(S_l)$ is only $1.45\\times$.}",
         "\\label{tab:j-rq1-rq2-8models}",
         "\\end{table}",
     ]
@@ -1510,7 +1508,7 @@ def build_j6_modern_isobyte() -> list[Path]:
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{3.0pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{llrrrrrrrrrr}",
+        "\\begin{tabular}{@{}llrrrrrrrrrr@{}}",
         "\\toprule",
         "Model & Iso B/tok & K8V4 & K4V4 & \\textbf{Key $P_1$} & Key $P_4$ & Key $P_2$ & First K & Joint $P_1$ & Edges K & Rand K & Inv.\\ K \\\\",
         "\\midrule",
@@ -1543,7 +1541,7 @@ def build_j6_modern_isobyte() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\\downarrow$) across four 2025 architectures (4 disjoint \\texttt{wiki.\\allowbreak test.\\allowbreak raw} segments, calibrated via 600-character / 141--144-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k\\times\\texttt{K8V4}$ beats byte-matched Joint $k\\times\\texttt{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation on $N{=}220$ independent articles appears in Table~\\ref{tab:j7-confirm-ppl}).}",
+        "\\caption{Supplementary cross-architecture iso-byte WikiText-2 pooled perplexity ($\\downarrow$) across four 2025 architectures (4 disjoint \\texttt{wiki.\\allowbreak test.\\allowbreak raw} segments, calibrated via 600-character / 141--144-token \\texttt{wiki.\\allowbreak valid.\\allowbreak raw} prefix; exact managed KV bytes asserted on every run). Key-only $2k \\times \\mathrm{K8V4}$ beats byte-matched Joint $k \\times \\mathrm{K8V8}$ under $P_1$ on all four models (complete Joint controls appear in Appendix Table~\\ref{tab:j7-appendix-controls}; held-out exact-128-token confirmation on $N = 220$ independent articles appears in Table~\\ref{tab:j7-confirm-ppl}).}",
         "\\label{tab:j-rq3-modern-isobyte}",
         "\\end{table}",
     ]
@@ -1572,18 +1570,18 @@ def build_j7_audit_grad_and_postrope() -> list[Path]:
     proxies = [
         ("P1_S_l", "$P_1 = S_l$ (0-grad)", "1-pass scale"),
         ("M2_l", "$M_2(l)$ (0-grad)", "1-pass scale$^2$"),
-        ("kvmix_true_dL_dWK_frob", "True \\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$", "backward $W_K$"),
-        ("kvmix_true_dL_dWKV_frob", "True \\texttt{KVmix} $\\|\\partial\\mathcal{L}/\\partial W_{K,V}\\|_F$", "backward $W_{K,V}$"),
-        ("ratequant_sq_grad_sq_err", "True \\texttt{RateQuant} $\\sum (g_K\\Delta K)^2$", "backward sq."),
-        ("abs_first_order_taylor", "Abs.\\ 1st-Order Taylor $\\sum |g_K\\Delta K|$", "backward act."),
+        ("kvmix_true_dL_dWK_frob", "True KVmix $\\|\\nabla_{W_K}\\mathcal{L}\\|_F$", "bwd $W_K$"),
+        ("kvmix_true_dL_dWKV_frob", "True KVmix $\\|\\nabla_{W_{K,V}}\\mathcal{L}\\|_F$", "bwd $W_{K,V}$"),
+        ("ratequant_sq_grad_sq_err", "RateQuant $\\sum (g_K\\Delta K)^2$", "bwd sq."),
+        ("abs_first_order_taylor", "Abs.\\ Taylor $\\sum |g_K\\Delta K|$", "bwd act."),
     ]
     lines = [
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.0pt}",
+        "\\setlength{\\tabcolsep}{2.8pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{llrrrrrrrr}",
+        "\\begin{tabular}{@{}llrrrrrrrr@{}}",
         "\\toprule",
         "Proxy (Exact Formula) & Signal & \\multicolumn{4}{c}{Degrade ($K|V_4$ KL Ratio $\\rho$)} & \\multicolumn{4}{c}{Upgrade (Rescue from K4V4 $\\rho$)} \\\\",
         "\\cmidrule(lr){3-6}\\cmidrule(lr){7-10}",
@@ -1608,7 +1606,7 @@ def build_j7_audit_grad_and_postrope() -> list[Path]:
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{True projection-weight gradient \\texttt{KVmix} ($\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$ and joint $W_{K,V}$), squared-gradient \\texttt{RateQuant} ($\\sum(g_K\\Delta K)^2$), and activation-level Abs.\\ 1st-Order Taylor against zero-gradient $P_1, M_2$ across three checkpoints (exact 128-token disjoint calibration; 11 held-out documents ${\\times}\\,16$ positions). \\textbf{Directional asymmetry:} every estimator drops substantially when predicting single-layer \\emph{rescue} from collapsed \\texttt{K4V4} ($+0.310$--$+0.414$) vs.\\ single-layer \\emph{degradation} from \\texttt{K8V4} ($+0.607$--$+0.752$), explaining why end-to-end multi-layer evaluation is decisive. Same-frame post-RoPE channel Key--Query Pearson $r$ on exact 128-token calibration text confirms weak within-layer alignment on \\texttt{Qwen3-1.7B} ($-0.058$), \\texttt{Qwen3-4B} ($+0.144$), and \\texttt{SmolLM3-3B} ($+0.214$), rising to $+0.453$ on flat-scale \\texttt{Phi-4-mini}.}",
+        "\\caption{True projection-weight gradient KVmix ($\\|\\partial\\mathcal{L}/\\partial W_K\\|_F$ and joint $W_{K,V}$), squared-gradient RateQuant ($\\sum(g_K\\Delta K)^2$), and activation-level Abs.\\ 1st-Order Taylor against zero-gradient $P_1, M_2$ across three checkpoints (exact 128-token disjoint calibration; 11 held-out documents $\\times$ $16$ positions). \\textbf{Directional asymmetry:} every estimator drops substantially when predicting single-layer \\emph{rescue} from collapsed K4V4 ($+0.310$--$+0.414$) vs.\\ single-layer \\emph{degradation} from K8V4 ($+0.607$--$+0.752$), explaining why end-to-end multi-layer evaluation is decisive. Same-frame post-RoPE channel Key--Query Pearson $r$ on exact 128-token calibration text confirms weak within-layer alignment on Qwen3-1.7B ($-0.058$), Qwen3-4B ($+0.144$), and SmolLM3-3B ($+0.214$), rising to $+0.453$ on flat-scale Phi-4-mini.}",
         "\\label{tab:j7-grad-audit}",
         "\\end{table}",
     ]
@@ -1770,10 +1768,10 @@ def build_j7_confirm_ppl() -> list[Path]:
         "\\begin{table}[!htbp]",
         "\\centering",
         "\\footnotesize",
-        "\\setlength{\\tabcolsep}{3.2pt}",
-        "\\textbf{Panel A: Held-Out Token-Weighted Pooled Perplexity ($\\downarrow$, $N{=}220$ Untouched Articles)}\\\\[3pt]",
+        "\\setlength{\\tabcolsep}{2.9pt}",
+        "\\textbf{Panel A: Held-Out Token-Weighted Pooled Perplexity ($\\downarrow$, $N = 220$ Untouched Articles)}\\\\[3pt]",
         "\\fitbox{%",
-        "\\begin{tabular}{llrrrrrrrrrrr}",
+        "\\begin{tabular}{@{}llrrrrrrrrrrr@{}}",
         "\\toprule",
         "Held-Out Cell ($N$) & B/tok & K8V4 & K4V4 & $P_1$ K & RRF K & $P_4^{\\mathrm{c}}$ K & Early K & Swap K & $P_1$ J & Early J & $P_1$ V & Keep $L_0$ \\\\",
         "\\midrule",
@@ -1823,24 +1821,24 @@ def build_j7_confirm_ppl() -> list[Path]:
             f"{_tex_esc(tlbl)} & "
             f"${c_kj['delta_nll_a_minus_b']:+.3f}$ $[{c_kj['ci95_delta_nll'][0]:+.3f},{c_kj['ci95_delta_nll'][1]:+.3f}]$ ({c_kj['wins_a']}/{c_kj['n_articles']}) & "
             f"{p_holm['P1_key_vs_P1_joint']:.4f} & "
-            f"${c_kf['delta_nll_a_minus_b']:+.3f}$ ({c_kf['wins_a']}/{c_kf['n_articles']}, $p_{{\\mathrm{{H}}}}{{=}}{p_holm['P1_key_vs_First_key']:.3f}$) & "
-            f"{ch_name}: ${c_ch['delta_nll_a_minus_b']:+.3f}$ ($p_{{\\mathrm{{H}}}}{{=}}{p_ch:.4f}$) \\\\"
+            f"${c_kf['delta_nll_a_minus_b']:+.3f}$ ({c_kf['wins_a']}/{c_kf['n_articles']}, {p_holm['P1_key_vs_First_key']:.3f}) & "
+            f"{ch_name}: ${c_ch['delta_nll_a_minus_b']:+.3f}$ ({p_ch:.4f}) \\\\"
         )
 
     lines += [
         "\\bottomrule",
         "\\end{tabular}}\\\\[6pt]",
         "\\textbf{Panel B: Pre-Registered Paired $\\Delta\\mathrm{NLL}$ Contrasts, Article Win Counts, and Step-Down $p_{\\mathrm{Holm}}$}\\\\[3pt]",
-        "\\setlength{\\tabcolsep}{3.6pt}",
+        "\\setlength{\\tabcolsep}{3.4pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{lrrll}",
+        "\\begin{tabular}{@{}lrrll@{}}",
         "\\toprule",
-        "Held-Out Cell & $P_1$ K $-$ $P_1$ J [95\\% CI] (Wins) & $p_{\\mathrm{Holm}}(K{<}J)$ & $P_1$ K $-$ Early K (Wins, $p_{\\mathrm{Holm}}$) & Best Challenger $-$ $P_1$ K \\\\",
+        "Held-Out Cell & $P_1$ K $-$ $P_1$ J [95\\% CI] (Wins) & $p_{\\mathrm{Holm}}(K < J)$ & $P_1$ K $-$ Early K (Wins, $p_{\\mathrm{Holm}}$) & Best Challenger $-$ $P_1$ K ($p_{\\mathrm{Holm}}$) \\\\",
         "\\midrule",
         *panel_b_rows,
         "\\bottomrule",
         "\\end{tabular}}",
-        "\\caption{Held-out perplexity evaluation ($N{=}220$ untouched \\texttt{wiki.\\allowbreak train.\\allowbreak raw} articles ${\\times}\\,512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \\textbf{Panel A} reports pooled perplexity across anchors (\\texttt{K8V4}, \\texttt{K4V4}), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), native Rust Value-only ($P_1$ V = $2k{\\times}\\texttt{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\\text{k}$, $14.0\\text{k}$, and $5.7\\text{k}$ on the three Qwen3 cells). \\textbf{Panel B} reports paired $\\Delta\\mathrm{NLL}$ ($<0$ favors first arm) and step-down Holm--Bonferroni $p_{\\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}",
+        "\\caption{Held-out perplexity evaluation ($N = 220$ untouched \\texttt{wiki.\\allowbreak train.\\allowbreak raw} articles $\\times$ $512$ tokens, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \\textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), native Rust Value-only ($P_1$ V $= 2k \\times \\mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\\text{k}$, $14.0\\text{k}$, and $5.7\\text{k}$ on the three Qwen3 cells). \\textbf{Panel B} reports paired $\\Delta\\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}",
         "\\label{tab:j7-confirm-ppl}",
         "\\end{table}",
     ]
@@ -1964,6 +1962,17 @@ def build_j7_confirm_tasks() -> list[Path]:
     written = [_save(fig, "jfig_j7_confirm_tasks")]
     plt.close(fig)
 
+    tex_arm_label = {
+        "uniform_k8v4": "Unif.\\ K8V4 (44.8k)",
+        "RRF_key": "RRF Key (Tier 1)",
+        "P1_key": "$P_1$ Key (Tier 1)",
+        "First_key": "Early-Layer Key",
+        "P1_joint": "$P_1$ Joint ($7 \\times \\mathrm{K8V8}$)",
+        "rand_keepL0_s1": "Rand ($L_0$-Preserved)",
+        "P1_val_only": "$P_1$ Val-Only (K4V8)",
+        "rand_dropL0_s1": "Rand ($L_0$-Dropped)",
+        "uniform_k4v4": "Unif.\\ K4V4 (30.5k)",
+    }
     # Emit JTAB J7-3
     TAB_OUT.mkdir(parents=True, exist_ok=True)
     ctx_hdrs = " & ".join(f"Ret.\\ {int(c)//1024}K ({ret_map[c]['summary']['P1_key']['n_trials']})" for c in ctxs)
@@ -1973,9 +1982,9 @@ def build_j7_confirm_tasks() -> list[Path]:
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{3.0pt}",
         "\\fitbox{%",
-        "\\begin{tabular}{lrrrr" + "r" * len(ctxs) + "}",
+        "\\begin{tabular}{@{}lrrrr" + "r" * len(ctxs) + "@{}}",
         "\\toprule",
-        f"Schedule (\\texttt{{Qwen3-1.7B}}) & B/tok & QA Contain.\\ (80) & Whole-Line EM (80) & Full F1 (80) & {ctx_hdrs} \\\\",
+        f"Schedule (Qwen3-1.7B) & B/tok & QA Contain.\\ (80) & Whole-Line EM (80) & Full F1 (80) & {ctx_hdrs} \\\\",
         "\\midrule",
     ]
     for ak, albl, _ in arm_order:
@@ -1986,7 +1995,8 @@ def build_j7_confirm_tasks() -> list[Path]:
             rst = ret_map[ck]["summary"][ak]
             r_cols.append(f"{rst['hits']}/{rst['n_trials']} ({100*rst['rate']:.1f}\\%)")
         bf = ak in ("P1_key", "RRF_key")
-        lbl_s = f"\\textbf{{{_tex_esc(albl)}}}" if bf else _tex_esc(albl)
+        tlbl_arm = tex_arm_label.get(ak, _tex_esc(albl))
+        lbl_s = f"\\textbf{{{tlbl_arm}}}" if bf else tlbl_arm
         lines.append(
             f"{lbl_s} & {b:,} & "
             f"{st['answer_containment_count']}/80 ({100*st['answer_containment_rate']:.1f}\\%) & "
@@ -1995,11 +2005,11 @@ def build_j7_confirm_tasks() -> list[Path]:
             + " & ".join(r_cols)
             + " \\\\"
         )
-    ctx_desc = ", ".join(f"{int(c):,} tokens ({ret_map[c]['summary']['P1_key']['n_articles']} articles ${{\\times}}\\,3$ depths)" for c in ctxs)
+    ctx_desc = ", ".join(f"{int(c):,} tokens ({ret_map[c]['summary']['P1_key']['n_articles']} articles $\\times$ $3$ depths)" for c in ctxs)
     lines += [
         "\\bottomrule",
         "\\end{tabular}}",
-        f"\\caption{{Held-out downstream evaluation on \\texttt{{Qwen3-1.7B}} (half-budget $37{{,}}632$\\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context exact full-key passkey retrieval at {ctx_desc}. On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p{{=}}0.0001$), Early-Layer Key ($19/80$, $p{{=}}0.0001$), $L_0$-Preserved Random ($12/80$, $p{{=}}0.0001$), and Value-only \\texttt{{K4V8}} ($0/80$, $p{{=}}0.0001$).}}",
+        f"\\caption{{Held-out downstream evaluation on Qwen3-1.7B (half-budget $37{{,}}632$\\,B/tok, exact frozen 128-token calibration): 80 independent Wikipedia articles for extractive QA (separating Answer Containment, Whole-Line EM, and Untruncated F1) and long-context exact full-key passkey retrieval at {ctx_desc}. On 80-article QA, $P_1$ Key and RRF Key achieve $48/80$--$53/80$ containment ($28/80$--$25/80$ strict whole-line EM, F1 $0.449$/$0.448$), outperforming byte-matched $P_1$ Joint ($4/80$, $p = 0.0001$), Early-Layer Key ($19/80$, $p = 0.0001$), $L_0$-Preserved Random ($12/80$, $p = 0.0001$), and Value-only K4V8 ($0/80$, $p = 0.0001$).}}",
         "\\label{tab:j7-confirm-tasks}",
         "\\end{table}",
     ]
@@ -2038,10 +2048,10 @@ def build_j7_appendix_controls() -> list[Path]:
         ("P4_causal_key", "$P_4^{\\mathrm{causal}}$ Key (selected)", "Tier 2"),
         ("ReplayMSE_key", "Causal Attn Replay MSE", "Tier 2 $O(T^2)$"),
         ("P1_swap_key", "3$\\times$3 Local Swap (dev)", "Tier 3"),
-        ("P1_joint", "$P_1$ Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
-        ("First_joint", "Early-Layer Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
-        ("Edges_joint", "Boundary Joint ($k\\times\\texttt{K8V8}$)", "Joint"),
-        ("P1_val_only", "$P_1$ Val-Only ($2k\\times\\texttt{K4V8}$)", "Val-only"),
+        ("P1_joint", "$P_1$ Joint ($k \\times \\mathrm{K8V8}$)", "Joint"),
+        ("First_joint", "Early-Layer Joint ($k \\times \\mathrm{K8V8}$)", "Joint"),
+        ("Edges_joint", "Boundary Joint ($k \\times \\mathrm{K8V8}$)", "Joint"),
+        ("P1_val_only", "$P_1$ Val-Only ($2k \\times \\mathrm{K4V8}$)", "Val-only"),
         ("rand_keepL0_s1", "Rand Key ($L_0$-Preserved, seed 1)", "Control"),
         ("rand_dropL0_s1", "Rand Key ($L_0$-Dropped, seed 1)", "Control"),
         ("uniform_k4v4", "Unif.\\ K4V4 (anchor)", "Anchor"),
@@ -2051,8 +2061,7 @@ def build_j7_appendix_controls() -> list[Path]:
         "\\centering",
         "\\footnotesize",
         "\\setlength{\\tabcolsep}{3.8pt}",
-        "\\fitbox{%",
-        "\\begin{tabular}{llrrrr}",
+        "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}@{}llrrrr@{}}",
         "\\toprule",
         "Schedule & Tier / Control & " + " & ".join(lbl for _, lbl in cells) + " \\\\",
         "\\midrule",
@@ -2069,8 +2078,8 @@ def build_j7_appendix_controls() -> list[Path]:
         lines.append(f"{albl} & {tlbl} & " + " & ".join(vals) + " \\\\")
     lines += [
         "\\bottomrule",
-        "\\end{tabular}}",
-        "\\caption{Validation control matrix ($N{=}24$ disjoint articles ${\\times}\\,512$ tokens, exact 128-token calibration) used to lock Tier-1 (\\texttt{RRF}) and Tier-2 ($P_4^{\\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on \\texttt{Qwen3-1.7B} ($24.8\\text{k}$--$118.7\\text{k}$ validation PPL; $96.2\\text{k}$--$249.8\\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3{\\times}3$ local boundary swaps already overfit \\texttt{Qwen3-1.7B} at 50\\% budget ($16.528$ vs.\\ $P_1$ $16.467$) on validation. Complete 4-segment WikiText-2 Joint controls (including Early-Layer Joint $18.25$ on 4-segment \\texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ Early-Layer Key on $N{=}60$ held-out articles) are preserved in the committed JSON baselines.}",
+        "\\end{tabular*}",
+        "\\caption{Validation control matrix ($N = 24$ disjoint articles $\\times$ $512$ tokens, exact 128-token calibration) used to lock Tier-1 (RRF) and Tier-2 ($P_4^{\\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on Qwen3-1.7B ($24.8\\text{k}$--$118.7\\text{k}$ validation PPL; $96.2\\text{k}$--$249.8\\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3 \\times 3$ local boundary swaps already overfit Qwen3-1.7B at 50\\% budget ($16.528$ vs.\\ $P_1$ $16.467$) on validation. Complete 4-segment WikiText-2 Joint controls (including Early-Layer Joint $18.25$ on 4-segment Phi-4-mini, reversed to $11.03 > 10.81$ Early-Layer Key on $N = 60$ held-out articles) are preserved in the committed JSON baselines.}",
         "\\label{tab:j7-appendix-controls}",
         "\\end{table}",
     ]

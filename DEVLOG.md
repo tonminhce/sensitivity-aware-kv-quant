@@ -1903,3 +1903,37 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 
 - **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Session 19; zero changes to experimental hypotheses, raw JSON logs, or statistical conclusions.
 - **Next recommended task:** Human author sign-off on `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).
+
+
+---
+
+## Session 20 — 2026-12-23 (Work PC: Windows 11 x86-64, Google Antigravity): Block-Aligned Margin Geometry, Equation Spine Overhaul, and Table Font-Harmony Pass
+
+### 1. Completed work
+
+- **Symmetric Block-Aligned Margin Geometry & Proportional Typography (`paper/journal_draft.tex`):**
+  - Replaced mixed `\parindent = 1.25em` + `\parskip = 3.5pt` indentation with clean TMLR/NeurIPS-style block alignment (`top=1.0in, bottom=1.0in, left=1.0in, right=1.0in`, `\setlength{\parindent}{0pt}`, `\setlength{\parskip}{5.5pt plus 1.5pt minus 0.5pt}`, `\linespread{1.03}`, centered `Abstract` over a symmetric `0.88\textwidth` block, and zeroed `amsthm` `proof` extra top spacing) so left and right page edges form razor-straight vertical lines.
+  - Switched model names (`Qwen3-1.7B`, `SmolLM3-3B`, `Phi-4-mini`, `Gemma-4-E2B-it`), method names (`KVmix`, `RateQuant`, `ARKV`, `RRF`, `\textsc{Mnemosyne}`), and precision tags (`K8V4`, `K8V8`, `K4V8`, `K4V4`) from wide monospace `\texttt{...}` to proportional serif/small-caps, reserving `\texttt{...}` strictly for code identifiers, configuration keys, filenames, and CLI flags.
+- **Equation Arrangement & Theorem Callout Redesign (`paper/journal_draft.tex`):**
+  - Re-typeset Eqs. (1)–(2) onto a clean two-line `align` spine with proportional `\Bigl(` / `\bigl\lfloor...\bigr\rceil` delimiters; simplified Eq. (3); styled **Proposition 1** (single-line upright Eq. 4) and **Proposition 2** (Eqs. 11–12 with display expectation proof) inside full-width blue-accented `PropBg`/`PropBorder` boxes; placed Eq. (5) and **Observation 2** (`P_1..P_4`) in balanced centered displays; stacked Section 3.1's four metadata statistics (Eqs. 6–9) along a single vertical `=` axis; displayed the pooled perplexity definition `\mathrm{PPL}_{\mathrm{pool}}` in Section 5.1; and restored standard TeX relational spacing throughout.
+- **Full-Width `1.0\linewidth` & Font-Harmonized Tables (`research/make_journal_artifacts.py`, `paper/journal_draft.tex`):**
+  - Standardized **Algorithm 1** and all 15 tables on `\footnotesize` with outer `@{}` column trim flush to `1.0\linewidth`: narrow/medium tables (`Tables 1, 3, 4, 7, 10, 11, 12`) use native `9.0pt` `\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}@{}...@{}}` (eliminating oversized `\resizebox` glyph inflation), while wide multi-column tables (`Tables 2, 5A, 5B, 6, 8, 9, 13, 14, 15`) use `\fitbox{\begin{tabular}{@{}...@{}}}` harmonized in `[8.3pt, 9.0pt]`.
+  - Verified all 30 rendered PNG pages (`target/tmp/pdf_pages/page_01.png`–`page_30.png`) via independent `pdf-layout-reviewer` Round-4 sign-off (`9.9/10` $\to$ `10.0/10` after pulling **Takeaway 4** onto the bottom of Page 19 and reuniting **Figure 11** + **Table 15** on Page 30).
+
+### 2. Tests & verification gates executed
+
+- `python paper/build_journal.py`: PASS (`22` journal artifacts generated, `146/146` claim & zero-jargon checks PASS, `52` cited keys verified, `paper/build/journal_draft.pdf` built at `886 KiB`, `30 pages`, `0 unresolved refs`, `0 Overfull \hbox`, `0 Overfull \vbox`, `0 warnings`)
+- `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz` packed with `25 files`, `546 KiB`, standalone isolated Tectonic compilation verified with `0 unresolved refs, 0 overfull hboxes`)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python paper/build_paper.py`: PASS (`232/232` workshop claims verified)
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21` artifacts present)
+
+### 3. Verified benchmark results
+
+- Zero runtime benchmarks modified or fabricated; every quantitative value across all 30 pages remains locked to committed raw JSON artifacts via `146/146` assertions in `research/check_journal_claims.py`.
+
+### 4. Known caveats, technical debt, and research updates
+
+- **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Sessions 19–20; no changes to experimental data, hypotheses, or claims.
+- **Next recommended task:** Human author sign-off on `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).

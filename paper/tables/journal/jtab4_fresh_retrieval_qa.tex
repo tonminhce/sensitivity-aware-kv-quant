@@ -1,9 +1,9 @@
 \begin{table}[!htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.6pt}
+\setlength{\tabcolsep}{3.2pt}
 \fitbox{%
-\begin{tabular}{lrrrrrrl}
+\begin{tabular}{@{}lrrrrrrl@{}}
 \toprule
 Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA Contain. & Whole-Line EM & Full F1 & Excl.\ 0 \\
 \midrule
@@ -32,6 +32,6 @@ Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA Contain. & Whol
 \quad Boundary Joint (6L) & 4,224 & 5/30 (17\%) & $+80.0\%$ $[+66.7, +93.3]$ & 11/20 & 2/20 & 0.197 & yes \\
 \bottomrule
 \end{tabular}}
-\caption{Supplementary pilot passkey retrieval (10 document--passkey pairs ${\times}\,3$ depths, exact full-key match) and extractive fact-QA (20 items) on \texttt{Qwen3-1.7B} and \texttt{Qwen2.5-0.5B}. QA outputs are scored uniformly on the first non-empty line under three separated metrics: \textbf{QA Contain.} (word-boundary-safe gold containment), \textbf{Whole-Line EM} (exact normalized token-sequence match), and \textbf{Full F1} (untruncated token F1). Held-out 80-article QA and 1K--4K long-context retrieval appear in Table~\ref{tab:j7-confirm-tasks}.}
+\caption{Supplementary pilot passkey retrieval (10 document--passkey pairs $\times$ $3$ depths, exact full-key match) and extractive fact-QA (20 items) on Qwen3-1.7B and Qwen2.5-0.5B. QA outputs are scored uniformly on the first non-empty line under three separated metrics: \textbf{QA Contain.} (word-boundary-safe gold containment), \textbf{Whole-Line EM} (exact normalized token-sequence match), and \textbf{Full F1} (untruncated token F1). Held-out 80-article QA and 1K--4K long-context retrieval appear in Table~\ref{tab:j7-confirm-tasks}.}
 \label{tab:j4-retrieval-qa}
 \end{table}

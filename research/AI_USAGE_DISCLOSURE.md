@@ -143,6 +143,14 @@ The model identifiers above are those available in local logs/system context. Ex
   - Manuscript & Gates: Full Major Revision of `paper/journal_draft.tex`, upgraded `research/make_journal_artifacts.py` (21 generated artifacts), new automated claim gate `research/check_journal_claims.py` (111/111 checks wired into `paper/build_journal.py`), and standalone arXiv tarball packager/verifier `paper/build_arxiv.py` (`paper/build/arxiv_submission.tar.gz`).
 - **Human verification status:** Unchanged — independent human inspection of the final manuscript, artifacts, and arXiv submission metadata remains required before public posting.
 
+### Sessions 18–20 addendum (2026-12-23, Google Antigravity — Top-Venue arXiv Restructuring, Zero-Jargon Gate, and Typographic/Equation Overhaul)
+
+- **Scope of AI-assisted work (purely presentation, verification gates, and typesetting — zero new measurements):**
+  - Studied primary LaTeX sources of five prominent ML-systems / KV-cache papers (`AWQ`, `KVQuant`, `KIVI`, `SnapKV`, `KVTuner`) and restructured `paper/journal_draft.tex` into top-venue arXiv style with a 3-panel Overview Teaser (`jfig0_teaser_overview.pdf` generated strictly from committed JSON baselines in `research/make_journal_artifacts.py`), `Observations 1–4`, boxed `Propositions 1–2`, `Algorithm 1`, standalone Section 4 (`Mnemosyne` Rust runtime & AVX2+FMA kernels), and `Takeaway 1–4` callout boxes.
+  - Expanded `research/check_journal_claims.py` from 111 to **146 automated raw-JSON & zero-jargon assertions** (banning internal milestone/stage/audit tags, raw `snake_case` JSON identifiers, and raw UTF-8 en/em-dashes that T1 `ec-lmr` silently drops).
+  - Re-engineered page geometry, equation spines, and table typography (`1.0in` symmetric margins, zero-`\parindent` block alignment, proportional model/method typography, vertical `=` spines across Eqs. 1–12, and font-harmonized `1.0\linewidth` `tabular*` / `\fitbox` tables), audited page-by-page across all 30 rendered PNG pages (`paper/build/journal_draft.pdf`, `paper/build/arxiv_submission.tar.gz`).
+- **Human verification status:** Unchanged — human author verification of all text, equations, citations, and code remains required prior to public arXiv submission.
+
 
 ## 5. Known Limitations and Risks of AI Assistance
 

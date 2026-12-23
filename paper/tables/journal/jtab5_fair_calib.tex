@@ -3,7 +3,7 @@
 \footnotesize
 \setlength{\tabcolsep}{2.8pt}
 \fitbox{%
-\begin{tabular}{lrrrrrrrrrr}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
 Model ($L$) & Load & Auto-fast & Auto-$P_4$ ($+\Delta\%$) & Score (fast) & Score $\times$ & Actual Sweep & Fast $\times$ & $P_4$ $\times$ & RSS (MiB) & Bit-Id. \\
 \midrule
@@ -16,6 +16,6 @@ SmolLM2-360M (32) & 1358\,ms & 718.5\,ms & -- & 0.062\,ms & 175.3$\times$ & 24.8
 Qwen2.5-1.5B (28) & 1291\,ms & 1813.2\,ms & -- & 0.033\,ms & 220.9$\times$ & 53.21\,s (30p) & \textbf{29.35$\times$} & -- & 1146.3 & exact \\
 \bottomrule
 \end{tabular}}
-\caption{Fair matched-workload in-RAM calibration benchmark across six models (\texttt{mnemosyne-\allowbreak calib-\allowbreak bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $L{+}2$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; 22.3--84.9\,$\mu$s measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill (0.574--3.205\,s). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\%$--$+2.95\%$ prefill time while running $31.09\times$--$41.50\times$ faster than offline sweeps. \texttt{Bit-Id.} verifies exact \texttt{f32::to\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}
+\caption{Fair matched-workload in-RAM calibration benchmark across six models (\texttt{mnemosyne-\allowbreak calib-\allowbreak bench}, 128 disjoint calibration tokens, 5 repetitions per mode including 5 complete actual $(L + 2)$-pass offline joint-K+V KL sweeps on last-position logits with zero extrapolation). Model load occurs once outside all modes; $22.3$--$84.9\;\mu\text{s}$ measures the zero-dequantization metadata scoring stage alone, while Auto-fast total includes the 128-token prefill ($0.574$--$3.205\;\text{s}$). Adding opt-in GQA-aligned Query-aware $P_4$ accumulation adds $+2.20\%$--$+2.95\%$ prefill time while running $31.09\times$--$41.50\times$ faster than offline sweeps. Bit-Id.\ verifies exact \texttt{f32::to\_bits()} last-position logit identity between fast and full scale extraction schedules in Rust.}
 \label{tab:j5-calib}
 \end{table}

@@ -2,8 +2,7 @@
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.8pt}
-\fitbox{%
-\begin{tabular}{llrrrr}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}@{}llrrrr@{}}
 \toprule
 Schedule & Tier / Control & \shortstack[r]{Qwen3-1.7B\\half (37.6k)} & \shortstack[r]{Qwen3-1.7B\\tight (34.6k)} & \shortstack[r]{Phi-4-mini\\half (43.0k)} & \shortstack[r]{Phi-4-mini\\tight (38.9k)} \\
 \midrule
@@ -18,15 +17,15 @@ $P_4$ same-$t$ Key & Tier 2 & 16.467 & 18.258 & 10.852 & 11.113 \\
 $P_4^{\mathrm{causal}}$ Key (selected) & Tier 2 & 16.467 & 18.258 & 10.836 & 11.113 \\
 Causal Attn Replay MSE & Tier 2 $O(T^2)$ & 24.8k & 118.7k & 10.879 & 11.278 \\
 3$\times$3 Local Swap (dev) & Tier 3 & 16.528 & 18.457 & 10.805 & 11.154 \\
-$P_1$ Joint ($k\times\texttt{K8V8}$) & Joint & 19.862 & 30.897 & 11.095 & 11.352 \\
-Early-Layer Joint ($k\times\texttt{K8V8}$) & Joint & 21.979 & 38.280 & 10.958 & 11.241 \\
-Boundary Joint ($k\times\texttt{K8V8}$) & Joint & 37.969 & 139.956 & 11.187 & 11.361 \\
-$P_1$ Val-Only ($2k\times\texttt{K4V8}$) & Val-only & 19.0k & 19.0k & 11.420 & 11.511 \\
+$P_1$ Joint ($k \times \mathrm{K8V8}$) & Joint & 19.862 & 30.897 & 11.095 & 11.352 \\
+Early-Layer Joint ($k \times \mathrm{K8V8}$) & Joint & 21.979 & 38.280 & 10.958 & 11.241 \\
+Boundary Joint ($k \times \mathrm{K8V8}$) & Joint & 37.969 & 139.956 & 11.187 & 11.361 \\
+$P_1$ Val-Only ($2k \times \mathrm{K4V8}$) & Val-only & 19.0k & 19.0k & 11.420 & 11.511 \\
 Rand Key ($L_0$-Preserved, seed 1) & Control & 26.268 & 41.038 & 10.848 & 11.078 \\
 Rand Key ($L_0$-Dropped, seed 1) & Control & 7.5k & 9.3k & 10.909 & 11.202 \\
 Unif.\ K4V4 (anchor) & Anchor & 17.7k & 17.7k & 11.561 & 11.561 \\
 \bottomrule
-\end{tabular}}
-\caption{Validation control matrix ($N{=}24$ disjoint articles ${\times}\,512$ tokens, exact 128-token calibration) used to lock Tier-1 (\texttt{RRF}) and Tier-2 ($P_4^{\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on \texttt{Qwen3-1.7B} ($24.8\text{k}$--$118.7\text{k}$ validation PPL; $96.2\text{k}$--$249.8\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3{\times}3$ local boundary swaps already overfit \texttt{Qwen3-1.7B} at 50\% budget ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete 4-segment WikiText-2 Joint controls (including Early-Layer Joint $18.25$ on 4-segment \texttt{Phi-4-mini}, reversed to $11.03 > 10.81$ Early-Layer Key on $N{=}60$ held-out articles) are preserved in the committed JSON baselines.}
+\end{tabular*}
+\caption{Validation control matrix ($N = 24$ disjoint articles $\times$ $512$ tokens, exact 128-token calibration) used to lock Tier-1 (RRF) and Tier-2 ($P_4^{\mathrm{causal}}$) challengers prior to opening the held-out test set. Note the catastrophic failure of $O(T^2)$ local attention-output MSE replay on Qwen3-1.7B ($24.8\text{k}$--$118.7\text{k}$ validation PPL; $96.2\text{k}$--$249.8\text{k}$ on the 10-article development split) because raw attention-output MSE tracks deep residual-norm growth and drops Layer~0, and note that $3 \times 3$ local boundary swaps already overfit Qwen3-1.7B at 50\% budget ($16.528$ vs.\ $P_1$ $16.467$) on validation. Complete 4-segment WikiText-2 Joint controls (including Early-Layer Joint $18.25$ on 4-segment Phi-4-mini, reversed to $11.03 > 10.81$ Early-Layer Key on $N = 60$ held-out articles) are preserved in the committed JSON baselines.}
 \label{tab:j7-appendix-controls}
 \end{table}
