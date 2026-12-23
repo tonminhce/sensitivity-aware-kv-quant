@@ -8,30 +8,30 @@
 Schedule & B/tok & Full-Key & Diff vs.\ Scale Key [95\% CI] & QA Contain. & Whole-Line EM & Full F1 & Excl.\ 0 \\
 \midrule
 \multicolumn{8}{l}{\textbf{Qwen3-1.7B (QK-Norm)}} \\
-\quad uniform\_k8v4 & 44,800 & 26/30 (87\%) & $-3.3\%$ $[-23.3, +16.7]$ & 17/20 & 3/20 & 0.352 & no \\
-\quad uniform\_k4v4 & 30,464 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
-\quad \textbf{scale\_key\_P1} & 37,632 & 25/30 (83\%) & (reference) & 19/20 & 2/20 & 0.307 & -- \\
-\quad query\_key\_P4 & 37,632 & 25/30 (83\%) & $+0.0\%$ $[+0.0, +0.0]$ & 19/20 & 2/20 & 0.307 & no \\
-\quad scale\_joint\_P1 & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+6.7, +46.7]$ & 7/20 & 0/20 & 0.121 & yes \\
-\quad query\_joint\_P4 & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+6.7, +46.7]$ & 7/20 & 0/20 & 0.121 & yes \\
-\quad first\_key & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+0.0, +46.7]$ & 17/20 & 2/20 & 0.307 & no \\
-\quad edges\_key & 37,632 & 18/30 (60\%) & $+23.3\%$ $[-6.7, +50.0]$ & 5/20 & 0/20 & 0.055 & no \\
-\quad random\_key\_s1 & 37,632 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
-\quad inverted\_key & 37,632 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
+\quad Uniform K8V4 & 44,800 & 26/30 (87\%) & $-3.3\%$ $[-23.3, +16.7]$ & 17/20 & 3/20 & 0.352 & no \\
+\quad Uniform K4V4 & 30,464 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
+\quad \textbf{Scale Key-Only ($P_1$)} & 37,632 & 25/30 (83\%) & (reference) & 19/20 & 2/20 & 0.307 & -- \\
+\quad Query Key-Only ($P_4$) & 37,632 & 25/30 (83\%) & $+0.0\%$ $[+0.0, +0.0]$ & 19/20 & 2/20 & 0.307 & no \\
+\quad Scale Joint ($P_1$) & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+6.7, +46.7]$ & 7/20 & 0/20 & 0.121 & yes \\
+\quad Query Joint ($P_4$) & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+6.7, +46.7]$ & 7/20 & 0/20 & 0.121 & yes \\
+\quad Early-Layer Key-Only & 37,632 & 17/30 (57\%) & $+26.7\%$ $[+0.0, +46.7]$ & 17/20 & 2/20 & 0.307 & no \\
+\quad Boundary Key-Only & 37,632 & 18/30 (60\%) & $+23.3\%$ $[-6.7, +50.0]$ & 5/20 & 0/20 & 0.055 & no \\
+\quad Random Key (seed 1) & 37,632 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
+\quad Inverted Key-Only & 37,632 & 0/30 (0\%) & $+83.3\%$ $[+66.7, +96.7]$ & 0/20 & 0/20 & 0.000 & yes \\
 \midrule
 \multicolumn{8}{l}{\textbf{Qwen2.5-0.5B (Control)}} \\
-\quad uniform\_k8v4 & 4,992 & 30/30 (100\%) & $-3.3\%$ $[-10.0, +0.0]$ & 18/20 & 9/20 & 0.621 & no \\
-\quad uniform\_k4v4 & 3,456 & 0/30 (0\%) & $+96.7\%$ $[+90.0, +100.0]$ & 0/20 & 0/20 & 0.000 & yes \\
-\quad \textbf{scale\_key12} & 4,224 & 29/30 (97\%) & (reference) & 17/20 & 6/20 & 0.514 & -- \\
-\quad first\_key12 & 4,224 & 21/30 (70\%) & $+26.7\%$ $[+13.3, +43.3]$ & 18/20 & 7/20 & 0.632 & yes \\
-\quad edges\_key12 & 4,224 & 11/30 (37\%) & $+60.0\%$ $[+40.0, +76.7]$ & 7/20 & 1/20 & 0.170 & yes \\
-\quad random\_keepL0\_key12\_s1 & 4,224 & 17/30 (57\%) & $+40.0\%$ $[+16.7, +63.3]$ & 11/20 & 0/20 & 0.157 & yes \\
-\quad random\_keepL0\_key12\_s2 & 4,224 & 25/30 (83\%) & $+13.3\%$ $[-3.3, +30.0]$ & 13/20 & 0/20 & 0.158 & no \\
-\quad inverted\_key12 & 4,224 & 0/30 (0\%) & $+96.7\%$ $[+90.0, +100.0]$ & 0/20 & 0/20 & 0.013 & yes \\
-\quad scale\_joint6 & 4,224 & 15/30 (50\%) & $+46.7\%$ $[+33.3, +60.0]$ & 14/20 & 3/20 & 0.310 & yes \\
-\quad edges\_joint6 & 4,224 & 5/30 (17\%) & $+80.0\%$ $[+66.7, +93.3]$ & 11/20 & 2/20 & 0.197 & yes \\
+\quad Uniform K8V4 & 4,992 & 30/30 (100\%) & $-3.3\%$ $[-10.0, +0.0]$ & 18/20 & 9/20 & 0.621 & no \\
+\quad Uniform K4V4 & 3,456 & 0/30 (0\%) & $+96.7\%$ $[+90.0, +100.0]$ & 0/20 & 0/20 & 0.000 & yes \\
+\quad \textbf{Scale Key-Only (12L)} & 4,224 & 29/30 (97\%) & (reference) & 17/20 & 6/20 & 0.514 & -- \\
+\quad Early-Layer Key-Only (12L) & 4,224 & 21/30 (70\%) & $+26.7\%$ $[+13.3, +43.3]$ & 18/20 & 7/20 & 0.632 & yes \\
+\quad Boundary Key-Only (12L) & 4,224 & 11/30 (37\%) & $+60.0\%$ $[+40.0, +76.7]$ & 7/20 & 1/20 & 0.170 & yes \\
+\quad Random Key ($L_0$-Preserved, seed 1) & 4,224 & 17/30 (57\%) & $+40.0\%$ $[+16.7, +63.3]$ & 11/20 & 0/20 & 0.157 & yes \\
+\quad Random Key ($L_0$-Preserved, seed 2) & 4,224 & 25/30 (83\%) & $+13.3\%$ $[-3.3, +30.0]$ & 13/20 & 0/20 & 0.158 & no \\
+\quad Inverted Key-Only (12L) & 4,224 & 0/30 (0\%) & $+96.7\%$ $[+90.0, +100.0]$ & 0/20 & 0/20 & 0.013 & yes \\
+\quad Scale Joint (6L) & 4,224 & 15/30 (50\%) & $+46.7\%$ $[+33.3, +60.0]$ & 14/20 & 3/20 & 0.310 & yes \\
+\quad Boundary Joint (6L) & 4,224 & 5/30 (17\%) & $+80.0\%$ $[+66.7, +93.3]$ & 11/20 & 2/20 & 0.197 & yes \\
 \bottomrule
 \end{tabular}}
-\caption{Exploratory pilot retrieval (10 doc--passkey pairs ${\times}\,3$ depths, strict \texttt{full\_key\_v1}) and extractive fact-QA (20 items) on \texttt{Qwen3-1.7B} and \texttt{Qwen2.5-0.5B}. QA outputs are re-scored uniformly on the first non-empty line with three separated metrics: \textbf{QA Contain.} (boundary-safe gold containment, replacing the mislabeled EM column of earlier drafts), \textbf{Whole-Line EM} (exact normalized token-sequence match), and \textbf{Full F1} (untruncated token F1). Sealed 80-article QA and 1K--4K long-context retrieval confirmation appear in Table~\ref{tab:j7-confirm-tasks}.}
+\caption{Supplementary pilot passkey retrieval (10 document--passkey pairs ${\times}\,3$ depths, exact full-key match) and extractive fact-QA (20 items) on \texttt{Qwen3-1.7B} and \texttt{Qwen2.5-0.5B}. QA outputs are scored uniformly on the first non-empty line under three separated metrics: \textbf{QA Contain.} (word-boundary-safe gold containment), \textbf{Whole-Line EM} (exact normalized token-sequence match), and \textbf{Full F1} (untruncated token F1). Held-out 80-article QA and 1K--4K long-context retrieval appear in Table~\ref{tab:j7-confirm-tasks}.}
 \label{tab:j4-retrieval-qa}
 \end{table}

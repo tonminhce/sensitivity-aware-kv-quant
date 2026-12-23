@@ -1864,3 +1864,42 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 
 - **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Sessions 17–18; no protocol amendments or changes to experimental verdicts. All limitations in Section 9.2 (per-token symmetric scope, `[2.5x, 3.0x)` unpopulated flat-scale band, single Windows x86-64 CPU benchmark host, Wikipedia-derived confirmation splits, and AI-assistance disclosure) remain explicitly stated.
 - **Next recommended task:** Final human author inspection of `paper/build/journal_draft.pdf` and upload of `paper/build/arxiv_submission.tar.gz` to `https://arxiv.org/submit` (`cs.LG` primary, `cs.CL` / `cs.DC` secondary).
+
+
+---
+
+## Session 19 — 2026-12-23 (Work PC: Windows 11 x86-64, Google Antigravity): Top-Venue arXiv Exemplar Study, Narrative & Visual Restructuring, Teaser Figure 1, and Zero-Jargon Gate
+
+### 1. Completed work
+
+- **Primary-Source Study of Five Prominent arXiv ML-Systems & KV-Cache Papers:**
+  - Downloaded and inspected the full LaTeX `.tex` source archives (in gitignored `target/tmp/arxiv_exemplars/`) of `AWQ` (`arXiv:2306.00978`, MLSys 2024 Best Paper), `KVQuant` (`arXiv:2401.18079`, NeurIPS 2024), `KIVI` (`arXiv:2402.02750`, ICML 2024), `SnapKV` (`arXiv:2404.14469`, NeurIPS 2024), and `KVTuner` (`arXiv:2502.04420`, ICML 2025) to benchmark section pacing, visual storytelling, abstract density, observation blocks, system-design subsections, and experimental takeaway callouts.
+- **Page-2 Overview Teaser Figure & Publication-Grade Table/Figure Labels (`research/make_journal_artifacts.py`):**
+  - Added `build_j0_teaser()` generating `research/figures/journal/jfig0_teaser_overview.{pdf,png}` (`paper/figures/jfig0_teaser_overview.pdf`) directly from committed `j7_confirm_ppl_windows_x86_64.json`, `j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`, `j6_modern_calib_bench_windows_x86_64.json`, and `j4_fair_calibration_bench_windows_x86_64.json`:
+    - Panel (a): exact 28-layer iso-byte precision coverage map on `Qwen3-1.7B` (`37,632 B/tok`) across `RRF Key-Only`, `Scale Key-Only`, `Early-Layer Key`, `Scale Joint`, and `Scale Value-Only`;
+    - Panel (b): held-out 80-article extractive QA containment and 4K passkey retrieval accuracy at `16%` lower KV memory than `Uniform K8V4`;
+    - Panel (c): matched in-RAM one-pass calibration speedups (`29.35x`–`42.73x`) over complete `L+2`-pass offline KL sweeps across six models.
+  - Replaced all internal milestone/audit/snake_case strings (`J1..J7`, `Stage 0..3B`, `Audit 1..3`, `"earlier draft"`, `scale_key_P1`, `random_keepL0_key12_s1`, `full_key_v1`, `k_degrade_from_k8v4`, `Sealed Cell`, `(tune)`) across generated plots and `paper/tables/journal/jtab*.tex` with clean, self-contained publication labels (`Held-Out Cell`, `Early-Layer Key-Only`, `Local-Swap`, `Random Key (L0-Preserved, seed 1)`, etc.).
+- **Top-Venue arXiv Restructuring of `paper/journal_draft.tex` (38 Pages -> 29 Pages):**
+  - Rewrote `paper/journal_draft.tex` into the canonical MLSys/ICML/NeurIPS arXiv structure: crisp ~195-word Abstract ending with `\url{https://github.com/tonminhce/sensitivity-aware-kv-quant}`; Section 1 Introduction anchored by Page-2 Teaser **Figure 1** and 4 concise contribution bullets; Section 2 Preliminaries & Motivating **Observations 1–4** (with **Proposition 1**); Section 3 Methodology (**Proposition 2**, **Algorithm 1**, deterministic `--kv-auto-statistic` CLI); Section 4 `Mnemosyne` Standalone Runtime & SIMD Kernel Design; Section 5 Experiments punctuated by shaded **Takeaway 1–4** summary boxes; Section 6 Related Work (with **Table 10** positioned strictly after first mention); Section 7 Practical Guidelines & Limitations; Section 8 Conclusion flowing directly into References; and Appendices A–B.
+- **Hardened Automated Claim & Zero-Jargon Gate (`research/check_journal_claims.py`) + Independent Round-3 Subagent Sign-Off:**
+  - Expanded `research/check_journal_claims.py` from 136 to **146 automated checks**, enforcing zero internal lab/revision jargon (`J1..J7`, `Stage 0..3B`, `Audit 1..3`, `"earlier draft"`, raw `snake_case` identifiers) and zero raw Unicode en/em-dashes (`U+2013`/`U+2014`) across `journal_draft.tex` and all `jtab*.tex` files.
+  - Executed Round-3 adversarial verification with both `academic-manuscript-reviewer` (final sign-off: **`9.9 / 10`**, `10.0/10` on zero-jargon self-containment, math rigor, and raw-JSON fidelity) and `pdf-layout-reviewer` (final sign-off: **`10.0 / 10`**, `0 Overfull \hbox`, `0 Overfull \vbox`, `0 Underfull \hbox`, `0` warnings across all 29 rendered PNG pages).
+
+### 2. Tests & verification gates executed
+
+- `python paper/build_journal.py`: PASS (`22` journal artifacts generated, `146/146` claim & zero-jargon checks PASS, `52` cited keys verified, `paper/build/journal_draft.pdf` built at `897 KiB`, `29 pages`, `0 unresolved refs`, `0 Overfull \hbox`, `0 Underfull \hbox`, `0 warnings`)
+- `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz` packed with `25 files` including `jfig0_teaser_overview.pdf`, standalone Tectonic compilation verified with `0 unresolved refs, 0 overfull hboxes`)
+- `python research/verify_results_consistency.py`: PASS
+- `python research/check_references_bib.py`: PASS
+- `python paper/build_paper.py`: PASS (`232/232` workshop claims verified)
+- `python research/reproduce_workshop.py --check-only`: PASS (`21/21` artifacts present)
+
+### 3. Verified benchmark results
+
+- Zero runtime benchmarks modified or fabricated; all 22 figures/tables (including `jfig0_teaser_overview.pdf`) and all 146 automated claim assertions derive directly from committed raw JSON baselines under `benchmarks/baselines/` and `benchmarks/j7_revision/`.
+
+### 4. Known caveats, technical debt, and research updates
+
+- **Research updates:** Updated `research/AI_USAGE_DISCLOSURE.md` for Session 19; zero changes to experimental hypotheses, raw JSON logs, or statistical conclusions.
+- **Next recommended task:** Human author sign-off on `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).
