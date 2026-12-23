@@ -55,9 +55,10 @@ native Value-only ($2k{\times}\texttt{K4V8}$) on \textbf{5/5 sealed cells}
 ($p_{\mathrm{Holm}}\le 0.009$, 100\% leave-one-article-out), replicating across
 9/9 exploratory cells, raising sealed 80-article extractive QA answer
 containment on \texttt{Qwen3-1.7B} from $4/80$ (Joint) to $48/80$--$53/80$
-($p{=}0.0001$; whole-line EM $2/80 \to 28/80$), and preventing Joint collapse in
-2K-token sealed retrieval ($29/48$--$32/48$ vs.\ $4/48$ Joint, $+52.1\;\text{pp}$,
-$p{=}0.0012$). For layer selection across three
+($p{=}0.0001$; whole-line EM $2/80 \to 28/80$), and preventing Joint and
+early-layer collapse in 2K--4K sealed retrieval (at 4K: $P_1$ $21/30$ and
+\texttt{RRF} $25/30$ vs.\ full \texttt{K8V4} $20/30$, \texttt{First} $12/30$
+$p{=}0.029$, and Joint $6/30$ $p{=}0.015$). For layer selection across three
 calibration-compute tiers, zero-cost mean Key scale $P_1{=}\Sl$ beats
 Layer-0-preserving random subsets on high-spread models, while causal-prefix
 GQA Query alignment ($P_4^{\mathrm{causal}}$, $+2.20\%$--$+2.95\%$ prefill
@@ -1001,26 +1002,46 @@ sealed downstream evaluation on \texttt{Qwen3-1.7B} at half budget
   scale-selected layers ($L_{15}, L_{17}, L_{27}$) yields a far larger advantage
   on factual extraction ($+36.3\;\text{pp}$ over \texttt{First\_key}) than on
   WikiText-2 PPL ($-0.013\;\text{nat/tok}$).
-  \item \textbf{Sealed Long-Context Retrieval (strict \texttt{full\_key\_v1},
-  clustered by source article):} At $1{,}024$ tokens ($20$ unique Wikipedia
-  articles $\times$ 3 depths $= 60$ trials/arm), \texttt{K8V4} reaches $31/60$
-  ($51.7\%$) while \texttt{K4V4}, \texttt{P1\_val\_only}, and \texttt{rand\_dropL0}
-  all score $0/60$ ($p{=}0.0001$); \texttt{P1\_key} ($25/60 = 41.7\%$) beats
-  \texttt{rand\_keepL0\_s1} ($15/60 = 25.0\%$, $+16.7\;\text{pp}$, $p{=}0.019$),
-  while \texttt{First\_key} ($28/60$), \texttt{P1\_key} ($25/60$), and
-  \texttt{P1\_joint} ($23/60$) remain within article-cluster CIs ($p{=}0.73$ /
-  $p{=}0.85$). Doubling context to \textbf{$2{,}048$ tokens} ($16$ unique
-  articles $\times$ 3 depths $= 48$ trials/arm) sharply separates allocation
-  strategies: \textbf{\texttt{RRF\_key} ($32/48 = 66.7\%$) and \texttt{P1\_key}
-  ($29/48 = 60.4\%$) match or exceed full \texttt{K8V4} ($30/48 = 62.5\%$) at
-  16.0\% less KV memory}, edging \texttt{First\_key} ($26/48 = 54.2\%$),
-  whereas byte-matched \textbf{\texttt{P1\_joint} collapses from $38.3\%$ at 1K
-  to $4/48$ ($8.3\%$) at 2K} ($P_1$ Key vs.\ Joint: $+52.1\;\text{pp}$, 95\% CI
-  $[+31.2, +72.9]\;\text{pp}$, $p{=}0.0012$), \texttt{rand\_keepL0\_s1} drops to
-  $6/48$ ($12.5\%$, $+47.9\;\text{pp}$, CI $[+29.2, +66.7]\;\text{pp}$,
-  $p{=}0.0003$), and \texttt{K4V8}/\texttt{dropL0}/\texttt{K4V4} score $0/48$
-  ($p{=}0.0001$; 4K retrieval confirmation is tracked in
-  Table~\ref{tab:j7-confirm-tasks}).
+  \item \textbf{Sealed Long-Context Retrieval Scaling (1K $\to$ 2K $\to$ 4K,
+  strict \texttt{full\_key\_v1}, clustered by source article):} Evaluating
+  identical schedules across three context lengths reveals a stark context-length
+  divergence (Figure~\ref{fig:j7-tasks}b, Table~\ref{tab:j7-confirm-tasks}):
+  \begin{itemize}
+    \item \emph{$1{,}024$ tokens ($20$ articles $\times$ 3 depths $= 60$ trials/arm):}
+    \texttt{K8V4} reaches $31/60$ ($51.7\%$) while \texttt{K4V4},
+    \texttt{P1\_val\_only}, and \texttt{rand\_dropL0} all score $0/60$
+    ($p{=}0.0001$); \texttt{P1\_key} ($25/60 = 41.7\%$) beats
+    \texttt{rand\_keepL0\_s1} ($15/60 = 25.0\%$, $+16.7\;\text{pp}$, $p{=}0.019$),
+    while \texttt{First\_key} ($28/60$), \texttt{P1\_key} ($25/60$), and
+    \texttt{P1\_joint} ($23/60$) remain within cluster CIs ($p{=}0.73$ / $p{=}0.85$).
+    \item \emph{$2{,}048$ tokens ($16$ articles $\times$ 3 depths $= 48$ trials/arm):}
+    \textbf{\texttt{RRF\_key} ($32/48 = 66.7\%$) and \texttt{P1\_key}
+    ($29/48 = 60.4\%$) match or exceed full \texttt{K8V4} ($30/48 = 62.5\%$) at
+    16.0\% less KV memory}, edging \texttt{First\_key} ($26/48 = 54.2\%$),
+    whereas byte-matched \textbf{\texttt{P1\_joint} collapses to $4/48$
+    ($8.3\%$)} ($P_1$ Key vs.\ Joint: $+52.1\;\text{pp}$, 95\% CI
+    $[+31.2, +72.9]\;\text{pp}$, $p{=}0.0012$), \texttt{rand\_keepL0\_s1} drops
+    to $6/48$ ($12.5\%$, $+47.9\;\text{pp}$, $p{=}0.0003$), and
+    \texttt{K4V8}/\texttt{dropL0}/\texttt{K4V4} score $0/48$ ($p{=}0.0001$).
+    \item \emph{$4{,}096$ tokens ($10$ articles $\times$ 3 depths $= 30$ trials/arm):}
+    At 4K context, \emph{both} Joint and static early-layer allocation break
+    down: \textbf{\texttt{RRF\_key} reaches $25/30$ ($83.3\%$) and
+    \texttt{P1\_key} reaches $21/30$ ($70.0\%$)}---matching or exceeding full
+    \texttt{K8V4} ($20/30 = 66.7\%$) at 16.0\% less KV memory---whereas static
+    \textbf{\texttt{First\_key} collapses to $12/30$ ($40.0\%$)} ($P_1$ Key vs.\
+    \texttt{First\_key}: $+30.0\;\text{pp}$, 95\% CI $[+13.3, +46.7]\;\text{pp}$,
+    $p{=}0.029$; \texttt{RRF} vs.\ \texttt{First\_key}: $+43.3\;\text{pp}$,
+    CI $[+20.0, +63.3]\;\text{pp}$, exact sign-flip $p{=}0.0195$),
+    \texttt{rand\_keepL0\_s1} drops to $9/30$ ($30.0\%$, $P_1$ $+40.0\;\text{pp}$,
+    $p{=}0.024$), \texttt{P1\_joint} stays collapsed at $6/30$ ($20.0\%$,
+    $P_1$ $+50.0\;\text{pp}$, CI $[+26.7, +73.3]\;\text{pp}$, $p{=}0.015$;
+    \texttt{RRF} $+63.3\;\text{pp}$, exact $p{=}0.0078$), and
+    \texttt{K4V8}/\texttt{dropL0}/\texttt{K4V4} score $0/30$ ($p{=}0.0016$).
+    Because \texttt{RRF\_key} retains all early layers (\texttt{L0..L10})
+    \emph{plus} the high-scale mid-network layers (\texttt{L12, L15, L17}) that
+    \texttt{First\_key} drops, both bit allocation (Axis 1) and scale-informed
+    layer selection (Axis 2) grow substantially more critical as context lengthens.
+  \end{itemize}
 \end{itemize}
 
 \begin{figure}[t]
@@ -1183,8 +1204,8 @@ budgets:
   \item \textbf{Choose layer selection by calibration compute and spread:}
   If a single threshold-free zero-overhead policy is desired across unknown
   architectures, use \textbf{\texttt{RRF}} (0\% extra cost; \#1 on flat-scale
-  \texttt{Phi-4-mini} and competitive on high-spread models, winning $53/80$ QA
-  on \texttt{Qwen3-1.7B}). When $\mathrm{Spread}(\Sl) \ge 3\times$ and $+2$--$3\%$
+  \texttt{Phi-4-mini} PPL, \#1 on sealed 80-article QA at $53/80$, and \#1 on
+  sealed 2K--4K retrieval at $32/48$ and $25/30$). When $\mathrm{Spread}(\Sl) \ge 3\times$ and $+2$--$3\%$
   calibration-prefill overhead is acceptable, enable \textbf{$P_4^{\mathrm{causal}}$}
   (\#1 on all four high-spread sealed cells including both held-out 3B--4B
   models). Avoid $O(T^2)$ raw attention-output MSE replay and avoid multi-pass
@@ -1223,8 +1244,9 @@ twice as many homogeneous layers outperforms byte-matched Joint
 ($k{\times}\texttt{K8V8}$) and native Value-only ($2k{\times}\texttt{K4V8}$) on
 5/5 locked sealed-test cells ($N{=}220$ untouched articles, $p_{\mathrm{Holm}}\le 0.009$,
 100\% LOO), 9/9 exploratory cells, 80-article sealed QA ($48/80$--$53/80$
-vs.\ $4/80$ Joint, $p{=}0.0001$), and 2K-token sealed retrieval ($29/48$--$32/48$
-matching full \texttt{K8V4} $30/48$ vs.\ $4/48$ Joint, $p{=}0.0012$). Second,
+vs.\ $4/80$ Joint, $p{=}0.0001$), and 2K--4K sealed retrieval (at 4K: $P_1$
+$21/30$ and \texttt{RRF} $25/30$ matching/exceeding full \texttt{K8V4} $20/30$
+vs.\ \texttt{First} $12/30$, $p{=}0.029$, and Joint $6/30$, $p{=}0.015$). Second,
 across a locked three-tier
 calibration-compute study, \textbf{causal-prefix GQA Query alignment
 ($P_4^{\mathrm{causal}}$)} wins \#1 on every high-spread sealed cell---including

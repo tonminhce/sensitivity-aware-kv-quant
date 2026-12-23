@@ -1793,7 +1793,7 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
   - **Stage 0 (`stage0_calibration_exact128.json`):** 5-prompt top-50% overlap: `Qwen3-1.7B` `100.0%`, `SmolLM3-3B` `97.8%`, `Qwen3-4B` `96.7%`, `Phi-4-mini` `92.5%`.
   - **Stage 1–2 (`stage1_explore_tune_results.json`, `stage2_validation_results.json`, `stage2_locked_protocol.json`):** Screened 17 arms across 3 compute tiers; documented catastrophic collapse of $O(T^2)$ `ReplayMSE`/`ReplayCVaR` (`24.8k–249.8k` PPL on `Qwen3-1.7B`), overfitting of Tier-3 `P1_swap` on `Qwen3-1.7B half`, and locked Tier-1 challenger **`RRF_key`** and Tier-2 challenger **`P4_causal_key`** prior to sealed test.
   - **Stage 3A Sealed PPL (`j7_confirm_ppl_windows_x86_64.json`, `N=220` untouched articles across 5 cells incl. held-out `SmolLM3-3B` & `Qwen3-4B`):** Key-only `2k × K8V4` beats byte-matched Joint (`P1` and `First`) and native `K4V8` on **5/5 cells** (`p_Holm <= 0.009`, 100% LOO); **`P4_causal`** wins **#1 on all 4 high-spread cells** including both held-out models (`Qwen3-1.7B half` `17.89`, `tight` `19.99` `p_Holm=0.0006`, `SmolLM3-3B` `9.99` `p_Holm=0.036`, `Qwen3-4B` `11.11` `p_Holm=0.0006`); threshold-free **`RRF`** wins **#1 on flat-scale `Phi-4-mini`** (`10.78`, `p_Holm=0.0008`).
-  - **Stage 3B Sealed Downstream (`j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`):** On 80 independent-article QA (`Qwen3-1.7B`, `37,632 B/tok`), `RRF_key` (`53/80` Contain., `25/80` Whole-Line EM, `0.448` F1) and `P1_key` (`48/80`, `28/80` EM, `0.449` F1) beat `First_key` (`19/80`, `12/80` EM, `0.183` F1, `p=0.0001`), `rand_keepL0_s1` (`12/80`, `p=0.0001`), `P1_joint` (`4/80`, `p=0.0001`), and `P1_val_only` (`0/80`, `p=0.0001`). On 1K retrieval (20 articles × 3 depths), `P1_key` (`25/60`) beats `rand_keepL0_s1` (`15/60`, `p=0.019`) and `K4V8`/`dropL0`/`K4V4` (`0/60`, `p=0.0001`), while `First_key` (`28/60`), `P1_key` (`25/60`), and `P1_joint` (`23/60`) lie within cluster CIs (`ctx=2048` & `ctx=4096` running in background via `run_j7_pipeline.py --stage confirm_tasks`).
+  - **Stage 3B Sealed Downstream (`j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json` — COMPLETE 80-Article QA + 1K/2K/4K Retrieval):** On 80 independent-article QA (`Qwen3-1.7B`, `37,632 B/tok`), `RRF_key` (`53/80` Contain., `25/80` Whole-Line EM, `0.448` F1) and `P1_key` (`48/80`, `28/80` EM, `0.449` F1) beat `First_key` (`19/80`, `12/80` EM, `0.183` F1, `p=0.0001`), `rand_keepL0_s1` (`12/80`, `p=0.0001`), `P1_joint` (`4/80`, `p=0.0001`), and `P1_val_only` (`0/80`, `p=0.0001`). Across long-context retrieval scaling: **1K (`60` trials/arm):** `P1_key` (`25/60`) beats `rand_keepL0_s1` (`15/60`, `p=0.019`) and `K4V8`/`dropL0`/`K4V4` (`0/60`, `p=0.0001`); **2K (`48` trials/arm):** `RRF_key` (`32/48 = 66.7%`) and `P1_key` (`29/48 = 60.4%`) match full `K8V4` (`30/48 = 62.5%`) while `P1_joint` collapses to `4/48 (8.3%)` (`+52.1pp`, `p=0.0012`) and `rand_keepL0_s1` drops to `6/48` (`p=0.0003`); **4K (`30` trials/arm):** `RRF_key` reaches **`25/30 (83.3%)`** and `P1_key` reaches **`21/30 (70.0%)`** (matching/exceeding full `K8V4` `20/30 = 66.7%`), while BOTH `First_key` (`12/30 = 40.0%`, `P1` `+30.0pp` `p=0.0293`, `RRF` `+43.3pp` exact `p=0.0195`) and `P1_joint` (`6/30 = 20.0%`, `P1` `+50.0pp` `p=0.0153`, `RRF` `+63.3pp` exact `p=0.0078`) collapse (`rand_keepL0_s1` `9/30`, `K4V8`/`dropL0`/`K4V4` `0/30`).
 - **Journal Major Revision, Automated Claim Gate & Standalone arXiv Packaging:**
   - `research/make_journal_artifacts.py`: fixed Figure 1a matched subsets, Figure 2c Gemma-4 2×2 factorial, Table 4 QA re-scoring (`Answer Containment`, `Whole-Line EM`, `Full F1`), added 4 new J7 builders (21 artifacts total).
   - `research/check_journal_claims.py`: automated 111-check claim consistency gate wired into `paper/build_journal.py` blocking legacy misstatements and verifying every headline number against raw JSON baselines.
@@ -1805,8 +1805,8 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 - `cargo fmt --all -- --check`: PASS
 - `cargo clippy --workspace --all-targets -- -D warnings`: PASS
 - `cargo test --workspace` (with `TMP`/`TEMP` set to `$PWD\target\tmp`): PASS (`130 passed; 0 failed`)
-- `python research/check_journal_claims.py`: PASS (`111/111` checks verified)
-- `python paper/build_journal.py`: PASS (21 artifacts, 42 refs, 23 pages, 0 unresolved refs, 0 Overfull `\hbox`, 0 warnings)
+- `python research/check_journal_claims.py`: PASS (`123/123` checks verified including 1K/2K/4K retrieval)
+- `python paper/build_journal.py`: PASS (21 artifacts, 42 refs, 0 unresolved refs, 0 Overfull `\hbox`, 0 warnings)
 - `python paper/build_arxiv.py`: PASS (`paper/build/arxiv_submission.tar.gz`, 24 files, standalone Tectonic build verified)
 - `python paper/build_paper.py`: PASS (`232/232` workshop claims)
 - `python research/verify_results_consistency.py`: PASS
@@ -1818,10 +1818,10 @@ record** a row whose evaluation window is shorter than `--min-eval-steps` (defau
 - `benchmarks/j7_revision/{dev_splits_v1,sealed_test_splits_v1,stage0_calibration_exact128,stage1_explore_tune_results,stage2_validation_results,stage2_locked_protocol}.json`
 - `benchmarks/baselines/j7_audit_{gemma4_factorial,postrope_and_replay,true_grad_baselines}_windows_x86_64.json`
 - `benchmarks/baselines/j7_confirm_ppl_windows_x86_64.json`
-- `benchmarks/baselines/j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`
+- `benchmarks/baselines/j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json` (80-article QA + full 1K/2K/4K retrieval)
 - `paper/build/arxiv_submission.tar.gz`
 
 ### 4. Next recommended task
 
-- Fold completed Stage 3B `ctx=2048` and `ctx=4096` long-context retrieval checkpoints into `jtab_j7_confirm_tasks.tex`, `jfig_j7_confirm_tasks.pdf`, `journal_draft.pdf`, and `arxiv_submission.tar.gz`, then perform final human review and submit `paper/build/arxiv_submission.tar.gz` to arXiv (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list).
+- Final human author review of `paper/build/journal_draft.pdf` and direct upload of `paper/build/arxiv_submission.tar.gz` to `https://arxiv.org/submit` (`cs.LG` primary, `cs.CL` / `cs.DC` cross-list); future follow-on work on Apple Silicon Metal / CUDA GPUs, `>= 8B` models, and additional flat-scale architectures in `[2.5x, 3.0x)`.
 

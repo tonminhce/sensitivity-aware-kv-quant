@@ -2653,19 +2653,20 @@ Following an independent 10-page forensic review of commit `fe8cb24` (`Phan_bien
 
 `Qwen3-1.7B` half budget (`37,632 B/tok`, exact frozen 128-token calibration), separating **Answer Containment**, **Whole-Line EM**, and **Untruncated F1** on 80 independent Wikipedia articles, plus strict `full_key_v1` long-context retrieval:
 
-| Schedule | B/tok | QA Contain. (80) | Whole-Line EM (80) | Full F1 (80) | Ret. 1K (60) | Ret. 2K (48) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `uniform_k8v4` | 44,800 | 66/80 (82.5%) | 43/80 (53.8%) | 0.657 | 31/60 (51.7%) | 30/48 (62.5%) |
-| **`RRF_key`** | **37,632** | **53/80 (66.2%)** | **25/80 (31.2%)** | **0.448** | **24/60 (40.0%)** | **32/48 (66.7%)** |
-| **`P1_key`** | **37,632** | **48/80 (60.0%)** | **28/80 (35.0%)** | **0.449** | **25/60 (41.7%)** | **29/48 (60.4%)** |
-| `First_key` | 37,632 | 19/80 (23.8%) | 12/80 (15.0%) | 0.183 | 28/60 (46.7%) | 26/48 (54.2%) |
-| `P1_joint` | 37,632 | 4/80 (5.0%) | 2/80 (2.5%) | 0.047 | 23/60 (38.3%) | 4/48 (8.3%) |
-| `rand_keepL0_s1` | 37,632 | 12/80 (15.0%) | 7/80 (8.8%) | 0.119 | 15/60 (25.0%) | 6/48 (12.5%) |
-| `P1_val_only` (`K4V8`) | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.006 | 0/60 (0.0%) | 0/48 (0.0%) |
-| `rand_dropL0_s1` | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.000 | 0/60 (0.0%) | 0/48 (0.0%) |
-| `uniform_k4v4` | 30,464 | 0/80 (0.0%) | 0/80 (0.0%) | 0.005 | 0/60 (0.0%) | 0/48 (0.0%) |
+| Schedule | B/tok | QA Contain. (80) | Whole-Line EM (80) | Full F1 (80) | Ret. 1K (60) | Ret. 2K (48) | Ret. 4K (30) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `uniform_k8v4` | 44,800 | 66/80 (82.5%) | 43/80 (53.8%) | 0.657 | 31/60 (51.7%) | 30/48 (62.5%) | 20/30 (66.7%) |
+| **`RRF_key`** | **37,632** | **53/80 (66.2%)** | **25/80 (31.2%)** | **0.448** | **24/60 (40.0%)** | **32/48 (66.7%)** | **25/30 (83.3%)** |
+| **`P1_key`** | **37,632** | **48/80 (60.0%)** | **28/80 (35.0%)** | **0.449** | **25/60 (41.7%)** | **29/48 (60.4%)** | **21/30 (70.0%)** |
+| `First_key` | 37,632 | 19/80 (23.8%) | 12/80 (15.0%) | 0.183 | 28/60 (46.7%) | 26/48 (54.2%) | 12/30 (40.0%) |
+| `P1_joint` | 37,632 | 4/80 (5.0%) | 2/80 (2.5%) | 0.047 | 23/60 (38.3%) | 4/48 (8.3%) | 6/30 (20.0%) |
+| `rand_keepL0_s1` | 37,632 | 12/80 (15.0%) | 7/80 (8.8%) | 0.119 | 15/60 (25.0%) | 6/48 (12.5%) | 9/30 (30.0%) |
+| `P1_val_only` (`K4V8`) | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.006 | 0/60 (0.0%) | 0/48 (0.0%) | 0/30 (0.0%) |
+| `rand_dropL0_s1` | 37,632 | 0/80 (0.0%) | 0/80 (0.0%) | 0.000 | 0/60 (0.0%) | 0/48 (0.0%) | 0/30 (0.0%) |
+| `uniform_k4v4` | 30,464 | 0/80 (0.0%) | 0/80 (0.0%) | 0.005 | 0/60 (0.0%) | 0/48 (0.0%) | 0/30 (0.0%) |
 
 - On 80-article QA, `P1_key` beats `P1_joint` (`+55.0pp`, `p=0.0001`), `First_key` (`+36.3pp` Contain., `+20.0pp` Whole-Line EM, `+0.266` F1, `p=0.0001`), `rand_keepL0_s1` (`+45.0pp`, `p=0.0001`), and `P1_val_only` (`+60.0pp`, `p=0.0001`).
 - On 1K retrieval (20 articles × 3 depths), `P1_key` beats `rand_keepL0_s1` (`+16.7pp`, `p=0.019`) and `P1_val_only`/`dropL0`/`K4V4` (`0/60`, `p=0.0001`), while `First_key`, `P1_key`, and `P1_joint` lie within cluster CIs (`p=0.73` / `p=0.85`).
-- On **2K retrieval (16 articles × 3 depths = 48 trials/arm)**, `RRF_key` (`32/48 = 66.7%`) and `P1_key` (`29/48 = 60.4%`) match full `K8V4` (`30/48 = 62.5%`) at 16% less KV memory, while byte-matched **`P1_joint` collapses to `4/48 (8.3%)`** (`P1_key` vs `P1_joint`: `+52.1pp`, 95% CI `[+31.2, +72.9]pp`, `p=0.0012`), `rand_keepL0_s1` drops to `6/48 (12.5%)` (`+47.9pp`, `p=0.0003`), and `P1_val_only`/`dropL0`/`K4V4` score `0/48` (`p=0.0001`). Longer 4K retrieval confirmation is running (`task-4393`) and writes into `j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json`.
+- On **2K retrieval (16 articles × 3 depths = 48 trials/arm)**, `RRF_key` (`32/48 = 66.7%`) and `P1_key` (`29/48 = 60.4%`) match full `K8V4` (`30/48 = 62.5%`) at 16% less KV memory, while byte-matched **`P1_joint` collapses to `4/48 (8.3%)`** (`P1_key` vs `P1_joint`: `+52.1pp`, 95% CI `[+31.2, +72.9]pp`, `p=0.0012`), `rand_keepL0_s1` drops to `6/48 (12.5%)` (`+47.9pp`, `p=0.0003`), and `P1_val_only`/`dropL0`/`K4V4` score `0/48` (`p=0.0001`).
+- On **4K retrieval (10 articles × 3 depths = 30 trials/arm)**, **both Joint and static early-layer allocation break down**: **`RRF_key` reaches `25/30 (83.3%)`** and **`P1_key` reaches `21/30 (70.0%)`** (matching/exceeding full `K8V4` `20/30 = 66.7%` at 16% less KV memory), while **`First_key` collapses to `12/30 (40.0%)`** (`P1_key` vs `First_key`: `+30.0pp`, CI `[+13.3, +46.7]pp`, `p=0.0293`; `RRF_key` vs `First_key`: `+43.3pp`, CI `[+20.0, +63.3]pp`, exact `p=0.0195`), `rand_keepL0_s1` drops to `9/30 (30.0%)` (`P1` `+40.0pp`, `p=0.0239`), `P1_joint` stays collapsed at `6/30 (20.0%)` (`P1` `+50.0pp`, CI `[+26.7, +73.3]pp`, `p=0.0153`; `RRF` `+63.3pp`, exact `p=0.0078`), and `P1_val_only`/`dropL0`/`K4V4` score `0/30` (`p=0.0016`).
 
