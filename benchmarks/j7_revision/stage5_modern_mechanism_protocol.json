@@ -1,0 +1,101 @@
+{
+ "schema": "j8_modern_mechanism_protocol_v1",
+ "locked_at_utc": "2026-12-23T09:44:08Z",
+ "status": "Requested by the author after the paper was drafted; fixed before any of these runs.",
+ "purpose": "Replace the 2024 checkpoints (Qwen2.5-0.5B, SmolLM2-360M, TinyLlama-1.1B) in the main-text mechanism and baseline tables with the four checkpoints of the held-out evaluation.",
+ "models": {
+  "qwen3-1.7b": "models/Qwen3-1.7B",
+  "smollm3-3b": "models/SmolLM3-3B",
+  "phi4-mini": "models/Phi-4-mini-instruct",
+  "qwen3-4b": "models/Qwen3-4B-Instruct-2507"
+ },
+ "calibration_sha256": "bd219cf19b225a18f2251299edaf3041f43404bfc408485b32e8e5e968c055d3",
+ "docs": [
+  "wiki_test_0",
+  "wiki_test_1",
+  "wiki_test_2",
+  "wiki_test_3",
+  "wiki_test_4",
+  "wiki_test_5",
+  "code_0_memory.rs",
+  "code_1_tensor.rs",
+  "code_2_range.rs",
+  "code_3_ops.rs",
+  "code_5_README.md"
+ ],
+ "docs_sha256": "96e76fcadadb03b1e839d7a7e4dd10c894656bee883ebf8423e576033d875cd0",
+ "doc_commit": "a9ea459",
+ "tokens_per_doc": 128,
+ "positions_per_doc": 16,
+ "targets": {
+  "k_degrade_from_k8v4": {
+   "other_layers_kv_bits": [
+    8,
+    4
+   ],
+   "perturbed_layer_kv_bits": [
+    4,
+    4
+   ]
+  },
+  "v_degrade_from_k8v8": {
+   "other_layers_kv_bits": [
+    8,
+    8
+   ],
+   "perturbed_layer_kv_bits": [
+    8,
+    4
+   ]
+  },
+  "joint_degrade_from_k8v8": {
+   "other_layers_kv_bits": [
+    8,
+    8
+   ],
+   "perturbed_layer_kv_bits": [
+    4,
+    4
+   ]
+  },
+  "k_upgrade_from_k4v4": {
+   "other_layers_kv_bits": [
+    4,
+    4
+   ],
+   "perturbed_layer_kv_bits": [
+    8,
+    4
+   ]
+  }
+ },
+ "replicates": {
+  "k_degrade_from_k8v4": 2,
+  "v_degrade_from_k8v8": 1,
+  "joint_degrade_from_k8v8": 1,
+  "k_upgrade_from_k4v4": 2,
+  "second_replicate": "relative Gaussian noise of 1e-07 on the token embeddings"
+ },
+ "replicate_reason": "A check on Qwen2.5-0.5B reproduced every proxy and the causal chain of the 2024 run, but all-layer schedules moved by about 5% in KL under FP32-level noise. Values are averaged over replicates and the Spearman correlation between replicates is reported as the reliability of each ranking.",
+ "proxies": [
+  "S_l",
+  "M2_l",
+  "key_rms",
+  "qk_norm_product",
+  "taylor_k_ratequant",
+  "fisher_k_diag",
+  "grad_k_norm_kvmix",
+  "arkv_composite_spread",
+  "attn_entropy_max",
+  "depth_edges",
+  "depth_first",
+  "kvmix_true_dL_dWK_frob",
+  "kvmix_true_dL_dWKV_frob"
+ ],
+ "analysis": [
+  "Spearman correlation of each proxy with each target over all KV layers and over interior layers, per model and as an unweighted mean over the four models.",
+  "Paired bootstrap over documents (10,000 resamples) for the macro-mean difference between M2 and absolute first-order Taylor, and between S_l and absolute first-order Taylor.",
+  "Causal chain with alpha 0.5 and 1.0 and matched-norm Gaussian noise, as in the 2024 run."
+ ],
+ "reporting_rule": "The new results replace the 2024 results in the main text whatever they show, for all four models. The 2024 results stay in the appendix. No model, document, layer or proxy is dropped."
+}

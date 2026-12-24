@@ -1,0 +1,2 @@
+# Locked protocols are identified by the SHA-256 of their bytes, so Git must not convert line endings.
+benchmarks/j7_revision/stage[456]_*_protocol.json -text
