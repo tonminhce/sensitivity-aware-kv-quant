@@ -35,7 +35,7 @@ Answer the author in Vietnamese, in simple words. Read `AGENTS.md` first, then t
 - A clone from GitHub has the code but not the ignored files the runs need: `benchmarks/j7_revision/raw_runs/` and the models with their tokenizers. The archive on the drive has all of them except the large model files, which are next to it.
 - `output/`, `paper/reviews/`, `research/reviews/`, `RESULTS.md` 11.5 and `LIMITATIONS.md` 11.1 come from a review by another agent. Do not rewrite them.
 - The refactor (KV cache, CLI, loaders, generation loop) passed on the workstation: clippy clean, 147 tests, and 26 of 26 stored jobs identical in NLL, token ids and KV statistics.
-- **No part of this project has ever been verified on Apple Silicon.** The NEON kernels exist but are untested here. Treat every step below as a first run.
+- **No part of this project has ever been verified on Apple Silicon.** The NEON kernels exist but are untested here. Treat every step below as a first run. The GitHub build of `1967bff` on `macos-latest` stopped at Clippy, before any test, so expect lint errors in the ARM-only code first.
 
 ### 1. Set up and test
 
