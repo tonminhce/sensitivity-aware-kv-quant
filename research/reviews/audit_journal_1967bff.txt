@@ -1,0 +1,120 @@
+Retrospective editorial audit at 1967bff. Python 3.14.8 NumPy 2.5.4
+PDF SHA-256 5b126c09f672d59ccb8b84a8643815829258e44fe4b901dc886d485733423be4
+Lock hash matches both artifacts. Hash alone does not establish chronology.
+Corpus benchmarks/corpora/wikitext-2-raw-v1/wikitext-2-raw/wiki.train.raw reserved {'calibration': 5, 'tune': 10, 'validation': 24, 'test_ppl': 120, 'test_retrieval': 40, 'test_qa': 80}
+Unique training titles 620 matched text hashes 279 valid/test title overlap 0.
+Calibration models ['qwen3-1.7b', 'phi4-mini', 'smollm3-3b', 'qwen3-4b']
+stage1_explore_tune_results ['qwen3-1.7b__half', 'qwen3-1.7b__tight', 'phi4-mini__half', 'phi4-mini__tight'] arms per cell [31, 31, 31, 31]
+stage2_validation_results ['qwen3-1.7b__half', 'qwen3-1.7b__tight', 'phi4-mini__half', 'phi4-mini__tight'] arms per cell [22, 22, 22, 22]
+Gemma audit articles in tune: 4
+PPL order: P1_key P1_joint First_key RRF_key P4_causal_key P1_val_only
+qwen3-1.7b__half n 60 B/tok 37632 17.88989 21.17612 18.12085 17.95257 17.88989 24269.78224
+  P1_key_vs_P1_joint: delta=-0.168638 CI [-0.187435,-0.149134] Holm=0.000600
+  P1_key_vs_P1_val_only: delta=-7.212752 CI [-7.482498,-6.962435] Holm=0.000600
+  P1_key_vs_rand_keepL0_mean2: delta=-0.945993 CI [-0.996737,-0.899313] Holm=0.000600
+  P1_key_vs_First_key: delta=-0.012827 CI [-0.024427,-0.001134] Holm=0.108289
+  RRF_key_vs_P1_key: delta=+0.003498 CI [-0.005367,+0.011878] Holm=0.879512
+  P4_causal_key_vs_P1_key: delta=+0.000000 CI [+0.000000,+0.000000] Holm=1.000000
+  P1 Key vs Joint relative PPL -15.52%
+  identical schedules: P1_key P4_causal_key
+qwen3-1.7b__tight n 40 B/tok 34560 21.38354 32.51418 21.01146 21.01146 19.98788 26230.46968
+  P1_key_vs_P1_joint: delta=-0.419055 CI [-0.452789,-0.386526] Holm=0.000600
+  P1_key_vs_P1_val_only: delta=-7.112056 CI [-7.473991,-6.778107] Holm=0.000600
+  P1_key_vs_rand_keepL0_mean2: delta=-1.545117 CI [-1.668080,-1.441951] Holm=0.000600
+  P1_key_vs_First_key: delta=+0.017553 CI [+0.001583,+0.033706] Holm=0.084992
+  RRF_key_vs_P1_key: delta=-0.017553 CI [-0.033706,-0.001583] Holm=0.084992
+  P4_causal_key_vs_P1_key: delta=-0.067495 CI [-0.088063,-0.047921] Holm=0.000600
+  P1 Key vs Joint relative PPL -34.23%
+  identical schedules: First_key RRF_key
+phi4-mini__half n 60 B/tok 43008 10.97607 11.25773 10.81335 10.78376 11.03001 11.58989
+  P1_key_vs_P1_joint: delta=-0.025338 CI [-0.031240,-0.019654] Holm=0.000600
+  P1_key_vs_P1_val_only: delta=-0.054416 CI [-0.061295,-0.047707] Holm=0.000600
+  P1_key_vs_rand_keepL0_mean2: delta=+0.003201 CI [-0.003943,+0.010267] Holm=0.374563
+  P1_key_vs_First_key: delta=+0.014937 CI [+0.006504,+0.023203] Holm=0.003300
+  RRF_key_vs_P1_key: delta=-0.017677 CI [-0.025297,-0.009681] Holm=0.000800
+  P4_causal_key_vs_P1_key: delta=+0.004902 CI [-0.001843,+0.011684] Holm=0.322168
+  P1 Key vs Joint relative PPL -2.50%
+smollm3-3b__half n 30 B/tok 24192 10.05818 10.20516 10.16412 10.09658 9.99250 10.35507
+  P1_key_vs_P1_joint: delta=-0.014507 CI [-0.020343,-0.008269] Holm=0.001000
+  P1_key_vs_P1_val_only: delta=-0.029089 CI [-0.038480,-0.019181] Holm=0.000600
+  P1_key_vs_rand_keepL0_mean2: delta=-0.014249 CI [-0.024033,-0.004815] Holm=0.028397
+  P1_key_vs_First_key: delta=-0.010477 CI [-0.017942,-0.002901] Holm=0.035996
+  RRF_key_vs_P1_key: delta=+0.003810 CI [-0.001967,+0.010043] Holm=0.230577
+  P4_causal_key_vs_P1_key: delta=-0.006552 CI [-0.011639,-0.001870] Holm=0.035996
+  P1 Key vs Joint relative PPL -1.44%
+qwen3-4b__half n 30 B/tok 48384 11.31660 11.51828 11.37197 11.25264 11.11138 6694.92471
+  P1_key_vs_P1_joint: delta=-0.017664 CI [-0.027502,-0.006803] Holm=0.008999
+  P1_key_vs_P1_val_only: delta=-6.382834 CI [-6.551918,-6.221409] Holm=0.000600
+  P1_key_vs_rand_keepL0_mean2: delta=-0.055901 CI [-0.066107,-0.045999] Holm=0.000600
+  P1_key_vs_First_key: delta=-0.004880 CI [-0.013830,+0.003540] Holm=0.321768
+  RRF_key_vs_P1_key: delta=-0.005668 CI [-0.013252,+0.001828] Holm=0.321768
+  P4_causal_key_vs_P1_key: delta=-0.018301 CI [-0.023972,-0.012539] Holm=0.000600
+  P1 Key vs Joint relative PPL -1.75%
+All arm-article rows including duplicates: 3020
+Article-cell pairs: 220 distinct: 60 common to all: 30
+Number of cells per article -> article count: {2: 20, 3: 10, 5: 30}
+Synthetic QA items: {'person': 27, 'city': 27, 'number': 26}
+  uniform_k8v4 contain 66/80 EM 43/80 F1 0.656795
+  uniform_k4v4 contain 0/80 EM 0/80 F1 0.005000
+  P1_key contain 48/80 EM 28/80 F1 0.449492
+  RRF_key contain 53/80 EM 25/80 F1 0.447905
+  First_key contain 19/80 EM 12/80 F1 0.183346
+  P1_joint contain 4/80 EM 2/80 F1 0.046806
+  P1_val_only contain 0/80 EM 0/80 F1 0.006250
+  rand_keepL0_s1 contain 12/80 EM 7/80 F1 0.119196
+  rand_dropL0_s1 contain 0/80 EM 0/80 F1 0.000000
+  P1_key_vs_P1_joint__contains_gold diff=0.55000 CI [0.4375, 0.6625] raw MC p=0.000100
+  P1_key_vs_P1_val_only__contains_gold diff=0.60000 CI [0.4875, 0.7125] raw MC p=0.000100
+  P1_key_vs_First_key__contains_gold diff=0.36250 CI [0.22500000000000003, 0.48750000000000004] raw MC p=0.000100
+  P1_key_vs_rand_keepL0_s1__contains_gold diff=0.45000 CI [0.325, 0.575] raw MC p=0.000100
+  P1_key_vs_rand_dropL0_s1__contains_gold diff=0.60000 CI [0.4875, 0.7125] raw MC p=0.000100
+  P1_key_vs_RRF_key__contains_gold diff=-0.06250 CI [-0.15031249999999974, 0.025000000000000022] raw MC p=0.303670
+  P1_key_vs_First_key__exact_match diff=0.20000 CI [0.0875, 0.3125] raw MC p=0.002600
+  P1_key_vs_RRF_key__exact_match diff=0.03750 CI [-0.0625, 0.1375] raw MC p=0.637636
+  P1_key_vs_RRF_key__f1 diff=0.00159 CI [-0.07954605749642515, 0.08364752435064937] raw MC p=0.971103
+Retrieval 1024 tokens: 20 distinct articles x 3 depths
+  uniform_k8v4 31/60
+  uniform_k4v4 0/60
+  P1_key 25/60
+  RRF_key 24/60
+  First_key 28/60
+  P1_joint 23/60
+  P1_val_only 0/60
+  rand_keepL0_s1 15/60
+  rand_dropL0_s1 0/60
+Retrieval 2048 tokens: 16 distinct articles x 3 depths
+  uniform_k8v4 30/48
+  uniform_k4v4 0/48
+  P1_key 29/48
+  RRF_key 32/48
+  First_key 26/48
+  P1_joint 4/48
+  P1_val_only 0/48
+  rand_keepL0_s1 6/48
+  rand_dropL0_s1 0/48
+Retrieval 4096 tokens: 10 distinct articles x 3 depths
+  uniform_k8v4 20/30
+  uniform_k4v4 0/30
+  P1_key 21/30
+  RRF_key 25/30
+  First_key 12/30
+  P1_joint 6/30
+  P1_val_only 0/30
+  rand_keepL0_s1 9/30
+  rand_dropL0_s1 0/30
+Post-hoc sensitivity check only: unadjusted, exact two-sided sign flips over 10 articles.
+  P1_key - First_key: differences [1, 1, 0, 2, 2, -1, 1, 1, 1, 1], p=32/1024 = 0.03125000
+  P1_key - P1_joint: differences [0, 1, 3, 3, 2, 1, 0, 0, 3, 2], p=16/1024 = 0.01562500
+  P1_key - uniform_k8v4: differences [0, -1, 2, 0, -1, -1, 0, 0, 2, 0], p=1024/1024 = 1.00000000
+  RRF_key - First_key: differences [2, 2, -1, 2, 0, 1, 1, 3, 1, 2], p=20/1024 = 0.01953125
+  RRF_key - P1_joint: differences [1, 2, 2, 3, 0, 3, 0, 2, 3, 3], p=8/1024 = 0.00781250
+  RRF_key - uniform_k8v4: differences [1, 0, 1, 0, -3, 1, 0, 2, 2, 1], p=416/1024 = 0.40625000
+Retrieval unique across lengths: 20
+Distinct test articles used across PPL, QA, retrieval: 160
+j4_fair_calibration_bench a9ea459 0.5b repetitions {'auto_fast': 5, 'offline_kl_sweep': 5} host load 0.32814835498759876
+j4_fair_calibration_bench a9ea459 smollm2-360m repetitions {'auto_fast': 5, 'offline_kl_sweep': 5} host load 0.5449580964727613
+j4_fair_calibration_bench a9ea459 1.5b repetitions {'auto_fast': 5, 'offline_kl_sweep': 5} host load 0.36496248660235797
+j6_modern_calib_bench 97d4577 qwen3-1.7b repetitions {'auto_fast': 5, 'offline_kl_sweep': 5, 'auto_query_p4': 5} host load 0.3752366004773157
+j6_modern_calib_bench 97d4577 smollm3-3b repetitions {'auto_fast': 5, 'offline_kl_sweep': 5, 'auto_query_p4': 5} host load 0.38142690305580496
+j6_modern_calib_bench 97d4577 phi4-mini repetitions {'auto_fast': 5, 'offline_kl_sweep': 5, 'auto_query_p4': 5} host load 0.4311685715153417
+Read-only checks completed. No inference, latency measurement or manuscript build.

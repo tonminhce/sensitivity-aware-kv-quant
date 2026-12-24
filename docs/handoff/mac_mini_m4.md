@@ -31,8 +31,9 @@ Answer the author in Vietnamese, in simple words. Read `AGENTS.md` first, then t
 
 ### State of the tree
 
-- Branch `main` at `aa02fbf`, four commits ahead of `origin/main`. **Nothing is pushed.** The work after `aa02fbf` is uncommitted. Commit or push only when the author asks.
-- `research/LIMITATIONS.md`, `research/RESULTS.md`, `output/`, `paper/reviews/` and `research/reviews/` also hold uncommitted edits of another agent. Do not rewrite them.
+- Everything is committed on `main` and was pushed to `origin` on 2026-12-24 at the author's request. Commit or push again only when the author asks.
+- A clone from GitHub has the code but not the ignored files the runs need: `benchmarks/j7_revision/raw_runs/` and the models with their tokenizers. The archive on the drive has all of them except the large model files, which are next to it.
+- `output/`, `paper/reviews/`, `research/reviews/`, `RESULTS.md` 11.5 and `LIMITATIONS.md` 11.1 come from a review by another agent. Do not rewrite them.
 - The refactor (KV cache, CLI, loaders, generation loop) passed on the workstation: clippy clean, 147 tests, and 26 of 26 stored jobs identical in NLL, token ids and KV statistics.
 - **No part of this project has ever been verified on Apple Silicon.** The NEON kernels exist but are untested here. Treat every step below as a first run.
 

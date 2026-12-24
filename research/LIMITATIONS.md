@@ -172,3 +172,7 @@ These are the limitations that belong to the **workshop paper's central question
   - Single Windows x86-64 CPU workstation (`15.77 GiB` RAM); ARM64/Metal, CUDA GPUs, and `>= 8B` models remain pending.
 
 
+
+### 11.1 Interpretation note from the preprint review (2026-12-23, `1967bff`)
+
+[J7 denominator correction](RESULTS.md) §11.5 supersedes earlier sample descriptions. The five PPL settings share articles. Article-level resampling within settings does not make the 220 pairs independent. The two additional checkpoints were excluded from challenger selection but had already been profiled. The downstream tasks use inserted synthetic content on one checkpoint. Ten article clusters at 4K support descriptive comparisons with uniform K8V4, without establishing equivalence. The four Gemma diagnostic articles belong to the development split. The J6 query timing refers to same-token P4. We have no isolated causal-prefix or RRF timing from that benchmark.
