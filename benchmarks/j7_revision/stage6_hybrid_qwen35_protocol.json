@@ -1,0 +1,174 @@
+{
+ "schema": "j8_hybrid_qwen35_protocol_v1",
+ "locked_at_utc": "2026-12-24T08:36:20Z",
+ "status": "Requested by the author after the paper was drafted. Schedules come from one calibration pass; no held-out loss of this model was computed before this file was written.",
+ "model": {
+  "dir": "models/Qwen3.5-4B",
+  "source": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "layers": 32,
+  "kv_layers": [
+   3,
+   7,
+   11,
+   15,
+   19,
+   23,
+   27,
+   31
+  ],
+  "kv_heads": 4,
+  "head_dim": 256
+ },
+ "calibration": {
+  "article": "wt_train_0534",
+  "tokens": 128,
+  "scores": {
+   "P1": [
+    0.04771570002616156,
+    0.05600978579284168,
+    0.05968871438421133,
+    0.06137338766872179,
+    0.056197222842886224,
+    0.05300469481657574,
+    0.05314728279605391,
+    0.04319772798949339
+   ],
+   "P4_causal": [
+    0.003940610986492968,
+    0.00631918897080805,
+    0.007468974676824284,
+    0.007611234823680978,
+    0.00597909030520605,
+    0.0045443410463813895,
+    0.004669698480995068,
+    0.0030247840912080532
+   ],
+   "RRF": [
+    0.625,
+    0.5333333333333333,
+    0.5833333333333333,
+    0.7,
+    0.41666666666666663,
+    0.2857142857142857,
+    0.29166666666666663,
+    0.2222222222222222
+   ]
+  },
+  "spread": 1.4207549916432898
+ },
+ "articles": [
+  "wt_train_0574",
+  "wt_train_0612",
+  "wt_train_0082",
+  "wt_train_0072",
+  "wt_train_0567",
+  "wt_train_0015",
+  "wt_train_0144",
+  "wt_train_0545",
+  "wt_train_0205",
+  "wt_train_0412",
+  "wt_train_0384",
+  "wt_train_0100",
+  "wt_train_0128",
+  "wt_train_0160",
+  "wt_train_0132",
+  "wt_train_0188",
+  "wt_train_0194",
+  "wt_train_0491",
+  "wt_train_0388",
+  "wt_train_0400",
+  "wt_train_0199",
+  "wt_train_0368",
+  "wt_train_0191",
+  "wt_train_0325",
+  "wt_train_0095",
+  "wt_train_0601",
+  "wt_train_0147",
+  "wt_train_0286",
+  "wt_train_0054",
+  "wt_train_0103"
+ ],
+ "tokens_per_article": 512,
+ "token_ids_sha256": "bb034b75a7f95f3cd092db90baa8836a33407bae11426fe3c8e92988f5cad3c7",
+ "named": {
+  "uniform_f16": {
+   "schedule": "k16v16,k16v16,k16v16,k16v16,k16v16,k16v16,k16v16,k16v16",
+   "kv_bytes_per_token": 32768
+  },
+  "uniform_k8v8": {
+   "schedule": "k8v8,k8v8,k8v8,k8v8,k8v8,k8v8,k8v8,k8v8",
+   "kv_bytes_per_token": 16640
+  },
+  "uniform_k8v4": {
+   "schedule": "k8v4,k8v4,k8v4,k8v4,k8v4,k8v4,k8v4,k8v4",
+   "kv_bytes_per_token": 12544
+  },
+  "uniform_k4v4": {
+   "schedule": "k4v4,k4v4,k4v4,k4v4,k4v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 8448
+  },
+  "P1_key": {
+   "schedule": "k4v4,k8v4,k8v4,k8v4,k8v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "RRF_key": {
+   "schedule": "k8v4,k8v4,k8v4,k8v4,k4v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "P4_causal_key": {
+   "schedule": "k4v4,k8v4,k8v4,k8v4,k8v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "First_key": {
+   "schedule": "k8v4,k8v4,k8v4,k8v4,k4v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "P1_joint": {
+   "schedule": "k4v4,k4v4,k8v8,k8v8,k4v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "First_joint": {
+   "schedule": "k8v8,k8v8,k4v4,k4v4,k4v4,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  },
+  "P1_val_only": {
+   "schedule": "k4v4,k4v8,k4v8,k4v8,k4v8,k4v4,k4v4,k4v4",
+   "kv_bytes_per_token": 10496
+  }
+ },
+ "exhaustive": {
+  "articles": 10,
+  "schedules": {
+   "key": 70,
+   "joint": 28,
+   "value": 70
+  }
+ },
+ "primary_contrasts": [
+  [
+   "P1_key",
+   "P1_joint"
+  ],
+  [
+   "P1_key",
+   "P1_val_only"
+  ],
+  [
+   "P1_key",
+   "First_key"
+  ],
+  [
+   "RRF_key",
+   "First_key"
+  ]
+ ],
+ "test": "Paired two-sided sign-flip test over the 30 articles, Holm over the four contrasts, article bootstrap intervals.",
+ "exhaustive_analysis": [
+  "Best, median and worst schedule of each family.",
+  "Rank of P1, RRF, P4_causal and Early among the 70 Key-only schedules, and their loss above the best one.",
+  "Number of Key-only schedules that beat the best Joint and the best Value-only schedule. The best schedules are picked on the same 10 articles, so these numbers describe the budget and are no test of a selector."
+ ],
+ "sensitivity": "Single-layer probes of stage5_modern_mechanism_protocol.json are repeated on the 8 KV layers and reported apart from the four-model means; 8 layers are too few for a precise rank correlation.",
+ "reporting_rule": "Everything is reported whatever the outcome. Linear-attention states have a fixed size and stay unquantized."
+}

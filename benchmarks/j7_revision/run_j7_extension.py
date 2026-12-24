@@ -36,6 +36,7 @@ from typing import Any
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import j7_host  # noqa: E402
 import run_j7_pipeline as j7  # noqa: E402
 
 ROOT = j7.ROOT
@@ -46,7 +47,7 @@ PPL_OUT = BASELINES / "j7_ext_ppl_windows_x86_64.json"
 
 CONFIRM_TASKS = BASELINES / "j7_confirm_tasks_qwen3_1_7b_windows_x86_64.json"
 TASKS_LOCK = j7.J7_DIR / "stage4_extension_tasks_protocol.json"
-TASKS_OUT = BASELINES / "j7_ext_tasks_windows_x86_64.json"
+TASKS_OUT = j7_host.result_path(BASELINES, "j7_ext_tasks")
 
 # Single-layer conditional Key KL (degrade one layer from K8V4) measured offline.
 SWEEP_FILES = {
@@ -178,7 +179,7 @@ def lock_ppl() -> None:
 
 def run_ppl(threads: int) -> None:
     lock = _load(PPL_LOCK)
-    if lock["confirm_ppl_sha256"] != _sha256(CONFIRM_PPL):
+    if not j7_host.matches(CONFIRM_PPL, lock["confirm_ppl_sha256"]):
         raise RuntimeError("Confirmation results changed since the lock")
     sealed = _load(j7.SEALED_TEST_PATH)
     confirm = _load(CONFIRM_PPL)
@@ -345,8 +346,8 @@ def part_arms(part: str) -> dict[str, dict[str, Any]]:
 def stored_outputs(part: str) -> dict[str, dict[str, Any]]:
     """Raw outputs of the confirmation run, keyed by `<schedule sha>_<item id>`."""
     kind, what = part.split(":")
-    if part_model(part) != "qwen3-1.7b":
-        return {}
+    if part_model(part) != "qwen3-1.7b" or not j7_host.IS_STORED_HOST:
+        return {}  # another machine generates every output itself (stage4_amendment_second_host.md)
     name = "stage3_qa_qwen3_1_7b" if kind == "qa" else f"stage3_ret{what}_qwen3_1_7b"
     path = j7.J7_DIR / "raw_runs" / f"{name}_qwen3-1.7b_out.jsonl"
     out = {}
@@ -516,7 +517,7 @@ def contrasts(kind: str, rows: dict[str, list[dict[str, Any]]]) -> dict[str, Any
 
 def run_tasks(threads: int, parts: list[str]) -> None:
     lock = _load(TASKS_LOCK)
-    if lock["confirm_tasks_sha256"] != _sha256(CONFIRM_TASKS) or lock["ppl_lock_sha256"] != _sha256(PPL_LOCK):
+    if not j7_host.matches(CONFIRM_TASKS, lock["confirm_tasks_sha256"]) or lock["ppl_lock_sha256"] != _sha256(PPL_LOCK):
         raise RuntimeError("Inputs changed since the lock")
     out = _load(TASKS_OUT) if TASKS_OUT.exists() else {"schema": "j7_extension_tasks_v1", "lock_sha256": _sha256(TASKS_LOCK), "parts": {}}
     if out["lock_sha256"] != _sha256(TASKS_LOCK):
@@ -590,8 +591,8 @@ def run_tasks(threads: int, parts: list[str]) -> None:
         print("pooled retrieval", {n: s["hits"] for n, s in out["ret:pooled"]["summary"].items()})
 
 
-EXT_BIN = ROOT / "target" / "ext_bin" / "mnemosyne-batch-eval-ext.exe"
-RAW = j7.J7_DIR / "raw_runs"
+EXT_BIN = ROOT / "target" / "ext_bin" / f"mnemosyne-batch-eval-ext{j7_host.EXE}"
+RAW = j7_host.raw_dir(j7.J7_DIR)
 
 
 def _single_instance() -> Any:

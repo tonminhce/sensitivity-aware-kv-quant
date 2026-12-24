@@ -1,0 +1,1518 @@
+{
+ "schema": "j8_modern_mechanism_summary_v1",
+ "models": {
+  "qwen3-1.7b": {
+   "n_kv_layers": 28,
+   "targets": {
+    "k_degrade_from_k8v4": {
+     "S_l": {
+      "rho_all": 0.8637110016420362,
+      "rho_interior": 0.8495726495726496,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "M2_l": {
+      "rho_all": 0.8719211822660099,
+      "rho_interior": 0.8598290598290599,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "key_rms": {
+      "rho_all": 0.80623973727422,
+      "rho_interior": 0.788034188034188,
+      "recall_at_50pct": 0.8571428571428571
+     },
+     "qk_norm_product": {
+      "rho_all": 0.8368910782703887,
+      "rho_interior": 0.8147008547008547,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.916256157635468,
+      "rho_interior": 0.9008547008547009,
+      "recall_at_50pct": 1.0
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.922824302134647,
+      "rho_interior": 0.9124786324786325,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7394636015325671,
+      "rho_interior": 0.7018803418803419,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.4871373836891078,
+      "rho_interior": 0.4358974358974359,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.5736179529282978,
+      "rho_interior": 0.5275213675213675,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "depth_edges": {
+      "rho_all": 0.24787542231738713,
+      "rho_interior": 0.20695614117321068,
+      "recall_at_50pct": 0.5
+     },
+     "depth_first": {
+      "rho_all": 0.7723043240284619,
+      "rho_interior": 0.770940170940171,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.21237000547345375,
+      "rho_interior": 0.11794871794871795,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.17022441160372195,
+      "rho_interior": 0.057777777777777775,
+      "recall_at_50pct": 0.6428571428571429
+     }
+    },
+    "v_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.3968253968253968,
+      "rho_interior": 0.3545299145299145,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "M2_l": {
+      "rho_all": 0.4340448823207444,
+      "rho_interior": 0.39965811965811965,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "key_rms": {
+      "rho_all": 0.4061302681992337,
+      "rho_interior": 0.35384615384615387,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "qk_norm_product": {
+      "rho_all": 0.36891078270388616,
+      "rho_interior": 0.31555555555555553,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.4701696770662288,
+      "rho_interior": 0.4297435897435897,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.5068418171866448,
+      "rho_interior": 0.4618803418803419,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.5221674876847291,
+      "rho_interior": 0.4700854700854701,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.35030103995621237,
+      "rho_interior": 0.27658119658119656,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.3459222769567597,
+      "rho_interior": 0.27111111111111114,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "depth_edges": {
+      "rho_all": 0.21168122348343235,
+      "rho_interior": 0.21517956400128527,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "depth_first": {
+      "rho_all": 0.44499178981937604,
+      "rho_interior": 0.3388034188034188,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.17624521072796934,
+      "rho_interior": 0.06188034188034188,
+      "recall_at_50pct": 0.5
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.21510673234811165,
+      "rho_interior": 0.08102564102564103,
+      "recall_at_50pct": 0.5714285714285714
+     }
+    },
+    "joint_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.8155446086480569,
+      "rho_interior": 0.8194871794871795,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "M2_l": {
+      "rho_all": 0.8275862068965517,
+      "rho_interior": 0.8331623931623932,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "key_rms": {
+      "rho_all": 0.7701149425287356,
+      "rho_interior": 0.762051282051282,
+      "recall_at_50pct": 0.8571428571428571
+     },
+     "qk_norm_product": {
+      "rho_all": 0.8270388615216201,
+      "rho_interior": 0.8352136752136752,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.9337712096332786,
+      "rho_interior": 0.9336752136752137,
+      "recall_at_50pct": 1.0
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.9293924466338259,
+      "rho_interior": 0.9288888888888889,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7608100711548987,
+      "rho_interior": 0.7326495726495726,
+      "recall_at_50pct": 0.9285714285714286
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.5922276956759716,
+      "rho_interior": 0.5418803418803418,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.6633825944170771,
+      "rho_interior": 0.6198290598290598,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "depth_edges": {
+      "rho_all": 0.11077618430998273,
+      "rho_interior": 0.08223422828074596,
+      "recall_at_50pct": 0.5
+     },
+     "depth_first": {
+      "rho_all": 0.8555008210180624,
+      "rho_interior": 0.8482051282051282,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.30596606458675424,
+      "rho_interior": 0.2088888888888889,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.2857142857142857,
+      "rho_interior": 0.1623931623931624,
+      "recall_at_50pct": 0.6428571428571429
+     }
+    },
+    "k_upgrade_from_k4v4": {
+     "S_l": {
+      "rho_all": 0.7033388067870826,
+      "rho_interior": 0.6875213675213675,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "M2_l": {
+      "rho_all": 0.7126436781609196,
+      "rho_interior": 0.6991452991452991,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "key_rms": {
+      "rho_all": 0.6748768472906403,
+      "rho_interior": 0.6567521367521367,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "qk_norm_product": {
+      "rho_all": 0.6261631089217297,
+      "rho_interior": 0.6116239316239316,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.6551724137931034,
+      "rho_interior": 0.6382905982905983,
+      "recall_at_50pct": 0.8571428571428571
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.6617405582922824,
+      "rho_interior": 0.6505982905982906,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.3886152162014231,
+      "rho_interior": 0.331965811965812,
+      "recall_at_50pct": 0.7857142857142857
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.27476737821565406,
+      "rho_interior": 0.20273504273504273,
+      "recall_at_50pct": 0.6428571428571429
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.3196496989600438,
+      "rho_interior": 0.2382905982905983,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "depth_edges": {
+      "rho_all": 0.3158766443690597,
+      "rho_interior": 0.3138606379381804,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "depth_first": {
+      "rho_all": 0.6299945265462507,
+      "rho_interior": 0.5883760683760684,
+      "recall_at_50pct": 0.7142857142857143
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": -0.051450465243568694,
+      "rho_interior": -0.19042735042735043,
+      "recall_at_50pct": 0.5714285714285714
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": -0.010946907498631636,
+      "rho_interior": -0.174017094017094,
+      "recall_at_50pct": 0.5714285714285714
+     }
+    }
+   },
+   "replicate_spearman": {
+    "k_degrade_from_k8v4": 0.9792008757525998,
+    "k_upgrade_from_k4v4": 0.8489326765188834
+   },
+   "chain": {
+    "n_layers": 28,
+    "chain_spearman_from_S_l": {
+     "S_l_vs_q_rms": 0.4827586206896552,
+     "S_l_vs_key_abs_rms": 0.9835796387520526,
+     "S_l_vs_qk_score_rms": 0.9589490968801314,
+     "S_l_vs_attn_out_rms": -0.5336617405582923
+    },
+    "chain_spearman_to_kl": {
+     "S_l_to_kl": 0.8631636562671046,
+     "qk_score_rms_to_kl": 0.9321291735084839,
+     "qk_rms_product_to_kl": 0.8669950738916257,
+     "quant_kl_vs_iso_noise_kl": 0.9042145593869731
+    },
+    "interior_only_1_to_L_minus_2": {
+     "S_l_to_kl": 0.8413675213675214
+    },
+    "alpha_scaling": {
+     "median_kl_a1_over_a05": 3.375665417246358,
+     "min": 1.1183939289788531,
+     "max": 4.928099688624049
+    }
+   },
+   "spike": {
+    "per_token_inflation": 0.9954410537139489,
+    "per_channel_inflation": 9.541108032607804,
+    "channel_over_token": 9.584804642133584,
+    "layers_with_lower_per_channel_baseline_error": 28
+   }
+  },
+  "smollm3-3b": {
+   "n_kv_layers": 36,
+   "targets": {
+    "k_degrade_from_k8v4": {
+     "S_l": {
+      "rho_all": 0.6579150579150579,
+      "rho_interior": 0.6996180290297938,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "M2_l": {
+      "rho_all": 0.646074646074646,
+      "rho_interior": 0.6843391902215432,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "key_rms": {
+      "rho_all": 0.7042471042471042,
+      "rho_interior": 0.7815126050420168,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "qk_norm_product": {
+      "rho_all": 0.6921492921492921,
+      "rho_interior": 0.7136745607333843,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.8450450450450451,
+      "rho_interior": 0.8890756302521008,
+      "recall_at_50pct": 0.8888888888888888
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.8767052767052768,
+      "rho_interior": 0.8881588999236059,
+      "recall_at_50pct": 0.9444444444444444
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.6728442728442728,
+      "rho_interior": 0.679449961802903,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.5068211068211068,
+      "rho_interior": 0.5844155844155844,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.32483912483912486,
+      "rho_interior": 0.360427807486631,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "depth_edges": {
+      "rho_all": -0.17884305286365745,
+      "rho_interior": -0.2307047005318622,
+      "recall_at_50pct": 0.3333333333333333
+     },
+     "depth_first": {
+      "rho_all": 0.3438867438867439,
+      "rho_interior": 0.2644766997708174,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.5294723294723295,
+      "rho_interior": 0.5990832696715049,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.6167310167310167,
+      "rho_interior": 0.5810542398777693,
+      "recall_at_50pct": 0.8333333333333334
+     }
+    },
+    "v_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.28983268983268984,
+      "rho_interior": 0.2825057295645531,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "M2_l": {
+      "rho_all": 0.2736164736164736,
+      "rho_interior": 0.2635599694423224,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "key_rms": {
+      "rho_all": 0.4283140283140283,
+      "rho_interior": 0.46432391138273493,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "qk_norm_product": {
+      "rho_all": 0.4247104247104247,
+      "rho_interior": 0.4270435446906035,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.6185328185328185,
+      "rho_interior": 0.6180290297937356,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.5619047619047619,
+      "rho_interior": 0.5284950343773873,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.5894465894465895,
+      "rho_interior": 0.5761650114591291,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.5405405405405406,
+      "rho_interior": 0.6473644003055767,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.5737451737451738,
+      "rho_interior": 0.6656990068754775,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "depth_edges": {
+      "rho_all": -0.02628529019033582,
+      "rho_interior": -0.03059744038884114,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "depth_first": {
+      "rho_all": 0.7032175032175032,
+      "rho_interior": 0.6479755538579068,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.30115830115830117,
+      "rho_interior": 0.33017570664629486,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.731016731016731,
+      "rho_interior": 0.680977845683728,
+      "recall_at_50pct": 0.7777777777777778
+     }
+    },
+    "joint_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.6476190476190476,
+      "rho_interior": 0.6858670741023682,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "M2_l": {
+      "rho_all": 0.6270270270270271,
+      "rho_interior": 0.6605042016806723,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "key_rms": {
+      "rho_all": 0.7063063063063063,
+      "rho_interior": 0.7805958747135218,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "qk_norm_product": {
+      "rho_all": 0.6924066924066924,
+      "rho_interior": 0.7173414820473644,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.8893178893178894,
+      "rho_interior": 0.9300229182582124,
+      "recall_at_50pct": 0.8888888888888888
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.8906048906048906,
+      "rho_interior": 0.8997708174178762,
+      "recall_at_50pct": 0.8888888888888888
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7711711711711712,
+      "rho_interior": 0.7796791443850267,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.5541827541827542,
+      "rho_interior": 0.6669213139801375,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.46563706563706564,
+      "rho_interior": 0.5425515660809779,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "depth_edges": {
+      "rho_all": -0.10720275214882061,
+      "rho_interior": -0.12238976155536456,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "depth_first": {
+      "rho_all": 0.505019305019305,
+      "rho_interior": 0.41482047364400304,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.5616473616473616,
+      "rho_interior": 0.6250572956455309,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.6718146718146718,
+      "rho_interior": 0.6131398013750955,
+      "recall_at_50pct": 0.8333333333333334
+     }
+    },
+    "k_upgrade_from_k4v4": {
+     "S_l": {
+      "rho_all": 0.11068211068211069,
+      "rho_interior": 0.09763177998472117,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "M2_l": {
+      "rho_all": 0.11583011583011583,
+      "rho_interior": 0.10038197097020626,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "key_rms": {
+      "rho_all": 0.1425997425997426,
+      "rho_interior": 0.15935828877005348,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "qk_norm_product": {
+      "rho_all": 0.0990990990990991,
+      "rho_interior": 0.06982429335370512,
+      "recall_at_50pct": 0.5
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.4494208494208494,
+      "rho_interior": 0.4530175706646295,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.43243243243243246,
+      "rho_interior": 0.39556913674560734,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.37863577863577863,
+      "rho_interior": 0.3546218487394958,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.4568854568854569,
+      "rho_interior": 0.519327731092437,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.3642213642213642,
+      "rho_interior": 0.39587471352177234,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "depth_edges": {
+      "rho_all": -0.1659581066919242,
+      "rho_interior": -0.21295818510633435,
+      "recall_at_50pct": 0.3888888888888889
+     },
+     "depth_first": {
+      "rho_all": 0.5003861003861004,
+      "rho_interior": 0.42826585179526355,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.29214929214929214,
+      "rho_interior": 0.34912146676852557,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.5778635778635779,
+      "rho_interior": 0.5181054239877769,
+      "recall_at_50pct": 0.6111111111111112
+     }
+    }
+   },
+   "replicate_spearman": {
+    "k_degrade_from_k8v4": 0.9716859716859717,
+    "k_upgrade_from_k4v4": 0.864092664092664
+   },
+   "chain": {
+    "n_layers": 36,
+    "chain_spearman_from_S_l": {
+     "S_l_vs_q_rms": 0.5827541827541828,
+     "S_l_vs_key_abs_rms": 0.9907335907335907,
+     "S_l_vs_qk_score_rms": 0.948005148005148,
+     "S_l_vs_attn_out_rms": 0.8172458172458172
+    },
+    "chain_spearman_to_kl": {
+     "S_l_to_kl": 0.6942084942084942,
+     "qk_score_rms_to_kl": 0.6954954954954955,
+     "qk_rms_product_to_kl": 0.696010296010296,
+     "quant_kl_vs_iso_noise_kl": 0.8416988416988417
+    },
+    "interior_only_1_to_L_minus_2": {
+     "S_l_to_kl": 0.7176470588235294
+    },
+    "alpha_scaling": {
+     "median_kl_a1_over_a05": 4.018148995398486,
+     "min": 2.088293856081709,
+     "max": 6.104811270517973
+    }
+   },
+   "spike": {
+    "per_token_inflation": 1.1957221605351422,
+    "per_channel_inflation": 3.827133993594801,
+    "channel_over_token": 3.200688353791133,
+    "layers_with_lower_per_channel_baseline_error": 36
+   }
+  },
+  "phi4-mini": {
+   "n_kv_layers": 32,
+   "targets": {
+    "k_degrade_from_k8v4": {
+     "S_l": {
+      "rho_all": 0.13379765395894427,
+      "rho_interior": 0.08743047830923248,
+      "recall_at_50pct": 0.5
+     },
+     "M2_l": {
+      "rho_all": 0.15029325513196481,
+      "rho_interior": 0.10834260289210233,
+      "recall_at_50pct": 0.5625
+     },
+     "key_rms": {
+      "rho_all": 0.4343841642228739,
+      "rho_interior": 0.3481646273637375,
+      "recall_at_50pct": 0.6875
+     },
+     "qk_norm_product": {
+      "rho_all": 0.02346041055718475,
+      "rho_interior": -0.15372636262513906,
+      "recall_at_50pct": 0.5
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.781891495601173,
+      "rho_interior": 0.7406006674082314,
+      "recall_at_50pct": 0.875
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.7617302052785924,
+      "rho_interior": 0.7179087875417131,
+      "recall_at_50pct": 0.8125
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7335043988269795,
+      "rho_interior": 0.7494994438264738,
+      "recall_at_50pct": 0.875
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.35153958944281527,
+      "rho_interior": 0.41223581757508343,
+      "recall_at_50pct": 0.625
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.38233137829912023,
+      "rho_interior": 0.48253615127919913,
+      "recall_at_50pct": 0.6875
+     },
+     "depth_edges": {
+      "rho_all": 0.02569753137666301,
+      "rho_interior": 0.0427855750763021,
+      "recall_at_50pct": 0.5
+     },
+     "depth_first": {
+      "rho_all": 0.7925219941348973,
+      "rho_interior": 0.7539488320355952,
+      "recall_at_50pct": 0.75
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.40762463343108507,
+      "rho_interior": 0.467853170189099,
+      "recall_at_50pct": 0.6875
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.8390762463343109,
+      "rho_interior": 0.8162402669632925,
+      "recall_at_50pct": 0.9375
+     }
+    },
+    "v_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": -0.12316715542521994,
+      "rho_interior": -0.12658509454949946,
+      "recall_at_50pct": 0.4375
+     },
+     "M2_l": {
+      "rho_all": -0.13379765395894427,
+      "rho_interior": -0.13904338153503892,
+      "recall_at_50pct": 0.5
+     },
+     "key_rms": {
+      "rho_all": 0.23093841642228738,
+      "rho_interior": 0.13726362625139044,
+      "recall_at_50pct": 0.625
+     },
+     "qk_norm_product": {
+      "rho_all": -0.23423753665689148,
+      "rho_interior": -0.39265850945494996,
+      "recall_at_50pct": 0.375
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.7573313782991202,
+      "rho_interior": 0.7446051167964405,
+      "recall_at_50pct": 0.8125
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.6847507331378299,
+      "rho_interior": 0.6698553948832036,
+      "recall_at_50pct": 0.75
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7554985337243402,
+      "rho_interior": 0.7664071190211346,
+      "recall_at_50pct": 0.8125
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.6462609970674487,
+      "rho_interior": 0.6471635150166852,
+      "recall_at_50pct": 0.625
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.5733137829912024,
+      "rho_interior": 0.6022246941045606,
+      "recall_at_50pct": 0.6875
+     },
+     "depth_edges": {
+      "rho_all": 0.14610882125588398,
+      "rho_interior": 0.11142076842787006,
+      "recall_at_50pct": 0.5
+     },
+     "depth_first": {
+      "rho_all": 0.875733137829912,
+      "rho_interior": 0.8825361512791992,
+      "recall_at_50pct": 0.8125
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.13269794721407624,
+      "rho_interior": 0.22758620689655173,
+      "recall_at_50pct": 0.6875
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.8680351906158358,
+      "rho_interior": 0.874972191323693,
+      "recall_at_50pct": 0.8125
+     }
+    },
+    "joint_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.1656891495601173,
+      "rho_interior": 0.1328142380422692,
+      "recall_at_50pct": 0.5
+     },
+     "M2_l": {
+      "rho_all": 0.156524926686217,
+      "rho_interior": 0.12169076751946607,
+      "recall_at_50pct": 0.5625
+     },
+     "key_rms": {
+      "rho_all": 0.4934017595307918,
+      "rho_interior": 0.39043381535038935,
+      "recall_at_50pct": 0.6875
+     },
+     "qk_norm_product": {
+      "rho_all": 0.053885630498533725,
+      "rho_interior": -0.14304783092324805,
+      "recall_at_50pct": 0.5
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.8962609970674487,
+      "rho_interior": 0.8745272525027808,
+      "recall_at_50pct": 0.875
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.8086510263929618,
+      "rho_interior": 0.7744160177975529,
+      "recall_at_50pct": 0.8125
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.7001466275659824,
+      "rho_interior": 0.7245828698553949,
+      "recall_at_50pct": 0.75
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.3911290322580645,
+      "rho_interior": 0.44694104560622916,
+      "recall_at_50pct": 0.625
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.28079178885630496,
+      "rho_interior": 0.34771968854282537,
+      "recall_at_50pct": 0.625
+     },
+     "depth_edges": {
+      "rho_all": -0.059471429757420105,
+      "rho_interior": -0.0722006579412598,
+      "recall_at_50pct": 0.4375
+     },
+     "depth_first": {
+      "rho_all": 0.8299120234604106,
+      "rho_interior": 0.7935483870967742,
+      "recall_at_50pct": 0.75
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.33394428152492667,
+      "rho_interior": 0.41223581757508343,
+      "recall_at_50pct": 0.6875
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.8255131964809385,
+      "rho_interior": 0.800222469410456,
+      "recall_at_50pct": 0.8125
+     }
+    },
+    "k_upgrade_from_k4v4": {
+     "S_l": {
+      "rho_all": 0.23313782991202345,
+      "rho_interior": 0.2311457174638487,
+      "recall_at_50pct": 0.625
+     },
+     "M2_l": {
+      "rho_all": 0.25476539589442815,
+      "rho_interior": 0.25472747497219134,
+      "recall_at_50pct": 0.6875
+     },
+     "key_rms": {
+      "rho_all": 0.5252932551319648,
+      "rho_interior": 0.47408231368186876,
+      "recall_at_50pct": 0.75
+     },
+     "qk_norm_product": {
+      "rho_all": 0.2467008797653959,
+      "rho_interior": 0.1332591768631813,
+      "recall_at_50pct": 0.625
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.6352639296187683,
+      "rho_interior": 0.5959955506117909,
+      "recall_at_50pct": 0.875
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.6678885630498533,
+      "rho_interior": 0.6266963292547275,
+      "recall_at_50pct": 0.8125
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.5806451612903226,
+      "rho_interior": 0.5773081201334817,
+      "recall_at_50pct": 0.8125
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.17888563049853373,
+      "rho_interior": 0.19154616240266964,
+      "recall_at_50pct": 0.5625
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.21297653958944282,
+      "rho_interior": 0.23870967741935484,
+      "recall_at_50pct": 0.5625
+     },
+     "depth_edges": {
+      "rho_all": 0.09324532813817721,
+      "rho_interior": 0.07487475638352868,
+      "recall_at_50pct": 0.4375
+     },
+     "depth_first": {
+      "rho_all": 0.5036656891495601,
+      "rho_interior": 0.4407119021134594,
+      "recall_at_50pct": 0.625
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.40505865102639294,
+      "rho_interior": 0.48698553948832035,
+      "recall_at_50pct": 0.6875
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.5615835777126099,
+      "rho_interior": 0.5230255839822024,
+      "recall_at_50pct": 0.875
+     }
+    }
+   },
+   "replicate_spearman": {
+    "k_degrade_from_k8v4": 0.9497800586510264,
+    "k_upgrade_from_k4v4": 0.4347507331378299
+   },
+   "chain": {
+    "n_layers": 32,
+    "chain_spearman_from_S_l": {
+     "S_l_vs_q_rms": 0.15579178885630499,
+     "S_l_vs_key_abs_rms": 0.9897360703812317,
+     "S_l_vs_qk_score_rms": 0.6601906158357771,
+     "S_l_vs_attn_out_rms": 0.33357771260997066
+    },
+    "chain_spearman_to_kl": {
+     "S_l_to_kl": 0.2250733137829912,
+     "qk_score_rms_to_kl": 0.21957478005865103,
+     "qk_rms_product_to_kl": 0.17595307917888564,
+     "quant_kl_vs_iso_noise_kl": 0.5604838709677419
+    },
+    "interior_only_1_to_L_minus_2": {
+     "S_l_to_kl": 0.17374860956618465
+    },
+    "alpha_scaling": {
+     "median_kl_a1_over_a05": 4.089762351380349,
+     "min": 3.118448020228249,
+     "max": 5.223528599931193
+    }
+   },
+   "spike": {
+    "per_token_inflation": 1.1185325668584456,
+    "per_channel_inflation": 5.60779519987174,
+    "channel_over_token": 5.013528766195885,
+    "layers_with_lower_per_channel_baseline_error": 32
+   }
+  },
+  "qwen3-4b": {
+   "n_kv_layers": 36,
+   "targets": {
+    "k_degrade_from_k8v4": {
+     "S_l": {
+      "rho_all": 0.7464607464607464,
+      "rho_interior": 0.7075630252100841,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "M2_l": {
+      "rho_all": 0.7492921492921493,
+      "rho_interior": 0.7109243697478992,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "key_rms": {
+      "rho_all": 0.7945945945945946,
+      "rho_interior": 0.7674560733384262,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "qk_norm_product": {
+      "rho_all": 0.6751608751608752,
+      "rho_interior": 0.6330022918258212,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.7135135135135136,
+      "rho_interior": 0.6690603514132926,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.632947232947233,
+      "rho_interior": 0.5920550038197097,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.47902187902187904,
+      "rho_interior": 0.46524064171123,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.42445302445302446,
+      "rho_interior": 0.39556913674560734,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.3963963963963964,
+      "rho_interior": 0.33414820473644,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "depth_edges": {
+      "rho_all": 0.198428171044692,
+      "rho_interior": 0.09668791162873801,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "depth_first": {
+      "rho_all": 0.30321750321750324,
+      "rho_interior": 0.2849503437738732,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": -0.16525096525096525,
+      "rho_interior": -0.15080213903743314,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.10064350064350064,
+      "rho_interior": 0.009931245225362872,
+      "recall_at_50pct": 0.6666666666666666
+     }
+    },
+    "v_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.3583011583011583,
+      "rho_interior": 0.3087853323147441,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "M2_l": {
+      "rho_all": 0.35624195624195626,
+      "rho_interior": 0.306340718105424,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "key_rms": {
+      "rho_all": 0.4383526383526384,
+      "rho_interior": 0.4080977845683728,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "qk_norm_product": {
+      "rho_all": 0.30553410553410554,
+      "rho_interior": 0.26294881588999236,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.47953667953667956,
+      "rho_interior": 0.4462948815889992,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.2501930501930502,
+      "rho_interior": 0.1868601986249045,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.24015444015444015,
+      "rho_interior": 0.2106951871657754,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.42805662805662803,
+      "rho_interior": 0.38792971734148207,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.42445302445302446,
+      "rho_interior": 0.39312452253628727,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "depth_edges": {
+      "rho_all": -0.16183492391696958,
+      "rho_interior": -0.26069019211292654,
+      "recall_at_50pct": 0.3888888888888889
+     },
+     "depth_first": {
+      "rho_all": 0.5361647361647361,
+      "rho_interior": 0.5095492742551566,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.06589446589446589,
+      "rho_interior": 0.06554621848739496,
+      "recall_at_50pct": 0.5
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": -0.031402831402831406,
+      "rho_interior": -0.12330022918258213,
+      "recall_at_50pct": 0.3888888888888889
+     }
+    },
+    "joint_degrade_from_k8v8": {
+     "S_l": {
+      "rho_all": 0.8365508365508365,
+      "rho_interior": 0.815737203972498,
+      "recall_at_50pct": 0.8888888888888888
+     },
+     "M2_l": {
+      "rho_all": 0.8352638352638353,
+      "rho_interior": 0.814209320091673,
+      "recall_at_50pct": 0.8888888888888888
+     },
+     "key_rms": {
+      "rho_all": 0.8321750321750322,
+      "rho_interior": 0.811153552330023,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "qk_norm_product": {
+      "rho_all": 0.7927927927927928,
+      "rho_interior": 0.7754010695187166,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.8177606177606178,
+      "rho_interior": 0.7888464476699771,
+      "recall_at_50pct": 0.8333333333333334
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.7688545688545688,
+      "rho_interior": 0.7469824293353705,
+      "recall_at_50pct": 0.7777777777777778
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.5667953667953668,
+      "rho_interior": 0.5563025210084034,
+      "recall_at_50pct": 0.7222222222222222
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.3284427284427284,
+      "rho_interior": 0.2757830404889228,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.3758043758043758,
+      "rho_interior": 0.3042016806722689,
+      "recall_at_50pct": 0.6666666666666666
+     },
+     "depth_edges": {
+      "rho_all": 0.1504961712858443,
+      "rho_interior": 0.05140369985325312,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "depth_first": {
+      "rho_all": 0.26306306306306304,
+      "rho_interior": 0.22750190985485103,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": 0.02882882882882883,
+      "rho_interior": 0.054239877769289534,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.08983268983268983,
+      "rho_interior": -0.0004583651642475172,
+      "recall_at_50pct": 0.5555555555555556
+     }
+    },
+    "k_upgrade_from_k4v4": {
+     "S_l": {
+      "rho_all": 0.10141570141570141,
+      "rho_interior": 0.03682200152788388,
+      "recall_at_50pct": 0.3888888888888889
+     },
+     "M2_l": {
+      "rho_all": 0.09317889317889318,
+      "rho_interior": 0.027349121466768527,
+      "recall_at_50pct": 0.3888888888888889
+     },
+     "key_rms": {
+      "rho_all": 0.21904761904761905,
+      "rho_interior": 0.1651642475171887,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "qk_norm_product": {
+      "rho_all": 0.047876447876447875,
+      "rho_interior": -0.015126050420168067,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "taylor_k_ratequant": {
+      "rho_all": 0.15366795366795366,
+      "rho_interior": 0.08693659281894577,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "fisher_k_diag": {
+      "rho_all": 0.11685971685971686,
+      "rho_interior": 0.05515660809778457,
+      "recall_at_50pct": 0.4444444444444444
+     },
+     "grad_k_norm_kvmix": {
+      "rho_all": 0.10836550836550836,
+      "rho_interior": 0.07135217723453018,
+      "recall_at_50pct": 0.5555555555555556
+     },
+     "arkv_composite_spread": {
+      "rho_all": 0.16962676962676962,
+      "rho_interior": 0.11779984721161192,
+      "recall_at_50pct": 0.5
+     },
+     "attn_entropy_max": {
+      "rho_all": 0.25842985842985844,
+      "rho_interior": 0.2055003819709702,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "depth_edges": {
+      "rho_all": 0.0845252468865701,
+      "rho_interior": 0.0214182082721888,
+      "recall_at_50pct": 0.6111111111111112
+     },
+     "depth_first": {
+      "rho_all": 0.09678249678249679,
+      "rho_interior": 0.009931245225362872,
+      "recall_at_50pct": 0.5
+     },
+     "kvmix_true_dL_dWK_frob": {
+      "rho_all": -0.05070785070785071,
+      "rho_interior": -0.06157372039724981,
+      "recall_at_50pct": 0.5
+     },
+     "kvmix_true_dL_dWKV_frob": {
+      "rho_all": 0.07361647361647361,
+      "rho_interior": -0.00015278838808250572,
+      "recall_at_50pct": 0.4444444444444444
+     }
+    }
+   },
+   "replicate_spearman": {
+    "k_degrade_from_k8v4": 0.9011583011583012,
+    "k_upgrade_from_k4v4": 0.7930501930501931
+   },
+   "chain": {
+    "n_layers": 36,
+    "chain_spearman_from_S_l": {
+     "S_l_vs_q_rms": 0.6545688545688546,
+     "S_l_vs_key_abs_rms": 0.9945945945945946,
+     "S_l_vs_qk_score_rms": 0.9289575289575289,
+     "S_l_vs_attn_out_rms": -0.08391248391248392
+    },
+    "chain_spearman_to_kl": {
+     "S_l_to_kl": 0.69009009009009,
+     "qk_score_rms_to_kl": 0.8015444015444015,
+     "qk_rms_product_to_kl": 0.7873873873873873,
+     "quant_kl_vs_iso_noise_kl": 0.8355212355212355
+    },
+    "interior_only_1_to_L_minus_2": {
+     "S_l_to_kl": 0.653475935828877
+    },
+    "alpha_scaling": {
+     "median_kl_a1_over_a05": 3.8692555014246794,
+     "min": 1.1731179224261399,
+     "max": 208.96461111000414
+    }
+   },
+   "spike": {
+    "per_token_inflation": 1.2147948836050297,
+    "per_channel_inflation": 7.500427332278299,
+    "channel_over_token": 6.17423355457343,
+    "layers_with_lower_per_channel_baseline_error": 36
+   }
+  }
+ },
+ "macro": {
+  "k_degrade_from_k8v4": {
+   "S_l": {
+    "rho_all": 0.6004711149941961,
+    "rho_interior": 0.58604604553044,
+    "recall_at_50pct": 0.7321428571428572
+   },
+   "M2_l": {
+    "rho_all": 0.6043953081911926,
+    "rho_interior": 0.5908588056726511,
+    "recall_at_50pct": 0.7338789682539683
+   },
+   "key_rms": {
+    "rho_all": 0.6848664000846982,
+    "rho_interior": 0.6712918734445922,
+    "recall_at_50pct": 0.7889384920634921
+   },
+   "qk_norm_product": {
+    "rho_all": 0.5569154140344352,
+    "rho_interior": 0.5019128361587303,
+    "recall_at_50pct": 0.746031746031746
+   },
+   "taylor_k_ratequant": {
+    "rho_all": 0.8141765529487999,
+    "rho_interior": 0.7998978374820814,
+    "recall_at_50pct": 0.8715277777777778
+   },
+   "fisher_k_diag": {
+    "rho_all": 0.7985517542664373,
+    "rho_interior": 0.7776503309409153,
+    "recall_at_50pct": 0.8658234126984127
+   },
+   "grad_k_norm_kvmix": {
+    "rho_all": 0.6562085380564247,
+    "rho_interior": 0.6490175973052372,
+    "recall_at_50pct": 0.839781746031746
+   },
+   "arkv_composite_spread": {
+    "rho_all": 0.4424877761015136,
+    "rho_interior": 0.4570294936584278,
+    "recall_at_50pct": 0.668154761904762
+   },
+   "attn_entropy_max": {
+    "rho_all": 0.4192962131157348,
+    "rho_interior": 0.42615838275590945,
+    "recall_at_50pct": 0.6837797619047619
+   },
+   "depth_edges": {
+    "rho_all": 0.07328951796877117,
+    "rho_interior": 0.028931231836597147,
+    "recall_at_50pct": 0.4722222222222222
+   },
+   "depth_first": {
+    "rho_all": 0.5529826413169016,
+    "rho_interior": 0.5185790116301141,
+    "recall_at_50pct": 0.689484126984127
+   },
+   "kvmix_true_dL_dWK_frob": {
+    "rho_all": 0.24605400078147577,
+    "rho_interior": 0.2585207546929722,
+    "recall_at_50pct": 0.6381448412698414
+   },
+   "kvmix_true_dL_dWKV_frob": {
+    "rho_all": 0.43166879382813755,
+    "rho_interior": 0.3662508824610506,
+    "recall_at_50pct": 0.7700892857142857
+   }
+  },
+  "v_degrade_from_k8v8": {
+   "S_l": {
+    "rho_all": 0.23044802238350626,
+    "rho_interior": 0.20480897046492802,
+    "recall_at_50pct": 0.5895337301587301
+   },
+   "M2_l": {
+    "rho_all": 0.23252641455505751,
+    "rho_interior": 0.2076288564177068,
+    "recall_at_50pct": 0.5912698412698413
+   },
+   "key_rms": {
+    "rho_all": 0.3759338378220469,
+    "rho_interior": 0.340882869012163,
+    "recall_at_50pct": 0.6185515873015873
+   },
+   "qk_norm_product": {
+    "rho_all": 0.21622944407288122,
+    "rho_interior": 0.15322235167030035,
+    "recall_at_50pct": 0.5600198412698413
+   },
+   "taylor_k_ratequant": {
+    "rho_all": 0.5813926383587118,
+    "rho_interior": 0.5596681544806913,
+    "recall_at_50pct": 0.7428075396825397
+   },
+   "fisher_k_diag": {
+    "rho_all": 0.5009225906055716,
+    "rho_interior": 0.4617727424414593,
+    "recall_at_50pct": 0.6994047619047619
+   },
+   "grad_k_norm_kvmix": {
+    "rho_all": 0.5268167627525246,
+    "rho_interior": 0.5058381969328773,
+    "recall_at_50pct": 0.7189980158730158
+   },
+   "arkv_composite_spread": {
+    "rho_all": 0.4912898014052074,
+    "rho_interior": 0.4897597073112352,
+    "recall_at_50pct": 0.6324404761904762
+   },
+   "attn_entropy_max": {
+    "rho_all": 0.4793585645365401,
+    "rho_interior": 0.4830398336568591,
+    "recall_at_50pct": 0.6520337301587302
+   },
+   "depth_edges": {
+    "rho_all": 0.04241745765800274,
+    "rho_interior": 0.008828174981846917,
+    "recall_at_50pct": 0.47619047619047616
+   },
+   "depth_first": {
+    "rho_all": 0.6400267917578818,
+    "rho_interior": 0.5947160995489204,
+    "recall_at_50pct": 0.7348710317460317
+   },
+   "kvmix_true_dL_dWK_frob": {
+    "rho_all": 0.16899898124870316,
+    "rho_interior": 0.17129711847764584,
+    "recall_at_50pct": 0.5885416666666666
+   },
+   "kvmix_true_dL_dWKV_frob": {
+    "rho_all": 0.44568895564446176,
+    "rho_interior": 0.37841886221261994,
+    "recall_at_50pct": 0.6376488095238095
+   }
+  },
+  "joint_degrade_from_k8v8": {
+   "S_l": {
+    "rho_all": 0.6163509105945146,
+    "rho_interior": 0.6134764239010787,
+    "recall_at_50pct": 0.7599206349206349
+   },
+   "M2_l": {
+    "rho_all": 0.6116004989684078,
+    "rho_interior": 0.6073916706135511,
+    "recall_at_50pct": 0.761656746031746
+   },
+   "key_rms": {
+    "rho_all": 0.7004995101352165,
+    "rho_interior": 0.686058631111304,
+    "recall_at_50pct": 0.7889384920634921
+   },
+   "qk_norm_product": {
+    "rho_all": 0.5915309943049097,
+    "rho_interior": 0.546227098964127,
+    "recall_at_50pct": 0.746031746031746
+   },
+   "taylor_k_ratequant": {
+    "rho_all": 0.8842776784448085,
+    "rho_interior": 0.881767958026546,
+    "recall_at_50pct": 0.8993055555555556
+   },
+   "fisher_k_diag": {
+    "rho_all": 0.8493757331215618,
+    "rho_interior": 0.8375145383599221,
+    "recall_at_50pct": 0.8519345238095237
+   },
+   "grad_k_norm_kvmix": {
+    "rho_all": 0.6997308091718548,
+    "rho_interior": 0.6983035269745994,
+    "recall_at_50pct": 0.808531746031746
+   },
+   "arkv_composite_spread": {
+    "rho_all": 0.4664955526398797,
+    "rho_interior": 0.4828814354889079,
+    "recall_at_50pct": 0.6959325396825397
+   },
+   "attn_entropy_max": {
+    "rho_all": 0.44640395617870593,
+    "rho_interior": 0.453575498781283,
+    "recall_at_50pct": 0.6959325396825397
+   },
+   "depth_edges": {
+    "rho_all": 0.02364954342239658,
+    "rho_interior": -0.015238122840656319,
+    "recall_at_50pct": 0.484375
+   },
+   "depth_first": {
+    "rho_all": 0.6133738031402103,
+    "rho_interior": 0.5710189747001891,
+    "recall_at_50pct": 0.7172619047619048
+   },
+   "kvmix_true_dL_dWK_frob": {
+    "rho_all": 0.3075966341469678,
+    "rho_interior": 0.32510546996969825,
+    "recall_at_50pct": 0.6242559523809523
+   },
+   "kvmix_true_dL_dWKV_frob": {
+    "rho_all": 0.46821871096064643,
+    "rho_interior": 0.39382426700361656,
+    "recall_at_50pct": 0.7110615079365079
+   }
+  },
+  "k_upgrade_from_k4v4": {
+   "S_l": {
+    "rho_all": 0.2871436121992295,
+    "rho_interior": 0.26328021662445533,
+    "recall_at_50pct": 0.5887896825396826
+   },
+   "M2_l": {
+    "rho_all": 0.29410452076608923,
+    "rho_interior": 0.2704009666386163,
+    "recall_at_50pct": 0.6044146825396826
+   },
+   "key_rms": {
+    "rho_all": 0.3904543660174917,
+    "rho_interior": 0.3638392466803119,
+    "recall_at_50pct": 0.6478174603174602
+   },
+   "qk_norm_product": {
+    "rho_all": 0.25495988391566815,
+    "rho_interior": 0.1998953378551625,
+    "recall_at_50pct": 0.5887896825396826
+   },
+   "taylor_k_ratequant": {
+    "rho_all": 0.4733812866251687,
+    "rho_interior": 0.4435600780964911,
+    "recall_at_50pct": 0.6969246031746033
+   },
+   "fisher_k_diag": {
+    "rho_all": 0.4697303176585712,
+    "rho_interior": 0.4320050911741025,
+    "recall_at_50pct": 0.6912202380952381
+   },
+   "grad_k_norm_kvmix": {
+    "rho_all": 0.36406541612325816,
+    "rho_interior": 0.3338119895183299,
+    "recall_at_50pct": 0.705109126984127
+   },
+   "arkv_composite_spread": {
+    "rho_all": 0.2700413088066036,
+    "rho_interior": 0.25785219586044034,
+    "recall_at_50pct": 0.6068948412698413
+   },
+   "attn_entropy_max": {
+    "rho_all": 0.2888193653001773,
+    "rho_interior": 0.26959384280067394,
+    "recall_at_50pct": 0.6029265873015873
+   },
+   "depth_edges": {
+    "rho_all": 0.08192227817547071,
+    "rho_interior": 0.04929885437189089,
+    "recall_at_50pct": 0.5022321428571428
+   },
+   "depth_first": {
+    "rho_all": 0.432707203216102,
+    "rho_interior": 0.3668212668775385,
+    "recall_at_50pct": 0.6264880952380952
+   },
+   "kvmix_true_dL_dWK_frob": {
+    "rho_all": 0.14876240680606642,
+    "rho_interior": 0.1460264838580614,
+    "recall_at_50pct": 0.5925099206349207
+   },
+   "kvmix_true_dL_dWKV_frob": {
+    "rho_all": 0.3005291804235074,
+    "rho_interior": 0.21674028139120072,
+    "recall_at_50pct": 0.6254960317460319
+   }
+  }
+ },
+ "bootstrap": {
+  "resamples": 10000,
+  "unit": "document",
+  "target": "k_degrade_from_k8v4",
+  "S_l_minus_taylor": {
+   "estimate": -0.21370543795460373,
+   "ci95": [
+    -0.2322061092533492,
+    -0.11108827161837462
+   ]
+  },
+  "M2_l_minus_taylor": {
+   "estimate": -0.2097812447576073,
+   "ci95": [
+    -0.23211126747052074,
+    -0.1102372888016659
+   ]
+  }
+ }
+}

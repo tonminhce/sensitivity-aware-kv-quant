@@ -34,6 +34,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "research"), str(ROOT / "benchmarks" / "j7_revision")]
 import build_corpus_splits as splits  # noqa: E402
+import j7_host  # noqa: E402
 import probe_modern_mechanism as pm  # noqa: E402
 
 KEY = "qwen3.5-4b"
@@ -41,8 +42,8 @@ MODEL_DIR = pm.HYBRID_MODELS[KEY]
 REVISION = "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
 J7 = ROOT / "benchmarks" / "j7_revision"
 LOCK = J7 / "stage6_hybrid_qwen35_protocol.json"
-OUT = ROOT / "benchmarks" / "baselines" / "j8_hybrid_qwen3_5_4b_windows_x86_64.json"
-RAW = J7 / "raw_runs" / "stage6_hybrid_qwen35.json"
+OUT = j7_host.result_path(ROOT / "benchmarks" / "baselines", "j8_hybrid_qwen3_5_4b")
+RAW = j7_host.raw_dir(J7) / "stage6_hybrid_qwen35.json"
 CAL_ARTICLE = "wt_train_0534"  # first calibration passage of the main evaluation
 T = 512
 N_NAMED, N_EXHAUSTIVE, BATCH = 30, 10, 5
@@ -217,6 +218,7 @@ def run(threads: int) -> None:
     protocol = json.loads(LOCK.read_text(encoding="utf-8"))
     lock_sha = hashlib.sha256(LOCK.read_bytes()).hexdigest()
     torch.set_num_threads(threads)
+    RAW.parent.mkdir(parents=True, exist_ok=True)
     raw = json.loads(RAW.read_text(encoding="utf-8")) if RAW.exists() else {"lock_sha256": lock_sha, "nll": {}, "wall_s": {}}
     assert raw["lock_sha256"] == lock_sha, "stored values belong to a different lock"
     n = len(protocol["model"]["kv_layers"])

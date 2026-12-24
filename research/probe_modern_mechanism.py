@@ -44,7 +44,8 @@ import torch
 import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "research"))
+sys.path[:0] = [str(ROOT / "research"), str(ROOT / "benchmarks" / "j7_revision")]
+import j7_host  # noqa: E402
 from probe_attention_proxies import _attention_stats  # noqa: E402
 from probe_gradient_and_arkv_composite import _zscore, topk_recall  # noqa: E402
 from probe_causal_chain import quantize_per_token_per_head_sym as quant  # noqa: E402
@@ -55,7 +56,7 @@ BASELINES = ROOT / "benchmarks" / "baselines"
 CALIB_FILE = ROOT / "benchmarks" / "corpora" / "calibration_128_v1.txt"
 WIKI_TEST = ROOT / "benchmarks" / "corpora" / "wikitext-2-raw-v1" / "wikitext-2-raw" / "wiki.test.raw"
 LOCK = ROOT / "benchmarks" / "j7_revision" / "stage5_modern_mechanism_protocol.json"
-SUMMARY = BASELINES / "j8_modern_mechanism_summary_windows_x86_64.json"
+SUMMARY = j7_host.result_path(BASELINES, "j8_modern_mechanism_summary")
 
 MODELS = {
     "qwen3-1.7b": "models/Qwen3-1.7B",
@@ -111,7 +112,7 @@ def out_path(key: str) -> Path:
     slug = key.replace(".", "_").replace("-", "_")
     folder = BASELINES if key in {**MODELS, **HYBRID_MODELS} else ROOT / "target" / "mechanism_check"
     folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"j8_modern_mechanism_{slug}_windows_x86_64.json"
+    return j7_host.existing_or_own(folder, f"j8_modern_mechanism_{slug}")
 
 
 def load_docs() -> list[dict[str, str]]:
@@ -456,7 +457,7 @@ def run(keys: list[str], threads: int) -> None:
     if any(k in {**MODELS, **HYBRID_MODELS} for k in keys):
         lock = json.loads(LOCK.read_text(encoding="utf-8"))
         assert lock["docs_sha256"] == _sha(json.dumps(docs).encode()), "documents changed since the lock"
-        assert lock["calibration_sha256"] == _sha(CALIB_FILE.read_bytes())
+        assert j7_host.matches(CALIB_FILE, lock["calibration_sha256"])
     torch.set_num_threads(threads)
     for key in keys:
         path = out_path(key)

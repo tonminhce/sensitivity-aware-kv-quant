@@ -28,6 +28,7 @@ benchmarks/results/*.json
 # Milestone 4 raw per-run artifacts (dumped logits, work dir)
 benchmarks/.m4_work/
 benchmarks/j7_revision/raw_runs/
+benchmarks/j7_revision/raw_runs_*/
 
 # Downloaded external reference engines (e.g., llama.cpp binaries)
 tools/

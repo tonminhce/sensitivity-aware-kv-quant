@@ -34,12 +34,15 @@ from typing import Any
 import numpy as np
 from transformers import AutoTokenizer
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import j7_host  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 J7_DIR = ROOT / "benchmarks" / "j7_revision"
 DEV_SPLITS_PATH = J7_DIR / "dev_splits_v1.json"
 SEALED_TEST_PATH = J7_DIR / "sealed_test_splits_v1.json"
 LOCK_PATH = J7_DIR / "stage2_locked_protocol.json"
-BATCH_BIN = ROOT / "target" / "release" / "mnemosyne-batch-eval.exe"
+BATCH_BIN = ROOT / "target" / "release" / f"mnemosyne-batch-eval{j7_host.EXE}"
 REPLAY_AUDIT_PATH = ROOT / "benchmarks" / "baselines" / "j7_audit_postrope_and_replay_windows_x86_64.json"
 
 MODEL_SPECS: dict[str, dict[str, Any]] = {
@@ -164,7 +167,7 @@ def run_batch_rust(
     chunk_size: int = 64,
 ) -> dict[str, dict[str, Any]]:
     spec = MODEL_SPECS[mkey]
-    work_dir = J7_DIR / "raw_runs"
+    work_dir = j7_host.raw_dir(J7_DIR)
     work_dir.mkdir(parents=True, exist_ok=True)
     jp = work_dir / f"{tag}_{mkey}_jobs.jsonl"
     op = work_dir / f"{tag}_{mkey}_out.jsonl"
