@@ -1,0 +1,35 @@
+\begin{table}[!htbp]
+\centering
+\caption{Reference points on the held-out articles, defined after the results of Table~\ref{tab:j7-confirm-ppl} were known and locked before they were run. \textbf{Panel A} gives pooled perplexity and, in parentheses, its change in \% relative to an unquantized FP16 cache. \emph{Best one-pass} is the lowest of $P_1$, RRF, and $P_4^{\mathrm{c}}$, picked after the fact. \emph{KL sweep} upgrades the $2k$ layers with the largest single-layer Key KL in an $(L + 2)$-pass offline sweep. \textbf{Panel B} compares that schedule with byte-matched schedules: paired $\Delta\mathrm{NLL}$ (KL sweep minus the column; negative favors the sweep), articles won by the sweep, and sign-flip $p_{\mathrm{Holm}}$ over the five cells.}
+\label{tab:j7-ext-anchors}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\textbf{Panel A: Pooled Perplexity (\% vs.\ FP16)}\\[3pt]
+\fitbox{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Uniform} & \multicolumn{2}{c}{Byte-matched Key-only} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Held-Out Cell & $N$ & FP16 & K8V8 & K8V4 & Best one-pass & KL sweep \\
+\midrule
+Qwen3-1.7B Half & 60 & 17.27 & 17.53 ($+1.5$) & 17.94 ($+3.9$) & 17.89 ($+3.6$, $P_1$) & 17.81 ($+3.1$) \\
+Qwen3-1.7B Tight & 40 & 17.83 & 18.10 ($+1.6$) & 18.49 ($+3.7$) & 19.99 ($+12.1$, $P_4^{\mathrm{c}}$) & 20.34 ($+14.1$) \\
+Phi-4-mini Flat & 60 & 10.07 & 10.08 ($+0.1$) & 10.34 ($+2.7$) & 10.78 ($+7.1$, RRF) & 10.81 ($+7.3$) \\
+SmolLM3-3B* & 30 & 9.70 & 9.69 ($0.0$) & 9.85 ($+1.6$) & 9.99 ($+3.0$, $P_4^{\mathrm{c}}$) & 10.04 ($+3.6$) \\
+Qwen3-4B* & 30 & 10.77 & 10.78 ($+0.1$) & 10.76 ($-0.1$) & 11.11 ($+3.2$, $P_4^{\mathrm{c}}$) & 10.97 ($+1.9$) \\
+\bottomrule
+\end{tabular}}\\[6pt]
+\textbf{Panel B: KL Sweep Minus Other Key-Only Schedules, $\Delta\mathrm{NLL}$ (Wins, $p_{\mathrm{Holm}}$)}\\[3pt]
+\fitbox{%
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Held-Out Cell & vs.\ $P_1$ & vs.\ RRF & vs.\ $P_4^{\mathrm{c}}$ & vs.\ Early-Layer \\
+\midrule
+Qwen3-1.7B Half & $-0.004$ (33/60, 0.35) & $-0.008$ (32/60, 0.24) & $-0.004$ (33/60, 0.25) & $-0.017$ (42/60, 0.0096) \\
+Qwen3-1.7B Tight & $-0.050$ (31/40, 0.0005) & $-0.032$ (30/40, 0.0064) & $+0.017$ (16/40, 0.12) & $-0.032$ (30/40, 0.0048) \\
+Phi-4-mini Flat & $-0.016$ (43/60, 0.0009) & $+0.002$ (27/60, 0.58) & $-0.021$ (41/60, 0.0005) & $-0.001$ (30/60, 0.85) \\
+SmolLM3-3B* & $-0.001$ (17/30, 0.69) & $-0.005$ (19/30, 0.24) & $+0.005$ (13/30, 0.25) & $-0.012$ (22/30, 0.0028) \\
+Qwen3-4B* & $-0.031$ (27/30, 0.0005) & $-0.025$ (27/30, 0.0005) & $-0.013$ (19/30, 0.12) & $-0.036$ (28/30, 0.0005) \\
+\bottomrule
+\end{tabular}}
+\end{table}

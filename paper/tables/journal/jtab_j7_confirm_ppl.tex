@@ -1,6 +1,6 @@
 \begin{table}[!htbp]
 \centering
-\caption{Held-out perplexity evaluation ($220$ article--cell pairs over $60$ distinct untouched WikiText-2 training articles, $512$ tokens each, exact frozen 128-token calibration; * marks held-out cross-architecture checkpoints untouched during development and validation). \textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), Value-only ($P_1$ V $= 2k \times \mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 pre-registered hypotheses per cell.}
+\caption{Held-out perplexity evaluation ($220$ article--cell pairs over $60$ distinct held-out WikiText-2 training articles, $512$ tokens each, exact frozen 128-token calibration; * marks the two checkpoints that played no part in choosing the challengers, although both had been run in the WikiText-2 replication of Appendix~\ref{app:exploratory}). Bold marks the lowest perplexity among the byte-matched schedules of this table; K8V4 uses $19\%$--$30\%$ more bytes. \textbf{Panel A} reports pooled perplexity across anchors (K8V4, K4V4), Tier-1 metadata ($P_1$ K, RRF K), Tier-2 causal-prefix query ($P_4^{\mathrm{c}}$ K; the same-token form selects identical layers in the four Qwen3 and SmolLM3 cells), static early-layer (Early K), Tier-3 local boundary swap (Swap K), byte-matched Joint ($P_1$ J, Early J), Value-only ($P_1$ V $= 2k \times \mathrm{K4V8}$), and 2-seed $L_0$-preserved random controls ($L_0$-dropped random collapses to $11.6\text{k}$, $14.0\text{k}$, and $5.7\text{k}$ on the three Qwen3 cells). \textbf{Panel B} reports paired $\Delta\mathrm{NLL}$ ($< 0$ favors first arm) and step-down Holm--Bonferroni $p_{\mathrm{Holm}}$ across the 6 hypotheses per cell fixed in the locked protocol.}
 \label{tab:j7-confirm-ppl}
 \footnotesize
 \setlength{\tabcolsep}{2.9pt}
@@ -19,7 +19,7 @@ SmolLM3-3B* (30) & 24,192 & 9.85 & 10.49 & 10.06 & 10.10 & \textbf{9.99} & 10.16
 Qwen3-4B* (30) & 48,384 & 10.76 & 6.7k & 11.32 & 11.25 & \textbf{11.11} & 11.37 & -- & 11.52 & 11.63 & 6.7k & 11.97 \\
 \bottomrule
 \end{tabular}}\\[6pt]
-\textbf{Panel B: Pre-Registered Paired $\Delta\mathrm{NLL}$ Contrasts, Article Win Counts, and Step-Down $p_{\mathrm{Holm}}$}\\[3pt]
+\textbf{Panel B: Pre-Specified Paired $\Delta\mathrm{NLL}$ Contrasts, Article Win Counts, and Step-Down $p_{\mathrm{Holm}}$}\\[3pt]
 \setlength{\tabcolsep}{3.0pt}
 \begin{autotabular}{lrrll}
 \toprule
