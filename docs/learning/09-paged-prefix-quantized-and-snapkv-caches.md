@@ -46,7 +46,7 @@ Always retain `[0 .. sink_tokens]` (attention sinks) $\cup$ top-$(M - \text{sink
 ## 3. Memory Representation & Ledger Accounting
 
 - `BlockPool` (`kv/paged.rs`) holds individual `MemoryReservation` guards per physical block; releasing a sequence pushes blocks to `free_list` (instant reuse) or `reclaim_free_blocks()` drops reservations back to `MemoryLedger`.
-- `QuantizedLayerKvCache` (`kv/quantized.rs`) reports `QuantizedKvBytes { payload_bytes, metadata_bytes, residual_bytes }` and reconciles dynamically via `try_grow` / `try_shrink_to` when `Kivi2Bit` residual tails compact into 2-bit groups.
+- `QuantizedLayerKvCache` (`kv/quantized/mod.rs`) reports `QuantizedKvBytes { payload_bytes, metadata_bytes, residual_bytes }` and reconciles dynamically via `try_grow` / `try_shrink_to` when `Kivi2Bit` residual tails compact into 2-bit groups.
 - **Cross-layer RoPE invariant (`layer_rope_position(layer_idx)`):** During model forward, layer `0` appends before layer `1` executes. Querying layer-specific `layer_rope_position(layer_idx)` guarantees every layer rotates `Q` and `K` at the identical logical sequence offset—especially critical during `prefill_chunked` and `SnapKV`!
 
 ---

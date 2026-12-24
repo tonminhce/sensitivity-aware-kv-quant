@@ -5,15 +5,34 @@ use std::time::Instant;
 
 use mnemosyne_core::{MemoryLedger, MnemosyneError, Result};
 use mnemosyne_cpu::{ExecutionConfig, get_execution_config, set_execution_config};
-use mnemosyne_nn::{ForwardProfile, KvCache, ManagedKvCache, TransformerModel};
+use mnemosyne_nn::{ForwardProfile, KvCache, ManagedKvCache, TransformerConfig, TransformerModel};
 
 use crate::tokenizer::TextTokenizer;
 
-struct ExecConfigGuard(ExecutionConfig);
+/// Overrides the thread count during a run and restores the configuration afterwards.
+struct ThreadOverride {
+    base: ExecutionConfig,
+}
 
-impl Drop for ExecConfigGuard {
+impl ThreadOverride {
+    fn new() -> Self {
+        Self {
+            base: get_execution_config(),
+        }
+    }
+
+    /// Uses `threads` from now on; `None` selects the thread count from before the run.
+    fn set(&self, threads: Option<usize>) {
+        set_execution_config(ExecutionConfig {
+            num_threads: threads.map_or(self.base.num_threads, |n| Some(n.max(1))),
+            ..self.base
+        });
+    }
+}
+
+impl Drop for ThreadOverride {
     fn drop(&mut self) {
-        set_execution_config(self.0);
+        set_execution_config(self.base);
     }
 }
 
@@ -194,13 +213,208 @@ pub fn select_next_token(
     })
 }
 
-/// Runs autoregressive prefill + decode loop, invoking `on_text(&str)` with each
+/// The model side of a generation run: what one forward pass is and what happens around it.
+pub trait GenerationBackend {
+    /// Processes the whole prompt and returns the logits of its last token.
+    fn prefill(
+        &mut self,
+        prompt_tokens: &[i32],
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>>;
+
+    /// Processes one generated token and returns the logits of the next one.
+    ///
+    /// `step` is the number of tokens generated so far.
+    fn decode(
+        &mut self,
+        step: usize,
+        token: i32,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>>;
+}
+
+/// Tokenizer and callback that receive the generated text piece by piece.
+pub type TextOutput<'a> = (&'a TextTokenizer, &'a mut dyn FnMut(&str));
+
+/// Emits the text of a growing token sequence.
+struct TextStream<'a> {
+    output: TextOutput<'a>,
+    emitted: String,
+}
+
+impl TextStream<'_> {
+    /// Emits the new text of `tokens`.
+    ///
+    /// Incomplete UTF-8 sequences at the end are held back until the text is `complete`.
+    fn update(&mut self, tokens: &[i32], complete: bool) -> Result<()> {
+        let (tokenizer, on_text) = &mut self.output;
+        let decoded = tokenizer.decode(tokens, true)?;
+        let text = if complete {
+            decoded.as_str()
+        } else {
+            decoded.trim_end_matches('\u{FFFD}')
+        };
+        if let Some(piece) = text.strip_prefix(self.emitted.as_str())
+            && !piece.is_empty()
+        {
+            on_text(piece);
+            self.emitted.push_str(piece);
+        }
+        Ok(())
+    }
+}
+
+/// Runs prefill and autoregressive decode on `backend`.
+///
+/// Returns the generated token ids, without the stop token, and the metrics.
+#[allow(clippy::cast_precision_loss)]
+pub fn run_generation(
+    backend: &mut impl GenerationBackend,
+    model_cfg: &TransformerConfig,
+    prompt_tokens: &[i32],
+    gen_cfg: &GenerationConfig,
+    ledger: &Arc<MemoryLedger>,
+    output: Option<TextOutput<'_>>,
+) -> Result<(Vec<i32>, GenerationMetrics)> {
+    if prompt_tokens.is_empty() {
+        return Err(MnemosyneError::InvalidShape {
+            reason: "generation requires at least 1 prompt token".to_string(),
+        });
+    }
+    let is_stop = |token: i32| {
+        model_cfg.eos_token_ids.contains(&token) || gen_cfg.stop_tokens.contains(&token)
+    };
+    let mut stream = output.map(|output| TextStream {
+        output,
+        emitted: String::new(),
+    });
+    let mut prefill_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
+    let mut decode_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
+    let mut rng_state = gen_cfg.seed;
+
+    let threads = ThreadOverride::new();
+    threads.set(gen_cfg.prefill_threads);
+    let prefill_start = Instant::now();
+    let logits = backend.prefill(prompt_tokens, prefill_profile.as_mut())?;
+    let mut token = select_next_token(&logits, gen_cfg, &mut rng_state)?;
+    let ttft_secs = prefill_start.elapsed().as_secs_f64();
+
+    let mut generated = Vec::new();
+    let mut decode_secs = 0.0_f64;
+    if gen_cfg.max_new_tokens > 0 && !is_stop(token) {
+        generated.push(token);
+        if let Some(stream) = &mut stream {
+            stream.update(&generated, false)?;
+        }
+        threads.set(gen_cfg.decode_threads);
+        let decode_start = Instant::now();
+        for step in 1..gen_cfg.max_new_tokens {
+            let logits = backend.decode(step, token, decode_profile.as_mut())?;
+            token = select_next_token(&logits, gen_cfg, &mut rng_state)?;
+            if is_stop(token) {
+                break;
+            }
+            generated.push(token);
+            if let Some(stream) = &mut stream {
+                stream.update(&generated, false)?;
+            }
+        }
+        if let Some(stream) = &mut stream {
+            stream.update(&generated, true)?;
+        }
+        decode_secs = decode_start.elapsed().as_secs_f64();
+    }
+
+    let decode_steps = generated.len().saturating_sub(1) as f64;
+    let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
+    let snapshot = ledger.snapshot()?;
+    let metrics = GenerationMetrics {
+        prompt_tokens: prompt_tokens.len(),
+        generated_tokens: generated.len(),
+        ttft_ms: ttft_secs * 1000.0,
+        prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
+        decode_ms: decode_secs * 1000.0,
+        tpot_ms: ratio(decode_secs * 1000.0, decode_steps),
+        decode_tok_per_sec: ratio(decode_steps, decode_secs),
+        peak_tracked_bytes: snapshot.peak_bytes,
+        weights_bytes: snapshot.weights_bytes,
+        kv_cache_bytes: snapshot.kv_cache_bytes,
+        prefill_profile,
+        decode_profile,
+    };
+    Ok((generated, metrics))
+}
+
+struct ContiguousBackend<'a> {
+    model: &'a TransformerModel,
+    kv: &'a mut KvCache,
+    ledger: &'a Arc<MemoryLedger>,
+}
+
+impl GenerationBackend for ContiguousBackend<'_> {
+    fn prefill(
+        &mut self,
+        prompt_tokens: &[i32],
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        self.model
+            .forward_next_token_logits_profiled(prompt_tokens, self.kv, self.ledger, profile)?
+            .to_vec_f32()
+    }
+
+    fn decode(
+        &mut self,
+        _step: usize,
+        token: i32,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        self.prefill(&[token], profile)
+    }
+}
+
+struct ManagedBackend<'a> {
+    model: &'a TransformerModel,
+    kv: &'a mut ManagedKvCache,
+    ledger: &'a Arc<MemoryLedger>,
+    /// Tokens per prefill pass; `None` runs the prompt in one pass.
+    prefill_chunk: Option<usize>,
+}
+
+impl GenerationBackend for ManagedBackend<'_> {
+    fn prefill(
+        &mut self,
+        prompt_tokens: &[i32],
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        match self.prefill_chunk {
+            Some(chunk) if chunk > 0 && prompt_tokens.len() > chunk => {
+                self.model
+                    .prefill_chunked(prompt_tokens, chunk, self.kv, self.ledger, profile)?
+            }
+            _ => self.model.forward_next_token_logits_with_cache(
+                prompt_tokens,
+                self.kv,
+                self.ledger,
+                profile,
+            )?,
+        }
+        .to_vec_f32()
+    }
+
+    fn decode(
+        &mut self,
+        _step: usize,
+        token: i32,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        self.model
+            .forward_next_token_logits_with_cache(&[token], self.kv, self.ledger, profile)?
+            .to_vec_f32()
+    }
+}
+
+/// Generates text with a contiguous FP32 [`KvCache`], invoking `on_text(&str)` with each
 /// newly decoded UTF-8 piece and returning `(generated_token_ids, metrics)`.
-#[allow(
-    clippy::cast_precision_loss,
-    clippy::too_many_arguments,
-    clippy::too_many_lines
-)]
 pub fn generate_tokens<F>(
     model: &TransformerModel,
     tokenizer: &TextTokenizer,
@@ -213,11 +427,6 @@ pub fn generate_tokens<F>(
 where
     F: FnMut(&str),
 {
-    if prompt_tokens.is_empty() {
-        return Err(MnemosyneError::InvalidShape {
-            reason: "generate_tokens requires at least 1 prompt token".to_string(),
-        });
-    }
     let max_needed = prompt_tokens.len().saturating_add(gen_cfg.max_new_tokens);
     if max_needed > kv_cache.max_seq_len() {
         return Err(MnemosyneError::InvalidParameter {
@@ -230,156 +439,24 @@ where
             ),
         });
     }
-
-    let mut stop_set = model.config.eos_token_ids.clone();
-    for &s in &gen_cfg.stop_tokens {
-        if !stop_set.contains(&s) {
-            stop_set.push(s);
-        }
-    }
-
-    let base_exec = get_execution_config();
-    let _exec_guard = ExecConfigGuard(base_exec);
-    if let Some(pt) = gen_cfg.prefill_threads {
-        set_execution_config(ExecutionConfig {
-            tier: base_exec.tier,
-            num_threads: Some(pt.max(1)),
-        });
-    }
-
-    let mut prefill_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
-    let mut decode_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
-
-    let mut rng_state = gen_cfg.seed;
-    let prefill_start = Instant::now();
-    let first_logits = model
-        .forward_next_token_logits_profiled(
-            prompt_tokens,
-            kv_cache,
-            ledger,
-            prefill_profile.as_mut(),
-        )?
-        .to_vec_f32()?;
-    let first_tok = select_next_token(&first_logits, gen_cfg, &mut rng_state)?;
-    let ttft_secs = prefill_start.elapsed().as_secs_f64();
-
-    if gen_cfg.max_new_tokens == 0 || stop_set.contains(&first_tok) {
-        let snap = ledger.snapshot()?;
-        return Ok((
-            Vec::new(),
-            GenerationMetrics {
-                prompt_tokens: prompt_tokens.len(),
-                generated_tokens: 0,
-                ttft_ms: ttft_secs * 1000.0,
-                prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
-                decode_ms: 0.0,
-                tpot_ms: 0.0,
-                decode_tok_per_sec: 0.0,
-                peak_tracked_bytes: snap.peak_bytes,
-                weights_bytes: snap.weights_bytes,
-                kv_cache_bytes: snap.kv_cache_bytes,
-                prefill_profile,
-                decode_profile,
-            },
-        ));
-    }
-
-    let mut generated = vec![first_tok];
-    let mut emitted_text = String::new();
-    let initial_decoded = tokenizer.decode(&generated, true)?;
-    let initial_safe = initial_decoded.trim_end_matches('\u{FFFD}');
-    if !initial_safe.is_empty() {
-        on_text(initial_safe);
-        emitted_text.push_str(initial_safe);
-    }
-
-    if let Some(dt) = gen_cfg.decode_threads {
-        set_execution_config(ExecutionConfig {
-            tier: base_exec.tier,
-            num_threads: Some(dt.max(1)),
-        });
-    } else if gen_cfg.prefill_threads.is_some() {
-        set_execution_config(base_exec);
-    }
-
-    let decode_start = Instant::now();
-    let mut current_tok = first_tok;
-    for _ in 1..gen_cfg.max_new_tokens {
-        let logits = model
-            .forward_next_token_logits_profiled(
-                &[current_tok],
-                kv_cache,
-                ledger,
-                decode_profile.as_mut(),
-            )?
-            .to_vec_f32()?;
-        let next_tok = select_next_token(&logits, gen_cfg, &mut rng_state)?;
-        if stop_set.contains(&next_tok) {
-            break;
-        }
-        generated.push(next_tok);
-        current_tok = next_tok;
-
-        let full_decoded = tokenizer.decode(&generated, true)?;
-        let safe_decoded = full_decoded.trim_end_matches('\u{FFFD}');
-        if safe_decoded.len() > emitted_text.len()
-            && safe_decoded.starts_with(&emitted_text)
-            && safe_decoded.is_char_boundary(emitted_text.len())
-        {
-            let piece = &safe_decoded[emitted_text.len()..];
-            on_text(piece);
-            emitted_text = safe_decoded.to_string();
-        }
-    }
-    let final_decoded = tokenizer.decode(&generated, true)?;
-    if final_decoded.len() > emitted_text.len()
-        && final_decoded.starts_with(&emitted_text)
-        && final_decoded.is_char_boundary(emitted_text.len())
-    {
-        let tail = &final_decoded[emitted_text.len()..];
-        on_text(tail);
-    }
-    let decode_secs = decode_start.elapsed().as_secs_f64();
-    let decode_steps = generated.len().saturating_sub(1);
-    let tpot_ms = if decode_steps > 0 {
-        (decode_secs * 1000.0) / (decode_steps as f64)
-    } else {
-        0.0
+    let mut backend = ContiguousBackend {
+        model,
+        kv: kv_cache,
+        ledger,
     };
-    let decode_tok_per_sec = if decode_steps > 0 && decode_secs > 0.0 {
-        (decode_steps as f64) / decode_secs
-    } else {
-        0.0
-    };
-    let generated_tokens = generated.len();
-    let snap = ledger.snapshot()?;
-
-    Ok((
-        generated,
-        GenerationMetrics {
-            prompt_tokens: prompt_tokens.len(),
-            generated_tokens,
-            ttft_ms: ttft_secs * 1000.0,
-            prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
-            decode_ms: decode_secs * 1000.0,
-            tpot_ms,
-            decode_tok_per_sec,
-            peak_tracked_bytes: snap.peak_bytes,
-            weights_bytes: snap.weights_bytes,
-            kv_cache_bytes: snap.kv_cache_bytes,
-            prefill_profile,
-            decode_profile,
-        },
-    ))
+    run_generation(
+        &mut backend,
+        &model.config,
+        prompt_tokens,
+        gen_cfg,
+        ledger,
+        Some((tokenizer, &mut on_text)),
+    )
 }
 
-/// Runs autoregressive prefill (optionally chunked) + decode loop against any [`ManagedKvCache`]
-/// (`Contiguous`, `Paged`, `Quantized`/`Kivi2Bit`, or `SnapKv`).
-#[allow(
-    clippy::cast_precision_loss,
-    clippy::too_many_arguments,
-    clippy::too_many_lines
-)]
+/// Generates text with any [`ManagedKvCache`] (`Contiguous`, `Paged`, `Quantized`/`Kivi2Bit`,
+/// or `SnapKv`) and an optional prefill chunk size.
+#[allow(clippy::too_many_arguments)]
 pub fn generate_tokens_with_cache<F>(
     model: &TransformerModel,
     tokenizer: &TextTokenizer,
@@ -393,158 +470,18 @@ pub fn generate_tokens_with_cache<F>(
 where
     F: FnMut(&str),
 {
-    if prompt_tokens.is_empty() {
-        return Err(MnemosyneError::InvalidShape {
-            reason: "generate_tokens_with_cache requires at least 1 prompt token".to_string(),
-        });
-    }
-
-    let mut stop_set = model.config.eos_token_ids.clone();
-    for &s in &gen_cfg.stop_tokens {
-        if !stop_set.contains(&s) {
-            stop_set.push(s);
-        }
-    }
-
-    let base_exec = get_execution_config();
-    let _exec_guard = ExecConfigGuard(base_exec);
-    if let Some(pt) = gen_cfg.prefill_threads {
-        set_execution_config(ExecutionConfig {
-            tier: base_exec.tier,
-            num_threads: Some(pt.max(1)),
-        });
-    }
-
-    let mut prefill_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
-    let mut decode_profile = gen_cfg.enable_profile.then(ForwardProfile::default);
-
-    let mut rng_state = gen_cfg.seed;
-    let prefill_start = Instant::now();
-    let first_logits_t = match prefill_chunk_size {
-        Some(chunk) if chunk > 0 && prompt_tokens.len() > chunk => model.prefill_chunked(
-            prompt_tokens,
-            chunk,
-            kv_cache,
-            ledger,
-            prefill_profile.as_mut(),
-        )?,
-        _ => model.forward_next_token_logits_with_cache(
-            prompt_tokens,
-            kv_cache,
-            ledger,
-            prefill_profile.as_mut(),
-        )?,
+    let mut backend = ManagedBackend {
+        model,
+        kv: kv_cache,
+        ledger,
+        prefill_chunk: prefill_chunk_size,
     };
-    let first_logits = first_logits_t.to_vec_f32()?;
-    let first_tok = select_next_token(&first_logits, gen_cfg, &mut rng_state)?;
-    let ttft_secs = prefill_start.elapsed().as_secs_f64();
-
-    if gen_cfg.max_new_tokens == 0 || stop_set.contains(&first_tok) {
-        let snap = ledger.snapshot()?;
-        return Ok((
-            Vec::new(),
-            GenerationMetrics {
-                prompt_tokens: prompt_tokens.len(),
-                generated_tokens: 0,
-                ttft_ms: ttft_secs * 1000.0,
-                prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
-                decode_ms: 0.0,
-                tpot_ms: 0.0,
-                decode_tok_per_sec: 0.0,
-                peak_tracked_bytes: snap.peak_bytes,
-                weights_bytes: snap.weights_bytes,
-                kv_cache_bytes: snap.kv_cache_bytes,
-                prefill_profile,
-                decode_profile,
-            },
-        ));
-    }
-
-    let mut generated = vec![first_tok];
-    let mut emitted_text = String::new();
-    let initial_decoded = tokenizer.decode(&generated, true)?;
-    let initial_safe = initial_decoded.trim_end_matches('\u{FFFD}');
-    if !initial_safe.is_empty() {
-        on_text(initial_safe);
-        emitted_text.push_str(initial_safe);
-    }
-
-    if let Some(dt) = gen_cfg.decode_threads {
-        set_execution_config(ExecutionConfig {
-            tier: base_exec.tier,
-            num_threads: Some(dt.max(1)),
-        });
-    } else if gen_cfg.prefill_threads.is_some() {
-        set_execution_config(base_exec);
-    }
-
-    let decode_start = Instant::now();
-    let mut current_tok = first_tok;
-    for _ in 1..gen_cfg.max_new_tokens {
-        let logits = model
-            .forward_next_token_logits_with_cache(
-                &[current_tok],
-                kv_cache,
-                ledger,
-                decode_profile.as_mut(),
-            )?
-            .to_vec_f32()?;
-        let next_tok = select_next_token(&logits, gen_cfg, &mut rng_state)?;
-        if stop_set.contains(&next_tok) {
-            break;
-        }
-        generated.push(next_tok);
-        current_tok = next_tok;
-
-        let full_decoded = tokenizer.decode(&generated, true)?;
-        let safe_decoded = full_decoded.trim_end_matches('\u{FFFD}');
-        if safe_decoded.len() > emitted_text.len()
-            && safe_decoded.starts_with(&emitted_text)
-            && safe_decoded.is_char_boundary(emitted_text.len())
-        {
-            let piece = &safe_decoded[emitted_text.len()..];
-            on_text(piece);
-            emitted_text = safe_decoded.to_string();
-        }
-    }
-    let final_decoded = tokenizer.decode(&generated, true)?;
-    if final_decoded.len() > emitted_text.len()
-        && final_decoded.starts_with(&emitted_text)
-        && final_decoded.is_char_boundary(emitted_text.len())
-    {
-        let tail = &final_decoded[emitted_text.len()..];
-        on_text(tail);
-    }
-    let decode_secs = decode_start.elapsed().as_secs_f64();
-    let decode_steps = generated.len().saturating_sub(1);
-    let tpot_ms = if decode_steps > 0 {
-        (decode_secs * 1000.0) / (decode_steps as f64)
-    } else {
-        0.0
-    };
-    let decode_tok_per_sec = if decode_steps > 0 && decode_secs > 0.0 {
-        (decode_steps as f64) / decode_secs
-    } else {
-        0.0
-    };
-    let generated_tokens = generated.len();
-    let snap = ledger.snapshot()?;
-
-    Ok((
-        generated,
-        GenerationMetrics {
-            prompt_tokens: prompt_tokens.len(),
-            generated_tokens,
-            ttft_ms: ttft_secs * 1000.0,
-            prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
-            decode_ms: decode_secs * 1000.0,
-            tpot_ms,
-            decode_tok_per_sec,
-            peak_tracked_bytes: snap.peak_bytes,
-            weights_bytes: snap.weights_bytes,
-            kv_cache_bytes: snap.kv_cache_bytes,
-            prefill_profile,
-            decode_profile,
-        },
-    ))
+    run_generation(
+        &mut backend,
+        &model.config,
+        prompt_tokens,
+        gen_cfg,
+        ledger,
+        Some((tokenizer, &mut on_text)),
+    )
 }

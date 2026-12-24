@@ -14,6 +14,8 @@ use mnemosyne_core::{
 };
 use mnemosyne_cpu::{ScratchWorkspace, active_kernel_tier, axpy_f32_with_tier, dot_f32_with_tier};
 
+use super::online_softmax::OnlineSoftmax;
+
 /// Configuration for a [`BlockPool`] storing one layer's physical KV blocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BlockPoolConfig {
@@ -632,14 +634,10 @@ impl SequenceBlockTable {
                         let out_row = &mut out[out_off..out_off + self.head_dim];
                         out_row.fill(0.0);
 
-                        let mut m = f32::NEG_INFINITY;
-                        let mut l = 0.0_f32;
-                        let mut has_nan = false;
-                        let mut has_pos_inf = false;
-
+                        let mut softmax = OnlineSoftmax::new();
                         let mut k_global = 0_usize;
                         for &blk_id in &self.block_ids {
-                            if k_global >= valid_keys {
+                            if k_global >= valid_keys || softmax.is_invalid() {
                                 break;
                             }
                             let blk = pool.block(blk_id).ok_or_else(|| {
@@ -648,72 +646,22 @@ impl SequenceBlockTable {
                                     reason: format!("missing block {blk_id} during paged SDPA"),
                                 }
                             })?;
-                            let slots_in_blk = (valid_keys - k_global).min(self.block_size);
-                            let mut tile_max = f32::NEG_INFINITY;
-                            for (slot, score_slot) in
-                                block_scores.iter_mut().enumerate().take(slots_in_blk)
-                            {
-                                let k_off = kv_head_off + slot * self.head_dim;
-                                let s = dot_f32_with_tier(
-                                    q_vec,
-                                    &blk.k[k_off..k_off + self.head_dim],
-                                    tier,
-                                ) * attn_scale;
-                                *score_slot = s;
-                                if s.is_nan() {
-                                    has_nan = true;
-                                } else if s == f32::INFINITY {
-                                    has_pos_inf = true;
-                                } else if s > tile_max {
-                                    tile_max = s;
-                                }
+                            let slot_range = |slot: usize| {
+                                let off = kv_head_off + slot * self.head_dim;
+                                off..off + self.head_dim
+                            };
+                            let scores =
+                                &mut block_scores[..(valid_keys - k_global).min(self.block_size)];
+                            for (slot, score) in scores.iter_mut().enumerate() {
+                                *score = dot_f32_with_tier(q_vec, &blk.k[slot_range(slot)], tier)
+                                    * attn_scale;
                             }
-                            if has_nan || has_pos_inf {
-                                break;
-                            }
-                            if tile_max > f32::NEG_INFINITY {
-                                let m_new = m.max(tile_max);
-                                if m == f32::NEG_INFINITY {
-                                    l = 0.0;
-                                    out_row.fill(0.0);
-                                } else if tile_max > m {
-                                    let alpha = (m - m_new).exp();
-                                    l *= alpha;
-                                    for val in out_row.iter_mut() {
-                                        *val *= alpha;
-                                    }
-                                }
-                                let mut tile_sum = 0.0_f32;
-                                for (slot, &s) in block_scores[..slots_in_blk].iter().enumerate() {
-                                    let w = (s - m_new).exp();
-                                    if w == 0.0 {
-                                        continue;
-                                    }
-                                    tile_sum += w;
-                                    let v_off = kv_head_off + slot * self.head_dim;
-                                    axpy_f32_with_tier(
-                                        w,
-                                        &blk.v[v_off..v_off + self.head_dim],
-                                        out_row,
-                                        tier,
-                                    );
-                                }
-                                m = m_new;
-                                l += tile_sum;
-                            }
+                            softmax.absorb(scores, out_row, |slot, w, row| {
+                                axpy_f32_with_tier(w, &blk.v[slot_range(slot)], row, tier);
+                            });
                             k_global += self.block_size;
                         }
-
-                        if has_nan || has_pos_inf {
-                            out_row.fill(f32::NAN);
-                        } else if m == f32::NEG_INFINITY || l == 0.0 {
-                            out_row.fill(0.0);
-                        } else {
-                            let inv_l = 1.0_f32 / l;
-                            for val in out_row.iter_mut() {
-                                *val *= inv_l;
-                            }
-                        }
+                        softmax.finish(out_row);
                     }
                 }
                 Ok(())

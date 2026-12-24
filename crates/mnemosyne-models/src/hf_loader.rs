@@ -1,17 +1,16 @@
 //! Hugging Face `config.json` parser and `TransformerModel` weight loader.
 
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use mnemosyne_core::{MemoryCategory, MemoryLedger, MnemosyneError, Result, Tensor};
 use mnemosyne_cpu::RopeConfig;
-use mnemosyne_nn::{
-    DecoderLayer, Embedding, GroupedQueryAttention, Linear, ModelArchitecture, RmsNorm, SwiGluMlp,
-    TransformerConfig, TransformerModel, WeightMatrix,
-};
+use mnemosyne_nn::{ModelArchitecture, TransformerConfig, TransformerModel, WeightMatrix};
 use serde::Deserialize;
 
+use crate::assembly::{TensorNames, WeightSource, assemble_model};
 use crate::safetensors::{SafetensorsArchive, WeightLoadPrecision};
 
 #[derive(Debug, Deserialize)]
@@ -238,51 +237,67 @@ pub fn parse_hf_config(model_dir: &Path) -> Result<TransformerConfig> {
     Ok(cfg)
 }
 
-fn load_checked(
-    archive: &SafetensorsArchive,
-    name: &str,
-    expected_shape: &[usize],
-    ledger: &Arc<MemoryLedger>,
-    count: &mut usize,
-) -> Result<Tensor> {
-    let t = archive.load_f32_tensor(name, MemoryCategory::Weights, ledger)?;
-    if t.shape().dims() != expected_shape {
-        return Err(MnemosyneError::IncompatibleShape {
-            from: t.shape().dims().to_vec(),
-            to: expected_shape.to_vec(),
-            reason: format!("weight `{name}` shape mismatch"),
-        });
-    }
-    *count += 1;
-    Ok(t)
-}
-
-fn load_weight_matrix_checked(
-    archive: &SafetensorsArchive,
-    name: &str,
-    rows: usize,
-    cols: usize,
+/// Hugging Face checkpoint whose matrices are loaded in `precision`.
+struct HfWeights {
+    archive: SafetensorsArchive,
     precision: WeightLoadPrecision,
-    ledger: &Arc<MemoryLedger>,
-    count: &mut usize,
-) -> Result<WeightMatrix> {
-    let wm =
-        archive.load_weight_matrix(name, rows, cols, precision, MemoryCategory::Weights, ledger)?;
-    *count += 1;
-    Ok(wm)
 }
 
-fn load_optional_bias(
-    archive: &SafetensorsArchive,
-    name: &str,
-    len: usize,
-    ledger: &Arc<MemoryLedger>,
-    count: &mut usize,
-) -> Result<Option<Tensor>> {
-    if !archive.contains(name) {
-        return Ok(None);
+impl WeightSource for HfWeights {
+    const NAMES: TensorNames = TensorNames {
+        embedding: "model.embed_tokens.weight",
+        final_norm: "model.norm.weight",
+        lm_head: "lm_head.weight",
+        layer_prefix: "model.layers.",
+        input_norm: "input_layernorm",
+        q_proj: "self_attn.q_proj",
+        k_proj: "self_attn.k_proj",
+        v_proj: "self_attn.v_proj",
+        fused_qkv: "self_attn.qkv_proj",
+        o_proj: "self_attn.o_proj",
+        q_norm: "self_attn.q_norm",
+        k_norm: "self_attn.k_norm",
+        post_attention_norm: "post_attention_layernorm",
+        gate_proj: "mlp.gate_proj",
+        up_proj: "mlp.up_proj",
+        fused_gate_up: "mlp.gate_up_proj",
+        down_proj: "mlp.down_proj",
+    };
+
+    fn contains(&self, name: &str) -> bool {
+        self.archive.contains(name)
     }
-    Ok(Some(load_checked(archive, name, &[len], ledger, count)?))
+
+    fn load_vector(&self, name: &str, len: usize, ledger: &Arc<MemoryLedger>) -> Result<Tensor> {
+        let tensor = self
+            .archive
+            .load_f32_tensor(name, MemoryCategory::Weights, ledger)?;
+        if tensor.shape().dims() != [len] {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: tensor.shape().dims().to_vec(),
+                to: vec![len],
+                reason: format!("weight `{name}` shape mismatch"),
+            });
+        }
+        Ok(tensor)
+    }
+
+    fn load_rows(
+        &self,
+        name: &str,
+        shape: [usize; 2],
+        rows: Range<usize>,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<WeightMatrix> {
+        self.archive.load_weight_rows(
+            name,
+            shape,
+            rows,
+            self.precision,
+            MemoryCategory::Weights,
+            ledger,
+        )
+    }
 }
 
 /// Loads `config.json` and `.safetensors` weights from `model_dir` into
@@ -293,307 +308,18 @@ pub fn load_hf_llama_or_qwen2(model_dir: &Path, ledger: &Arc<MemoryLedger>) -> R
 
 /// Loads `config.json` and `.safetensors` weights from `model_dir` using `precision`
 /// (`Auto` preserves native `F16`/`BF16`, `Q8_0`/`Q4_0` quantizes row-by-row on load).
-#[allow(clippy::too_many_lines)]
 pub fn load_hf_llama_or_qwen2_with_precision(
     model_dir: &Path,
     precision: WeightLoadPrecision,
     ledger: &Arc<MemoryLedger>,
 ) -> Result<LoadedModel> {
-    let t0 = Instant::now();
+    let started = Instant::now();
     let cfg = parse_hf_config(model_dir)?;
-    let archive = SafetensorsArchive::open_dir(model_dir)?;
-    let mut tensors_loaded = 0_usize;
-
-    let embed_w = load_weight_matrix_checked(
-        &archive,
-        "model.embed_tokens.weight",
-        cfg.vocab_size,
-        cfg.hidden_size,
+    let weights = HfWeights {
+        archive: SafetensorsArchive::open_dir(model_dir)?,
         precision,
-        ledger,
-        &mut tensors_loaded,
-    )?;
-    let embed_tokens = Embedding::from_weight_matrix(embed_w.clone())?;
-    let norm = RmsNorm::new(
-        load_checked(
-            &archive,
-            "model.norm.weight",
-            &[cfg.hidden_size],
-            ledger,
-            &mut tensors_loaded,
-        )?,
-        cfg.rms_norm_eps,
-    )?;
-
-    let lm_head_w = if cfg.tie_word_embeddings && !archive.contains("lm_head.weight") {
-        embed_w
-    } else if archive.contains("lm_head.weight") {
-        load_weight_matrix_checked(
-            &archive,
-            "lm_head.weight",
-            cfg.vocab_size,
-            cfg.hidden_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?
-    } else {
-        embed_w
     };
-    let lm_head = Linear::from_weight_matrix(lm_head_w, None)?;
-
-    let q_dim = cfg.num_attention_heads * cfg.head_dim;
-    let kv_dim = cfg.num_key_value_heads * cfg.head_dim;
     let rope_config = RopeConfig::split_half(cfg.effective_rotary_dim(), cfg.rope_theta)
         .with_attention_scaling(cfg.effective_rope_attention_scaling());
-
-    let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
-    for idx in 0..cfg.num_hidden_layers {
-        let p = format!("model.layers.{idx}");
-        let in_norm = RmsNorm::new(
-            load_checked(
-                &archive,
-                &format!("{p}.input_layernorm.weight"),
-                &[cfg.hidden_size],
-                ledger,
-                &mut tensors_loaded,
-            )?,
-            cfg.rms_norm_eps,
-        )?;
-
-        let fused_qkv_name = format!("{p}.self_attn.qkv_proj.weight");
-        let (q_w, q_b, k_w, k_b, v_w, v_b) = if archive.contains(&fused_qkv_name) {
-            let total_qkv = q_dim + 2 * kv_dim;
-            let qw = archive.load_weight_matrix_row_slice(
-                &fused_qkv_name,
-                total_qkv,
-                0,
-                q_dim,
-                cfg.hidden_size,
-                precision,
-                MemoryCategory::Weights,
-                ledger,
-            )?;
-            let kw = archive.load_weight_matrix_row_slice(
-                &fused_qkv_name,
-                total_qkv,
-                q_dim,
-                kv_dim,
-                cfg.hidden_size,
-                precision,
-                MemoryCategory::Weights,
-                ledger,
-            )?;
-            let vw = archive.load_weight_matrix_row_slice(
-                &fused_qkv_name,
-                total_qkv,
-                q_dim + kv_dim,
-                kv_dim,
-                cfg.hidden_size,
-                precision,
-                MemoryCategory::Weights,
-                ledger,
-            )?;
-            tensors_loaded += 1;
-            (qw, None, kw, None, vw, None)
-        } else {
-            let qw = load_weight_matrix_checked(
-                &archive,
-                &format!("{p}.self_attn.q_proj.weight"),
-                q_dim,
-                cfg.hidden_size,
-                precision,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let qb = load_optional_bias(
-                &archive,
-                &format!("{p}.self_attn.q_proj.bias"),
-                q_dim,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let kw = load_weight_matrix_checked(
-                &archive,
-                &format!("{p}.self_attn.k_proj.weight"),
-                kv_dim,
-                cfg.hidden_size,
-                precision,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let kb = load_optional_bias(
-                &archive,
-                &format!("{p}.self_attn.k_proj.bias"),
-                kv_dim,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let vw = load_weight_matrix_checked(
-                &archive,
-                &format!("{p}.self_attn.v_proj.weight"),
-                kv_dim,
-                cfg.hidden_size,
-                precision,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let vb = load_optional_bias(
-                &archive,
-                &format!("{p}.self_attn.v_proj.bias"),
-                kv_dim,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            (qw, qb, kw, kb, vw, vb)
-        };
-        let o_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.self_attn.o_proj.weight"),
-            cfg.hidden_size,
-            q_dim,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-        let o_b = load_optional_bias(
-            &archive,
-            &format!("{p}.self_attn.o_proj.bias"),
-            cfg.hidden_size,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-
-        let q_norm_name = format!("{p}.self_attn.q_norm.weight");
-        let k_norm_name = format!("{p}.self_attn.k_norm.weight");
-        let q_norm = if cfg.qk_norm || archive.contains(&q_norm_name) {
-            Some(RmsNorm::new(
-                load_checked(
-                    &archive,
-                    &q_norm_name,
-                    &[cfg.head_dim],
-                    ledger,
-                    &mut tensors_loaded,
-                )?,
-                cfg.rms_norm_eps,
-            )?)
-        } else {
-            None
-        };
-        let k_norm = if cfg.qk_norm || archive.contains(&k_norm_name) {
-            Some(RmsNorm::new(
-                load_checked(
-                    &archive,
-                    &k_norm_name,
-                    &[cfg.head_dim],
-                    ledger,
-                    &mut tensors_loaded,
-                )?,
-                cfg.rms_norm_eps,
-            )?)
-        } else {
-            None
-        };
-
-        let post_norm = RmsNorm::new(
-            load_checked(
-                &archive,
-                &format!("{p}.post_attention_layernorm.weight"),
-                &[cfg.hidden_size],
-                ledger,
-                &mut tensors_loaded,
-            )?,
-            cfg.rms_norm_eps,
-        )?;
-
-        let fused_mlp_name = format!("{p}.mlp.gate_up_proj.weight");
-        let (gate_w, up_w) = if archive.contains(&fused_mlp_name) {
-            let total_gu = 2 * cfg.intermediate_size;
-            let gw = archive.load_weight_matrix_row_slice(
-                &fused_mlp_name,
-                total_gu,
-                0,
-                cfg.intermediate_size,
-                cfg.hidden_size,
-                precision,
-                MemoryCategory::Weights,
-                ledger,
-            )?;
-            let uw = archive.load_weight_matrix_row_slice(
-                &fused_mlp_name,
-                total_gu,
-                cfg.intermediate_size,
-                cfg.intermediate_size,
-                cfg.hidden_size,
-                precision,
-                MemoryCategory::Weights,
-                ledger,
-            )?;
-            tensors_loaded += 1;
-            (gw, uw)
-        } else {
-            let gw = load_weight_matrix_checked(
-                &archive,
-                &format!("{p}.mlp.gate_proj.weight"),
-                cfg.intermediate_size,
-                cfg.hidden_size,
-                precision,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            let uw = load_weight_matrix_checked(
-                &archive,
-                &format!("{p}.mlp.up_proj.weight"),
-                cfg.intermediate_size,
-                cfg.hidden_size,
-                precision,
-                ledger,
-                &mut tensors_loaded,
-            )?;
-            (gw, uw)
-        };
-        let down_w = load_weight_matrix_checked(
-            &archive,
-            &format!("{p}.mlp.down_proj.weight"),
-            cfg.hidden_size,
-            cfg.intermediate_size,
-            precision,
-            ledger,
-            &mut tensors_loaded,
-        )?;
-
-        layers.push(DecoderLayer {
-            input_layernorm: in_norm,
-            self_attn: GroupedQueryAttention {
-                q_proj: Linear::from_weight_matrix(q_w, q_b)?,
-                k_proj: Linear::from_weight_matrix(k_w, k_b)?,
-                v_proj: Linear::from_weight_matrix(v_w, v_b)?,
-                o_proj: Linear::from_weight_matrix(o_w, o_b)?,
-                n_heads: cfg.num_attention_heads,
-                n_kv_heads: cfg.num_key_value_heads,
-                head_dim: cfg.head_dim,
-                rope_config,
-                q_norm,
-                k_norm,
-                apply_rope: cfg.layer_uses_rope(idx),
-            },
-            post_attention_layernorm: post_norm,
-            mlp: SwiGluMlp {
-                gate_proj: Linear::from_weight_matrix(gate_w, None)?,
-                up_proj: Linear::from_weight_matrix(up_w, None)?,
-                down_proj: Linear::from_weight_matrix(down_w, None)?,
-            },
-        });
-    }
-
-    let model = TransformerModel::new(cfg, embed_tokens, layers, norm, lm_head)?;
-    let tied_embeddings = model.has_tied_embeddings();
-    let weights_bytes = ledger.snapshot()?.weights_bytes;
-    let stats = ModelLoadStats {
-        elapsed: t0.elapsed(),
-        tensors_loaded,
-        weights_bytes,
-        tied_embeddings,
-    };
-    Ok(LoadedModel { model, stats })
+    assemble_model(&weights, cfg, rope_config, started, ledger)
 }

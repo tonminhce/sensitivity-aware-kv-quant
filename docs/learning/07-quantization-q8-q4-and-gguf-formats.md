@@ -137,7 +137,7 @@ Notice the core research insight visible directly in the table: **`Qwen2.5-1.5B-
 
 1. [crates/mnemosyne-quant/src/scalar.rs](file:///c:/Users/tonminh123/Documents/llm/crates/mnemosyne-quant/src/scalar.rs): Scalar reference `quantize_row_*`, `dequantize_row_*`, and `dot_*` for `F16`, `BF16`, `Q8_0`, `Q4_0`, and `Q6_K`.
 2. [crates/mnemosyne-quant/src/simd_x86.rs](file:///c:/Users/tonminh123/Documents/llm/crates/mnemosyne-quant/src/simd_x86.rs): Isolated AVX2/FMA/F16C/`maddubs_epi16` dot kernels.
-3. [crates/mnemosyne-models/src/gguf.rs](file:///c:/Users/tonminh123/Documents/llm/crates/mnemosyne-models/src/gguf.rs): Zero-`unsafe` GGUF v2/v3 single- and split-shard parser, bounds validator, embedded tokenizer/chat-template extractor, and native weight streamer.
+3. [crates/mnemosyne-models/src/gguf/mod.rs](file:///c:/Users/tonminh123/Documents/llm/crates/mnemosyne-models/src/gguf/mod.rs): Zero-`unsafe` GGUF v2/v3 single- and split-shard parser, bounds validator, embedded tokenizer/chat-template extractor, and native weight streamer.
 4. [tests/phase7_quantization.rs](file:///c:/Users/tonminh123/Documents/llm/tests/phase7_quantization.rs) & [tests/phase7_gguf_loader.rs](file:///c:/Users/tonminh123/Documents/llm/tests/phase7_gguf_loader.rs): Unit/integration parity and error-matrix tests.
 
 ---

@@ -2,30 +2,20 @@
 //! under [`AdaptiveMemoryController`].
 
 use std::sync::Arc;
-use std::time::Instant;
 
 use mnemosyne_core::{MemoryLedger, MemorySnapshot, MnemosyneError, Result};
-use mnemosyne_cpu::{ExecutionConfig, get_execution_config, set_execution_config};
-use mnemosyne_models::generate::{GenerationConfig, GenerationMetrics, select_next_token};
+use mnemosyne_models::generate::{
+    GenerationBackend, GenerationConfig, GenerationMetrics, TextOutput, run_generation,
+};
 use mnemosyne_models::tokenizer::TextTokenizer;
 use mnemosyne_nn::{
-    AttentionMode, KernelCapabilityMetadata, KvCacheConfig, KvMode, KvPrecision,
-    KvPrecisionSchedule, ManagedKvCache, MemoryBudgetSnapshot, TransformerModel,
+    ExecutionPlanRecommendation, ForwardProfile, KernelCapabilityMetadata, KvCacheConfig, KvMode,
+    KvPrecision, KvPrecisionSchedule, ManagedKvCache, MemoryBudgetSnapshot, TransformerModel,
     WorkloadCharacteristics,
 };
 use serde::Serialize;
 
-use crate::controller::{
-    AdaptationAction, AdaptationEvent, AdaptiveMemoryController, PressureLevel,
-};
-
-struct ExecConfigGuard(ExecutionConfig);
-
-impl Drop for ExecConfigGuard {
-    fn drop(&mut self) {
-        set_execution_config(self.0);
-    }
-}
+use crate::controller::{AdaptationAction, AdaptationEvent, AdaptiveMemoryController};
 
 /// Summary telemetry produced by [`AdaptiveSession`].
 #[derive(Debug, Clone, Serialize)]
@@ -68,7 +58,12 @@ fn to_budget_snapshot(snap: &MemorySnapshot) -> MemoryBudgetSnapshot {
     }
 }
 
-type TokenizerStream<'a> = (&'a TextTokenizer, &'a mut dyn FnMut(&str));
+/// Managed bytes relative to the hard limit, or `None` without a limit.
+#[allow(clippy::cast_precision_loss)]
+fn utilization(snap: &MemoryBudgetSnapshot) -> Option<f64> {
+    let limited = snap.hard_limit_bytes != usize::MAX && snap.hard_limit_bytes > 0;
+    limited.then(|| (snap.total_bytes as f64) / (snap.hard_limit_bytes as f64))
+}
 
 /// Re-attributes a memory-budget failure to the quality policy when the
 /// controller has already refused to degrade KV quality further.
@@ -104,75 +99,164 @@ fn attribute_quality_refusal(
     }
 }
 
-#[allow(clippy::cast_precision_loss, clippy::too_many_arguments)]
-fn apply_action(
-    action: AdaptationAction,
-    pressure: PressureLevel,
-    reason: String,
-    phase: &str,
-    chunk_size: &mut usize,
-    kv: &mut ManagedKvCache,
-    controller: &mut AdaptiveMemoryController,
-    ledger: &Arc<MemoryLedger>,
-    quality_refused: &mut Option<KvPrecision>,
-) -> Result<bool> {
-    if action == AdaptationAction::None {
-        return Ok(false);
-    }
-    let snap_before = ledger.snapshot()?;
-    let kv_before = kv.stats().total_reserved_bytes;
-    let rope_pos = kv.rope_position();
-    let action_str = action.summary();
+/// Runs the model while the controller watches the memory budget between forward passes.
+struct AdaptiveBackend<'a> {
+    model: &'a TransformerModel,
+    kv: ManagedKvCache,
+    controller: &'a mut AdaptiveMemoryController,
+    ledger: &'a Arc<MemoryLedger>,
+    /// Tokens per prefill pass. The controller can shrink it.
+    prefill_chunk: usize,
+    max_new_tokens: usize,
+    /// Set when the controller refuses to degrade KV quality further. A later budget failure
+    /// is then reported as a quality refusal instead of a bare memory-budget error.
+    quality_refused: Option<KvPrecision>,
+}
 
-    match action {
-        AdaptationAction::None => return Ok(false),
-        AdaptationAction::SwitchAttentionMode(mode) => kv.set_attention_mode(mode),
-        AdaptationAction::ShrinkPrefillChunk { to, .. } => {
-            *chunk_size = to.max(1);
+impl AdaptiveBackend<'_> {
+    /// Asks the controller for one action and applies it. Returns whether there was one.
+    fn adapt(&mut self, phase: &str, chunk: usize, remaining: usize) -> Result<bool> {
+        let before = to_budget_snapshot(&self.ledger.snapshot()?);
+        let kv_stats = self.kv.stats();
+        let (pressure, action, reason) = self.controller.evaluate_live(
+            &before,
+            &kv_stats,
+            &self.model.config,
+            chunk,
+            remaining,
+            phase,
+        );
+        if action == AdaptationAction::None {
+            return Ok(false);
         }
-        AdaptationAction::ReclaimPagedBlocks => {
-            let _ = kv.reclaim_free_blocks()?;
+        let rope_position = self.kv.rope_position();
+        let summary = action.summary();
+        self.apply(action)?;
+        let event = AdaptationEvent {
+            step_index: self.controller.events().len(),
+            phase: phase.to_string(),
+            rope_position,
+            pressure,
+            utilization: utilization(&before).unwrap_or(0.0),
+            reason,
+            action: summary,
+            kv_bytes_before: kv_stats.total_reserved_bytes,
+            kv_bytes_after: self.kv.stats().total_reserved_bytes,
+            total_bytes_after: self.ledger.snapshot()?.total_bytes,
+        };
+        self.controller.record_event(event);
+        Ok(true)
+    }
+
+    fn apply(&mut self, action: AdaptationAction) -> Result<()> {
+        match action {
+            AdaptationAction::None => {}
+            AdaptationAction::SwitchAttentionMode(mode) => self.kv.set_attention_mode(mode),
+            AdaptationAction::ShrinkPrefillChunk { to, .. } => self.prefill_chunk = to.max(1),
+            AdaptationAction::ReclaimPagedBlocks => {
+                self.kv.reclaim_free_blocks()?;
+            }
+            AdaptationAction::TranscodeKv {
+                precision,
+                schedule,
+            } => {
+                self.kv
+                    .downgrade_precision_schedule(precision, schedule, self.ledger)?;
+            }
+            AdaptationAction::TightenSnapKv { max_cache_tokens } => {
+                self.kv
+                    .tighten_snapkv_budget(max_cache_tokens, self.ledger)?;
+            }
+            // Nothing changes, but the event stays visible in the report and a later budget
+            // failure is attributed to the quality policy.
+            AdaptationAction::RefuseQualityDegradation { blocked } => {
+                self.quality_refused = Some(blocked);
+            }
         }
-        AdaptationAction::TranscodeKv {
-            precision,
-            schedule,
-        } => {
-            let _ = kv.downgrade_precision_schedule(precision, schedule, ledger)?;
-        }
-        AdaptationAction::TightenSnapKv { max_cache_tokens } => {
-            let _ = kv.tighten_snapkv_budget(max_cache_tokens, ledger)?;
-        }
-        AdaptationAction::RefuseQualityDegradation { blocked } => {
-            // No mutation: the controller declined to degrade quality further.
-            // The event is still recorded so the refusal is visible in the report.
-            // Remember the blocked rung: if the run subsequently cannot fit in
-            // the budget, the failure must be attributed to the quality policy
-            // rather than reported as a bare memory-budget error.
-            *quality_refused = Some(blocked);
+        Ok(())
+    }
+
+    fn forward(
+        &mut self,
+        tokens: &[i32],
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        self.model
+            .forward_next_token_logits_with_cache(tokens, &mut self.kv, self.ledger, profile)
+            .map_err(|err| attribute_quality_refusal(err, self.quality_refused))?
+            .to_vec_f32()
+    }
+}
+
+impl GenerationBackend for AdaptiveBackend<'_> {
+    fn prefill(
+        &mut self,
+        prompt_tokens: &[i32],
+        mut profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        let mut rest = prompt_tokens;
+        loop {
+            // Up to 2 closed-loop passes per chunk boundary (e.g. shrink chunk + transcode KV)
+            for _ in 0..2 {
+                if !self.adapt("prefill", self.prefill_chunk, rest.len())? {
+                    break;
+                }
+            }
+            let (chunk, tail) = rest.split_at(self.prefill_chunk.min(rest.len()));
+            let logits = self.forward(chunk, profile.as_deref_mut())?;
+            if tail.is_empty() {
+                return Ok(logits);
+            }
+            rest = tail;
         }
     }
 
-    let snap_after = ledger.snapshot()?;
-    let kv_after = kv.stats().total_reserved_bytes;
-    let util = if snap_before.hard_limit_bytes == usize::MAX || snap_before.hard_limit_bytes == 0 {
-        0.0
-    } else {
-        (snap_before.total_bytes as f64) / (snap_before.hard_limit_bytes as f64)
-    };
-    let step_index = controller.events().len();
-    controller.record_event(AdaptationEvent {
-        step_index,
-        phase: phase.to_string(),
-        rope_position: rope_pos,
-        pressure,
-        utilization: util,
-        reason,
-        action: action_str,
-        kv_bytes_before: kv_before,
-        kv_bytes_after: kv_after,
-        total_bytes_after: snap_after.total_bytes,
-    });
-    Ok(true)
+    fn decode(
+        &mut self,
+        step: usize,
+        token: i32,
+        profile: Option<&mut ForwardProfile>,
+    ) -> Result<Vec<f32>> {
+        let cfg = self.controller.config();
+        let snap = to_budget_snapshot(&self.ledger.snapshot()?);
+        let under_pressure = utilization(&snap).is_some_and(|u| u >= cfg.soft_watermark);
+        if under_pressure || step % cfg.check_interval_tokens.max(1) == 0 {
+            self.adapt("decode", 1, self.max_new_tokens.saturating_sub(step))?;
+        }
+        self.forward(&[token], profile)
+    }
+}
+
+/// Final state of the cache, the budget and the controller after a run.
+fn run_report(
+    kv: &ManagedKvCache,
+    controller: &AdaptiveMemoryController,
+    ledger: &MemoryLedger,
+    plan: &ExecutionPlanRecommendation,
+    initial_mode: KvMode,
+    initial_schedule: KvPrecisionSchedule,
+) -> Result<AdaptiveRunReport> {
+    let final_kv = kv.stats();
+    let snap_end = ledger.snapshot()?;
+    Ok(AdaptiveRunReport {
+        initial_kv_mode: initial_mode.as_str().to_string(),
+        initial_kv_precision: plan.kv_precision.as_str().to_string(),
+        initial_schedule: initial_schedule.as_str().to_string(),
+        initial_prefill_chunk: plan.prefill_chunk_size,
+        final_kv_precision: final_kv.precision.as_str().to_string(),
+        final_layer_precisions: kv
+            .layer_precisions()
+            .into_iter()
+            .map(|p| p.as_str().to_string())
+            .collect(),
+        events: controller.events().to_vec(),
+        budget_hard_limit_bytes: snap_end.hard_limit_bytes,
+        peak_tracked_bytes: snap_end.peak_bytes,
+        budget_compliant: snap_end.peak_bytes <= snap_end.hard_limit_bytes,
+        kv_bytes_per_logical_token: final_kv.kv_bytes_per_logical_token,
+        evicted_tokens: final_kv.evicted_tokens,
+        pressure_metric: controller.config().pressure_metric.as_str().to_string(),
+    })
 }
 
 /// Adaptive closed-loop execution driver coordinating [`ManagedKvCache`] with
@@ -207,7 +291,6 @@ impl AdaptiveSession {
     }
 
     /// Runs chunked prefill + greedy/sampled token generation without requiring a tokenizer.
-    #[allow(clippy::too_many_arguments)]
     pub fn run_token_loop(
         model: &TransformerModel,
         prompt_tokens: &[i32],
@@ -227,14 +310,9 @@ impl AdaptiveSession {
         )
     }
 
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::too_many_arguments,
-        clippy::too_many_lines
-    )]
     fn run_inner(
         model: &TransformerModel,
-        mut tokenizer_cb: Option<TokenizerStream<'_>>,
+        output: Option<TextOutput<'_>>,
         prompt_tokens: &[i32],
         gen_cfg: &GenerationConfig,
         controller: &mut AdaptiveMemoryController,
@@ -247,9 +325,10 @@ impl AdaptiveSession {
             });
         }
 
+        let context_len = prompt_tokens.len().saturating_add(gen_cfg.max_new_tokens);
         let snap_init = to_budget_snapshot(&ledger.snapshot()?);
         let workload = WorkloadCharacteristics {
-            target_context_len: prompt_tokens.len().saturating_add(gen_cfg.max_new_tokens),
+            target_context_len: context_len,
             prompt_len: prompt_tokens.len(),
             max_new_tokens: gen_cfg.max_new_tokens,
             batch_size: 1,
@@ -274,25 +353,20 @@ impl AdaptiveSession {
 
         // When lossy compression is authorized, back F32 with QuantizedLayerKvCache::new(F32)
         // so live layer-by-layer transcoding works smoothly from token 1 without an upfront spike.
-        let effective_mode =
-            if controller.constraints().allow_lossy_kv && plan.kv_mode == KvMode::Contiguous {
-                KvMode::Quantized
-            } else {
-                plan.kv_mode
-            };
-
-        let max_ctx = prompt_tokens
-            .len()
-            .saturating_add(gen_cfg.max_new_tokens)
-            .saturating_add(16);
-        let mut kv = ManagedKvCache::new(
+        let mode = if controller.constraints().allow_lossy_kv && plan.kv_mode == KvMode::Contiguous
+        {
+            KvMode::Quantized
+        } else {
+            plan.kv_mode
+        };
+        let kv = ManagedKvCache::new(
             &model.config,
             KvCacheConfig {
-                mode: effective_mode,
+                mode,
                 precision: plan.kv_precision,
                 precision_schedule: init_schedule,
                 attention_mode: plan.attention_mode,
-                max_seq_len: max_ctx,
+                max_seq_len: context_len.saturating_add(16),
                 page_block_size: 16,
                 kivi_residual_len: 32,
                 snapkv: plan.snapkv,
@@ -301,23 +375,12 @@ impl AdaptiveSession {
         )?;
 
         if plan.kv_precision != KvPrecision::F32 || init_schedule != KvPrecisionSchedule::Uniform {
-            let init_kv_bytes = kv.stats().total_reserved_bytes;
-            let snap_post_init = ledger.snapshot()?;
             controller.record_event(AdaptationEvent {
                 step_index: controller.events().len(),
                 phase: "init".to_string(),
                 rope_position: 0,
                 pressure: controller.classify_pressure(&snap_init, 0),
-                utilization: snap_init
-                    .hard_limit_bytes
-                    .checked_sub(0)
-                    .map_or(0.0, |lim| {
-                        if lim == usize::MAX || lim == 0 {
-                            0.0
-                        } else {
-                            (snap_init.total_bytes as f64) / (lim as f64)
-                        }
-                    }),
+                utilization: utilization(&snap_init).unwrap_or(0.0),
                 reason: "initial workload budget planner selected compressed KV profile"
                     .to_string(),
                 action: format!(
@@ -326,244 +389,40 @@ impl AdaptiveSession {
                     init_schedule.as_str()
                 ),
                 kv_bytes_before: 0,
-                kv_bytes_after: init_kv_bytes,
-                total_bytes_after: snap_post_init.total_bytes,
+                kv_bytes_after: kv.stats().total_reserved_bytes,
+                total_bytes_after: ledger.snapshot()?.total_bytes,
             });
         }
 
-        let mut stop_set = model.config.eos_token_ids.clone();
-        for &s in &gen_cfg.stop_tokens {
-            if !stop_set.contains(&s) {
-                stop_set.push(s);
-            }
-        }
-
-        let base_exec = get_execution_config();
-        let _exec_guard = ExecConfigGuard(base_exec);
-        let prefill_threads = gen_cfg.prefill_threads.or(plan.prefill_threads);
-        if let Some(pt) = prefill_threads {
-            set_execution_config(ExecutionConfig {
-                tier: base_exec.tier,
-                num_threads: Some(pt.max(1)),
-            });
-        }
-
-        let mut prefill_profile = gen_cfg.enable_profile.then(Default::default);
-        let mut decode_profile = gen_cfg.enable_profile.then(Default::default);
-        let mut chunk_size = plan
+        let gen_cfg = GenerationConfig {
+            prefill_threads: gen_cfg.prefill_threads.or(plan.prefill_threads),
+            decode_threads: gen_cfg.decode_threads.or(plan.decode_threads),
+            ..gen_cfg.clone()
+        };
+        let prefill_chunk = plan
             .prefill_chunk_size
-            .unwrap_or_else(|| controller.config().max_prefill_chunk.max(1))
+            .unwrap_or(controller.config().max_prefill_chunk)
             .max(1);
-
-        let mut rng_state = gen_cfg.seed;
-        let prefill_start = Instant::now();
-        let mut pos = 0_usize;
-        let mut first_logits_opt = None;
-        // Set when the controller refuses to degrade KV quality further. A
-        // later budget failure is then reported as a quality refusal instead
-        // of a bare memory-budget error.
-        let mut quality_refused: Option<KvPrecision> = None;
-
-        while pos < prompt_tokens.len() {
-            let remaining = prompt_tokens.len() - pos;
-            // Up to 2 closed-loop passes per chunk boundary (e.g. shrink chunk + transcode KV)
-            for _ in 0..2 {
-                let snap_now = to_budget_snapshot(&ledger.snapshot()?);
-                let kv_stats = kv.stats();
-                let (pressure, action, reason) = controller.evaluate_live(
-                    &snap_now,
-                    &kv_stats,
-                    &model.config,
-                    chunk_size,
-                    remaining,
-                    "prefill",
-                );
-                if !apply_action(
-                    action,
-                    pressure,
-                    reason,
-                    "prefill",
-                    &mut chunk_size,
-                    &mut kv,
-                    controller,
-                    ledger,
-                    &mut quality_refused,
-                )? {
-                    break;
-                }
-            }
-
-            let end = (pos + chunk_size).min(prompt_tokens.len());
-            let logits_t = model
-                .forward_next_token_logits_with_cache(
-                    &prompt_tokens[pos..end],
-                    &mut kv,
-                    ledger,
-                    prefill_profile.as_mut(),
-                )
-                .map_err(|err| attribute_quality_refusal(err, quality_refused))?;
-            if end == prompt_tokens.len() {
-                first_logits_opt = Some(logits_t.to_vec_f32()?);
-            }
-            pos = end;
-        }
-
-        let first_logits = first_logits_opt.ok_or_else(|| MnemosyneError::InvalidShape {
-            reason: "empty logits after prefill".to_string(),
-        })?;
-        let first_tok = select_next_token(&first_logits, gen_cfg, &mut rng_state)?;
-        let ttft_secs = prefill_start.elapsed().as_secs_f64();
-
-        let mut generated = Vec::new();
-        let mut decode_secs = 0.0_f64;
-
-        if gen_cfg.max_new_tokens > 0 && !stop_set.contains(&first_tok) {
-            generated.push(first_tok);
-            let mut emitted_text = String::new();
-            if let Some((tok_ref, cb)) = tokenizer_cb.as_mut() {
-                let initial_decoded = tok_ref.decode(&generated, true)?;
-                let initial_safe = initial_decoded.trim_end_matches('\u{FFFD}');
-                if !initial_safe.is_empty() {
-                    cb(initial_safe);
-                    emitted_text.push_str(initial_safe);
-                }
-            }
-
-            let decode_threads = gen_cfg.decode_threads.or(plan.decode_threads);
-            if let Some(dt) = decode_threads {
-                set_execution_config(ExecutionConfig {
-                    tier: base_exec.tier,
-                    num_threads: Some(dt.max(1)),
-                });
-            } else if prefill_threads.is_some() {
-                set_execution_config(base_exec);
-            }
-
-            let check_interval = controller.config().check_interval_tokens.max(1);
-            let decode_start = Instant::now();
-            let mut current_tok = first_tok;
-
-            for step in 1..gen_cfg.max_new_tokens {
-                let snap_now = to_budget_snapshot(&ledger.snapshot()?);
-                let high_util = snap_now.hard_limit_bytes != usize::MAX
-                    && snap_now.hard_limit_bytes > 0
-                    && ((snap_now.total_bytes as f64) / (snap_now.hard_limit_bytes as f64))
-                        >= controller.config().soft_watermark;
-                if step % check_interval == 0 || high_util {
-                    let kv_stats = kv.stats();
-                    let (pressure, action, reason) = controller.evaluate_live(
-                        &snap_now,
-                        &kv_stats,
-                        &model.config,
-                        1,
-                        gen_cfg.max_new_tokens.saturating_sub(step),
-                        "decode",
-                    );
-                    let _ = apply_action(
-                        action,
-                        pressure,
-                        reason,
-                        "decode",
-                        &mut chunk_size,
-                        &mut kv,
-                        controller,
-                        ledger,
-                        &mut quality_refused,
-                    )?;
-                }
-
-                let logits = model
-                    .forward_next_token_logits_with_cache(
-                        &[current_tok],
-                        &mut kv,
-                        ledger,
-                        decode_profile.as_mut(),
-                    )
-                    .map_err(|err| attribute_quality_refusal(err, quality_refused))?
-                    .to_vec_f32()?;
-                let next_tok = select_next_token(&logits, gen_cfg, &mut rng_state)?;
-                if stop_set.contains(&next_tok) {
-                    break;
-                }
-                generated.push(next_tok);
-                current_tok = next_tok;
-
-                if let Some((tok_ref, cb)) = tokenizer_cb.as_mut() {
-                    let full_decoded = tok_ref.decode(&generated, true)?;
-                    let safe_decoded = full_decoded.trim_end_matches('\u{FFFD}');
-                    if safe_decoded.len() > emitted_text.len()
-                        && safe_decoded.starts_with(&emitted_text)
-                        && safe_decoded.is_char_boundary(emitted_text.len())
-                    {
-                        let piece = &safe_decoded[emitted_text.len()..];
-                        cb(piece);
-                        emitted_text = safe_decoded.to_string();
-                    }
-                }
-            }
-            if let Some((tok_ref, cb)) = tokenizer_cb.as_mut() {
-                let final_decoded = tok_ref.decode(&generated, true)?;
-                if final_decoded.len() > emitted_text.len()
-                    && final_decoded.starts_with(&emitted_text)
-                    && final_decoded.is_char_boundary(emitted_text.len())
-                {
-                    let tail = &final_decoded[emitted_text.len()..];
-                    cb(tail);
-                }
-            }
-            decode_secs = decode_start.elapsed().as_secs_f64();
-        }
-
-        let decode_steps = generated.len().saturating_sub(1);
-        let tpot_ms = if decode_steps > 0 {
-            (decode_secs * 1000.0) / (decode_steps as f64)
-        } else {
-            0.0
+        let mut backend = AdaptiveBackend {
+            model,
+            kv,
+            controller,
+            ledger,
+            prefill_chunk,
+            max_new_tokens: gen_cfg.max_new_tokens,
+            quality_refused: None,
         };
-        let decode_tok_per_sec = if decode_steps > 0 && decode_secs > 0.0 {
-            (decode_steps as f64) / decode_secs
-        } else {
-            0.0
-        };
-        let snap_end = ledger.snapshot()?;
-        let final_kv = kv.stats();
-        let final_layers: Vec<String> = kv
-            .layer_precisions()
-            .into_iter()
-            .map(|p| p.as_str().to_string())
-            .collect();
+        let (generated, metrics) = run_generation(
+            &mut backend,
+            &model.config,
+            prompt_tokens,
+            &gen_cfg,
+            ledger,
+            output,
+        )?;
 
-        let report = AdaptiveRunReport {
-            initial_kv_mode: effective_mode.as_str().to_string(),
-            initial_kv_precision: plan.kv_precision.as_str().to_string(),
-            initial_schedule: init_schedule.as_str().to_string(),
-            initial_prefill_chunk: plan.prefill_chunk_size,
-            final_kv_precision: final_kv.precision.as_str().to_string(),
-            final_layer_precisions: final_layers,
-            events: controller.events().to_vec(),
-            budget_hard_limit_bytes: snap_end.hard_limit_bytes,
-            peak_tracked_bytes: snap_end.peak_bytes,
-            budget_compliant: snap_end.peak_bytes <= snap_end.hard_limit_bytes,
-            kv_bytes_per_logical_token: final_kv.kv_bytes_per_logical_token,
-            evicted_tokens: final_kv.evicted_tokens,
-            pressure_metric: controller.config().pressure_metric.as_str().to_string(),
-        };
-        let metrics = GenerationMetrics {
-            prompt_tokens: prompt_tokens.len(),
-            generated_tokens: generated.len(),
-            ttft_ms: ttft_secs * 1000.0,
-            prefill_tok_per_sec: (prompt_tokens.len() as f64) / ttft_secs.max(1e-9),
-            decode_ms: decode_secs * 1000.0,
-            tpot_ms,
-            decode_tok_per_sec,
-            peak_tracked_bytes: snap_end.peak_bytes,
-            weights_bytes: snap_end.weights_bytes,
-            kv_cache_bytes: snap_end.kv_cache_bytes,
-            prefill_profile,
-            decode_profile,
-        };
-        // Avoid unused warning if AttentionMode wasn't constructed inside match
-        let _ = AttentionMode::TiledOnlineSoftmax;
+        let AdaptiveBackend { kv, controller, .. } = backend;
+        let report = run_report(&kv, controller, ledger, &plan, mode, init_schedule)?;
         Ok((generated, metrics, report))
     }
 }
