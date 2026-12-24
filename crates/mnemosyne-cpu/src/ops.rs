@@ -11,8 +11,8 @@ use mnemosyne_core::{MemoryCategory, MemoryLedger, Result, Shape, Tensor};
 
 use crate::dispatch::{
     add_with_config_into, get_execution_config, linear_with_config_into, matmul_with_config_into,
-    matvec_with_config_into, mul_with_config_into, rmsnorm_with_config_into,
-    softmax_with_config_into,
+    matvec_with_config_into, mul_with_config_into, rmsnorm_with_config_into, rope_with_config_into,
+    silu_with_config_into, softmax_with_config_into,
 };
 use crate::kernels::scalar::{
     self, RopeConfig, RopePositions, ensure_cpu_f32, validate_binary, validate_embedding_lookup,
@@ -93,7 +93,7 @@ pub fn silu(
 ) -> Result<Tensor> {
     let _ = ensure_cpu_f32(input, "silu")?;
     Tensor::from_f32_writer(input.shape().clone(), category, ledger, |out| {
-        scalar::silu_into(input, out)
+        silu_with_config_into(input, out, get_execution_config())
     })
 }
 
@@ -147,7 +147,7 @@ pub fn rope(
 ) -> Result<Tensor> {
     let _ = validate_rope(input, positions, config)?;
     Tensor::from_f32_writer(input.shape().clone(), category, ledger, |out| {
-        scalar::rope_into(input, positions, config, out)
+        rope_with_config_into(input, positions, config, out, get_execution_config())
     })
 }
 

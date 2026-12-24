@@ -9,10 +9,11 @@ use mnemosyne_core::{
     Tensor,
 };
 use mnemosyne_cpu::{
-    ScratchWorkspace, active_kernel_tier, axpy_f32_bf16_with_tier, axpy_f32_f16_with_tier,
-    axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier, axpy_f32_with_tier,
-    dot_f32_bf16_with_tier, dot_f32_f16_with_tier, dot_f32_i4_packed_with_tier,
-    dot_f32_i8_with_tier, dot_f32_with_tier, get_execution_config, with_execution_pool,
+    KernelTier, ScratchWorkspace, active_kernel_tier, axpy_f32_bf16_with_tier,
+    axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier, axpy_f32_tile,
+    axpy_f32_with_tier, dot_f32_bf16_with_tier, dot_f32_f16_with_tier, dot_f32_i4_packed_with_tier,
+    dot_f32_i8_with_tier, dot_f32_tile, dot_f32_with_tier, get_execution_config,
+    tile_kernels_available, with_execution_pool,
 };
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -198,6 +199,95 @@ enum QuantStorage {
         v_res: Vec<f32>,
         res_tokens: usize,
     },
+}
+
+/// Keys per attention tile. The online softmax rescales once per tile, so this value is part
+/// of the numerical definition of [`QuantizedLayerKvCache::sdpa`].
+const TILE_KEYS: usize = 64;
+/// Query rows that share one decoded tile.
+const TILE_ROWS: usize = 16;
+/// Smallest query length for which decoding whole tiles is used.
+const MIN_TILE_ROWS: usize = 4;
+
+impl QuantStorage {
+    /// Whether [`Self::decode_tile`] supports this storage.
+    const fn has_tile_decoder(&self) -> bool {
+        !matches!(self, Self::F32 { .. } | Self::Kivi2Bit { .. })
+    }
+
+    /// Decodes Keys (`keys = true`) or Values of `tokens` for one KV head into rows of floats.
+    /// Integer payloads are decoded without their scale (see [`Self::scaled`]).
+    fn decode_tile(
+        &self,
+        keys: bool,
+        tokens: std::ops::Range<usize>,
+        n_kv: usize,
+        kv_h: usize,
+        tier: KernelTier,
+        out: &mut [f32],
+    ) {
+        let hd = out.len() / tokens.len().max(1);
+        // Adding `1.0 * x` to zero decodes `x` exactly with the kernels used elsewhere.
+        out.fill(0.0);
+        for (token, row) in tokens.zip(out.chunks_exact_mut(hd)) {
+            let idx = token * n_kv + kv_h;
+            let i4 = |q: &[u8], row: &mut [f32]| {
+                let bytes = hd.div_ceil(2);
+                axpy_f32_i4_packed_with_tier(1.0, &q[idx * bytes..(idx + 1) * bytes], row, tier);
+            };
+            let i8 = |q: &[i8], row: &mut [f32]| {
+                axpy_f32_i8_with_tier(1.0, &q[idx * hd..(idx + 1) * hd], row, tier);
+            };
+            match self {
+                Self::U16 { is_bf16, k, v } => {
+                    let bits = &(if keys { k } else { v })[idx * hd..(idx + 1) * hd];
+                    if *is_bf16 {
+                        axpy_f32_bf16_with_tier(1.0, bits, row, tier);
+                    } else {
+                        axpy_f32_f16_with_tier(1.0, bits, row, tier);
+                    }
+                }
+                Self::Int8 { k_q, v_q, .. } => i8(if keys { k_q } else { v_q }, row),
+                Self::Int4 { k_q, v_q, .. } => i4(if keys { k_q } else { v_q }, row),
+                Self::Int8KInt4V { k_q, v_q, .. } => {
+                    if keys {
+                        i8(k_q, row);
+                    } else {
+                        i4(v_q, row);
+                    }
+                }
+                Self::Int4KInt8V { k_q, v_q, .. } => {
+                    if keys {
+                        i4(k_q, row);
+                    } else {
+                        i8(v_q, row);
+                    }
+                }
+                Self::F32 { .. } | Self::Kivi2Bit { .. } => {
+                    unreachable!("storage without tile decoder")
+                }
+            }
+        }
+    }
+
+    /// Multiplies `x` by the Key or Value scale of token-head `idx`, if the storage has scales.
+    fn scaled(&self, keys: bool, idx: usize, x: f32) -> f32 {
+        match self {
+            Self::Int8 {
+                k_scale, v_scale, ..
+            }
+            | Self::Int8KInt4V {
+                k_scale, v_scale, ..
+            }
+            | Self::Int4KInt8V {
+                k_scale, v_scale, ..
+            }
+            | Self::Int4 {
+                k_scale, v_scale, ..
+            } => x * (if keys { k_scale } else { v_scale })[idx],
+            Self::F32 { .. } | Self::U16 { .. } | Self::Kivi2Bit { .. } => x,
+        }
+    }
 }
 
 /// Byte accounting breakdown for [`QuantizedLayerKvCache`].
@@ -1695,7 +1785,7 @@ impl QuantizedLayerKvCache {
         let n_kv = self.n_kv_heads;
         let hd = self.head_dim;
         let tier = active_kernel_tier();
-        let tile_k = 64_usize;
+        let tile_k = TILE_KEYS;
         let _ = scratch;
 
         Tensor::from_f32_writer(
@@ -1730,7 +1820,7 @@ impl QuantizedLayerKvCache {
                     let mut l = 0.0_f32;
                     let mut has_nan = false;
                     let mut has_pos_inf = false;
-                    let mut tile_scores = [0.0_f32; 64];
+                    let mut tile_scores = [0.0_f32; TILE_KEYS];
 
                     match &self.storage {
                         QuantStorage::Kivi2Bit {
@@ -2037,6 +2127,42 @@ impl QuantizedLayerKvCache {
                     }
                 };
 
+                // Several query rows share each decoded tile, so decoding pays off for prompts.
+                if q_len >= MIN_TILE_ROWS
+                    && tile_kernels_available(tier, hd)
+                    && self.storage.has_tile_decoder()
+                {
+                    let run_block = |q_h: usize, q_start: usize, rows: &mut [f32]| {
+                        let queries = &q_data[(q_h * q_len + q_start) * hd..][..rows.len()];
+                        self.attend_block(
+                            queries,
+                            q_h / n_rep,
+                            past_len.saturating_add(q_start),
+                            attn_scale,
+                            tier,
+                            rows,
+                        );
+                    };
+                    with_execution_pool(get_execution_config(), |parallel| {
+                        if parallel {
+                            out.par_chunks_mut(q_len * hd)
+                                .enumerate()
+                                .for_each(|(q_h, head)| {
+                                    head.par_chunks_mut(TILE_ROWS * hd)
+                                        .enumerate()
+                                        .for_each(|(i, rows)| run_block(q_h, i * TILE_ROWS, rows));
+                                });
+                        } else {
+                            for (q_h, head) in out.chunks_mut(q_len * hd).enumerate() {
+                                for (i, rows) in head.chunks_mut(TILE_ROWS * hd).enumerate() {
+                                    run_block(q_h, i * TILE_ROWS, rows);
+                                }
+                            }
+                        }
+                    });
+                    return Ok(());
+                }
+
                 let total_work = n_q_heads * q_len * total_kv * hd;
                 with_execution_pool(get_execution_config(), |parallel| {
                     if !parallel || total_work < 8192 {
@@ -2052,6 +2178,128 @@ impl QuantizedLayerKvCache {
                 Ok(())
             },
         )
+    }
+
+    /// Causal online-softmax attention for consecutive query rows of one head.
+    ///
+    /// Row `i` of `queries` attends to keys `0..=first_pos + i`. Keys and Values are decoded
+    /// once per tile and shared by all rows; each row then performs the same operations in the
+    /// same order as the row-by-row path of [`Self::sdpa`], so the output is bit-identical.
+    #[allow(clippy::too_many_lines)]
+    fn attend_block(
+        &self,
+        queries: &[f32],
+        kv_h: usize,
+        first_pos: usize,
+        attn_scale: f32,
+        tier: KernelTier,
+        out: &mut [f32],
+    ) {
+        #[derive(Clone, Copy)]
+        struct RowState {
+            max: f32,
+            sum: f32,
+            invalid: bool,
+        }
+        let hd = self.head_dim;
+        let n_rows = out.len() / hd;
+        let total_kv = self.seq_len;
+        out.fill(0.0);
+        let mut rows = vec![
+            RowState {
+                max: f32::NEG_INFINITY,
+                sum: 0.0,
+                invalid: false,
+            };
+            n_rows
+        ];
+        let mut keys = vec![0.0_f32; TILE_KEYS * hd];
+        let mut values = vec![0.0_f32; TILE_KEYS * hd];
+        let mut scores = [0.0_f32; TILE_KEYS];
+        let mut terms: Vec<(usize, f32)> = Vec::with_capacity(TILE_KEYS);
+        let last_valid = first_pos.saturating_add(n_rows).min(total_kv);
+
+        for k_start in (0..last_valid).step_by(TILE_KEYS) {
+            let n_tile = (last_valid - k_start).min(TILE_KEYS);
+            let tile = k_start..k_start + n_tile;
+            self.storage.decode_tile(
+                true,
+                tile.clone(),
+                self.n_kv_heads,
+                kv_h,
+                tier,
+                &mut keys[..n_tile * hd],
+            );
+            self.storage.decode_tile(
+                false,
+                tile,
+                self.n_kv_heads,
+                kv_h,
+                tier,
+                &mut values[..n_tile * hd],
+            );
+            for (i, state) in rows.iter_mut().enumerate() {
+                let valid = first_pos.saturating_add(i + 1).min(total_kv);
+                if state.invalid || valid <= k_start {
+                    continue;
+                }
+                let bc = (valid - k_start).min(TILE_KEYS);
+                dot_f32_tile(
+                    &queries[i * hd..(i + 1) * hd],
+                    &keys[..bc * hd],
+                    &mut scores[..bc],
+                );
+                let mut tile_max = f32::NEG_INFINITY;
+                for (c, slot) in scores[..bc].iter_mut().enumerate() {
+                    let th_idx = (k_start + c) * self.n_kv_heads + kv_h;
+                    let s = self.storage.scaled(true, th_idx, *slot) * attn_scale;
+                    *slot = s;
+                    if s.is_nan() || s == f32::INFINITY {
+                        state.invalid = true;
+                    } else if s > tile_max {
+                        tile_max = s;
+                    }
+                }
+                if state.invalid || tile_max == f32::NEG_INFINITY {
+                    continue;
+                }
+                let out_row = &mut out[i * hd..(i + 1) * hd];
+                let max = state.max.max(tile_max);
+                if state.max != f32::NEG_INFINITY && tile_max > state.max {
+                    let alpha = (state.max - max).exp();
+                    state.sum *= alpha;
+                    for v in out_row.iter_mut() {
+                        *v *= alpha;
+                    }
+                }
+                let mut tile_sum = 0.0_f32;
+                terms.clear();
+                for (c, &s) in scores[..bc].iter().enumerate() {
+                    let w = (s - max).exp();
+                    if w == 0.0 {
+                        continue;
+                    }
+                    tile_sum += w;
+                    let th_idx = (k_start + c) * self.n_kv_heads + kv_h;
+                    terms.push((c, self.storage.scaled(false, th_idx, w)));
+                }
+                axpy_f32_tile(&terms, &values, out_row);
+                state.max = max;
+                state.sum += tile_sum;
+            }
+        }
+        for (state, out_row) in rows.iter().zip(out.chunks_exact_mut(hd)) {
+            if state.invalid {
+                out_row.fill(f32::NAN);
+            } else if state.max == f32::NEG_INFINITY || state.sum == 0.0 {
+                out_row.fill(0.0);
+            } else {
+                let inv = 1.0_f32 / state.sum;
+                for v in out_row.iter_mut() {
+                    *v *= inv;
+                }
+            }
+        }
     }
 }
 
@@ -2327,5 +2575,73 @@ mod tests {
         let expected_cvar10 = (sq[0] + 0.2 * sq[1]) / 1.2;
         let got_cvar10 = k8v4.kv_scale_sq_cvar(0.1).expect("cvar10");
         assert!((got_cvar10 - expected_cvar10).abs() < 1e-12);
+    }
+
+    /// Prompt chunks share decoded tiles; single queries use the row path. Both must agree
+    /// bit for bit for every storage precision.
+    #[test]
+    fn shared_tile_attention_matches_row_attention_bits() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let (n_q, n_kv, hd, total) = (4, 2, 32, 150);
+        let wave = |heads: usize, seed: usize| {
+            let data = (0..heads * total * hd)
+                .map(|i| {
+                    let x = u16::try_from((i * 7919 + seed) % 2003).expect("small");
+                    (f32::from(x) - 1001.0) * 0.003
+                })
+                .collect::<Vec<_>>();
+            Tensor::from_vec(
+                data,
+                [1, heads, total, hd],
+                MemoryCategory::Activations,
+                &ledger,
+            )
+            .expect("tensor")
+        };
+        let (q, k, v) = (wave(n_q, 5), wave(n_kv, 11), wave(n_kv, 23));
+        for precision in [
+            KvPrecision::F16,
+            KvPrecision::Bf16,
+            KvPrecision::Int8,
+            KvPrecision::Int8KInt4V,
+            KvPrecision::Int4KInt8V,
+            KvPrecision::Int4,
+        ] {
+            let mut cache =
+                QuantizedLayerKvCache::new(precision, n_kv, hd, total, &ledger).expect("cache");
+            cache.append(&k, &v).expect("append");
+            let mut scratch = ScratchWorkspace::new(&ledger).expect("scratch");
+            let mut attend = |q: &Tensor, past: usize| {
+                cache
+                    .sdpa(
+                        q,
+                        past,
+                        None,
+                        &mut scratch,
+                        MemoryCategory::Activations,
+                        &ledger,
+                    )
+                    .expect("sdpa")
+                    .contiguous()
+                    .expect("contiguous")
+                    .as_contiguous_f32_slice()
+                    .expect("slice")
+                    .iter()
+                    .map(|x| x.to_bits())
+                    .collect::<Vec<_>>()
+            };
+            let block = attend(&q, 0);
+            for pos in [0, 1, 15, 16, 63, 64, 65, 128, total - 1] {
+                let one = q.narrow(2, pos, 1).expect("query row");
+                let row = attend(&one, pos);
+                for h in 0..n_q {
+                    assert_eq!(
+                        block[(h * total + pos) * hd..(h * total + pos + 1) * hd],
+                        row[h * hd..(h + 1) * hd],
+                        "{precision:?} head {h} position {pos}"
+                    );
+                }
+            }
+        }
     }
 }

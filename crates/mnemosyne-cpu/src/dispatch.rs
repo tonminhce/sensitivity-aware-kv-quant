@@ -8,7 +8,9 @@ use std::fmt;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 use mnemosyne_core::{LayoutOdometer, Result, Tensor};
+use rayon::prelude::*;
 
+use crate::kernels::scalar::{RopeConfig, RopePairing, RopePositions};
 #[cfg(target_arch = "aarch64")]
 use crate::kernels::simd_arm;
 #[cfg(target_arch = "x86_64")]
@@ -391,6 +393,87 @@ pub fn axpy_f32_i4_packed_with_tier(
     scalar::axpy_f32_i4_packed_scalar(alpha, v_packed, out);
 }
 
+/// Whether [`dot_f32_tile`] and [`axpy_f32_tile`] reproduce the low-precision row kernels
+/// (`dot_f32_i8_with_tier`, `axpy_f32_i4_packed_with_tier`, ...) bit for bit under `tier`,
+/// given rows of `width` decoded floats.
+pub fn tile_kernels_available(tier: KernelTier, width: usize) -> bool {
+    #[cfg(target_arch = "x86_64")]
+    if tier == KernelTier::Avx2Fma {
+        let f = cached_cpu_features();
+        return f.avx2 && f.fma && width > 0 && width % 16 == 0;
+    }
+    let _ = (tier, width);
+    false
+}
+
+/// Computes `scores[r] = q . rows[r]` for consecutive decoded rows of `q.len()` floats.
+///
+/// Requires [`tile_kernels_available`]; without it the portable loop is used, whose rounding
+/// differs from the row kernels.
+pub fn dot_f32_tile(q: &[f32], rows: &[f32], scores: &mut [f32]) {
+    assert_eq!(
+        rows.len(),
+        q.len() * scores.len(),
+        "dot_f32_tile length mismatch"
+    );
+    #[cfg(target_arch = "x86_64")]
+    if tile_kernels_available(KernelTier::Avx2Fma, q.len()) {
+        simd_x86::dot_f32_tile(q, rows, scores);
+        return;
+    }
+    for (score, row) in scores.iter_mut().zip(rows.chunks_exact(q.len())) {
+        *score = q.iter().zip(row).map(|(&a, &b)| a * b).sum();
+    }
+}
+
+/// Computes `out += alpha * rows[r]` for each `(r, alpha)` in `terms`, in order.
+///
+/// Same requirement as [`dot_f32_tile`].
+pub fn axpy_f32_tile(terms: &[(usize, f32)], rows: &[f32], out: &mut [f32]) {
+    let width = out.len();
+    assert!(
+        terms.iter().all(|&(r, _)| (r + 1) * width <= rows.len()),
+        "axpy_f32_tile row out of range"
+    );
+    #[cfg(target_arch = "x86_64")]
+    if tile_kernels_available(KernelTier::Avx2Fma, width) {
+        simd_x86::axpy_f32_tile(terms, rows, out);
+        return;
+    }
+    for &(r, alpha) in terms {
+        for (dst, &v) in out.iter_mut().zip(&rows[r * width..]) {
+            *dst += alpha * v;
+        }
+    }
+}
+
+/// Smallest output for which elementwise kernels are split across threads.
+const PARALLEL_ELEMENTWISE_MIN: usize = 1 << 15;
+/// Elements per parallel elementwise task.
+const ELEMENTWISE_CHUNK: usize = 1 << 13;
+
+/// Runs `kernel(first_index, chunk)` over consecutive chunks of `out`, in parallel for large
+/// outputs. The kernel must compute each element (or row of `chunk` elements) independently,
+/// so the split does not change any result.
+fn for_each_chunk<F>(config: ExecutionConfig, out: &mut [f32], chunk: usize, kernel: F)
+where
+    F: Fn(usize, &mut [f32]) + Sync,
+{
+    if out.len() < PARALLEL_ELEMENTWISE_MIN {
+        kernel(0, out);
+        return;
+    }
+    with_execution_pool(config, |parallel| {
+        if parallel {
+            out.par_chunks_mut(chunk)
+                .enumerate()
+                .for_each(|(i, part)| kernel(i * chunk, part));
+        } else {
+            kernel(0, out);
+        }
+    });
+}
+
 /// Dispatched elementwise addition.
 pub fn add_with_config_into(
     lhs: &Tensor,
@@ -416,7 +499,10 @@ pub fn add_with_config_into(
     let b_s = &b[rhs.storage_offset()..rhs.storage_offset() + numel];
     #[cfg(target_arch = "x86_64")]
     if tier == KernelTier::Avx2Fma {
-        simd_x86::add_contig(a_s, b_s, out);
+        for_each_chunk(config, out, ELEMENTWISE_CHUNK, |i, part| {
+            let end = i + part.len();
+            simd_x86::add_contig(&a_s[i..end], &b_s[i..end], part);
+        });
         return Ok(());
     }
     #[cfg(target_arch = "aarch64")]
@@ -455,7 +541,10 @@ pub fn mul_with_config_into(
     let b_s = &b[rhs.storage_offset()..rhs.storage_offset() + numel];
     #[cfg(target_arch = "x86_64")]
     if tier == KernelTier::Avx2Fma {
-        simd_x86::mul_contig(a_s, b_s, out);
+        for_each_chunk(config, out, ELEMENTWISE_CHUNK, |i, part| {
+            let end = i + part.len();
+            simd_x86::mul_contig(&a_s[i..end], &b_s[i..end], part);
+        });
         return Ok(());
     }
     #[cfg(target_arch = "aarch64")]
@@ -502,7 +591,11 @@ pub fn rmsnorm_with_config_into(
 
     #[cfg(target_arch = "x86_64")]
     if tier == KernelTier::Avx2Fma {
-        simd_x86::rmsnorm_contig(x_all, w_slice, eps, out, outer_count, last_dim);
+        let rows = ELEMENTWISE_CHUNK.div_ceil(last_dim);
+        for_each_chunk(config, out, rows * last_dim, |i, part| {
+            let x = &x_all[i..i + part.len()];
+            simd_x86::rmsnorm_contig(x, w_slice, eps, part, part.len() / last_dim, last_dim);
+        });
         return Ok(());
     }
     #[cfg(target_arch = "aarch64")]
@@ -511,6 +604,114 @@ pub fn rmsnorm_with_config_into(
         return Ok(());
     }
     blocked::rmsnorm_fast_into(input, weight, eps, out)
+}
+
+/// Dispatched `SiLU`, applying the scalar function in parallel for large contiguous inputs.
+pub fn silu_with_config_into(
+    input: &Tensor,
+    out: &mut [f32],
+    config: ExecutionConfig,
+) -> Result<()> {
+    let numel = input.numel();
+    if resolve_tier(config) == KernelTier::ScalarReference
+        || !input.is_contiguous()
+        || out.len() != numel
+    {
+        return scalar::silu_into(input, out);
+    }
+    let src = scalar::ensure_cpu_f32(input, "silu")?;
+    let x = &src[input.storage_offset()..input.storage_offset() + numel];
+    for_each_chunk(config, out, ELEMENTWISE_CHUNK, |i, part| {
+        let end = i + part.len();
+        for (dst, &v) in part.iter_mut().zip(&x[i..end]) {
+            *dst = scalar::silu_f32(v);
+        }
+    });
+    Ok(())
+}
+
+/// Dispatched `RoPE`: evaluates the rotation table once, then rotates the heads in parallel.
+///
+/// Every angle and product is computed as in [`scalar::rope_into`], which remains the
+/// reference and handles the layouts that this path does not (position IDs, other pairings,
+/// strided last axes).
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+pub fn rope_with_config_into(
+    input: &Tensor,
+    positions: RopePositions<'_>,
+    rope: RopeConfig,
+    out: &mut [f32],
+    config: ExecutionConfig,
+) -> Result<()> {
+    let st = input.strides().as_slice();
+    let RopePositions::Offset(start) = positions else {
+        return scalar::rope_into(input, positions, rope, out);
+    };
+    if resolve_tier(config) == KernelTier::ScalarReference
+        || rope.pairing != RopePairing::SplitHalf
+        || st.len() != 4
+        || st[3] != 1
+        || out.len() != input.numel()
+        || out.len() < PARALLEL_ELEMENTWISE_MIN
+    {
+        return scalar::rope_into(input, positions, rope, out);
+    }
+    let src = scalar::ensure_cpu_f32(input, "rope")?;
+    let (_, n_heads, seq_len, head_dim) = scalar::validate_rope(input, positions, rope)?;
+    let half = rope.rotary_dim / 2;
+    let theta = f64::from(rope.base_theta);
+    let mscale = if rope.attention_scaling > 0.0 && rope.attention_scaling.is_finite() {
+        f64::from(rope.attention_scaling)
+    } else {
+        1.0
+    };
+    let inv_freq: Vec<f64> = (0..half)
+        .map(|j| theta.powf(-2.0 * (j as f64) / (rope.rotary_dim as f64)))
+        .collect();
+    // Row `s` holds `cos_0..cos_{half-1}` followed by `sin_0..sin_{half-1}`.
+    let mut table = vec![0.0_f32; seq_len * 2 * half];
+    let fill_row = |s: usize, row: &mut [f32]| {
+        let (cos, sin) = row.split_at_mut(half);
+        for ((c, n), &f) in cos.iter_mut().zip(sin).zip(&inv_freq) {
+            let angle = ((start + s) as f64) * f;
+            *c = (angle.cos() * mscale) as f32;
+            *n = (angle.sin() * mscale) as f32;
+        }
+    };
+    let rotate_head = |table: &[f32], idx: usize, head: &mut [f32]| {
+        let base = input.storage_offset() + (idx / n_heads) * st[0] + (idx % n_heads) * st[1];
+        for (s, dst) in head.chunks_exact_mut(head_dim).enumerate() {
+            let x = &src[base + s * st[2]..base + s * st[2] + head_dim];
+            let (cos, sin) = table[s * 2 * half..(s + 1) * 2 * half].split_at(half);
+            let (x1, rest) = x.split_at(half);
+            let x2 = &rest[..half];
+            let (d1, d_rest) = dst.split_at_mut(half);
+            for j in 0..half {
+                d1[j] = x1[j] * cos[j] - x2[j] * sin[j];
+                d_rest[j] = x2[j] * cos[j] + x1[j] * sin[j];
+            }
+            d_rest[half..].copy_from_slice(&rest[half..]);
+        }
+    };
+    with_execution_pool(config, |parallel| {
+        if parallel {
+            table
+                .par_chunks_mut(2 * half)
+                .enumerate()
+                .for_each(|(s, row)| fill_row(s, row));
+            out.par_chunks_mut(seq_len * head_dim)
+                .enumerate()
+                .for_each(|(i, head)| rotate_head(&table, i, head));
+        } else {
+            for (s, row) in table.chunks_mut(2 * half).enumerate() {
+                fill_row(s, row);
+            }
+            for (i, head) in out.chunks_mut(seq_len * head_dim).enumerate() {
+                rotate_head(&table, i, head);
+            }
+        }
+    });
+    Ok(())
 }
 
 /// Dispatched softmax.
@@ -1018,6 +1219,130 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    fn wave(n: usize) -> Vec<f32> {
+        (0..n)
+            .map(|i| {
+                let x = u16::try_from((i * 7919) % 4001).unwrap();
+                (f32::from(x) - 2000.0) * 0.0017
+            })
+            .collect()
+    }
+
+    fn bits(v: &[f32]) -> Vec<u32> {
+        v.iter().map(|x| x.to_bits()).collect()
+    }
+
+    /// Inputs above the parallel threshold must give the same bits as the serial kernels.
+    #[test]
+    fn parallel_elementwise_kernels_match_serial_bits() {
+        use mnemosyne_core::{MemoryBudget, MemoryCategory, MemoryLedger, Tensor};
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let cat = MemoryCategory::Activations;
+        let (rows, dim) = (37, 2048);
+        let n = rows * dim;
+        assert!(n > super::PARALLEL_ELEMENTWISE_MIN);
+        let x = Tensor::from_vec(wave(n), [rows, dim], cat, &ledger).unwrap();
+        let mut shifted = wave(n + 13);
+        let y = Tensor::from_vec(shifted.split_off(13), [rows, dim], cat, &ledger).unwrap();
+        let w = Tensor::from_vec(wave(dim), [dim], cat, &ledger).unwrap();
+        let config = super::ExecutionConfig {
+            num_threads: Some(4),
+            ..super::ExecutionConfig::default()
+        };
+        let (mut fast, mut slow) = (vec![0.0_f32; n], vec![0.0_f32; n]);
+
+        super::silu_with_config_into(&x, &mut fast, config).unwrap();
+        super::scalar::silu_into(&x, &mut slow).unwrap();
+        assert_eq!(bits(&fast), bits(&slow), "silu");
+        super::add_with_config_into(&x, &y, &mut fast, config).unwrap();
+        super::scalar::add_into(&x, &y, &mut slow).unwrap();
+        assert_eq!(bits(&fast), bits(&slow), "add");
+        super::mul_with_config_into(&x, &y, &mut fast, config).unwrap();
+        super::scalar::mul_into(&x, &y, &mut slow).unwrap();
+        assert_eq!(bits(&fast), bits(&slow), "mul");
+
+        super::rmsnorm_with_config_into(&x, Some(&w), 1e-6, &mut fast, config).unwrap();
+        for (r, row) in slow.chunks_exact_mut(dim).enumerate() {
+            let one = Tensor::from_vec(
+                wave(n)[r * dim..(r + 1) * dim].to_vec(),
+                [1, dim],
+                cat,
+                &ledger,
+            );
+            super::rmsnorm_with_config_into(&one.unwrap(), Some(&w), 1e-6, row, config).unwrap();
+        }
+        assert_eq!(bits(&fast), bits(&slow), "rmsnorm");
+    }
+
+    #[test]
+    fn parallel_rope_matches_scalar_bits() {
+        use super::{RopeConfig, RopePairing, RopePositions};
+        use mnemosyne_core::{MemoryBudget, MemoryCategory, MemoryLedger, Tensor};
+        let ledger = MemoryLedger::new_shared(MemoryBudget::unlimited());
+        let cat = MemoryCategory::Activations;
+        let (seq, heads, hd) = (61, 12, 64);
+        let n = seq * heads * hd;
+        // `[1, seq, heads, hd]` transposed to `[1, heads, seq, hd]`, as in the attention block.
+        let x = Tensor::from_vec(wave(n), [1, seq, heads, hd], cat, &ledger)
+            .unwrap()
+            .transpose(1, 2)
+            .unwrap();
+        for rotary_dim in [64, 48] {
+            let rope = RopeConfig {
+                rotary_dim,
+                base_theta: 1_000_000.0,
+                pairing: RopePairing::SplitHalf,
+                attention_scaling: 1.19,
+            };
+            let config = super::ExecutionConfig {
+                num_threads: Some(4),
+                ..super::ExecutionConfig::default()
+            };
+            let (mut fast, mut slow) = (vec![0.0_f32; n], vec![0.0_f32; n]);
+            let pos = RopePositions::Offset(777);
+            super::rope_with_config_into(&x, pos, rope, &mut fast, config).unwrap();
+            super::scalar::rope_into(&x, pos, rope, &mut slow).unwrap();
+            assert_eq!(bits(&fast), bits(&slow), "rotary_dim {rotary_dim}");
+        }
+    }
+
+    #[test]
+    fn tile_kernels_match_row_kernels_bits() {
+        let tier = detect_best_tier();
+        for width in [16_usize, 48, 128] {
+            if !super::tile_kernels_available(tier, width) {
+                continue;
+            }
+            let n_rows = 9;
+            let q = wave(width);
+            let packed: Vec<u8> = (0..n_rows * width / 2)
+                .map(|i| u8::try_from(i * 89 % 256).unwrap())
+                .collect();
+            let mut rows = vec![0.0_f32; n_rows * width];
+            for (row, p) in rows
+                .chunks_exact_mut(width)
+                .zip(packed.chunks_exact(width / 2))
+            {
+                axpy_f32_i4_packed_with_tier(1.0, p, row, tier);
+            }
+            let mut scores = vec![0.0_f32; n_rows];
+            super::dot_f32_tile(&q, &rows, &mut scores);
+            let mut serial_out = wave(width);
+            let mut tile_out = serial_out.clone();
+            let mut terms = Vec::new();
+            for (r, p) in packed.chunks_exact(width / 2).enumerate() {
+                let dot = dot_f32_i4_packed_with_tier(&q, p, tier);
+                assert_eq!(scores[r].to_bits(), dot.to_bits(), "row {r}");
+                if r != 4 {
+                    axpy_f32_i4_packed_with_tier(dot * 0.01, p, &mut serial_out, tier);
+                    terms.push((r, dot * 0.01));
+                }
+            }
+            super::axpy_f32_tile(&terms, &rows, &mut tile_out);
+            assert_eq!(bits(&tile_out), bits(&serial_out), "width {width}");
         }
     }
 }

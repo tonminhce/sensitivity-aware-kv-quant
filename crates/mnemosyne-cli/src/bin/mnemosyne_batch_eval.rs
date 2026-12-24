@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use mnemosyne_core::{MemoryBudget, MemoryLedger, MnemosyneError, Result};
-use mnemosyne_cpu::{ExecutionConfig, set_execution_config};
+use mnemosyne_cpu::{ExecutionConfig, RecyclingAllocator, set_execution_config};
 use mnemosyne_models::{
     generate::{GenerationConfig, generate_tokens_with_cache},
     gguf::load_gguf_llama_or_qwen2,
@@ -25,6 +25,10 @@ use mnemosyne_nn::{
     TransformerModel,
 };
 use serde::Deserialize;
+
+/// Reuses tensor buffers between layers and jobs instead of returning them to the system.
+#[global_allocator]
+static ALLOCATOR: RecyclingAllocator = RecyclingAllocator::new();
 
 struct BatchCli {
     model: PathBuf,

@@ -954,6 +954,272 @@ pub unsafe fn gemm_q4_0_q8_act_mr4_avx2(
     }
 }
 
+/// Rows processed together by [`gemm_q4_0_q8_act_8rows_avx2`].
+pub const Q4_0_GEMM_ROWS: usize = 8;
+/// Largest token count accepted by [`gemm_q4_0_q8_act_8rows_avx2`].
+pub const Q4_0_GEMM_MAX_TOKENS: usize = 64;
+/// Blocks unpacked at a time, so that the unpacked weights stay in the L1 cache.
+const Q4_0_GEMM_BLOCKS: usize = 32;
+
+/// One `Q4_0` block from each of 8 rows, unpacked to bytes and interleaved so that every
+/// 32-byte vector holds 4 consecutive elements of all 8 rows.
+#[repr(C, align(32))]
+#[derive(Clone, Copy)]
+struct Nibbles8 {
+    q: [u8; 256],
+    d: [f32; 8],
+}
+
+/// Safe wrapper: `Q4_0` GEMM over 8 weight rows and up to 64 tokens.
+///
+/// Returns `false` when the CPU lacks AVX2+FMA+F16C; the caller then uses another kernel.
+pub fn try_gemm_q4_0_q8_act_8rows(
+    w_rows: &[u8],
+    row_bytes: usize,
+    x_blocks: &[Q8ActBlock],
+    blocks_per_row: usize,
+    m_chunk: usize,
+    out_rows: &mut [f32],
+) -> bool {
+    assert_eq!(row_bytes, blocks_per_row * Q4_0_BLOCK_BYTES);
+    assert_eq!(w_rows.len(), Q4_0_GEMM_ROWS * row_bytes);
+    assert_eq!(x_blocks.len(), m_chunk * blocks_per_row);
+    assert_eq!(out_rows.len(), Q4_0_GEMM_ROWS * m_chunk);
+    assert!(m_chunk <= Q4_0_GEMM_MAX_TOKENS);
+    if !has_avx2_fma_f16c() {
+        return false;
+    }
+    // SAFETY: CPU features were checked above and the assertions cover every access.
+    unsafe {
+        gemm_q4_0_q8_act_8rows_avx2(
+            w_rows,
+            row_bytes,
+            x_blocks,
+            blocks_per_row,
+            m_chunk,
+            out_rows,
+        );
+    }
+    true
+}
+
+/// Unpacks block `blk` of 8 rows into the interleaved layout of [`Nibbles8`].
+#[target_feature(enable = "avx2,fma,f16c")]
+#[inline]
+unsafe fn unpack_q4_0_8rows(w: *const u8, row_bytes: usize, blk: usize, out: &mut Nibbles8) {
+    use std::arch::x86_64::{
+        _mm256_permute2x128_si256, _mm256_store_si256, _mm256_unpackhi_epi32,
+        _mm256_unpackhi_epi64, _mm256_unpacklo_epi32, _mm256_unpacklo_epi64,
+    };
+    let low_mask = _mm256_set1_epi8(0x0F);
+    let mut n = [low_mask; 8];
+    for (r, slot) in n.iter_mut().enumerate() {
+        // SAFETY: the caller guarantees 8 rows of `row_bytes` bytes and `blk` within a row.
+        unsafe {
+            let p = w.add(r * row_bytes + blk * Q4_0_BLOCK_BYTES);
+            out.d[r] = f16_le_to_f32_f16c(p);
+            let packed = _mm_loadu_si128(p.add(2).cast::<__m128i>());
+            let hi = std::arch::x86_64::_mm_srli_epi16::<4>(packed);
+            *slot = _mm256_and_si256(_mm256_set_m128i(hi, packed), low_mask);
+        }
+    }
+    // 8x8 transpose of 32-bit groups (4 elements each).
+    let a0 = _mm256_unpacklo_epi32(n[0], n[1]);
+    let a1 = _mm256_unpackhi_epi32(n[0], n[1]);
+    let a2 = _mm256_unpacklo_epi32(n[2], n[3]);
+    let a3 = _mm256_unpackhi_epi32(n[2], n[3]);
+    let a4 = _mm256_unpacklo_epi32(n[4], n[5]);
+    let a5 = _mm256_unpackhi_epi32(n[4], n[5]);
+    let a6 = _mm256_unpacklo_epi32(n[6], n[7]);
+    let a7 = _mm256_unpackhi_epi32(n[6], n[7]);
+    let b0 = _mm256_unpacklo_epi64(a0, a2);
+    let b1 = _mm256_unpackhi_epi64(a0, a2);
+    let b2 = _mm256_unpacklo_epi64(a1, a3);
+    let b3 = _mm256_unpackhi_epi64(a1, a3);
+    let b4 = _mm256_unpacklo_epi64(a4, a6);
+    let b5 = _mm256_unpackhi_epi64(a4, a6);
+    let b6 = _mm256_unpacklo_epi64(a5, a7);
+    let b7 = _mm256_unpackhi_epi64(a5, a7);
+    let t = [
+        _mm256_permute2x128_si256::<0x20>(b0, b4),
+        _mm256_permute2x128_si256::<0x20>(b1, b5),
+        _mm256_permute2x128_si256::<0x20>(b2, b6),
+        _mm256_permute2x128_si256::<0x20>(b3, b7),
+        _mm256_permute2x128_si256::<0x31>(b0, b4),
+        _mm256_permute2x128_si256::<0x31>(b1, b5),
+        _mm256_permute2x128_si256::<0x31>(b2, b6),
+        _mm256_permute2x128_si256::<0x31>(b3, b7),
+    ];
+    for (g, v) in t.into_iter().enumerate() {
+        // SAFETY: `out.q` has 256 bytes and `Nibbles8` is 32-byte aligned.
+        unsafe {
+            _mm256_store_si256(out.q.as_mut_ptr().add(g * 32).cast::<__m256i>(), v);
+        }
+    }
+}
+
+/// `Q4_0` GEMM over 8 weight rows, writing `out_rows[r * m_chunk + m]`.
+///
+/// Bit-identical to [`dot_q4_0_q8_act_4rows_avx2`] and [`gemm_q4_0_q8_act_mr4_avx2`]: the
+/// block sums are exact integers, and each output accumulates the same products in the same
+/// block order with the same fused multiply-add. Only the lane assignment differs, which
+/// removes the horizontal sum per block.
+///
+/// The 16-bit accumulator cannot overflow: nibbles are at most 15 and activations at most
+/// 127 in magnitude, so 16 products reach at most `16 * 15 * 127 = 30480`.
+///
+/// # Safety
+/// Caller must ensure AVX2, FMA, and F16C are supported and the slice lengths checked by
+/// [`try_gemm_q4_0_q8_act_8rows`] hold.
+#[target_feature(enable = "avx2,fma,f16c")]
+unsafe fn gemm_q4_0_q8_act_8rows_avx2(
+    w_rows: &[u8],
+    row_bytes: usize,
+    x_blocks: &[Q8ActBlock],
+    blocks_per_row: usize,
+    m_chunk: usize,
+    out_rows: &mut [f32],
+) {
+    use std::arch::x86_64::{
+        _mm256_add_epi16, _mm256_cvtepi32_ps, _mm256_load_ps, _mm256_load_si256, _mm256_mul_ps,
+        _mm256_set1_ps, _mm256_storeu_ps, _mm256_sub_epi32,
+    };
+    let ones_i16 = _mm256_set1_epi16(1);
+    let mut acc = [[0.0_f32; Q4_0_GEMM_ROWS]; Q4_0_GEMM_MAX_TOKENS];
+    let mut nib = [Nibbles8 {
+        q: [0; 256],
+        d: [0.0; 8],
+    }; Q4_0_GEMM_BLOCKS];
+
+    for b0 in (0..blocks_per_row).step_by(Q4_0_GEMM_BLOCKS) {
+        let n = (blocks_per_row - b0).min(Q4_0_GEMM_BLOCKS);
+        for (i, slot) in nib[..n].iter_mut().enumerate() {
+            // SAFETY: `b0 + i < blocks_per_row` and `w_rows` holds 8 full rows.
+            unsafe { unpack_q4_0_8rows(w_rows.as_ptr(), row_bytes, b0 + i, slot) };
+        }
+        for (m, acc_m) in acc[..m_chunk].iter_mut().enumerate() {
+            let x = &x_blocks[m * blocks_per_row + b0..m * blocks_per_row + b0 + n];
+            // SAFETY: `acc_m` has 8 floats, `nib` entries are 32-byte aligned, and each
+            // activation block has 32 bytes.
+            unsafe {
+                let mut sum = _mm256_loadu_ps(acc_m.as_ptr());
+                for (w, xb) in nib[..n].iter().zip(x) {
+                    let wp = w.q.as_ptr().cast::<__m256i>();
+                    let xp = xb.qs.as_ptr().cast::<i32>();
+                    let mut p = [ones_i16; 8];
+                    for (g, slot) in p.iter_mut().enumerate() {
+                        *slot = _mm256_maddubs_epi16(
+                            _mm256_load_si256(wp.add(g)),
+                            _mm256_set1_epi32(xp.add(g).read_unaligned()),
+                        );
+                    }
+                    let s01 = _mm256_add_epi16(p[0], p[1]);
+                    let s23 = _mm256_add_epi16(p[2], p[3]);
+                    let s45 = _mm256_add_epi16(p[4], p[5]);
+                    let s67 = _mm256_add_epi16(p[6], p[7]);
+                    let s16 =
+                        _mm256_add_epi16(_mm256_add_epi16(s01, s23), _mm256_add_epi16(s45, s67));
+                    let s32 = _mm256_sub_epi32(
+                        _mm256_madd_epi16(s16, ones_i16),
+                        _mm256_set1_epi32(8 * (xb.sum_lo + xb.sum_hi)),
+                    );
+                    let scale = _mm256_mul_ps(_mm256_load_ps(w.d.as_ptr()), _mm256_set1_ps(xb.d));
+                    sum = _mm256_fmadd_ps(_mm256_cvtepi32_ps(s32), scale, sum);
+                }
+                _mm256_storeu_ps(acc_m.as_mut_ptr(), sum);
+            }
+        }
+    }
+    for (r, row) in out_rows.chunks_exact_mut(m_chunk).enumerate() {
+        for (slot, acc_m) in row.iter_mut().zip(&acc) {
+            *slot = acc_m[r];
+        }
+    }
+}
+
+/// Safe wrapper for [`quantize_row_q8_act_avx2`]; returns `false` without AVX2.
+pub fn try_quantize_row_q8_act(src: &[f32], dst: &mut [Q8ActBlock]) -> bool {
+    assert_eq!(src.len(), dst.len() * QK8_0);
+    if !has_avx2_fma_f16c() {
+        return false;
+    }
+    // SAFETY: AVX2 was checked above and `src` holds 32 floats per block of `dst`.
+    unsafe { quantize_row_q8_act_avx2(src, dst) };
+    true
+}
+
+/// AVX2 version of [`crate::scalar::quantize_row_q8_act`] with bit-identical results.
+///
+/// Blocks that contain NaN, or whose reciprocal scale is not finite, go through the scalar
+/// code so that their handling cannot differ.
+#[target_feature(enable = "avx2")]
+unsafe fn quantize_row_q8_act_avx2(src: &[f32], dst: &mut [Q8ActBlock]) {
+    use std::arch::x86_64::{
+        _CMP_UNORD_Q, _mm256_add_ps, _mm256_and_ps, _mm256_andnot_ps, _mm256_cmp_ps,
+        _mm256_cvtepi8_epi16, _mm256_cvttps_epi32, _mm256_max_ps, _mm256_min_ps,
+        _mm256_movemask_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_packs_epi16, _mm256_packs_epi32,
+        _mm256_permutevar8x32_epi32, _mm256_round_ps, _mm256_set1_ps, _mm256_setr_epi32,
+        _mm256_storeu_ps, _mm256_storeu_si256,
+    };
+    let sign = _mm256_set1_ps(-0.0);
+    // Largest float below 0.5: adding it with the sign of `y` and truncating rounds half
+    // away from zero, as `f32::round` does.
+    let half = _mm256_set1_ps(0.499_999_97);
+    let lo = _mm256_set1_ps(-127.0);
+    let hi = _mm256_set1_ps(127.0);
+    let ones = _mm256_set1_epi16(1);
+    let order = _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7);
+    for (block, out) in src.chunks_exact(QK8_0).zip(dst.iter_mut()) {
+        // SAFETY: `block` has 32 floats and `out.qs` has 32 bytes.
+        unsafe {
+            let lanes_f32 = [0, 8, 16, 24].map(|k| _mm256_loadu_ps(block.as_ptr().add(k)));
+            let nan = _mm256_or_ps(
+                _mm256_cmp_ps::<_CMP_UNORD_Q>(lanes_f32[0], lanes_f32[1]),
+                _mm256_cmp_ps::<_CMP_UNORD_Q>(lanes_f32[2], lanes_f32[3]),
+            );
+            let max_abs = _mm256_max_ps(
+                _mm256_max_ps(
+                    _mm256_andnot_ps(sign, lanes_f32[0]),
+                    _mm256_andnot_ps(sign, lanes_f32[1]),
+                ),
+                _mm256_max_ps(
+                    _mm256_andnot_ps(sign, lanes_f32[2]),
+                    _mm256_andnot_ps(sign, lanes_f32[3]),
+                ),
+            );
+            let mut lanes = [0.0_f32; 8];
+            _mm256_storeu_ps(lanes.as_mut_ptr(), max_abs);
+            let amax = lanes.iter().fold(0.0_f32, |x, &y| x.max(y));
+            let d = amax / 127.0_f32;
+            let inv = if d == 0.0 { 0.0 } else { 1.0_f32 / d };
+            if _mm256_movemask_ps(nan) != 0 || !amax.is_finite() || !inv.is_finite() {
+                crate::scalar::quantize_row_q8_act(block, std::slice::from_mut(out));
+                continue;
+            }
+            let vi = _mm256_set1_ps(inv);
+            let lanes_i32 = lanes_f32.map(|x| {
+                let y = _mm256_mul_ps(x, vi);
+                let r = _mm256_add_ps(y, _mm256_or_ps(half, _mm256_and_ps(y, sign)));
+                let t = _mm256_round_ps::<3>(r);
+                _mm256_cvttps_epi32(_mm256_min_ps(_mm256_max_ps(t, lo), hi))
+            });
+            let packed = _mm256_permutevar8x32_epi32(
+                _mm256_packs_epi16(
+                    _mm256_packs_epi32(lanes_i32[0], lanes_i32[1]),
+                    _mm256_packs_epi32(lanes_i32[2], lanes_i32[3]),
+                ),
+                order,
+            );
+            _mm256_storeu_si256(out.qs.as_mut_ptr().cast::<__m256i>(), packed);
+            let lo16 = _mm256_cvtepi8_epi16(_mm256_castsi256_si128(packed));
+            let hi16 = _mm256_cvtepi8_epi16(_mm256_extracti128_si256::<1>(packed));
+            out.d = d;
+            out.sum_lo = hsum_i32_256(_mm256_madd_epi16(lo16, ones));
+            out.sum_hi = hsum_i32_256(_mm256_madd_epi16(hi16, ones));
+        }
+    }
+}
+
 /// Tiled GEMM (`MR <= 4` prompt tokens) unpacking each `Q8_0` block ONCE across 4 tokens.
 ///
 /// # Safety
@@ -1138,5 +1404,117 @@ pub unsafe fn gemm_q6_k_q8_act_mr4_avx2(
             _mm_storeu_ps(tmp.as_mut_ptr(), acc4);
         }
         out_slab[r * stride_m..r * stride_m + actual_mr].copy_from_slice(&tmp[..actual_mr]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Q4_0_BLOCK_BYTES, Q8ActBlock, has_avx2_fma_f16c, try_gemm_q4_0_q8_act_8rows,
+        try_gemm_q4_0_q8_act_mr4, try_quantize_row_q8_act,
+    };
+    use crate::scalar::{dot_q4_0_q8_act, quantize_row_q4_0, quantize_row_q8_act};
+
+    fn noise(n: usize, mut state: u64) -> Vec<f32> {
+        (0..n)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                ((state >> 40) as f32 / (1_u32 << 24) as f32 - 0.5) * 6.0
+            })
+            .collect()
+    }
+
+    #[test]
+    fn eight_row_gemm_is_bit_identical_to_the_four_token_kernel() {
+        if !has_avx2_fma_f16c() {
+            return;
+        }
+        // 65 and 130 blocks cross the unpacking window.
+        for blocks in [1_usize, 3, 64, 65, 130] {
+            for tokens in [1_usize, 2, 5, 63, 64] {
+                let row_bytes = blocks * Q4_0_BLOCK_BYTES;
+                let mut w = vec![0_u8; 8 * row_bytes];
+                quantize_row_q4_0(&noise(8 * blocks * 32, 7 + blocks as u64), &mut w);
+                // Worst case for the 16-bit accumulator: all nibbles 15, all activations +-127.
+                w[2..18].fill(0xFF);
+                let mut x = noise(tokens * blocks * 32, 99 + tokens as u64);
+                for (i, v) in x[..32].iter_mut().enumerate() {
+                    *v = if tokens % 2 == 0 || i % 2 == 0 {
+                        3.0
+                    } else {
+                        -3.0
+                    };
+                }
+                let mut xq = vec![Q8ActBlock::default(); tokens * blocks];
+                quantize_row_q8_act(&x, &mut xq);
+
+                let mut got = vec![0.0_f32; 8 * tokens];
+                assert!(try_gemm_q4_0_q8_act_8rows(
+                    &w, row_bytes, &xq, blocks, tokens, &mut got
+                ));
+
+                let mut want = vec![0.0_f32; 8 * tokens];
+                for m0 in (0..tokens).step_by(4) {
+                    let mr = (tokens - m0).min(4);
+                    let row = |k: usize| {
+                        let m = if k < mr { m0 + k } else { m0 };
+                        &xq[m * blocks..(m + 1) * blocks]
+                    };
+                    assert!(try_gemm_q4_0_q8_act_mr4(
+                        &w,
+                        row_bytes,
+                        8,
+                        [row(0), row(1), row(2), row(3)],
+                        mr,
+                        &mut want[m0..],
+                        tokens,
+                    ));
+                }
+                for (r, (g, e)) in got.iter().zip(&want).enumerate() {
+                    assert_eq!(
+                        g.to_bits(),
+                        e.to_bits(),
+                        "{blocks} blocks, {tokens} tokens, {r}"
+                    );
+                }
+                for r in 0..8 {
+                    let scalar =
+                        dot_q4_0_q8_act(&w[r * row_bytes..(r + 1) * row_bytes], &xq[..blocks]);
+                    let tol = 1e-4 * (1.0 + scalar.abs());
+                    assert!((got[r * tokens] - scalar).abs() <= tol);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn avx2_activation_quantizer_is_bit_identical_to_scalar() {
+        if !has_avx2_fma_f16c() {
+            return;
+        }
+        let mut x = noise(32 * 4096, 12345);
+        // Exact ties, zeros, subnormals, infinities and NaN.
+        for (i, b) in x.chunks_exact_mut(32).enumerate().take(1024) {
+            b[0] = 127.0;
+            for (k, v) in b.iter_mut().enumerate().skip(1) {
+                *v = ((i * 7 + k * 13) % 253) as f32 * 0.5 - 63.0;
+            }
+        }
+        x[32 * 2000..32 * 2001].fill(0.0);
+        x[32 * 2001..32 * 2002].fill(1.0e-41);
+        x[32 * 2002 + 5] = f32::INFINITY;
+        x[32 * 2003 + 9] = f32::NAN;
+        x[32 * 2004..32 * 2005].fill(f32::NAN);
+        let mut a = vec![Q8ActBlock::default(); 4096];
+        let mut b = a.clone();
+        quantize_row_q8_act(&x, &mut a);
+        assert!(try_quantize_row_q8_act(&x, &mut b));
+        for (i, (p, q)) in a.iter().zip(&b).enumerate() {
+            assert_eq!(p.qs, q.qs, "block {i}");
+            assert_eq!(p.d.to_bits(), q.d.to_bits(), "block {i}");
+            assert_eq!((p.sum_lo, p.sum_hi), (q.sum_lo, q.sum_hi), "block {i}");
+        }
     }
 }

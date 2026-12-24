@@ -27,9 +27,13 @@ use scalar::{
 };
 pub use scalar::{Q8ActBlock, quantize_row_q8_act};
 
-/// Dispatches `quantize_row_q8_act` (currently portable scalar, ~0.01% of matmul cost).
+/// Quantizes activations with AVX2 when available, bit-identical to [`quantize_row_q8_act`].
 #[inline]
 pub fn dispatched_quantize_q8_act(src: &[f32], dst: &mut [Q8ActBlock]) {
+    #[cfg(target_arch = "x86_64")]
+    if simd_x86::try_quantize_row_q8_act(src, dst) {
+        return;
+    }
     quantize_row_q8_act(src, dst);
 }
 
@@ -741,6 +745,36 @@ fn dispatched_gemm_q8_act_slab(
     tier: KernelTier,
     out_slab: &mut [f32],
 ) {
+    #[cfg(target_arch = "x86_64")]
+    let (raw_slab, slab_rows, out_slab) =
+        if matches!((format, tier), (QuantFormat::Q4_0, KernelTier::Avx2Fma))
+            && m_chunk <= simd_x86::Q4_0_GEMM_MAX_TOKENS
+        {
+            const ROWS: usize = simd_x86::Q4_0_GEMM_ROWS;
+            let mut done = 0_usize;
+            while done + ROWS <= slab_rows
+                && simd_x86::try_gemm_q4_0_q8_act_8rows(
+                    &raw_slab[done * row_bytes..(done + ROWS) * row_bytes],
+                    row_bytes,
+                    x_blocks,
+                    blocks_per_row,
+                    m_chunk,
+                    &mut out_slab[done * m_chunk..(done + ROWS) * m_chunk],
+                )
+            {
+                done += ROWS;
+            }
+            if done == slab_rows {
+                return;
+            }
+            (
+                &raw_slab[done * row_bytes..],
+                slab_rows - done,
+                &mut out_slab[done * m_chunk..],
+            )
+        } else {
+            (raw_slab, slab_rows, out_slab)
+        };
     let mut m0 = 0_usize;
     while m0 < m_chunk {
         let mr = (m_chunk - m0).min(4);
@@ -812,6 +846,42 @@ fn dispatched_gemm_q8_act_slab(
     }
 }
 
+/// Smallest number of outputs for which activation quantization and gathering run in parallel.
+const PARALLEL_COPY_MIN: usize = 1 << 16;
+/// Tokens per parallel gather task.
+const GATHER_TOKENS: usize = 8;
+
+/// Quantizes activations with the kernel that belongs to `tier`.
+fn quantize_activations(src: &[f32], dst: &mut [Q8ActBlock], tier: KernelTier) {
+    if matches!(tier, KernelTier::Avx2Fma) {
+        dispatched_quantize_q8_act(src, dst);
+    } else {
+        quantize_row_q8_act(src, dst);
+    }
+}
+
+/// Copies tokens `m0..` from the transposed slabs `t[o * bm_len + m]` into row-major `rows`,
+/// in blocks of 16 outputs so that each cache line of `t` is read once.
+fn gather_rows(
+    t: &[f32],
+    bm_len: usize,
+    m0: usize,
+    out_features: usize,
+    bias: Option<&[f32]>,
+    rows: &mut [f32],
+) {
+    const BLOCK: usize = 16;
+    for o0 in (0..out_features).step_by(BLOCK) {
+        let o1 = (o0 + BLOCK).min(out_features);
+        for (m_rel, row) in rows.chunks_exact_mut(out_features).enumerate() {
+            for (o, slot) in (o0..o1).zip(&mut row[o0..o1]) {
+                let v = t[o * bm_len + m0 + m_rel];
+                *slot = bias.map_or(v, |bs| v + bs[o]);
+            }
+        }
+    }
+}
+
 /// Fused quantized linear projection (`Q8_0`, `Q4_0`, or `Q6_K` weights `[out_features, in_features]`)
 /// using 64-byte aligned `Q8ActBlock` activations for SIMD GEMV and `MR = 4` tiled L2-resident
 /// slab GEMM across prompt tokens, or direct scalar quantized dot for `ScalarReference`.
@@ -857,7 +927,7 @@ pub fn linear_quantized(
 
         if m_rows == 1 && use_q8_act {
             let mut x_q8 = vec![Q8ActBlock::default(); blocks_per_row];
-            quantize_row_q8_act(&x_data[..in_features], &mut x_q8);
+            quantize_activations(&x_data[..in_features], &mut x_q8, tier);
             let mut run = |parallel: bool| {
                 const SLAB: usize = 32;
                 if parallel && work_items >= 512 {
@@ -893,7 +963,7 @@ pub fn linear_quantized(
 
         if m_rows > 1 && use_q8_act {
             const BM: usize = 64;
-            const SLAB: usize = 32;
+            const SLAB: usize = 16;
             let max_bm = m_rows.min(BM);
             let scratch_elems = out_features.saturating_mul(max_bm);
             let scratch_bytes = scratch_elems.saturating_mul(std::mem::size_of::<f32>());
@@ -903,12 +973,22 @@ pub fn linear_quantized(
                 let mut t_scratch = vec![0.0_f32; scratch_elems];
                 for m_start in (0..m_rows).step_by(BM) {
                     let bm_len = (m_rows - m_start).min(BM);
-                    for m_rel in 0..bm_len {
-                        let m_abs = m_start + m_rel;
-                        quantize_row_q8_act(
-                            &x_data[m_abs * in_features..(m_abs + 1) * in_features],
-                            &mut x_q8_chunk[m_rel * blocks_per_row..(m_rel + 1) * blocks_per_row],
-                        );
+                    let x_src = &x_data[m_start * in_features..(m_start + bm_len) * in_features];
+                    let x_dst = &mut x_q8_chunk[..bm_len * blocks_per_row];
+                    let mut quantize = |parallel: bool| {
+                        if parallel && work_items >= PARALLEL_COPY_MIN {
+                            x_dst
+                                .par_chunks_mut(blocks_per_row)
+                                .zip(x_src.par_chunks(in_features))
+                                .for_each(|(dst, src)| quantize_activations(src, dst, tier));
+                        } else {
+                            quantize_activations(x_src, x_dst, tier);
+                        }
+                    };
+                    if work_items >= PARALLEL_COPY_MIN {
+                        with_execution_pool(cfg, quantize);
+                    } else {
+                        quantize(false);
                     }
                     let t_active = &mut t_scratch[..out_features * bm_len];
                     let x_active = &x_q8_chunk[..bm_len * blocks_per_row];
@@ -954,18 +1034,24 @@ pub fn linear_quantized(
                     }
 
                     // Gather transposed L2 slabs [out_features, bm_len] into row-major [bm_len, out_features]
-                    for m_rel in 0..bm_len {
-                        let dst_row = &mut out[(m_start + m_rel) * out_features
-                            ..(m_start + m_rel + 1) * out_features];
-                        if let Some(bs) = bias_slice {
-                            for o in 0..out_features {
-                                dst_row[o] = t_active[o * bm_len + m_rel] + bs[o];
-                            }
+                    let t_done = &t_scratch[..out_features * bm_len];
+                    let dst = &mut out[m_start * out_features..(m_start + bm_len) * out_features];
+                    let mut gather = |parallel: bool| {
+                        if parallel && work_items >= PARALLEL_COPY_MIN {
+                            dst.par_chunks_mut(GATHER_TOKENS * out_features)
+                                .enumerate()
+                                .for_each(|(i, rows)| {
+                                    let m0 = i * GATHER_TOKENS;
+                                    gather_rows(t_done, bm_len, m0, out_features, bias_slice, rows);
+                                });
                         } else {
-                            for o in 0..out_features {
-                                dst_row[o] = t_active[o * bm_len + m_rel];
-                            }
+                            gather_rows(t_done, bm_len, 0, out_features, bias_slice, dst);
                         }
+                    };
+                    if work_items >= PARALLEL_COPY_MIN {
+                        with_execution_pool(cfg, gather);
+                    } else {
+                        gather(false);
                     }
                 }
                 return Ok(());

@@ -43,6 +43,10 @@ use serde::Deserialize;
 /// model evaluation. The layers with the widest dynamic range are the ones that
 /// are most sensitive to KV quantization, so they are the ones that receive the
 /// protected precision.
+/// Reuses tensor buffers between layers instead of returning them to the system.
+#[global_allocator]
+static ALLOCATOR: mnemosyne_cpu::RecyclingAllocator = mnemosyne_cpu::RecyclingAllocator::new();
+
 #[derive(Debug, Clone, Copy)]
 struct AutoLayerOptions {
     /// Precision given to the protected layers. Taken from `--kv-auto-protected`

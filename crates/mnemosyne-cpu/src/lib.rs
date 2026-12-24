@@ -8,6 +8,7 @@
 pub mod dispatch;
 pub mod kernels;
 pub mod ops;
+pub mod recycle;
 pub mod workspace;
 
 use std::fmt;
@@ -16,10 +17,10 @@ use mnemosyne_core::Device;
 
 pub use dispatch::{
     ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, axpy_f32_bf16_with_tier,
-    axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier,
+    axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier, axpy_f32_i8_with_tier, axpy_f32_tile,
     axpy_f32_with_tier, dot_f32, dot_f32_bf16_with_tier, dot_f32_f16_with_tier,
-    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_with_tier, get_execution_config,
-    set_execution_config, with_execution_pool,
+    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_tile, dot_f32_with_tier,
+    get_execution_config, set_execution_config, tile_kernels_available, with_execution_pool,
 };
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};
@@ -28,6 +29,7 @@ pub use ops::{
     add, causal_mask, div, embedding_lookup, linear, matmul, matvec, mul, repeat_kv, rmsnorm, rope,
     scale, scaled_dot_product_attention, silu, softmax, sub, tiled_scaled_dot_product_attention,
 };
+pub use recycle::RecyclingAllocator;
 pub use workspace::ScratchWorkspace;
 
 /// Runtime-detected CPU architecture and SIMD instruction set extensions.

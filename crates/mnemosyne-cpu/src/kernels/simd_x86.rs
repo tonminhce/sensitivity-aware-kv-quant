@@ -125,6 +125,109 @@ pub unsafe fn axpy_f32_avx2_fma_unchecked(alpha: f32, x: &[f32], y: &mut [f32]) 
     }
 }
 
+/// `scores[r] = q . rows[r]` with the accumulator layout of [`dot_f32_i8_avx2_fma_unchecked`]
+/// and its low-precision siblings, so decoded rows give bit-identical scores.
+///
+/// # Safety
+/// Caller must ensure `avx2` and `fma`, `q.len() % 16 == 0`, and
+/// `rows.len() == q.len() * scores.len()`.
+#[target_feature(enable = "avx2,fma")]
+unsafe fn dot_f32_tile_avx2_fma(q: &[f32], rows: &[f32], scores: &mut [f32]) {
+    let width = q.len();
+    let q_ptr = q.as_ptr();
+    for (r, score) in scores.iter_mut().enumerate() {
+        let mut acc0 = _mm256_setzero_ps();
+        let mut acc1 = _mm256_setzero_ps();
+        // SAFETY: row `r` spans `r * width..(r + 1) * width` of `rows`; `idx + 16 <= width`.
+        unsafe {
+            let row = rows.as_ptr().add(r * width);
+            for idx in (0..width).step_by(16) {
+                acc0 = _mm256_fmadd_ps(
+                    _mm256_loadu_ps(q_ptr.add(idx)),
+                    _mm256_loadu_ps(row.add(idx)),
+                    acc0,
+                );
+                acc1 = _mm256_fmadd_ps(
+                    _mm256_loadu_ps(q_ptr.add(idx + 8)),
+                    _mm256_loadu_ps(row.add(idx + 8)),
+                    acc1,
+                );
+            }
+            *score = hsum256_ps(_mm256_add_ps(acc0, acc1));
+        }
+    }
+}
+
+/// `out += alpha * rows[r]` for each term in order. Every element receives the same fused
+/// multiply-adds in the same order as with one row at a time; only the traversal differs
+/// (32 columns stay in registers across all rows).
+///
+/// # Safety
+/// Caller must ensure `avx2` and `fma`, `out.len() % 16 == 0`, and that every row index in
+/// `terms` is inside `rows`.
+#[target_feature(enable = "avx2,fma")]
+unsafe fn axpy_f32_tile_avx2_fma(terms: &[(usize, f32)], rows: &[f32], out: &mut [f32]) {
+    let width = out.len();
+    let mut col = 0_usize;
+    while col < width {
+        let regs = if col + 32 <= width { 4 } else { 2 };
+        // SAFETY: `col + 8 * regs <= width`, and the caller guarantees the row indices.
+        unsafe {
+            let dst = out.as_mut_ptr().add(col);
+            let mut acc = [_mm256_setzero_ps(); 4];
+            for (g, slot) in acc[..regs].iter_mut().enumerate() {
+                *slot = _mm256_loadu_ps(dst.add(8 * g));
+            }
+            if regs == 4 {
+                let [mut a0, mut a1, mut a2, mut a3] = acc;
+                for &(r, alpha) in terms {
+                    let va = _mm256_set1_ps(alpha);
+                    let row = rows.as_ptr().add(r * width + col);
+                    a0 = _mm256_fmadd_ps(va, _mm256_loadu_ps(row), a0);
+                    a1 = _mm256_fmadd_ps(va, _mm256_loadu_ps(row.add(8)), a1);
+                    a2 = _mm256_fmadd_ps(va, _mm256_loadu_ps(row.add(16)), a2);
+                    a3 = _mm256_fmadd_ps(va, _mm256_loadu_ps(row.add(24)), a3);
+                }
+                acc = [a0, a1, a2, a3];
+            } else {
+                for &(r, alpha) in terms {
+                    let va = _mm256_set1_ps(alpha);
+                    let row = rows.as_ptr().add(r * width + col);
+                    acc[0] = _mm256_fmadd_ps(va, _mm256_loadu_ps(row), acc[0]);
+                    acc[1] = _mm256_fmadd_ps(va, _mm256_loadu_ps(row.add(8)), acc[1]);
+                }
+            }
+            for (g, v) in acc[..regs].iter().enumerate() {
+                _mm256_storeu_ps(dst.add(8 * g), *v);
+            }
+        }
+        col += 8 * regs;
+    }
+}
+
+/// Safe wrapper for [`dot_f32_tile_avx2_fma`].
+pub fn dot_f32_tile(q: &[f32], rows: &[f32], scores: &mut [f32]) {
+    assert!(q.len() % 16 == 0, "dot_f32_tile width");
+    assert_eq!(
+        rows.len(),
+        q.len() * scores.len(),
+        "dot_f32_tile length mismatch"
+    );
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified by the caller; lengths asserted above.
+    unsafe { dot_f32_tile_avx2_fma(q, rows, scores) }
+}
+
+/// Safe wrapper for [`axpy_f32_tile_avx2_fma`].
+pub fn axpy_f32_tile(terms: &[(usize, f32)], rows: &[f32], out: &mut [f32]) {
+    let width = out.len();
+    assert!(width % 16 == 0, "axpy_f32_tile width");
+    assert!(terms.iter().all(|&(r, _)| (r + 1) * width <= rows.len()));
+    debug_assert!(std::is_x86_feature_detected!("avx2") && std::is_x86_feature_detected!("fma"));
+    // SAFETY: runtime AVX2+FMA support verified by the caller; row indices asserted above.
+    unsafe { axpy_f32_tile_avx2_fma(terms, rows, out) }
+}
+
 /// Safe AVX2+FMA dot product (`a.len() == b.len()`).
 pub fn dot_f32(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len(), "dot_f32 length mismatch");
