@@ -10,21 +10,23 @@ Implementation notes:
     cumulative idle / kernel / user times for the whole machine. The busy
     fraction over a window is (delta_kernel + delta_user - delta_idle) /
     (delta_kernel + delta_user).
-  * On POSIX the counters come from `os.times()`, which reports the same
-    cumulative quantities for the machine.
+  * On macOS they come from `host_statistics(HOST_CPU_LOAD_INFO)`, on Linux from
+    the first line of `/proc/stat`. (Until 2026-12-25 this file used `os.times()`
+    there, which counts only the calling process.)
   * The value is a **control**, not a correction: it is recorded alongside the
     measurement and never used to adjust the measured throughput.
 """
 
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 import time
 
 IS_WINDOWS = os.name == "nt"
 
 if IS_WINDOWS:
-    import ctypes
     from ctypes import wintypes
 
     class _FILETIME(ctypes.Structure):
@@ -52,8 +54,18 @@ def _windows_times() -> tuple[int, int, int]:
 
 
 def _posix_times() -> tuple[int, int, int]:
-    t = os.times()
-    return int(t[3] * 1e7), int(t[0] * 1e7), int(t[1] * 1e7)
+    """(idle, kernel including idle, user) ticks of the whole machine, in the order of GetSystemTimes."""
+    if sys.platform == "darwin":
+        lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
+        lib.mach_host_self.restype = ctypes.c_uint
+        info, count = (ctypes.c_uint * 4)(), ctypes.c_uint(4)
+        if lib.host_statistics(lib.mach_host_self(), 3, info, ctypes.byref(count)) != 0:
+            raise OSError("host_statistics failed")
+        user, system, idle, nice = info
+        return idle, system + idle, user + nice
+    with open("/proc/stat", encoding="ascii") as f:
+        user, nice, system, idle, iowait, irq, softirq, steal = (int(x) for x in f.readline().split()[1:9])
+    return idle + iowait, system + irq + softirq + steal + idle + iowait, user + nice
 
 
 def _times() -> tuple[int, int, int]:
@@ -106,3 +118,14 @@ class HostLoadMonitor:
             "max_busy_fraction": round(ordered[-1], 4),
             "mean_busy_fraction": round(sum(vals) / n, 4),
         }
+
+
+if __name__ == "__main__":  # self-check: idle and busy time of the whole machine add up to cores x wall time
+    first, start = _times(), time.time()
+    time.sleep(2.0)
+    last, wall = _times(), time.time() - start
+    ticks = 1e7 if IS_WINDOWS else os.sysconf("SC_CLK_TCK")
+    cores = (last[1] - first[1] + last[2] - first[2]) / ticks / wall
+    busy = 1 - (last[0] - first[0]) / (last[1] - first[1] + last[2] - first[2])
+    assert abs(cores / os.cpu_count() - 1) < 0.1, f"counters cover {cores:.2f} cores of {os.cpu_count()}"
+    print(f"counters cover {cores:.2f} of {os.cpu_count()} cores; busy fraction {busy:.2f}")

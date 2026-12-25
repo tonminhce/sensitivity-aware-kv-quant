@@ -33,4 +33,5 @@ document in this directory must explain:
 - [08 — IO-Aware Tiled Online-Softmax Attention (`FlashAttention-2` Style)](08-io-aware-tiled-online-softmax-attention.md) *(Phase 8 — Active)*
 - [09 — Paged, Prefix-Cached, Quantized/KIVI, & SnapKV Caches + Policy Interfaces](09-paged-prefix-quantized-and-snapkv-caches.md) *(Phase 9A–9D — Active)*
 - [10 — Closed-Loop Adaptive Memory Budgeting, `Int8KInt4V`, Pyramid KV, & SIMD KV Attention](10-adaptive-memory-budgeting-and-mixed-kv.md) *(Phase 12 — Active)*
+- [10b — Conditioned KV Quantization: Fixed Maps Before a Per-Token Quantizer](10b-conditioned-kv-quantization.md) *(Exploratory)*
 - `11 — Graph Fusion, Speculative Decoding, & Continuous Batching` *(Phases 13–15 — Planned)*

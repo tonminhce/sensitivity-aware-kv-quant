@@ -21,8 +21,8 @@ use mnemosyne_models::{
     tokenizer::TextTokenizer,
 };
 use mnemosyne_nn::{
-    AttentionMode, KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule, ManagedKvCache,
-    TransformerModel,
+    AttentionMode, KvCacheConfig, KvConditioner, KvMode, KvPrecision, KvPrecisionSchedule,
+    ManagedKvCache, TransformerModel,
 };
 use serde::Deserialize;
 
@@ -62,6 +62,9 @@ struct BatchJob {
     record_query_stats: bool,
     #[serde(default)]
     full_stats: bool,
+    /// File read by `KvConditioner::load`.
+    #[serde(default)]
+    kv_conditioner: Option<PathBuf>,
 }
 
 fn default_profile() -> String {
@@ -435,6 +438,8 @@ fn run_batch(cli: &BatchCli) -> Result<()> {
         })?;
     let reader = BufReader::new(in_file);
 
+    // The maps of the last job that used some; consecutive jobs usually share them.
+    let mut conditioner: Option<(PathBuf, Arc<KvConditioner>)> = None;
     let mut completed = 0_usize;
     for (line_no, line_res) in reader.lines().enumerate() {
         let line = line_res.map_err(|e| MnemosyneError::InvalidParameter {
@@ -471,6 +476,15 @@ fn run_batch(cli: &BatchCli) -> Result<()> {
             &ledger,
         )?;
 
+        if let Some(path) = &job.kv_conditioner {
+            if conditioner.as_ref().is_none_or(|(p, _)| p != path) {
+                conditioner = Some((path.clone(), Arc::new(KvConditioner::load(path, &ledger)?)));
+            }
+            if let Some((_, maps)) = &conditioner {
+                kv_cache.set_conditioner(maps)?;
+            }
+        }
+
         let chunk = job.chunk_size.unwrap_or(cli.default_chunk_size).max(1);
         let mut rec = match job.mode.as_str() {
             "ppl" => run_ppl_job(&loaded.model, &job, &mut kv_cache, chunk, &ledger)?,
@@ -493,6 +507,11 @@ fn run_batch(cli: &BatchCli) -> Result<()> {
             }
         };
         if let Some(obj) = rec.as_object_mut() {
+            if let Some(path) = &job.kv_conditioner {
+                obj.insert("kv_conditioner".to_string(), serde_json::json!(path));
+                let bytes = conditioner.as_ref().map(|(_, c)| c.reserved_bytes());
+                obj.insert("kv_conditioner_bytes".to_string(), serde_json::json!(bytes));
+            }
             obj.insert(
                 "model_load_ms".to_string(),
                 serde_json::json!(model_load_ms),

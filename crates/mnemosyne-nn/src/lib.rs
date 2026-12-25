@@ -8,11 +8,11 @@ pub mod policy;
 
 pub use config::{ModelArchitecture, TransformerConfig};
 pub use kv::{
-    BlockPool, BlockPoolConfig, CompressionTelemetry, KvCacheConfig, KvMode, KvPrecision,
-    KvPrecisionSchedule, KvRuntimeStats, KvSelectionStatistic, LayerKvRange, ManagedKvCache,
-    PagedKvSession, PrefixCache, PrefixCacheStats, QuantizedKvBytes, QuantizedLayerKvCache,
-    SequenceBlockTable, SnapKvConfig, SnapKvLayerKvCache, schedule_from_dynamic_range,
-    schedule_from_statistic, selected_layers,
+    BlockPool, BlockPoolConfig, CompressionTelemetry, KvCacheConfig, KvConditioner, KvMode,
+    KvPrecision, KvPrecisionSchedule, KvRuntimeStats, KvSelectionStatistic, LayerKvRange,
+    ManagedKvCache, PagedKvSession, PrefixCache, PrefixCacheStats, QuantizedKvBytes,
+    QuantizedLayerKvCache, SequenceBlockTable, SnapKvConfig, SnapKvLayerKvCache,
+    schedule_from_dynamic_range, schedule_from_statistic, selected_layers,
 };
 pub use kv_cache::{AttentionMode, KvCache, LayerKvCache};
 pub use modules::{

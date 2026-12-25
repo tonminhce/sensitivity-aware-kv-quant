@@ -7,9 +7,9 @@ use mnemosyne_cpu::ScratchWorkspace;
 
 use super::query_stats::LayerQueryStats;
 use super::{
-    BlockPool, BlockPoolConfig, KvCacheConfig, KvMode, KvPrecision, KvPrecisionSchedule,
-    LayerKvRange, PagedKvSession, QuantizedKvBytes, QuantizedLayerKvCache, SequenceBlockTable,
-    SnapKvLayerKvCache,
+    BlockPool, BlockPoolConfig, KvCacheConfig, KvConditioner, KvMode, KvPrecision,
+    KvPrecisionSchedule, LayerKvRange, PagedKvSession, QuantizedKvBytes, QuantizedLayerKvCache,
+    SequenceBlockTable, SnapKvLayerKvCache,
 };
 use crate::config::TransformerConfig;
 use crate::kv_cache::{AttentionMode, KvCache};
@@ -171,6 +171,27 @@ impl ManagedKvCache {
             query_stats: vec![LayerQueryStats::default(); num_layers],
             backend,
         })
+    }
+
+    /// Stores all layers through the maps in `conditioner`; see
+    /// [`QuantizedLayerKvCache::set_conditioner`]. Needs an empty quantized cache.
+    pub fn set_conditioner(&mut self, conditioner: &Arc<KvConditioner>) -> Result<()> {
+        let CacheBackend::Quantized { layers, .. } = &mut self.backend else {
+            return Err(invalid_mode(
+                "a conditioner needs a quantized cache".to_string(),
+            ));
+        };
+        if conditioner.dims().0 != layers.len() {
+            return Err(invalid_mode(format!(
+                "conditioner has {} layers, the cache {}",
+                conditioner.dims().0,
+                layers.len()
+            )));
+        }
+        for (i, layer) in layers.iter_mut().enumerate() {
+            layer.set_conditioner(Arc::clone(conditioner), i)?;
+        }
+        Ok(())
     }
 
     /// Enables or disables lightweight per-layer Query-norm and GQA-aligned `P4`
@@ -419,12 +440,14 @@ impl ManagedKvCache {
         let num_layers = self.num_layers;
         let layer_target =
             |layer_idx| schedule.precision_for_layer(target_precision, layer_idx, num_layers);
-        if self.cfg.kivi_residual_len == 0
+        let conditioned = matches!(&self.backend, CacheBackend::Quantized { layers, .. }
+            if layers.iter().any(QuantizedLayerKvCache::is_conditioned));
+        if (self.cfg.kivi_residual_len == 0 || conditioned)
             && (0..num_layers).any(|l| layer_target(l) == KvPrecision::Kivi2Bit)
         {
             return Err(MnemosyneError::InvalidParameter {
                 name: "kivi_residual_len",
-                reason: "kivi_residual_len must be > 0".to_string(),
+                reason: "kivi_residual_len must be > 0 and no conditioner may be set".to_string(),
             });
         }
         let new_cfg = KvCacheConfig {
@@ -519,6 +542,11 @@ impl ManagedKvCache {
                 let layer = layers
                     .get_mut(layer_idx)
                     .ok_or_else(|| missing_layer("quantized", layer_idx))?;
+                if self.record_query_stats && layer.is_conditioned() {
+                    return Err(invalid_mode(
+                        "query statistics compare raw Queries with mapped Key scales".to_string(),
+                    ));
+                }
                 let past_len = layer.append(k_rot, v)?;
                 if self.record_query_stats {
                     self.query_stats[layer_idx].record(

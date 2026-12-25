@@ -86,7 +86,7 @@ fn parse_layer_precision(tag: &str) -> Option<KvPrecision> {
         "f16" => Some(KvPrecision::F16),
         "f32" => Some(KvPrecision::F32),
         "kivi2" => Some(KvPrecision::Kivi2Bit),
-        _ => None,
+        _ => KvPrecision::parse_mid(tag),
     }
 }
 

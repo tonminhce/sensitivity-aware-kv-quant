@@ -280,6 +280,10 @@ pub fn dot_f32_f16_with_tier(q: &[f32], k_bits: &[u16], tier: KernelTier) -> f32
             return simd_x86::dot_f32_f16(q, k_bits);
         }
     }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        return simd_arm::dot_f32_f16(q, k_bits);
+    }
     let _ = tier;
     scalar::dot_f32_f16_scalar(q, k_bits)
 }
@@ -295,6 +299,11 @@ pub fn axpy_f32_f16_with_tier(alpha: f32, v_bits: &[u16], out: &mut [f32], tier:
             simd_x86::axpy_f32_f16(alpha, v_bits, out);
             return;
         }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon && cached_cpu_features().neon {
+        simd_arm::axpy_f32_f16(alpha, v_bits, out);
+        return;
     }
     let _ = tier;
     scalar::axpy_f32_f16_scalar(alpha, v_bits, out);
@@ -402,6 +411,10 @@ pub fn tile_kernels_available(tier: KernelTier, width: usize) -> bool {
         let f = cached_cpu_features();
         return f.avx2 && f.fma && width > 0 && width % 16 == 0;
     }
+    #[cfg(target_arch = "aarch64")]
+    if tier == KernelTier::ArmNeon {
+        return cached_cpu_features().neon && width > 0 && width % 16 == 0;
+    }
     let _ = (tier, width);
     false
 }
@@ -421,6 +434,11 @@ pub fn dot_f32_tile(q: &[f32], rows: &[f32], scores: &mut [f32]) {
         simd_x86::dot_f32_tile(q, rows, scores);
         return;
     }
+    #[cfg(target_arch = "aarch64")]
+    if tile_kernels_available(KernelTier::ArmNeon, q.len()) {
+        simd_arm::dot_f32_tile(q, rows, scores);
+        return;
+    }
     for (score, row) in scores.iter_mut().zip(rows.chunks_exact(q.len())) {
         *score = q.iter().zip(row).map(|(&a, &b)| a * b).sum();
     }
@@ -438,6 +456,11 @@ pub fn axpy_f32_tile(terms: &[(usize, f32)], rows: &[f32], out: &mut [f32]) {
     #[cfg(target_arch = "x86_64")]
     if tile_kernels_available(KernelTier::Avx2Fma, width) {
         simd_x86::axpy_f32_tile(terms, rows, out);
+        return;
+    }
+    #[cfg(target_arch = "aarch64")]
+    if tile_kernels_available(KernelTier::ArmNeon, width) {
+        simd_arm::axpy_f32_tile(terms, rows, out);
         return;
     }
     for &(r, alpha) in terms {
@@ -1343,6 +1366,33 @@ mod tests {
             }
             super::axpy_f32_tile(&terms, &rows, &mut tile_out);
             assert_eq!(bits(&tile_out), bits(&serial_out), "width {width}");
+
+            // The other encodings must use the same lanes.
+            let ints: Vec<i8> = packed.iter().map(|&b| b.cast_signed()).collect();
+            let halves: Vec<u16> = wave(width)
+                .iter()
+                .map(|&x| half::f16::from_f32(x).to_bits())
+                .collect();
+            let brains: Vec<u16> = wave(width)
+                .iter()
+                .map(|&x| half::bf16::from_f32(x).to_bits())
+                .collect();
+            let mut row = vec![0.0_f32; width];
+            let mut score = [0.0_f32];
+            axpy_f32_i8_with_tier(1.0, &ints[..width], &mut row, tier);
+            super::dot_f32_tile(&q, &row, &mut score);
+            let dot = dot_f32_i8_with_tier(&q, &ints[..width], tier);
+            assert_eq!(score[0].to_bits(), dot.to_bits(), "i8 width {width}");
+            row.fill(0.0);
+            axpy_f32_f16_with_tier(1.0, &halves, &mut row, tier);
+            super::dot_f32_tile(&q, &row, &mut score);
+            let dot = dot_f32_f16_with_tier(&q, &halves, tier);
+            assert_eq!(score[0].to_bits(), dot.to_bits(), "f16 width {width}");
+            row.fill(0.0);
+            axpy_f32_bf16_with_tier(1.0, &brains, &mut row, tier);
+            super::dot_f32_tile(&q, &row, &mut score);
+            let dot = dot_f32_bf16_with_tier(&q, &brains, tier);
+            assert_eq!(score[0].to_bits(), dot.to_bits(), "bf16 width {width}");
         }
     }
 }

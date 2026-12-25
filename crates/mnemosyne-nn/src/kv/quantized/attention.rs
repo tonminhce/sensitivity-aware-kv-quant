@@ -11,6 +11,7 @@ use mnemosyne_cpu::{
 };
 use rayon::prelude::*;
 
+use super::super::conditioner::ConditionerMap;
 use super::QuantizedLayerKvCache;
 use super::payload::Payload;
 use super::storage::QuantStorage;
@@ -74,9 +75,14 @@ impl QuantizedLayerKvCache {
         let _ = scratch;
         let (n_q_heads, q_len) = self.validate_query(q)?;
         let q_contig = q.contiguous()?;
+        let queries = q_contig.as_contiguous_f32_slice()?;
+        let mapped = self
+            .conditioner
+            .as_ref()
+            .map(|(c, layer)| c.apply_all(*layer, ConditionerMap::QueryRead, n_q_heads, queries));
         let attention = Attention {
             cache: self,
-            queries: q_contig.as_contiguous_f32_slice()?,
+            queries: mapped.as_deref().unwrap_or(queries),
             q_len,
             n_rep: n_q_heads / self.n_kv_heads,
             past_len,
@@ -89,6 +95,10 @@ impl QuantizedLayerKvCache {
             ledger,
             |out| {
                 attention.run(out);
+                if let Some((c, layer)) = &self.conditioner {
+                    let read = c.apply_all(*layer, ConditionerMap::OutputRead, n_q_heads, out);
+                    out.copy_from_slice(&read);
+                }
                 Ok(())
             },
         )

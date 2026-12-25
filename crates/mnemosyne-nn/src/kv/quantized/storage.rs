@@ -45,6 +45,7 @@ impl QuantStorage {
             KvPrecision::Int8KInt4V => (Payload::int8(), Payload::int4()),
             KvPrecision::Int4KInt8V => (Payload::int4(), Payload::int8()),
             KvPrecision::Int4 => (Payload::int4(), Payload::int4()),
+            KvPrecision::Mid { k, v } => (Payload::mid(k), Payload::mid(v)),
             KvPrecision::Kivi2Bit => return Self::Kivi(KiviStorage::new(kivi_residual_len)),
         };
         Self::PerToken { k, v }
@@ -104,10 +105,13 @@ impl QuantStorage {
     /// Key and Value payloads if both store a symmetric scale per token and head.
     ///
     /// `Kivi2Bit` stores per-channel Key scales and per-token Value scales. They are not
-    /// comparable with the per-token ones, so it is excluded.
+    /// comparable with the per-token ones, so it is excluded. The scale of a `Mid` payload is not
+    /// the maximum of the vector, so it is excluded too.
     pub(super) fn scaled_payloads(&self) -> Option<(&Payload, &Payload)> {
         match self {
-            Self::PerToken { k, v } if k.scales().is_some() && v.scales().is_some() => Some((k, v)),
+            Self::PerToken { k, v } if k.has_max_abs_scale() && v.has_max_abs_scale() => {
+                Some((k, v))
+            }
             Self::PerToken { .. } | Self::Kivi(_) => None,
         }
     }

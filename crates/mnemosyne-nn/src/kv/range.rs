@@ -363,6 +363,10 @@ pub fn schedule_from_statistic(
         other => ranges.iter().map(|r| (r.layer, other.value(r))).collect(),
     };
 
+    if ranges.len() > 1 && ranges.iter().all(|r| r.k_scale_mean == 0.0) {
+        return Err("the calibration precision stores no max-abs scales".to_string());
+    }
+
     let mut ordered = scores;
     // Descending by the selected score. Ties are broken by layer index so
     // the selection is deterministic.

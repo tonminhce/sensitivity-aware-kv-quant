@@ -27,13 +27,17 @@ use scalar::{
 };
 pub use scalar::{Q8ActBlock, quantize_row_q8_act};
 
-/// Quantizes activations with AVX2 when available, bit-identical to [`quantize_row_q8_act`].
+/// Quantizes activations with AVX2 or NEON when available, bit-identical to
+/// [`quantize_row_q8_act`].
 #[inline]
 pub fn dispatched_quantize_q8_act(src: &[f32], dst: &mut [Q8ActBlock]) {
     #[cfg(target_arch = "x86_64")]
     if simd_x86::try_quantize_row_q8_act(src, dst) {
         return;
     }
+    #[cfg(target_arch = "aarch64")]
+    simd_arm::quantize_row_q8_act(src, dst);
+    #[cfg(not(target_arch = "aarch64"))]
     quantize_row_q8_act(src, dst);
 }
 
@@ -733,7 +737,7 @@ fn dispatched_dot_q8_act_slab(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn dispatched_gemm_q8_act_slab(
     format: QuantFormat,
     raw_slab: &[u8],
@@ -745,36 +749,41 @@ fn dispatched_gemm_q8_act_slab(
     tier: KernelTier,
     out_slab: &mut [f32],
 ) {
+    #[cfg(target_arch = "aarch64")]
+    use simd_arm as simd;
     #[cfg(target_arch = "x86_64")]
-    let (raw_slab, slab_rows, out_slab) =
-        if matches!((format, tier), (QuantFormat::Q4_0, KernelTier::Avx2Fma))
-            && m_chunk <= simd_x86::Q4_0_GEMM_MAX_TOKENS
-        {
-            const ROWS: usize = simd_x86::Q4_0_GEMM_ROWS;
-            let mut done = 0_usize;
-            while done + ROWS <= slab_rows
-                && simd_x86::try_gemm_q4_0_q8_act_8rows(
-                    &raw_slab[done * row_bytes..(done + ROWS) * row_bytes],
-                    row_bytes,
-                    x_blocks,
-                    blocks_per_row,
-                    m_chunk,
-                    &mut out_slab[done * m_chunk..(done + ROWS) * m_chunk],
-                )
-            {
-                done += ROWS;
-            }
-            if done == slab_rows {
-                return;
-            }
-            (
-                &raw_slab[done * row_bytes..],
-                slab_rows - done,
-                &mut out_slab[done * m_chunk..],
+    use simd_x86 as simd;
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    let (raw_slab, slab_rows, out_slab) = if matches!(
+        (format, tier),
+        (QuantFormat::Q4_0, KernelTier::Avx2Fma | KernelTier::ArmNeon)
+    ) && m_chunk <= simd::Q4_0_GEMM_MAX_TOKENS
+    {
+        const ROWS: usize = simd::Q4_0_GEMM_ROWS;
+        let mut done = 0_usize;
+        while done + ROWS <= slab_rows
+            && simd::try_gemm_q4_0_q8_act_8rows(
+                &raw_slab[done * row_bytes..(done + ROWS) * row_bytes],
+                row_bytes,
+                x_blocks,
+                blocks_per_row,
+                m_chunk,
+                &mut out_slab[done * m_chunk..(done + ROWS) * m_chunk],
             )
-        } else {
-            (raw_slab, slab_rows, out_slab)
-        };
+        {
+            done += ROWS;
+        }
+        if done == slab_rows {
+            return;
+        }
+        (
+            &raw_slab[done * row_bytes..],
+            slab_rows - done,
+            &mut out_slab[done * m_chunk..],
+        )
+    } else {
+        (raw_slab, slab_rows, out_slab)
+    };
     let mut m0 = 0_usize;
     while m0 < m_chunk {
         let mr = (m_chunk - m0).min(4);
@@ -795,6 +804,8 @@ fn dispatched_gemm_q8_act_slab(
             x0
         };
 
+        // Only x86-64 has the four-token kernels, so other targets never reassign this.
+        #[cfg_attr(not(target_arch = "x86_64"), allow(unused_mut))]
         let mut handled = false;
         if matches!(tier, KernelTier::Avx2Fma) {
             #[cfg(target_arch = "x86_64")]
@@ -853,7 +864,7 @@ const GATHER_TOKENS: usize = 8;
 
 /// Quantizes activations with the kernel that belongs to `tier`.
 fn quantize_activations(src: &[f32], dst: &mut [Q8ActBlock], tier: KernelTier) {
-    if matches!(tier, KernelTier::Avx2Fma) {
+    if matches!(tier, KernelTier::Avx2Fma | KernelTier::ArmNeon) {
         dispatched_quantize_q8_act(src, dst);
     } else {
         quantize_row_q8_act(src, dst);

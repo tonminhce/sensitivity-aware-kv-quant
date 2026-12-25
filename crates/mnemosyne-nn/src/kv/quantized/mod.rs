@@ -25,7 +25,8 @@ use mnemosyne_core::{
     DType, Device, MemoryCategory, MemoryLedger, MemoryReservation, MnemosyneError, Result, Tensor,
 };
 
-pub use precision::KvPrecision;
+use super::conditioner::{ConditionerMap, KvConditioner};
+pub use precision::{KvPrecision, MidBits};
 use storage::QuantStorage;
 pub use storage::QuantizedKvBytes;
 
@@ -38,6 +39,8 @@ pub struct QuantizedLayerKvCache {
     head_dim: usize,
     seq_len: usize,
     storage: QuantStorage,
+    /// Maps of the whole model and the index of this layer.
+    conditioner: Option<(Arc<KvConditioner>, usize)>,
     reservation: MemoryReservation,
 }
 
@@ -68,8 +71,37 @@ impl QuantizedLayerKvCache {
             head_dim,
             seq_len: 0,
             storage: QuantStorage::empty(precision, kivi_residual_len),
+            conditioner: None,
             reservation: ledger.try_reserve(MemoryCategory::KvCache, 0)?,
         })
+    }
+
+    /// Stores all tokens through the maps of layer `layer` of `conditioner`. The cache must be
+    /// empty and use one scale per token (or no scale).
+    ///
+    /// Range statistics then describe the mapped vectors.
+    pub fn set_conditioner(&mut self, conditioner: Arc<KvConditioner>, layer: usize) -> Result<()> {
+        let (layers, n_kv, hd) = conditioner.dims();
+        let fits = layer < layers && (n_kv, hd) == (self.n_kv_heads, self.head_dim);
+        if !fits || self.seq_len != 0 || self.precision == KvPrecision::Kivi2Bit {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "kv_conditioner",
+                reason: format!(
+                    "maps for {layers} layers, {n_kv} KV heads and head_dim {hd} do not fit layer {layer} with {} KV heads, head_dim {}, {} stored tokens and precision {}",
+                    self.n_kv_heads,
+                    self.head_dim,
+                    self.seq_len,
+                    self.precision.as_str()
+                ),
+            });
+        }
+        self.conditioner = Some((conditioner, layer));
+        Ok(())
+    }
+
+    /// Whether tokens are stored through a [`KvConditioner`].
+    pub const fn is_conditioned(&self) -> bool {
+        self.conditioner.is_some()
     }
 
     /// Configured precision.
@@ -155,17 +187,31 @@ impl QuantizedLayerKvCache {
             return Ok(past_len);
         }
 
+        let kc = k_new.contiguous()?;
+        let vc = v_new.contiguous()?;
+        let mut k_data = kc.as_contiguous_f32_slice()?;
+        let mut v_data = vc.as_contiguous_f32_slice()?;
+        let n_kv = self.n_kv_heads;
+        let mapped = self.conditioner.as_ref().map(|(c, layer)| {
+            (
+                c.apply_all(*layer, ConditionerMap::KeyStore, n_kv, k_data),
+                c.apply_all(*layer, ConditionerMap::ValueStore, n_kv, v_data),
+            )
+        });
+        if let Some((k, v)) = &mapped {
+            (k_data, v_data) = (k, v);
+        }
+        if k_data.iter().chain(v_data).any(|x| !x.is_finite()) {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "quantized_kv_append",
+                reason: "Keys and Values must be finite".to_string(),
+            });
+        }
         let projected =
             self.storage
                 .projected_bytes(past_len + new_len, self.n_kv_heads, self.head_dim)?;
         let extra = projected.saturating_sub(self.byte_breakdown().total());
         self.reservation.try_grow(extra)?;
-
-        let kc = k_new.contiguous()?;
-        let vc = v_new.contiguous()?;
-        let k_data = kc.as_contiguous_f32_slice()?;
-        let v_data = vc.as_contiguous_f32_slice()?;
-        let n_kv = self.n_kv_heads;
         let hd = self.head_dim;
 
         for t in 0..new_len {
@@ -218,6 +264,9 @@ impl QuantizedLayerKvCache {
     pub fn dequantize_token_head_k(&self, tok: usize, kv_h: usize, out: &mut [f32]) -> Result<()> {
         self.validate_dequant_args(tok, kv_h, out.len())?;
         self.storage.decode_key(tok, kv_h, self.n_kv_heads, out);
+        if let Some((c, layer)) = &self.conditioner {
+            c.unmap_key(*layer, kv_h, out);
+        }
         Ok(())
     }
 
@@ -225,6 +274,10 @@ impl QuantizedLayerKvCache {
     pub fn dequantize_token_head_v(&self, tok: usize, kv_h: usize, out: &mut [f32]) -> Result<()> {
         self.validate_dequant_args(tok, kv_h, out.len())?;
         self.storage.decode_value(tok, kv_h, self.n_kv_heads, out);
+        if let Some((c, layer)) = &self.conditioner {
+            let stored = out.to_vec();
+            c.apply(*layer, ConditionerMap::OutputRead, kv_h, &stored, out);
+        }
         Ok(())
     }
 
@@ -240,10 +293,11 @@ impl QuantizedLayerKvCache {
             let b = self.reservation.reserved_bytes();
             return Ok((b, b));
         }
-        if target == KvPrecision::Kivi2Bit && kivi_residual_len == 0 {
+        if target == KvPrecision::Kivi2Bit && (kivi_residual_len == 0 || self.conditioner.is_some())
+        {
             return Err(MnemosyneError::InvalidParameter {
                 name: "kivi_residual_len",
-                reason: "kivi_residual_len must be > 0".to_string(),
+                reason: "kivi_residual_len must be > 0 and no conditioner may be set".to_string(),
             });
         }
 

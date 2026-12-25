@@ -4,12 +4,14 @@ use half::{bf16, f16};
 use mnemosyne_cpu::{
     KernelTier, axpy_f32_bf16_with_tier, axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier,
     axpy_f32_i8_with_tier, axpy_f32_with_tier, dot_f32_bf16_with_tier, dot_f32_f16_with_tier,
-    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_with_tier,
+    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_tile, dot_f32_with_tier,
+    tile_kernels_available,
 };
 
+use super::MidBits;
 use super::codec::{
-    dequantize_symmetric_i4_packed, dequantize_symmetric_i8, quantize_symmetric_i4_packed,
-    quantize_symmetric_i8,
+    MID_CHUNK, decode_mid, decode_mid_with_tier, dequantize_symmetric_i4_packed,
+    dequantize_symmetric_i8, encode_mid, quantize_symmetric_i4_packed, quantize_symmetric_i8,
 };
 
 /// Vectors of `head_dim` elements stored one after the other in a single encoding.
@@ -31,6 +33,17 @@ pub(super) enum Payload {
         q: Vec<u8>,
         scale: Vec<f32>,
     },
+    /// Codes `i + 1/2` with `bits` bits, packed, with one scale per vector.
+    Mid {
+        bits: MidBits,
+        q: Vec<u8>,
+        scale: Vec<f32>,
+    },
+}
+
+/// Bytes of `hd` packed codes.
+const fn mid_bytes(bits: MidBits, hd: usize) -> usize {
+    (hd * bits.bits()).div_ceil(8)
 }
 
 /// Vector `idx` of a buffer that stores `len` units per vector.
@@ -53,6 +66,19 @@ impl Payload {
         }
     }
 
+    pub(super) const fn mid(bits: MidBits) -> Self {
+        Self::Mid {
+            bits,
+            q: Vec::new(),
+            scale: Vec::new(),
+        }
+    }
+
+    /// Whether the stored scale is the largest magnitude of the vector over the largest code.
+    pub(super) const fn has_max_abs_scale(&self) -> bool {
+        matches!(self, Self::Int8 { .. } | Self::Int4 { .. })
+    }
+
     /// Bytes per vector of `hd` elements, including its scale.
     pub(super) const fn bytes_per_vector(&self, hd: usize) -> usize {
         match self {
@@ -60,6 +86,7 @@ impl Payload {
             Self::F16(_) | Self::Bf16(_) => hd * size_of::<u16>(),
             Self::Int8 { .. } => hd + size_of::<f32>(),
             Self::Int4 { .. } => hd.div_ceil(2) + size_of::<f32>(),
+            Self::Mid { bits, .. } => mid_bytes(*bits, hd) + size_of::<f32>(),
         }
     }
 
@@ -69,14 +96,16 @@ impl Payload {
             Self::F32(x) => x.len() * size_of::<f32>(),
             Self::F16(x) | Self::Bf16(x) => x.len() * size_of::<u16>(),
             Self::Int8 { q, .. } => q.len(),
-            Self::Int4 { q, .. } => q.len(),
+            Self::Int4 { q, .. } | Self::Mid { q, .. } => q.len(),
         }
     }
 
     /// Per-vector scales of the integer encodings.
     pub(super) fn scales(&self) -> Option<&[f32]> {
         match self {
-            Self::Int8 { scale, .. } | Self::Int4 { scale, .. } => Some(scale),
+            Self::Int8 { scale, .. } | Self::Int4 { scale, .. } | Self::Mid { scale, .. } => {
+                Some(scale)
+            }
             Self::F32(_) | Self::F16(_) | Self::Bf16(_) => None,
         }
     }
@@ -90,7 +119,7 @@ impl Payload {
                 q.clear();
                 scale.clear();
             }
-            Self::Int4 { q, scale } => {
+            Self::Int4 { q, scale } | Self::Mid { q, scale, .. } => {
                 q.clear();
                 scale.clear();
             }
@@ -108,6 +137,10 @@ impl Payload {
             }
             Self::Int4 { q, scale } => {
                 q.reserve(n * hd.div_ceil(2));
+                scale.reserve(n);
+            }
+            Self::Mid { bits, q, scale } => {
+                q.reserve(n * mid_bytes(*bits, hd));
                 scale.reserve(n);
             }
         }
@@ -128,6 +161,11 @@ impl Payload {
                 let start = q.len();
                 q.resize(start + x.len().div_ceil(2), 0);
                 scale.push(quantize_symmetric_i4_packed(x, &mut q[start..]));
+            }
+            Self::Mid { bits, q, scale } => {
+                let start = q.len();
+                q.resize(start + mid_bytes(*bits, x.len()), 0);
+                scale.push(encode_mid(x, bits.bits(), &mut q[start..]));
             }
         }
     }
@@ -153,6 +191,12 @@ impl Payload {
             Self::Int4 { q, scale } => {
                 dequantize_symmetric_i4_packed(vector(q, idx, hd.div_ceil(2)), scale[idx], out);
             }
+            Self::Mid { bits, q, scale } => {
+                decode_mid(vector(q, idx, mid_bytes(*bits, hd)), bits.bits(), out);
+                for x in out {
+                    *x *= scale[idx];
+                }
+            }
         }
     }
 
@@ -169,6 +213,23 @@ impl Payload {
             Self::Int4 { q, scale } => {
                 dot_f32_i4_packed_with_tier(query, vector(q, idx, hd.div_ceil(2)), tier)
                     * scale[idx]
+            }
+            Self::Mid { bits, q, scale } => {
+                let mut row = vec![0.0_f32; hd];
+                decode_mid_with_tier(
+                    vector(q, idx, mid_bytes(*bits, hd)),
+                    bits.bits(),
+                    &mut row,
+                    tier,
+                );
+                // The tile kernel, so that prompts and single rows give the same bits.
+                let mut score = [0.0_f32];
+                if tile_kernels_available(tier, hd) {
+                    dot_f32_tile(query, &row, &mut score);
+                } else {
+                    score[0] = dot_f32_with_tier(query, &row, tier);
+                }
+                score[0] * scale[idx]
             }
         }
     }
@@ -214,6 +275,18 @@ impl Payload {
             Self::Int8 { q, .. } => axpy_f32_i8_with_tier(alpha, vector(q, idx, hd), out, tier),
             Self::Int4 { q, .. } => {
                 axpy_f32_i4_packed_with_tier(alpha, vector(q, idx, hd.div_ceil(2)), out, tier);
+            }
+            Self::Mid { bits, q, .. } => {
+                let packed = vector(q, idx, mid_bytes(*bits, hd));
+                let mut buffer = [0.0_f32; MID_CHUNK];
+                for (packed, out) in packed
+                    .chunks(MID_CHUNK / 8 * bits.bits())
+                    .zip(out.chunks_mut(MID_CHUNK))
+                {
+                    let row = &mut buffer[..out.len()];
+                    decode_mid_with_tier(packed, bits.bits(), row, tier);
+                    axpy_f32_with_tier(alpha, row, out, tier);
+                }
             }
         }
     }
