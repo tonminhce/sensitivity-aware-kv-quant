@@ -1,0 +1,118 @@
+{
+ "schema": "j9_conditioned_retrieval_protocol_v1",
+ "locked_at_utc": "2026-12-24T22:37:27+00:00",
+ "status": "Locked after exploratory retrieval on development articles (Qwen3-1.7B, 2K and 4K, 18 items per cell: conditioned 4-bit 17 and 17, F16 17 and 18) and before any output on the documents below.",
+ "engine": "Rust evaluator, 8 threads, prefill chunks of 64 tokens",
+ "files": {
+  "research/run_stage8_retrieval.py": "a0355673dec50801a418ded5ac0d6254157ca84f598fd31d6c24915c5c9a3c3b",
+  "target/ext_bin/mnemosyne-batch-eval-cond": "145ec045c77e45257779ab0e63142a2894de345e6c8b9031378ce85820856819",
+  "benchmarks/j7_revision/sealed_test_splits_v1.json": "c37817d0c123f00c18bcd27ec6f61dc320639247eefbee51956327c92c1705f8",
+  "benchmarks/baselines/j7_confirm_ppl_windows_x86_64.json": "4f33d384ed3dbce9da8918930c7a1ec0258e40b39bbbc2c468a6bfaf85f7a50f"
+ },
+ "documents": "Articles 60-119 of test_ppl joined in order. Document i starts at article 4 i (cyclic), so the 2K documents are disjoint and neighbouring 4K documents share half of their text. One passkey per document, three depths. Greedy decoding, at most 48 new tokens.",
+ "scoring": "The full passkey occurs in the output (as in stages 3 and 4).",
+ "n_documents": 15,
+ "depths": [
+  0.15,
+  0.5,
+  0.85
+ ],
+ "margin": 0.1,
+ "models": {
+  "qwen3-1.7b": {
+   "contexts": [
+    2048,
+    4096
+   ],
+   "gguf_sha256": "c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5",
+   "maps_sha256": "5a7565714957cc3caad2e5b8eb47125bc23f1d6418f1bb0629246949eca98522",
+   "arms": {
+    "f16": {
+     "kv_dtype": "f16",
+     "kv_profile": "uniform",
+     "bytes": 114688
+    },
+    "paper_k8v4": {
+     "kv_dtype": "int8k4v",
+     "kv_profile": "uniform",
+     "bytes": 44800
+    },
+    "paper_key": {
+     "kv_dtype": "int4",
+     "kv_profile": "layers-int8k4v,int8k4v,int8k4v,int8k4v,int8k4v,int8k4v,int8k4v,int8k4v,int4,int8k4v,int8k4v,int4,int8k4v,int4,int4,int8k4v,int4,int8k4v,int4,int4,int4,int4,int4,int4,int4,int4,int4,int8k4v",
+     "bytes": 37632
+    },
+    "paper_u4": {
+     "kv_dtype": "int4",
+     "kv_profile": "uniform",
+     "bytes": 30464
+    },
+    "diag_u4": {
+     "kv_dtype": "mid4k4v",
+     "kv_profile": "uniform",
+     "kv_conditioner": "target/conditioners/compact/qwen3-1.7b_diag_diag.mkvc",
+     "bytes": 30464
+    },
+    "diag_u3": {
+     "kv_dtype": "mid3k3v",
+     "kv_profile": "uniform",
+     "kv_conditioner": "target/conditioners/compact/qwen3-1.7b_diag_diag.mkvc",
+     "bytes": 23296
+    }
+   }
+  },
+  "qwen3-4b": {
+   "contexts": [
+    4096
+   ],
+   "gguf_sha256": "e0ba675d86ab277c61701c6793659b2ae801d95e3be791464c321e6fbf613be2",
+   "maps_sha256": "1a81ad9ca102864525db8781cc5bd4e2069da453afadaab67ba812a7c7a8abd4",
+   "arms": {
+    "f16": {
+     "kv_dtype": "f16",
+     "kv_profile": "uniform",
+     "bytes": 147456
+    },
+    "paper_k8v4": {
+     "kv_dtype": "int8k4v",
+     "kv_profile": "uniform",
+     "bytes": 57600
+    },
+    "paper_key": {
+     "kv_dtype": "int4",
+     "kv_profile": "layers-int8k4v,int8k4v,int8k4v,int4,int8k4v,int8k4v,int8k4v,int4,int8k4v,int4,int8k4v,int8k4v,int8k4v,int4,int8k4v,int4,int8k4v,int4,int8k4v,int4,int4,int8k4v,int4,int8k4v,int4,int4,int4,int4,int4,int4,int8k4v,int4,int4,int4,int8k4v,int8k4v",
+     "bytes": 48384
+    },
+    "paper_u4": {
+     "kv_dtype": "int4",
+     "kv_profile": "uniform",
+     "bytes": 39168
+    },
+    "diag_u4": {
+     "kv_dtype": "mid4k4v",
+     "kv_profile": "uniform",
+     "kv_conditioner": "target/conditioners/compact/qwen3-4b_diag_diag.mkvc",
+     "bytes": 39168
+    },
+    "diag_u3": {
+     "kv_dtype": "mid3k3v",
+     "kv_profile": "uniform",
+     "kv_conditioner": "target/conditioners/compact/qwen3-4b_diag_diag.mkvc",
+     "bytes": 29952
+    }
+   }
+  }
+ },
+ "primary": {
+  "R1": "diag_u4 > paper_u4 at equal bytes (one-sided exact sign-flip over documents, contexts pooled per document; Holm over the 2 models).",
+  "R2": "diag_u4 is not worse than f16 by 10 points or more (lower 5% point of the bootstrap over documents above -0.10)."
+ },
+ "secondary": [
+  "diag_u4 against paper_key (fewer bytes) and paper_k8v4, two-sided exact sign-flip",
+  "diag_u3 against f16",
+  "hits per context and depth"
+ ],
+ "rules": [
+  "All arms, contexts and items are reported whatever the outcome."
+ ]
+}

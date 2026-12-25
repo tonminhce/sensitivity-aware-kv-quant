@@ -2676,3 +2676,70 @@ Following an independent 10-page forensic review of commit `fe8cb24` (`Phan_bien
 This note supersedes the article counts and broad interpretation in §11 above. The source was WikiText-2 raw **train**. Of 620 distinct titles, the manifests reserve 279 disjoint articles. The PPL evaluation used nested subsets of **60 distinct articles** from a pool of 120, giving **220 article–setting pairs** (60/40/60/30/30). The paired P1 Key vs P1 Joint PPL direction remains favorable in all five settings. QA uses 80 synthetic facts inserted in separate texts. Retrieval uses 20/16/10 nested articles at 1K/2K/4K from 40 reserved, with three depths per article. Uniform K8V4 comparisons are descriptive. P1 Key vs Early Key's QA whole-line EM has unadjusted Monte Carlo p ≈ 0.0026. The 0.0001 value applies to their containment contrast.
 
 [Read-only audit](reviews/audit_journal_1967bff.py) and [output](reviews/audit_journal_1967bff.txt) preserve the checks and a post-hoc enumeration of 4K sign flips. No model reruns, protocol changes, or raw artifact edits. See [the author review](../paper/reviews/journal_draft_review_vi.md) for distinctions between the timed and tested selectors.
+
+---
+
+## 12. Locked runs on the second host (Mac mini M4, 2026-12-24/25)
+
+Never pair these values with Windows values: every comparison below is within one host and one frozen evaluator (`stage4_amendment_second_host.md`).
+
+### 12.1 Stage 4 tasks (`j7_ext_tasks_macos_arm64.json`, 3,096 of 3,096 jobs)
+
+Passkey retrieval, Qwen3-1.7B, 20 / 16 / 10 articles with three depths each:
+
+| Schedule | 1K | 2K | 4K | Pooled |
+| :--- | ---: | ---: | ---: | ---: |
+| `uniform_k8v4` | 60/60 | 48/48 | 30/30 | 138/138 |
+| `uniform_f16` | 60/60 | 48/48 | 30/30 | 138/138 |
+| `uniform_k8v8` | 60/60 | 47/48 | 30/30 | 137/138 |
+| `P1_key` | 54/60 | 43/48 | 30/30 | 127/138 |
+| `RRF_key` | 55/60 | 44/48 | 28/30 | 127/138 |
+| `KL_sweep_key` | 57/60 | 39/48 | 27/30 | 123/138 |
+| `First_key` | 44/60 | 38/48 | 24/30 | 106/138 |
+| `P1_joint` | 34/60 | 23/48 | 9/30 | 66/138 |
+| `rand_keepL0_s1` | 30/60 | 8/48 | 12/30 | 50/138 |
+| `uniform_k4v4` | 0/60 | 0/48 | 0/30 | 0/138 |
+| `P1_val_only` | 0/60 | 0/48 | 0/30 | 0/138 |
+| `rand_dropL0_s1` | 0/60 | 0/48 | 0/30 | 0/138 |
+
+Primary contrasts, pooled over contexts, exact sign flips over 20 articles, Holm:
+
+- `P1_key_vs_P1_joint`: +41.7 points, 95% CI [+30.3, +52.5], Holm p = 4.6e-05.
+- `P1_key_vs_P1_val_only`: +91.9 points, 95% CI [+86.4, +96.7], Holm p = 7.6e-06.
+- `P1_key_vs_First_key`: +14.7 points, 95% CI [+6.4, +24.7], Holm p = 0.0068.
+- `RRF_key_vs_First_key`: +14.2 points, 95% CI [+3.9, +25.6], Holm p = 0.0075.
+- Secondary: at 16% fewer bytes `P1_key` loses against `uniform_k8v4` (-8.1 points, p = 0.016).
+
+Question answering, 80 articles, answer contained / whole-line exact match:
+
+| Schedule | Phi-4-mini | SmolLM3-3B |
+| :--- | ---: | ---: |
+| `uniform_f16` | 79 / 50 | 48 / 33 |
+| `uniform_k8v4` | 79 / 54 | 64 / 41 |
+| `uniform_k4v4` | 73 / 42 | 71 / 49 |
+| `P1_key` | 77 / 54 | 65 / 48 |
+| `RRF_key` | 80 / 56 | 70 / 50 |
+| `P4_causal_key` | 74 / 48 | 75 / 57 |
+| `First_key` | 77 / 48 | 68 / 47 |
+| `P1_joint` | 78 / 46 | 75 / 58 |
+| `P1_val_only` | 77 / 47 | 73 / 53 |
+
+- **Against the hypothesis:** on SmolLM3-3B `P1_key` is worse than `P1_joint` (-12.5 points, 95% CI [-21.2, -5.0], Holm p = 0.025). On Phi-4-mini no primary contrast differs (near the ceiling).
+- On SmolLM3-3B most quantized caches score above F16 (48/80), K4V4 included (71/80). Containment is therefore a doubtful measure of quantization damage on this model. That was seen after the result and does not cancel it: the contrast above stays a locked result against the hypothesis.
+
+### 12.2 Stage 8: passkey retrieval with a conditioned 4-bit cache (`j9_conditioned_retrieval_macos_arm64.json`, lock `6a78802f...`)
+
+15 documents from sealed articles, three depths; Qwen3-1.7B at 2K and 4K (90 items), Qwen3-4B at 4K (45 items). `diag` = channel scaling plus Hadamard rotation from calibration statistics, chosen on development data before the lock.
+
+| Arm | Qwen3-1.7B | Qwen3-4B |
+| :--- | ---: | ---: |
+| F16 | 90/90 | 45/45 |
+| paper codes, K8V4 | 90/90 | 45/45 |
+| paper codes, `P1_key` | 88/90 | 45/45 |
+| paper codes, K4V4 | 0/90 | 0/45 |
+| `diag`, K4V4 | 90/90 | 45/45 |
+| `diag`, K3V3 | 88/90 | 45/45 |
+
+- R1 (conditioned above paper codes at equal bytes): holds on both models, +100 points, Holm p = 6e-05.
+- R2 (not worse than F16 by 10 points or more): holds on both models; no item is lost.
+- Limits: the reference arm fails completely and every other arm is at or near the ceiling, so the test shows that 4 bits suffice for this task with a conditioned cache. It cannot rank the conditioned cache against K8V4 or `P1_key`, and it says nothing about harder tasks. `diag` at 3 bits is secondary.

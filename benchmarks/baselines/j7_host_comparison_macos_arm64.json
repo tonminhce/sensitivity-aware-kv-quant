@@ -1,0 +1,857 @@
+{
+ "purpose": "Descriptive: distance of the Mac evaluator to the stored workstation NLL, next to the effect of a last-bit change on the same machine. Nothing is selected with it.",
+ "host": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+ "how": "Diagnostic build with the kernels of the frozen evaluator. reordered_sum: the four partial sums of the KV dot kernels are added in another order. Five confirmation articles, eight arms, three models.",
+ "workstation": {
+  "median_abs": 0.00241,
+  "mean": 0.0003486141666666666,
+  "max_abs": 0.0759
+ },
+ "reordered_sum": {
+  "median_abs": 0.0023597222474522894,
+  "mean": 0.0012992068157137151,
+  "max_abs": 0.1434327583720949
+ },
+ "jobs": [
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_f16__wt_train_0574",
+   "nll_mac": 1447.5115379587178,
+   "workstation_over_mac_minus_1": -0.000431,
+   "reordered_sum_over_mac_minus_1": -0.0018633330038840823
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_f16__wt_train_0612",
+   "nll_mac": 1662.4735351509366,
+   "workstation_over_mac_minus_1": -0.00179,
+   "reordered_sum_over_mac_minus_1": -0.0007017174864517584
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_f16__wt_train_0082",
+   "nll_mac": 1500.5499556289847,
+   "workstation_over_mac_minus_1": -0.00104,
+   "reordered_sum_over_mac_minus_1": -0.0002266413833241776
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_f16__wt_train_0072",
+   "nll_mac": 1578.8883081528802,
+   "workstation_over_mac_minus_1": 0.000741,
+   "reordered_sum_over_mac_minus_1": -6.248272789888265e-05
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_f16__wt_train_0567",
+   "nll_mac": 1908.049842276112,
+   "workstation_over_mac_minus_1": 0.000389,
+   "reordered_sum_over_mac_minus_1": 0.002368090705034298
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v8__wt_train_0574",
+   "nll_mac": 1452.1445948289029,
+   "workstation_over_mac_minus_1": 0.00122,
+   "reordered_sum_over_mac_minus_1": -0.0018101657728244458
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v8__wt_train_0612",
+   "nll_mac": 1683.6354469012936,
+   "workstation_over_mac_minus_1": 0.00241,
+   "reordered_sum_over_mac_minus_1": 0.0025007105397132356
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v8__wt_train_0082",
+   "nll_mac": 1502.3882435297844,
+   "workstation_over_mac_minus_1": 0.00424,
+   "reordered_sum_over_mac_minus_1": 0.00780593494951165
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v8__wt_train_0072",
+   "nll_mac": 1578.7569205888296,
+   "workstation_over_mac_minus_1": 0.00216,
+   "reordered_sum_over_mac_minus_1": -0.0007095684877455044
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v8__wt_train_0567",
+   "nll_mac": 1920.5229450960219,
+   "workstation_over_mac_minus_1": -0.000793,
+   "reordered_sum_over_mac_minus_1": -0.002850612083008852
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "KL_sweep_key__wt_train_0574",
+   "nll_mac": 1467.6320923986216,
+   "workstation_over_mac_minus_1": -0.0031,
+   "reordered_sum_over_mac_minus_1": 0.0009665506857876593
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "KL_sweep_key__wt_train_0612",
+   "nll_mac": 1705.6798478667326,
+   "workstation_over_mac_minus_1": -0.0179,
+   "reordered_sum_over_mac_minus_1": -0.001521131584035662
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "KL_sweep_key__wt_train_0082",
+   "nll_mac": 1426.3579411970077,
+   "workstation_over_mac_minus_1": -0.00961,
+   "reordered_sum_over_mac_minus_1": 0.010273848814395414
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "KL_sweep_key__wt_train_0072",
+   "nll_mac": 1583.4870054586904,
+   "workstation_over_mac_minus_1": 0.00233,
+   "reordered_sum_over_mac_minus_1": -0.0016608387718437534
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "KL_sweep_key__wt_train_0567",
+   "nll_mac": 1906.408529624788,
+   "workstation_over_mac_minus_1": 0.0053,
+   "reordered_sum_over_mac_minus_1": 0.008074383942843655
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v4__wt_train_0574",
+   "nll_mac": 1446.8782455902692,
+   "workstation_over_mac_minus_1": -0.00194,
+   "reordered_sum_over_mac_minus_1": 0.0014197769192931808
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v4__wt_train_0612",
+   "nll_mac": 1695.8230399167091,
+   "workstation_over_mac_minus_1": -0.00164,
+   "reordered_sum_over_mac_minus_1": 0.0017200531011201114
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v4__wt_train_0082",
+   "nll_mac": 1507.4756271745352,
+   "workstation_over_mac_minus_1": -0.0137,
+   "reordered_sum_over_mac_minus_1": -0.0034333930577588045
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v4__wt_train_0072",
+   "nll_mac": 1573.12865263734,
+   "workstation_over_mac_minus_1": 0.0073,
+   "reordered_sum_over_mac_minus_1": 0.005578812754834406
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k8v4__wt_train_0567",
+   "nll_mac": 1924.2204166336433,
+   "workstation_over_mac_minus_1": 0.00706,
+   "reordered_sum_over_mac_minus_1": 0.0006489045204480792
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k4v4__wt_train_0574",
+   "nll_mac": 5183.837303736781,
+   "workstation_over_mac_minus_1": -0.0274,
+   "reordered_sum_over_mac_minus_1": -0.023143116796104146
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k4v4__wt_train_0612",
+   "nll_mac": 5500.397333718777,
+   "workstation_over_mac_minus_1": -0.06,
+   "reordered_sum_over_mac_minus_1": -0.10213202430401958
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k4v4__wt_train_0082",
+   "nll_mac": 5107.180888297145,
+   "workstation_over_mac_minus_1": -0.0115,
+   "reordered_sum_over_mac_minus_1": -0.00382140748882831
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k4v4__wt_train_0072",
+   "nll_mac": 5741.263681084851,
+   "workstation_over_mac_minus_1": 0.0759,
+   "reordered_sum_over_mac_minus_1": 0.1434327583720949
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "uniform_k4v4__wt_train_0567",
+   "nll_mac": 4717.74434764413,
+   "workstation_over_mac_minus_1": -0.00633,
+   "reordered_sum_over_mac_minus_1": 0.0032384894203363324
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_key__wt_train_0574",
+   "nll_mac": 1460.6040880808596,
+   "workstation_over_mac_minus_1": 0.0013,
+   "reordered_sum_over_mac_minus_1": 0.010136427226627776
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_key__wt_train_0612",
+   "nll_mac": 1711.9472569944612,
+   "workstation_over_mac_minus_1": -0.00944,
+   "reordered_sum_over_mac_minus_1": -0.0018895749722681598
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_key__wt_train_0082",
+   "nll_mac": 1429.5857986573374,
+   "workstation_over_mac_minus_1": 0.00493,
+   "reordered_sum_over_mac_minus_1": 0.003349381049325917
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_key__wt_train_0072",
+   "nll_mac": 1590.0972232317354,
+   "workstation_over_mac_minus_1": -0.00456,
+   "reordered_sum_over_mac_minus_1": -0.0022733993102173056
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_key__wt_train_0567",
+   "nll_mac": 1911.569064853624,
+   "workstation_over_mac_minus_1": 0.0123,
+   "reordered_sum_over_mac_minus_1": 0.016583035103302946
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_joint__wt_train_0574",
+   "nll_mac": 1624.065449498472,
+   "workstation_over_mac_minus_1": -0.00121,
+   "reordered_sum_over_mac_minus_1": -0.008162906291031669
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_joint__wt_train_0612",
+   "nll_mac": 1765.8285993879706,
+   "workstation_over_mac_minus_1": 0.00164,
+   "reordered_sum_over_mac_minus_1": 0.016929920842035706
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_joint__wt_train_0082",
+   "nll_mac": 1590.2069030215614,
+   "workstation_over_mac_minus_1": -0.00779,
+   "reordered_sum_over_mac_minus_1": 0.01909655788923348
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_joint__wt_train_0072",
+   "nll_mac": 1660.1661683545187,
+   "workstation_over_mac_minus_1": -0.00999,
+   "reordered_sum_over_mac_minus_1": -0.007883278216397893
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_joint__wt_train_0567",
+   "nll_mac": 1980.2727260647732,
+   "workstation_over_mac_minus_1": -0.00271,
+   "reordered_sum_over_mac_minus_1": -0.001856807032552532
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_val_only__wt_train_0574",
+   "nll_mac": 5294.214546920136,
+   "workstation_over_mac_minus_1": 0.06,
+   "reordered_sum_over_mac_minus_1": -0.041260027352008954
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_val_only__wt_train_0612",
+   "nll_mac": 5050.45982801917,
+   "workstation_over_mac_minus_1": 0.00614,
+   "reordered_sum_over_mac_minus_1": 0.011869519549744467
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_val_only__wt_train_0082",
+   "nll_mac": 5084.2972327797725,
+   "workstation_over_mac_minus_1": -0.036,
+   "reordered_sum_over_mac_minus_1": 0.00012408580869638364
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_val_only__wt_train_0072",
+   "nll_mac": 5098.193891035142,
+   "workstation_over_mac_minus_1": 0.0528,
+   "reordered_sum_over_mac_minus_1": 0.07007331352039681
+  },
+  {
+   "model": "qwen3-1.7b",
+   "job": "P1_val_only__wt_train_0567",
+   "nll_mac": 4622.05233595258,
+   "workstation_over_mac_minus_1": -0.00748,
+   "reordered_sum_over_mac_minus_1": 0.00028856520832887256
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_f16__wt_train_0574",
+   "nll_mac": 1268.7762953113424,
+   "workstation_over_mac_minus_1": -0.00135,
+   "reordered_sum_over_mac_minus_1": -0.0012631137335417097
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_f16__wt_train_0612",
+   "nll_mac": 1309.4757315935537,
+   "workstation_over_mac_minus_1": -0.000208,
+   "reordered_sum_over_mac_minus_1": 0.0007463136331398168
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_f16__wt_train_0082",
+   "nll_mac": 1133.6140889709384,
+   "workstation_over_mac_minus_1": -0.000198,
+   "reordered_sum_over_mac_minus_1": 0.001775633853900782
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_f16__wt_train_0072",
+   "nll_mac": 1132.9428053418126,
+   "workstation_over_mac_minus_1": 0.000969,
+   "reordered_sum_over_mac_minus_1": 0.0007252883682347111
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_f16__wt_train_0567",
+   "nll_mac": 1532.3712211100221,
+   "workstation_over_mac_minus_1": 0.000683,
+   "reordered_sum_over_mac_minus_1": 0.0008238985273476551
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v8__wt_train_0574",
+   "nll_mac": 1269.7503486742721,
+   "workstation_over_mac_minus_1": -0.000826,
+   "reordered_sum_over_mac_minus_1": 0.00011902192674173584
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v8__wt_train_0612",
+   "nll_mac": 1310.0844524955958,
+   "workstation_over_mac_minus_1": 0.00234,
+   "reordered_sum_over_mac_minus_1": 0.0020448375365902383
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v8__wt_train_0082",
+   "nll_mac": 1135.8406742750303,
+   "workstation_over_mac_minus_1": -0.0012,
+   "reordered_sum_over_mac_minus_1": -0.0006328657005562066
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v8__wt_train_0072",
+   "nll_mac": 1133.7499860357618,
+   "workstation_over_mac_minus_1": -0.000884,
+   "reordered_sum_over_mac_minus_1": -0.0007441784733845935
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v8__wt_train_0567",
+   "nll_mac": 1532.9770056379966,
+   "workstation_over_mac_minus_1": 0.000437,
+   "reordered_sum_over_mac_minus_1": -0.0007105821579826976
+  },
+  {
+   "model": "phi4-mini",
+   "job": "KL_sweep_key__wt_train_0574",
+   "nll_mac": 1310.7653720079163,
+   "workstation_over_mac_minus_1": 0.00145,
+   "reordered_sum_over_mac_minus_1": -0.0037319909115118843
+  },
+  {
+   "model": "phi4-mini",
+   "job": "KL_sweep_key__wt_train_0612",
+   "nll_mac": 1369.6031651066687,
+   "workstation_over_mac_minus_1": -0.00559,
+   "reordered_sum_over_mac_minus_1": -0.007337327075375932
+  },
+  {
+   "model": "phi4-mini",
+   "job": "KL_sweep_key__wt_train_0082",
+   "nll_mac": 1157.2284593456457,
+   "workstation_over_mac_minus_1": 0.000215,
+   "reordered_sum_over_mac_minus_1": 0.00711590235207149
+  },
+  {
+   "model": "phi4-mini",
+   "job": "KL_sweep_key__wt_train_0072",
+   "nll_mac": 1161.5173845451964,
+   "workstation_over_mac_minus_1": 0.00567,
+   "reordered_sum_over_mac_minus_1": 0.0043926805326734986
+  },
+  {
+   "model": "phi4-mini",
+   "job": "KL_sweep_key__wt_train_0567",
+   "nll_mac": 1556.3216313652113,
+   "workstation_over_mac_minus_1": 0.00445,
+   "reordered_sum_over_mac_minus_1": 0.004771304469873394
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v4__wt_train_0574",
+   "nll_mac": 1303.8655980380263,
+   "workstation_over_mac_minus_1": -0.000578,
+   "reordered_sum_over_mac_minus_1": 0.00282635237486506
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v4__wt_train_0612",
+   "nll_mac": 1332.119140705847,
+   "workstation_over_mac_minus_1": -0.000604,
+   "reordered_sum_over_mac_minus_1": -2.6810027724200047e-05
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v4__wt_train_0082",
+   "nll_mac": 1148.075149907387,
+   "workstation_over_mac_minus_1": 0.00241,
+   "reordered_sum_over_mac_minus_1": 0.0005083561630876421
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v4__wt_train_0072",
+   "nll_mac": 1151.3310296679795,
+   "workstation_over_mac_minus_1": -0.00342,
+   "reordered_sum_over_mac_minus_1": 0.0022178724105261782
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k8v4__wt_train_0567",
+   "nll_mac": 1539.1259507044804,
+   "workstation_over_mac_minus_1": 0.000185,
+   "reordered_sum_over_mac_minus_1": 0.0016928194396181873
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k4v4__wt_train_0574",
+   "nll_mac": 1345.4467456730497,
+   "workstation_over_mac_minus_1": -0.00398,
+   "reordered_sum_over_mac_minus_1": 0.016133834091104138
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k4v4__wt_train_0612",
+   "nll_mac": 1404.0725342681726,
+   "workstation_over_mac_minus_1": 0.00681,
+   "reordered_sum_over_mac_minus_1": 0.002633840642702001
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k4v4__wt_train_0082",
+   "nll_mac": 1212.124532259598,
+   "workstation_over_mac_minus_1": 0.00964,
+   "reordered_sum_over_mac_minus_1": 0.0023513537898702808
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k4v4__wt_train_0072",
+   "nll_mac": 1212.7345802969332,
+   "workstation_over_mac_minus_1": -0.00759,
+   "reordered_sum_over_mac_minus_1": -0.007992330122120528
+  },
+  {
+   "model": "phi4-mini",
+   "job": "uniform_k4v4__wt_train_0567",
+   "nll_mac": 1631.8755402970287,
+   "workstation_over_mac_minus_1": -0.00455,
+   "reordered_sum_over_mac_minus_1": -0.011161357562112229
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_key__wt_train_0574",
+   "nll_mac": 1304.179064223876,
+   "workstation_over_mac_minus_1": 0.00382,
+   "reordered_sum_over_mac_minus_1": -0.0011339824512951457
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_key__wt_train_0612",
+   "nll_mac": 1375.5538291381345,
+   "workstation_over_mac_minus_1": 0.00181,
+   "reordered_sum_over_mac_minus_1": -0.002055735170407469
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_key__wt_train_0082",
+   "nll_mac": 1189.1396834628415,
+   "workstation_over_mac_minus_1": -0.00445,
+   "reordered_sum_over_mac_minus_1": -0.014502124534806371
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_key__wt_train_0072",
+   "nll_mac": 1183.2903585670413,
+   "workstation_over_mac_minus_1": -0.00254,
+   "reordered_sum_over_mac_minus_1": -0.006479683314234763
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_key__wt_train_0567",
+   "nll_mac": 1574.095450361601,
+   "workstation_over_mac_minus_1": 0.00322,
+   "reordered_sum_over_mac_minus_1": 0.004411783487069831
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_joint__wt_train_0574",
+   "nll_mac": 1339.3940607827385,
+   "workstation_over_mac_minus_1": -0.00855,
+   "reordered_sum_over_mac_minus_1": 0.004885591888475815
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_joint__wt_train_0612",
+   "nll_mac": 1372.6658110877167,
+   "workstation_over_mac_minus_1": 0.0081,
+   "reordered_sum_over_mac_minus_1": 0.010302383785226743
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_joint__wt_train_0082",
+   "nll_mac": 1188.0876245552743,
+   "workstation_over_mac_minus_1": 0.00186,
+   "reordered_sum_over_mac_minus_1": -0.00746072712361967
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_joint__wt_train_0072",
+   "nll_mac": 1178.4041925877943,
+   "workstation_over_mac_minus_1": -0.000148,
+   "reordered_sum_over_mac_minus_1": -0.003990167731903971
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_joint__wt_train_0567",
+   "nll_mac": 1588.7387424111967,
+   "workstation_over_mac_minus_1": -0.00105,
+   "reordered_sum_over_mac_minus_1": -0.003537162672682892
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_val_only__wt_train_0574",
+   "nll_mac": 1346.6943496810163,
+   "workstation_over_mac_minus_1": -0.00232,
+   "reordered_sum_over_mac_minus_1": 0.007671930116271097
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_val_only__wt_train_0612",
+   "nll_mac": 1417.534691755905,
+   "workstation_over_mac_minus_1": -0.0159,
+   "reordered_sum_over_mac_minus_1": -0.016574407033814076
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_val_only__wt_train_0082",
+   "nll_mac": 1207.3359602407754,
+   "workstation_over_mac_minus_1": -0.0015,
+   "reordered_sum_over_mac_minus_1": 0.0014239487486036317
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_val_only__wt_train_0072",
+   "nll_mac": 1190.4858318396152,
+   "workstation_over_mac_minus_1": 0.0157,
+   "reordered_sum_over_mac_minus_1": 0.007619838038452897
+  },
+  {
+   "model": "phi4-mini",
+   "job": "P1_val_only__wt_train_0567",
+   "nll_mac": 1609.6841573805593,
+   "workstation_over_mac_minus_1": -0.00644,
+   "reordered_sum_over_mac_minus_1": -0.0071846174794276685
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_f16__wt_train_0574",
+   "nll_mac": 1169.5527471012024,
+   "workstation_over_mac_minus_1": -1.28e-05,
+   "reordered_sum_over_mac_minus_1": -0.0011205432601192333
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_f16__wt_train_0612",
+   "nll_mac": 1261.8821541004688,
+   "workstation_over_mac_minus_1": 0.00153,
+   "reordered_sum_over_mac_minus_1": -0.00018135502631744238
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_f16__wt_train_0082",
+   "nll_mac": 1152.299361563998,
+   "workstation_over_mac_minus_1": 0.000478,
+   "reordered_sum_over_mac_minus_1": -0.002887083938428625
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_f16__wt_train_0072",
+   "nll_mac": 1201.7265392210984,
+   "workstation_over_mac_minus_1": -0.00172,
+   "reordered_sum_over_mac_minus_1": -0.000904831176937626
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_f16__wt_train_0567",
+   "nll_mac": 1484.359215644518,
+   "workstation_over_mac_minus_1": 0.000968,
+   "reordered_sum_over_mac_minus_1": 0.00025185645206682317
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v8__wt_train_0574",
+   "nll_mac": 1167.0921411870024,
+   "workstation_over_mac_minus_1": 0.00152,
+   "reordered_sum_over_mac_minus_1": 0.00028495822447038854
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v8__wt_train_0612",
+   "nll_mac": 1262.5843216380656,
+   "workstation_over_mac_minus_1": 0.000549,
+   "reordered_sum_over_mac_minus_1": -9.812482713544846e-05
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v8__wt_train_0082",
+   "nll_mac": 1151.1704141072325,
+   "workstation_over_mac_minus_1": 0.000591,
+   "reordered_sum_over_mac_minus_1": 0.0005312060660001006
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v8__wt_train_0072",
+   "nll_mac": 1199.7756052443929,
+   "workstation_over_mac_minus_1": 0.00231,
+   "reordered_sum_over_mac_minus_1": 0.001073964534748395
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v8__wt_train_0567",
+   "nll_mac": 1486.1374014136036,
+   "workstation_over_mac_minus_1": -0.000756,
+   "reordered_sum_over_mac_minus_1": -0.0006511769487610453
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "KL_sweep_key__wt_train_0574",
+   "nll_mac": 1170.9499494325569,
+   "workstation_over_mac_minus_1": 0.00205,
+   "reordered_sum_over_mac_minus_1": 0.0015612588701494623
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "KL_sweep_key__wt_train_0612",
+   "nll_mac": 1289.5842737092094,
+   "workstation_over_mac_minus_1": -0.000868,
+   "reordered_sum_over_mac_minus_1": 0.0024264706213272813
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "KL_sweep_key__wt_train_0082",
+   "nll_mac": 1157.623439860132,
+   "workstation_over_mac_minus_1": 0.00253,
+   "reordered_sum_over_mac_minus_1": 0.01159806751413095
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "KL_sweep_key__wt_train_0072",
+   "nll_mac": 1220.8560252274601,
+   "workstation_over_mac_minus_1": -0.00446,
+   "reordered_sum_over_mac_minus_1": -0.0035506812988731484
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "KL_sweep_key__wt_train_0567",
+   "nll_mac": 1499.4044141819925,
+   "workstation_over_mac_minus_1": 0.000315,
+   "reordered_sum_over_mac_minus_1": 0.00771097781736052
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v4__wt_train_0574",
+   "nll_mac": 1173.1672575895307,
+   "workstation_over_mac_minus_1": 0.000694,
+   "reordered_sum_over_mac_minus_1": 0.0005498565559582946
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v4__wt_train_0612",
+   "nll_mac": 1267.686881430402,
+   "workstation_over_mac_minus_1": -0.000731,
+   "reordered_sum_over_mac_minus_1": 0.00015885711493024424
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v4__wt_train_0082",
+   "nll_mac": 1159.4653292634764,
+   "workstation_over_mac_minus_1": -0.00266,
+   "reordered_sum_over_mac_minus_1": -0.0023044793796146434
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v4__wt_train_0072",
+   "nll_mac": 1214.2347099240785,
+   "workstation_over_mac_minus_1": -0.0012,
+   "reordered_sum_over_mac_minus_1": 0.0008798285788813587
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k8v4__wt_train_0567",
+   "nll_mac": 1495.2003319640655,
+   "workstation_over_mac_minus_1": -0.000359,
+   "reordered_sum_over_mac_minus_1": 0.001414686227372064
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k4v4__wt_train_0574",
+   "nll_mac": 1201.7295090939058,
+   "workstation_over_mac_minus_1": -5.94e-05,
+   "reordered_sum_over_mac_minus_1": -0.007695247801114191
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k4v4__wt_train_0612",
+   "nll_mac": 1299.4849665333165,
+   "workstation_over_mac_minus_1": 0.000755,
+   "reordered_sum_over_mac_minus_1": -0.004375134051752827
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k4v4__wt_train_0082",
+   "nll_mac": 1185.2011942580227,
+   "workstation_over_mac_minus_1": 0.0172,
+   "reordered_sum_over_mac_minus_1": 0.01860607229991995
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k4v4__wt_train_0072",
+   "nll_mac": 1245.1604659472578,
+   "workstation_over_mac_minus_1": 0.00323,
+   "reordered_sum_over_mac_minus_1": 0.0017356243519957015
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "uniform_k4v4__wt_train_0567",
+   "nll_mac": 1547.3329863502954,
+   "workstation_over_mac_minus_1": -0.00223,
+   "reordered_sum_over_mac_minus_1": -0.001682004960349981
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_key__wt_train_0574",
+   "nll_mac": 1176.9755134273212,
+   "workstation_over_mac_minus_1": -0.00235,
+   "reordered_sum_over_mac_minus_1": -0.0017083595387172856
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_key__wt_train_0612",
+   "nll_mac": 1280.3864928458165,
+   "workstation_over_mac_minus_1": 0.00317,
+   "reordered_sum_over_mac_minus_1": 0.0018838686496358559
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_key__wt_train_0082",
+   "nll_mac": 1177.069705065169,
+   "workstation_over_mac_minus_1": -0.00529,
+   "reordered_sum_over_mac_minus_1": -0.0052312648664000205
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_key__wt_train_0072",
+   "nll_mac": 1211.3306858776775,
+   "workstation_over_mac_minus_1": -9.61e-05,
+   "reordered_sum_over_mac_minus_1": 0.0014036185757684283
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_key__wt_train_0567",
+   "nll_mac": 1504.0150537988775,
+   "workstation_over_mac_minus_1": 0.0026,
+   "reordered_sum_over_mac_minus_1": 0.0021794282507370255
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_joint__wt_train_0574",
+   "nll_mac": 1184.5380027143044,
+   "workstation_over_mac_minus_1": 0.00398,
+   "reordered_sum_over_mac_minus_1": 0.010121425613888402
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_joint__wt_train_0612",
+   "nll_mac": 1283.4245290294034,
+   "workstation_over_mac_minus_1": 0.00872,
+   "reordered_sum_over_mac_minus_1": -0.001965573292508349
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_joint__wt_train_0082",
+   "nll_mac": 1169.298600055799,
+   "workstation_over_mac_minus_1": 0.00934,
+   "reordered_sum_over_mac_minus_1": 0.0017131749130612217
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_joint__wt_train_0072",
+   "nll_mac": 1234.6661290814925,
+   "workstation_over_mac_minus_1": -0.000603,
+   "reordered_sum_over_mac_minus_1": -4.3846701091032614e-05
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_joint__wt_train_0567",
+   "nll_mac": 1501.6543772093935,
+   "workstation_over_mac_minus_1": 0.00412,
+   "reordered_sum_over_mac_minus_1": 0.0034088046186449006
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_val_only__wt_train_0574",
+   "nll_mac": 1196.0474299845991,
+   "workstation_over_mac_minus_1": -0.00486,
+   "reordered_sum_over_mac_minus_1": -0.002600055607531848
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_val_only__wt_train_0612",
+   "nll_mac": 1284.2662631007506,
+   "workstation_over_mac_minus_1": 0.0089,
+   "reordered_sum_over_mac_minus_1": 0.006424777728529563
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_val_only__wt_train_0082",
+   "nll_mac": 1196.404626060924,
+   "workstation_over_mac_minus_1": -0.00683,
+   "reordered_sum_over_mac_minus_1": 0.002563327975864782
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_val_only__wt_train_0072",
+   "nll_mac": 1237.5854197850424,
+   "workstation_over_mac_minus_1": -0.00459,
+   "reordered_sum_over_mac_minus_1": -0.0020269006567358305
+  },
+  {
+   "model": "smollm3-3b",
+   "job": "P1_val_only__wt_train_0567",
+   "nll_mac": 1534.790369045607,
+   "workstation_over_mac_minus_1": -0.00174,
+   "reordered_sum_over_mac_minus_1": -0.0034429480382529576
+  }
+ ]
+}
