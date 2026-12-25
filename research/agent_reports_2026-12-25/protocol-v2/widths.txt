@@ -1,0 +1,2 @@
+3 bits; last step, widths and counts: {1: 6, 2: 121, 3: 320, 5: 64, 8: 1} newest block 5.0 below budget per step [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+4 bits; last step, widths and counts: {3: 132, 4: 315, 6: 64, 8: 1} newest block 6.0 below budget per step [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

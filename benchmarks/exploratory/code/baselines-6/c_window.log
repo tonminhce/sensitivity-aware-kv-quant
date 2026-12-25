@@ -1,0 +1,10 @@
+  s1n1, cache from the exact pass: largest difference to one query at a time 4.8e-07
+  s1n1, cache from the same pass: largest difference to one query at a time 5.4e-07
+  s128r256, cache from the exact pass: largest difference to one query at a time 6.0e-07
+  s128r256, cache from the same pass: largest difference to one query at a time 4.8e-07
+  s4r128, cache from the exact pass: largest difference to one query at a time 6.0e-07
+  s4r128, cache from the same pass: largest difference to one query at a time 4.8e-07
+  s4r64, cache from the exact pass: largest difference to one query at a time 6.0e-07
+  s4r64, cache from the same pass: largest difference to one query at a time 4.8e-07
+passed ['window'], 0s, peak 242 MB
+peak 242 MB

@@ -1,0 +1,41 @@
+3 complete texts
+s0k1v1    read  1.25 stored  1.25 bits/value  KL  345.7
+s256k2v0  read  1.62 stored  1.14 bits/value  KL 1059.3
+s256k1v1  read  1.75 stored  1.27 bits/value  KL  186.7
+s0k1v2    read  1.75 stored  1.75 bits/value  KL  132.4
+s0k2v1    read  1.75 stored  1.75 bits/value  KL  235.4
+s256k2v1  read  2.25 stored  1.77 bits/value  KL  101.8
+s0k2v2    read  2.25 stored  2.25 bits/value  KL   49.4
+s256k2v2  read  2.75 stored  2.27 bits/value  KL   35.0
+s256k3v1  read  2.75 stored  2.27 bits/value  KL   90.1
+s0k3v2    read  2.75 stored  2.75 bits/value  KL   34.8
+s1024k2v0 read  3.12 stored  1.20 bits/value  KL  317.5
+s1024k1v1 read  3.25 stored  1.32 bits/value  KL  128.5
+s256k3v2  read  3.25 stored  2.77 bits/value  KL   19.3
+s0k3v3    read  3.25 stored  3.25 bits/value  KL   10.5
+s1024k2v1 read  3.75 stored  1.82 bits/value  KL   57.1
+s1024k2v2 read  4.25 stored  2.32 bits/value  KL   24.9
+s1024k3v1 read  4.25 stored  2.32 bits/value  KL   47.0
+s1024k3v2 read  4.75 stored  2.82 bits/value  KL   13.1
+s1024k3v3 read  5.25 stored  3.32 bits/value  KL    6.5
+s4096k1v0 read  8.62 stored  0.91 bits/value  KL  136.5
+s4096k2v0 read  9.12 stored  1.41 bits/value  KL   85.3
+s4096k1v1 read  9.25 stored  1.54 bits/value  KL   97.7
+s4096k3v0 read  9.62 stored  1.91 bits/value  KL   77.4
+s4096k2v1 read  9.75 stored  2.04 bits/value  KL   30.9
+s4096k2v2 read 10.25 stored  2.54 bits/value  KL   21.4
+s4096k3v1 read 10.25 stored  2.54 bits/value  KL   18.9
+s4096k3v2 read 10.75 stored  3.04 bits/value  KL    8.7
+s256k2v2/s0k2v2: 0.71 [0.54, 0.92] sd 0.105
+s1024k2v2/s0k2v2: 0.50 [0.40, 0.63] sd 0.091
+s1024k2v2/s256k2v2: 0.71 [0.68, 0.74] sd 0.015
+s4096k2v2/s1024k2v2: 0.86 [0.78, 0.96] sd 0.041
+s256k2v2/s0k3v2: 1.00 [0.85, 1.18] sd 0.065
+s1024k2v2/s0k3v3: 2.35 [1.95, 2.84] sd 0.076
+s1024k3v3/s0k3v3: 0.62 [0.54, 0.71] sd 0.057
+same design, other text for mean and basis: s0k2v2 wmean [(np.float64(54.4), np.float64(43.8)), (np.float64(46.7), np.float64(48.9)), (np.float64(47.0), np.float64(49.0))]
+same design, other text for mean and basis: s256k2v2 wlat256 [(np.float64(38.4), np.float64(33.7)), (np.float64(36.7), np.float64(36.3)), (np.float64(29.9), np.float64(33.5))]
+alpha .05 sd 0.1 texts for 5/10/20%: [35, 11, 5] | 30 texts see 5.2% 120 texts 2.6%
+alpha .05 sd 0.2 texts for 5/10/20%: [134, 37, 12] | 30 texts see 10.8% 120 texts 5.2%
+alpha .05/8 sd 0.1 texts for 5/10/20%: [58, 18, 8] | 30 texts see 6.7% 120 texts 3.3%
+alpha .05/8 sd 0.2 texts for 5/10/20%: [218, 60, 20] | 30 texts see 13.9% 120 texts 6.7%

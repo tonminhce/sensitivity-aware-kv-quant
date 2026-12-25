@@ -1,0 +1,7 @@
+ok  quantizer values equal the harness at 2, 3 and 4 bits
+ok  factored maps equal the matrix maps of the harness, with and without rotation
+ok  packed backward pass and checkpointing do not change the gradients
+ok  gradients equal finite differences of the loss with frozen residuals; scaling a head by a constant has gradient 0
+ok  balance() equalises row and column sums, and is the closed form for a rank-one matrix
+ok  --learn d: training KL 0.00687 -> 0.00311, held-out 0.00896 -> 0.00369
+ok  --learn dcr: training KL 0.00687 -> 0.00268, held-out 0.00896 -> 0.00320

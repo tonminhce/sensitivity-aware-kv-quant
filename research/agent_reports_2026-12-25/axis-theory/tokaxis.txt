@@ -1,0 +1,44 @@
+damage share by group and block (token 0, current block, older); per query:
+[[0.247 0.22  0.218 0.209 0.216 0.209 0.2   0.196]
+ [0.753 0.671 0.688 0.684 0.685 0.643 0.684 0.698]
+ [0.    0.109 0.094 0.107 0.099 0.147 0.116 0.106]] 
+  totals [0.97 1.01 0.95 0.97 0.96 1.04 1.   1.1 ] older, absolute [0.    0.11  0.09  0.104 0.095 0.153 0.116 0.116]
+  log-log slope of the damage of older tokens against their number, blocks 1..7: 0.10; blocks 2..7: 0.26
+  weight per token by age (rows: block 1,3,5,7), relative to age 0 of that block:
+[[1.     0.1656    nan    nan    nan    nan    nan    nan]
+ [1.     0.083  0.031  0.0434    nan    nan    nan    nan]
+ [1.     0.0803 0.0477 0.012  0.0418 0.0476    nan    nan]
+ [1.     0.0627 0.0314 0.0126 0.0095 0.0068 0.0087 0.0202]]
+half relative entropy per block: all tokens [0.25, 0.73, 1.27, 1.44, 1.75, 1.72, 1.98, 2.14] | after the group (token 0/current/older) split 
+  block 3: groups pi [0.004 0.246 0.75 ] phi [0.209 0.684 0.107] -> 1/2 D = 0.860; ceiling 1/2 log2(1/phi_old) = 1.611
+  block 7: groups pi [0.002 0.123 0.875] phi [0.196 0.698 0.106] -> 1/2 D = 1.173; ceiling 1/2 log2(1/phi_old) = 1.620
+-- mean 3 bits: gain of the sum over blocks, then by block
+   real-valued 1..8, any change               +1.13 | +0.25 +0.71 +1.25 +1.42 +1.73 +1.69 +1.97 +2.10
+   integer oracle, free to add bits           +1.08 | +0.19 +0.68 +1.24 +1.39 +1.70 +1.65 +1.92 +2.04
+   integer oracle, cut only, looks at now     +0.78 | +0.19 +0.59 +0.98 +0.97 +1.18 +0.69 +1.02 +1.30
+   integer oracle, cut only, looks at future  +0.95 | +0.15 +0.56 +0.97 +1.21 +1.41 +1.47 +1.64 +1.88
+   best position rule, cut only               +0.65 | +0.14 +0.34 +0.57 +0.82 +0.94 +0.73 +1.07 +1.16
+   harness rule pos                           +0.62 | +0.10 +0.22 +0.63 +0.85 +0.99 +0.73 +0.97 +1.09
+   harness rule first                         +0.13 | +0.10 +0.11 +0.15 +0.14 +0.15 +0.14 +0.14 +0.13
+   harness rule one                           -0.02 | -0.02 -0.02 -0.02 -0.02 -0.02 -0.02 -0.02 -0.02
+   fixed size, pos                            +1.99 | +3.73 +3.73 +3.73 +3.31 +2.67 +1.80 +1.39 +1.14
+-- mean 4 bits: gain of the sum over blocks, then by block
+   real-valued 1..8, any change               +1.13 | +0.25 +0.71 +1.26 +1.43 +1.74 +1.70 +1.98 +2.11
+   integer oracle, free to add bits           +1.08 | +0.23 +0.69 +1.21 +1.36 +1.63 +1.59 +1.83 +1.93
+   integer oracle, cut only, looks at now     +0.72 | +0.23 +0.63 +0.97 +0.83 +1.16 +0.47 +0.83 +1.13
+   integer oracle, cut only, looks at future  +0.96 | +0.20 +0.58 +0.96 +1.17 +1.36 +1.41 +1.61 +1.80
+   best position rule, cut only               +0.68 | +0.20 +0.37 +0.60 +0.84 +0.98 +0.75 +1.07 +1.16
+   harness rule pos                           +0.67 | +0.18 +0.37 +0.60 +0.86 +1.02 +0.76 +0.98 +1.11
+   harness rule first                         +0.19 | +0.18 +0.17 +0.21 +0.20 +0.21 +0.20 +0.19 +0.19
+   harness rule one                           +0.04 | +0.04 +0.04 +0.04 +0.04 +0.04 +0.04 +0.04 +0.04
+   fixed size, pos                            +2.01 | +2.82 +2.82 +2.82 +2.82 +2.63 +1.98 +1.67 +1.15
+coherence of the summed error of the older tokens, |sum|^2 / sum | |^2, by block 1..7, weighted by the network factor and per layer median
+   coh_diag_3_0 K weighted [1.01 1.07 1.05 1.13 0.99 1.12 1.09] median [1.   1.01 0.97 1.1  0.91 1.01 0.91]
+   coh_diag_3_0 V weighted [1.07 1.18 1.15 1.19 1.14 1.22 1.21] median [1.11 1.17 1.16 1.19 1.15 1.24 1.22]
+   coh_diag_3_1 K weighted [1.05 1.1  1.09 1.09 1.04 1.03 1.06] median [1.03 1.06 1.05 1.05 1.05 1.07 1.08]
+   coh_diag_4_0 K weighted [0.98 0.98 0.98 1.01 0.97 1.04 1.01] median [1.   1.02 1.01 1.02 0.95 1.   0.99]
+   coh_diag_4_0 V weighted [1.03 1.06 1.06 1.04 1.05 1.09 1.08] median [1.04 1.05 1.05 1.06 1.05 1.08 1.08]
+   coh_diag_4_1 K weighted [1.02 0.95 1.01 0.99 0.98 1.   0.96] median [1.02 1.03 1.04 1.02 1.01 1.   1.01]
+   coh_rot_3_0 K weighted [1.04 1.07 1.03 1.06 1.01 1.15 1.12] median [1.   1.05 1.05 1.08 0.96 1.06 1.  ]
+   coh_rot_3_0 V weighted [1.09 1.19 1.16 1.2  1.14 1.24 1.22] median [1.12 1.17 1.17 1.2  1.17 1.26 1.21]
+attention of older tokens by block 1..7: mass [0.16  0.178 0.196 0.216 0.257 0.252 0.241] sum p^2 [0.0098 0.0079 0.0084 0.0074 0.0126 0.0091 0.0092] slope of sum p^2 against number: 0.04 | token 0 mass [0.5  0.5  0.5  0.47 0.45 0.45 0.47]

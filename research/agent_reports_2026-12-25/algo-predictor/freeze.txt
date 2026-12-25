@@ -1,0 +1,33 @@
+{'frozen_at': '2026-12-25 09:52:15 +0700', 'ex9_files_present_unread': ['/private/tmp/claude-501/s/395372284326/scratchpad/ex9/qwen3-1.7b/arms.json', '/private/tmp/claude-501/s/395372284326/scratchpad/ex9/qwen3-1.7b/fisher_tune.npz', '/private/tmp/claude-501/s/395372284326/scratchpad/ex9/qwen3-1.7b/fisher_validation.npz'], 'tau': 0.02, 'params_all_four_models': {'ln_kappa': -0.5657608193811704, 'eta_sat': 12.589254117941675, 'sd_tensor': 0.7520685239302848, 'sd_model': 0.49532322057546196, 'ln_A': 0.8263205552038737, 'p': 1.5023298622113062, 'N_max': 12.0, 'sd_map': 0.4705336465717675, 'map_corr': 0.34207288763863647}, 'phi_kivi': 0.6590712666511536, 'kivi_synthetic_over_real': [2.3722280667847717, 1.001495631563404]}
+qwen3-1.7b kivi 2.5 dp2.5 0.3976 0.0068 1.2359 0.5012 allocate
+qwen3-1.7b kivi 3.0 dp3 0.0784 -0.019 0.2852 0.1857 allocate
+qwen3-1.7b kivi 3.5 dp3.5 0.0416 0.0024 0.1368 0.0957 allocate
+qwen3-1.7b kivi 4.0 dp4 0.009 -0.0009 0.0335 0.0404 uniform is enough
+qwen3-1.7b diag 2.5 dp2.5 0.1989 -0.0966 0.7284 0.3983 allocate
+qwen3-1.7b diag 3.0 dp3 0.1403 0.0098 0.4496 0.2355 allocate
+qwen3-1.7b diag 3.5 dp3.5 0.047 -0.0009 0.1606 0.1147 allocate
+qwen3-1.7b diag 4.0 dp4 0.0249 0.0039 0.082 0.0678 allocate
+smollm3-3b kivi 2.5 dp2.5 0.0543 0.0082 0.2042 0.127 allocate
+smollm3-3b kivi 3.0 dp3 0.0053 -0.0032 0.0259 0.0392 uniform is enough
+smollm3-3b kivi 3.5 dp3.5 0.0044 0.0007 0.0164 0.024 uniform is enough
+smollm3-3b kivi 4.0 dp4 0.0006 -0.0002 0.0026 0.0085 uniform is enough
+smollm3-3b diag 2.5 dp2.5 0.0299 -0.0225 0.1472 0.1258 allocate
+smollm3-3b diag 3.0 dp3 0.0208 0.0002 0.0817 0.0745 allocate
+smollm3-3b diag 3.5 dp3.5 0.0065 -0.0005 0.0277 0.0368 uniform is enough
+smollm3-3b diag 4.0 dp4 0.0036 0.0004 0.0131 0.0218 uniform is enough
+qwen3-4b kivi 2.5 dp2.5 0.1011 0.011 0.3486 0.2184 allocate
+qwen3-4b kivi 3.0 dp3 0.013 -0.0089 0.0566 0.0717 uniform is enough
+qwen3-4b kivi 3.5 dp3.5 0.0095 0.0009 0.0339 0.0413 uniform is enough
+qwen3-4b kivi 4.0 dp4 0.0016 -0.0008 0.007 0.0156 uniform is enough
+qwen3-4b diag 2.5 dp2.5 0.0582 -0.0486 0.2709 0.2227 allocate
+qwen3-4b diag 3.0 dp3 0.0389 -0.0022 0.1481 0.1282 allocate
+qwen3-4b diag 3.5 dp3.5 0.0145 -0.0024 0.0569 0.0653 uniform is enough
+qwen3-4b diag 4.0 dp4 0.0076 0.0002 0.0282 0.0374 uniform is enough
+phi4-mini kivi 2.5 dp2.5 0.0804 0.0139 0.3232 0.1525 allocate
+phi4-mini kivi 3.0 dp3 0.0075 -0.0023 0.0371 0.0477 uniform is enough
+phi4-mini kivi 3.5 dp3.5 0.006 0.001 0.0251 0.0286 uniform is enough
+phi4-mini kivi 4.0 dp4 0.0008 -0.0001 0.0039 0.0104 uniform is enough
+phi4-mini diag 2.5 dp2.5 0.0372 -0.0209 0.2005 0.1581 allocate
+phi4-mini diag 3.0 dp3 0.0291 0.0009 0.1208 0.0932 allocate
+phi4-mini diag 3.5 dp3.5 0.0087 -0.0002 0.0397 0.046 uniform is enough
+phi4-mini diag 4.0 dp4 0.005 0.0004 0.0195 0.0269 uniform is enough

@@ -1,0 +1,33 @@
+one layer 92.86057305335999 s
+share of Value error on token 0 / first 4 / top 5% tokens (oracle): [0.049 0.052 0.406]
+layout 2 bits layer 0 (2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 8) channels stored 127
+layout 2 bits layer 13 (1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 6, 6, 8, 8) channels stored 128
+layout 2 bits layer 27 (2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6) channels stored 127
+diag                          1.0625 predKL  42.117  geo  4.013 [3.49,4.53] better  0/28
+diag map + 8-channel codes    1.0625 predKL  35.920  geo  3.376 [3.05,3.77] better  0/28
+diag                          2.0625 predKL  10.707  geo  1.000 [1.00,1.00] better  0/28
+diag map + 4-channel codes    2.0625 predKL   8.576  geo  0.785 [0.75,0.83] better 28/28
+diag                          3.0625 predKL   2.949  geo  0.270 [0.25,0.29] better 28/28
+evq                           1.0625 predKL  27.311  geo  2.663 [2.18,3.28] better  0/28
+evq                           1.3125 predKL  19.894  geo  1.912 [1.61,2.41] better  0/28
+evq                           1.5625 predKL  14.355  geo  1.357 [1.18,1.74] better  0/28
+evq                           1.8125 predKL  10.377  geo  0.972 [0.84,1.25] better 20/28
+evq                           2.0625 predKL   7.524  geo  0.695 [0.61,0.91] better 28/28
+evq (sink coded)              2.0625 predKL   9.388  geo  0.990 [0.64,2.11] better 16/28
+evq no W_O                    2.0625 predKL   7.712  geo  0.705 [0.61,0.91] better 28/28
+evq                           2.5625 predKL   3.962  geo  0.359 [0.30,0.49] better 28/28
+evq                           3.0625 predKL   2.135  geo  0.190 [0.16,0.26] better 28/28
+K3 evq                        1.5625 predKL  18.092  geo  1.824 [1.47,2.45] better  0/28
+K3 diag                       2.0625 predKL  14.876  geo  1.519 [1.08,1.88] better  0/28
+K3 evq                        2.0625 predKL  11.285  geo  1.160 [0.84,1.61] better  4/28
+K3 evq                        2.5625 predKL   7.711  geo  0.816 [0.50,1.17] better 27/28
+K3 diag                       3.0625 predKL   6.805  geo  0.735 [0.37,1.04] better 27/28
+K3 V exact                   16.0000 predKL   3.688  geo  0.426 [0.09,0.72] better 28/28
+K4 evq                        1.5625 predKL  15.312  geo  1.474 [1.27,1.80] better  0/28
+K4 diag                       2.0625 predKL  11.785  geo  1.133 [1.03,1.19] better  0/28
+K4 evq                        2.0625 predKL   8.486  geo  0.812 [0.73,0.98] better 28/28
+K4 evq                        2.5625 predKL   4.921  geo  0.473 [0.42,0.56] better 28/28
+K4 diag                       3.0625 predKL   3.933  geo  0.387 [0.31,0.46] better 28/28
+K4 V exact                   16.0000 predKL   0.932  geo  0.103 [0.03,0.17] better 28/28
+article 0 evq2/diag2 0.7600872325078977
+article 1 evq2/diag2 0.6277645768333109

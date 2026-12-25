@@ -1,0 +1,216 @@
+===== qwen3-1.7b /Users/tonminh-mac/Documents/GitHub/sensitivity-aware-kv-quant/benchmarks/exploratory/ex9_allocation_qwen3-1.7b.json
+articles 12 sample [12.451444625854492, 15.71544075012207] [0.11574104428291321, 3.4430832862854004]
+paper
+   K4V2 vs K3V3                         +0.35 [+0.27,+0.44]
+   K5V3 vs K4V4                         +0.25 [+0.22,+0.29]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.07 [-0.03,+0.18]
+   first token exact, 3                 -0.16 [-0.27,-0.05]
+   first token exact, 4                 -0.03 [-0.08,+0.01]
+   first 4 exact, 3                     +0.20 [+0.10,+0.30]
+   layer 0 exact, 3                     +0.49 [+0.29,+0.69]
+   layer 0 exact, 4                     +0.58 [+0.54,+0.62]
+   layers kl3 vs 3,3                    +0.98 [+0.88,+1.08]
+   layers kl4 vs 4,4                    +2.11 [+2.03,+2.19]
+   layers+KV kl2.5 vs 3,2               +0.55 [+0.47,+0.64]
+   layers+KV kl3 vs 4,2                 +0.63 [+0.59,+0.67]
+   layers+KV kl4 vs 5,3                 +1.86 [+1.78,+1.93]
+mid
+   K4V2 vs K3V3                         +0.04 [+0.02,+0.06]
+   K5V3 vs K4V4                         +0.76 [+0.69,+0.83]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.04 [+0.01,+0.06]
+   layers kl3 vs 3,3                    +0.85 [+0.80,+0.90]
+   layers kl4 vs 4,4                    +1.86 [+1.78,+1.95]
+   layers+KV kl2.5 vs 3,2               +0.42 [+0.39,+0.45]
+   layers+KV kl3 vs 4,2                 +0.81 [+0.77,+0.85]
+   layers+KV kl4 vs 5,3                 +1.10 [+1.05,+1.15]
+rot
+   K4V2 vs K3V3                         +1.51 [+1.44,+1.59]
+   K5V3 vs K4V4                         +0.80 [+0.71,+0.90]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.45 [+0.39,+0.52]
+   layers kl3 vs 3,3                    +2.00 [+1.92,+2.07]
+   layers kl4 vs 4,4                    +0.93 [+0.87,+1.00]
+   layers+KV kl2.5 vs 3,2               +1.43 [+1.36,+1.50]
+   layers+KV kl3 vs 4,2                 +0.49 [+0.40,+0.57]
+   layers+KV kl4 vs 5,3                 +0.13 [+0.09,+0.17]
+   layers dp3 vs best3                  -0.02 [-0.07,+0.02]
+   shuffled3 vs best3                   -1.80 [-1.87,-1.73]
+   shuffled3 vs dp3                     +1.78 [+1.70,+1.86]
+   head3 vs headbest3                   -0.01 [-0.07,+0.05]
+diag
+   K4V2 vs K3V3                         -0.33 [-0.42,-0.25]
+   K5V3 vs K4V4                         -0.26 [-0.36,-0.17]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.57 [+0.53,+0.61]
+   layers kl3 vs 3,3                    +0.12 [+0.05,+0.18]
+   layers kl4 vs 4,4                    +0.06 [+0.01,+0.12]
+   layers+KV kl2.5 vs 3,2               +0.14 [+0.09,+0.20]
+   layers+KV kl3 vs 4,2                 +0.45 [+0.38,+0.52]
+   layers+KV kl4 vs 5,3                 +0.32 [+0.23,+0.42]
+   layers dp3 vs best3                  -0.03 [-0.07,+0.01]
+   shuffled3 vs best3                   -0.35 [-0.41,-0.29]
+   shuffled3 vs dp3                     +0.32 [+0.25,+0.38]
+   head3 vs headbest3                   +0.03 [-0.03,+0.09]
+   ex13 diag first token exact, 2 bits  -0.08 [-0.12,-0.04]
+   ex13 diag first token exact, 3 bits  +0.08 [+0.01,+0.15]
+   ex13 diag first token exact, 4 bits  +0.13 [+0.09,+0.18]
+   ex13 tdiag_shape first token exact, 2 bits  +0.10 [+0.07,+0.12]
+   ex13 tdiag_shape first token exact, 3 bits  +0.15 [+0.11,+0.20]
+   ex13 tdiag_shape first token exact, 4 bits  +0.17 [+0.10,+0.24]
+   ex13 wdiag_shape first token exact, 2 bits  -0.06 [-0.09,-0.03]
+   ex13 wdiag_shape first token exact, 3 bits  +0.04 [-0.02,+0.09]
+   ex13 wdiag_shape first token exact, 4 bits  +0.10 [+0.03,+0.17]
+===== phi4-mini /Users/tonminh-mac/Documents/GitHub/sensitivity-aware-kv-quant/benchmarks/exploratory/ex9_allocation_phi4-mini.json
+articles 12 sample [2.409367322921753, 4.928062915802002] [0.10220054537057877, 2.8047592639923096]
+paper
+   K4V2 vs K3V3                         -0.34 [-0.39,-0.28]
+   K5V3 vs K4V4                         +0.15 [+0.10,+0.20]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.31 [+0.25,+0.36]
+   first token exact, 3                 +0.06 [+0.05,+0.08]
+   first token exact, 4                 +0.09 [+0.05,+0.12]
+   first 4 exact, 3                     +0.11 [+0.09,+0.13]
+   layer 0 exact, 3                     +0.11 [+0.09,+0.13]
+   layer 0 exact, 4                     +0.02 [-0.03,+0.06]
+   layers kl3 vs 3,3                    +0.73 [+0.70,+0.75]
+   layers kl4 vs 4,4                    +0.02 [-0.04,+0.08]
+   layers+KV kl2.5 vs 3,2               +0.49 [+0.45,+0.53]
+   layers+KV kl3 vs 4,2                 +1.06 [+1.01,+1.11]
+   layers+KV kl4 vs 5,3                 -0.13 [-0.18,-0.08]
+mid
+   K4V2 vs K3V3                         +0.61 [+0.54,+0.68]
+   K5V3 vs K4V4                         -0.10 [-0.14,-0.06]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +1.14 [+1.07,+1.21]
+   layers kl3 vs 3,3                    +0.91 [+0.86,+0.96]
+   layers kl4 vs 4,4                    +0.03 [-0.01,+0.07]
+   layers+KV kl2.5 vs 3,2               +0.31 [+0.28,+0.34]
+   layers+KV kl3 vs 4,2                 +0.30 [+0.26,+0.34]
+   layers+KV kl4 vs 5,3                 +0.13 [+0.10,+0.16]
+rot
+   K4V2 vs K3V3                         -0.19 [-0.26,-0.11]
+   K5V3 vs K4V4                         -0.09 [-0.16,-0.03]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.76 [+0.72,+0.80]
+   layers kl3 vs 3,3                    +0.08 [+0.03,+0.12]
+   layers kl4 vs 4,4                    +0.01 [-0.05,+0.06]
+   layers+KV kl2.5 vs 3,2               +0.15 [+0.09,+0.21]
+   layers+KV kl3 vs 4,2                 +0.27 [+0.21,+0.32]
+   layers+KV kl4 vs 5,3                 +0.10 [+0.04,+0.17]
+   layers dp3 vs best3                  +0.02 [-0.00,+0.05]
+   shuffled3 vs best3                   -0.34 [-0.38,-0.29]
+   shuffled3 vs dp3                     +0.36 [+0.31,+0.41]
+   head3 vs headbest3                   +0.02 [-0.01,+0.06]
+diag
+   K4V2 vs K3V3                         -0.38 [-0.42,-0.34]
+   K5V3 vs K4V4                         -0.22 [-0.31,-0.14]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.58 [+0.54,+0.61]
+   layers kl3 vs 3,3                    +0.11 [+0.04,+0.18]
+   layers kl4 vs 4,4                    -0.05 [-0.10,-0.00]
+   layers+KV kl2.5 vs 3,2               +0.15 [+0.11,+0.19]
+   layers+KV kl3 vs 4,2                 +0.49 [+0.43,+0.54]
+   layers+KV kl4 vs 5,3                 +0.17 [+0.12,+0.22]
+   layers dp3 vs best3                  -0.01 [-0.05,+0.03]
+   shuffled3 vs best3                   -0.38 [-0.44,-0.32]
+   shuffled3 vs dp3                     +0.37 [+0.33,+0.41]
+   head3 vs headbest3                   +0.01 [-0.03,+0.05]
+   ex13 diag first token exact, 2 bits  -0.04 [-0.07,-0.01]
+   ex13 diag first token exact, 3 bits  +0.02 [-0.03,+0.06]
+   ex13 diag first token exact, 4 bits  +0.04 [-0.01,+0.09]
+   ex13 tdiag_shape first token exact, 2 bits  +0.01 [-0.02,+0.04]
+   ex13 tdiag_shape first token exact, 3 bits  +0.05 [+0.02,+0.08]
+   ex13 tdiag_shape first token exact, 4 bits  +0.06 [+0.03,+0.10]
+   ex13 wdiag_shape first token exact, 2 bits  +0.04 [+0.02,+0.07]
+   ex13 wdiag_shape first token exact, 3 bits  +0.04 [-0.02,+0.09]
+   ex13 wdiag_shape first token exact, 4 bits  +0.11 [+0.05,+0.18]
+===== smollm3-3b ex9/smollm3-3b/arms.json
+articles 6 sample [0.8530914783477783, 3.300065755844116] [0.05974245071411133, 2.7019879817962646]
+paper
+   K4V2 vs K3V3                         -0.33 [-0.44,-0.23]
+   K5V3 vs K4V4                         +0.20 [+0.11,+0.28]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +1.02 [+0.91,+1.13]
+   first token exact, 3                 +0.06 [+0.02,+0.11]
+   first token exact, 4                 +0.10 [+0.04,+0.17]
+   first 4 exact, 3                     +0.10 [+0.05,+0.14]
+   layer 0 exact, 3                     +0.02 [-0.02,+0.05]
+   layer 0 exact, 4                     +0.01 [-0.06,+0.08]
+   layers kl3 vs 3,3                    +0.58 [+0.46,+0.69]
+   layers kl4 vs 4,4                    +0.05 [-0.01,+0.11]
+   layers+KV kl2.5 vs 3,2               +0.29 [+0.25,+0.33]
+   layers+KV kl3 vs 4,2                 +0.91 [+0.73,+1.10]
+   layers+KV kl4 vs 5,3                 -0.14 [-0.25,-0.04]
+mid
+   K4V2 vs K3V3                         -0.09 [-0.17,-0.01]
+   K5V3 vs K4V4                         -1.11 [-1.29,-0.92]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.25 [+0.23,+0.27]
+   layers kl3 vs 3,3                    +1.04 [+0.90,+1.19]
+   layers kl4 vs 4,4                    +0.17 [+0.11,+0.23]
+   layers+KV kl2.5 vs 3,2               +0.51 [+0.43,+0.58]
+   layers+KV kl3 vs 4,2                 +1.14 [+0.95,+1.32]
+   layers+KV kl4 vs 5,3                 +1.28 [+1.06,+1.50]
+rot
+   K4V2 vs K3V3                         -0.04 [-0.09,+0.02]
+   K5V3 vs K4V4                         +0.03 [-0.10,+0.16]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.82 [+0.72,+0.92]
+   layers kl3 vs 3,3                    +0.32 [+0.27,+0.36]
+   layers kl4 vs 4,4                    +0.10 [-0.07,+0.27]
+   layers+KV kl2.5 vs 3,2               +0.14 [+0.06,+0.21]
+   layers+KV kl3 vs 4,2                 +0.35 [+0.33,+0.38]
+   layers+KV kl4 vs 5,3                 +0.07 [-0.08,+0.22]
+   layers dp3 vs best3                  -0.04 [-0.09,+0.02]
+   shuffled3 vs best3                   -0.48 [-0.54,-0.41]
+   shuffled3 vs dp3                     +0.44 [+0.39,+0.49]
+   head3 vs headbest3                   -0.04 [-0.11,+0.02]
+diag
+   K4V2 vs K3V3                         -0.42 [-0.53,-0.31]
+   K5V3 vs K4V4                         -0.21 [-0.33,-0.08]
+   K4V3 vs... K3V2 at 2.5 vs K2V2+0.5   +0.54 [+0.46,+0.62]
+   layers kl3 vs 3,3                    +0.09 [+0.02,+0.16]
+   layers kl4 vs 4,4                    -0.02 [-0.08,+0.04]
+   layers+KV kl2.5 vs 3,2               +0.23 [+0.18,+0.28]
+   layers+KV kl3 vs 4,2                 +0.51 [+0.41,+0.61]
+   layers+KV kl4 vs 5,3                 +0.19 [+0.09,+0.29]
+   layers dp3 vs best3                  -0.05 [-0.13,+0.03]
+   shuffled3 vs best3                   -0.62 [-0.74,-0.51]
+   shuffled3 vs dp3                     +0.58 [+0.44,+0.71]
+   head3 vs headbest3                   -0.01 [-0.08,+0.06]
+   ex13 diag first token exact, 2 bits  +0.05 [+0.01,+0.10]
+   ex13 diag first token exact, 3 bits  +0.04 [-0.01,+0.08]
+   ex13 diag first token exact, 4 bits  +0.04 [-0.02,+0.11]
+   ex13 tdiag_shape first token exact, 2 bits  +0.10 [+0.07,+0.13]
+   ex13 tdiag_shape first token exact, 3 bits  +0.05 [-0.00,+0.11]
+   ex13 tdiag_shape first token exact, 4 bits  +0.10 [+0.04,+0.16]
+   ex13 wdiag_shape first token exact, 2 bits  +0.08 [+0.03,+0.12]
+   ex13 wdiag_shape first token exact, 3 bits  +0.05 [+0.00,+0.10]
+   ex13 wdiag_shape first token exact, 4 bits  +0.05 [-0.02,+0.11]
+===== qwen3-4b None
+   ex13 diag first token exact, 2 bits  -0.12 [-0.15,-0.10]
+   ex13 diag first token exact, 3 bits  +0.20 [+0.16,+0.24]
+   ex13 diag first token exact, 4 bits  +0.22 [+0.15,+0.28]
+   ex13 tdiag_shape first token exact, 2 bits  +0.13 [+0.09,+0.17]
+   ex13 tdiag_shape first token exact, 3 bits  +0.18 [+0.10,+0.27]
+   ex13 tdiag_shape first token exact, 4 bits  +0.23 [+0.12,+0.34]
+   ex13 wdiag_shape first token exact, 2 bits  -0.11 [-0.14,-0.08]
+   ex13 wdiag_shape first token exact, 3 bits  +0.12 [+0.01,+0.23]
+   ex13 wdiag_shape first token exact, 4 bits  +0.11 [+0.05,+0.17]
+ex17 texts 2
+text 0 blocks 64 last 512 positions = last 8 blocks; KL x1000 of last / first half
+   stack:u:3                       39.72    62.03
+   stack:u:3.125                   29.92    58.42
+   stack:pos:3.125:f3               6.49    23.77
+   stack:pos:3.125:f3:fix           6.43     0.08
+   stack:u:3.125:late              29.01    -0.00
+   stack:pos:3.125:f3:late          4.44    -0.00
+   stack:u:4                        7.87    14.83
+   stack:pos:3.125:f3:len           4.72    20.20
+   stack:u:2.125                  219.93   274.80
+   stack:pos:2.125:f2              49.80   143.50
+   stack:pos:2.125:f2:fix          43.25     0.60
+   tdiag:u:3                       85.49   114.63
+text 1 blocks 64 last 512 positions = last 8 blocks; KL x1000 of last / first half
+   stack:u:3                       60.77    69.87
+   stack:u:3.125                   51.81    66.67
+   stack:pos:3.125:f3              15.05    32.19
+   stack:pos:3.125:f3:fix          11.71     0.08
+   stack:u:3.125:late              45.02    -0.00
+   stack:pos:3.125:f3:late          9.96    -0.00
+   stack:u:4                       13.35    15.42
+   stack:pos:3.125:f3:len          12.13    29.56
+   stack:u:2.125                  336.90   317.44
+   stack:pos:2.125:f2             159.93   194.89
+   stack:pos:2.125:f2:fix         116.10     0.72

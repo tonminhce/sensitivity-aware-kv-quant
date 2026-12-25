@@ -1,0 +1,67 @@
+-- 2 bits, K: reference diag rel. error geo-mean 0.14980
+   full                       gain dB mean  +0.91  median  +0.82  worst  +0.22  best  +1.77  better 14/14
+   mean+rot                   gain dB mean  -2.48  median  -2.26  worst  -6.43  best  +1.14  better 1/14
+   mean+diag                  gain dB mean  +1.00  median  +1.52  worst  -0.93  best  +2.55  better 10/14
+   mean+full                  gain dB mean  -0.15  median  +0.29  worst  -4.50  best  +1.85  better 8/14
+   diag+wiener                gain dB mean  -0.48  median  -0.43  worst  -1.70  best  +0.29  better 4/14
+   full+wiener                gain dB mean  +0.29  median  +0.36  worst  -1.32  best  +1.98  better 9/14
+   mean+diag+wiener           gain dB mean  -1.30  median  -0.97  worst  -4.11  best  +0.33  better 1/14
+   mean+full+wiener           gain dB mean  -0.77  median  -0.63  worst  -4.25  best  +1.30  better 6/14
+   gtd                        gain dB mean  +3.89  median  +3.45  worst  +2.24  best  +7.14  better 14/14
+   mean+gtd                   gain dB mean  -0.85  median  -0.90  worst  -4.57  best  +2.88  better 5/14
+-- 2 bits, V: reference diag rel. error geo-mean 0.06130
+   full                       gain dB mean  +0.02  median  -0.00  worst  -0.32  best  +0.34  better 7/14
+   mean+rot                   gain dB mean  -2.33  median  -1.95  worst  -5.77  best  -0.17  better 0/14
+   mean+diag                  gain dB mean  -1.77  median  -1.26  worst  -5.34  best  +0.14  better 2/14
+   mean+full                  gain dB mean  -6.10  median  -5.93  worst -12.18  best  +0.17  better 1/14
+   diag+wiener                gain dB mean  -2.10  median  -2.07  worst  -4.38  best  -0.72  better 0/14
+   full+wiener                gain dB mean  -1.15  median  -0.97  worst  -2.43  best  -0.42  better 0/14
+   mean+diag+wiener           gain dB mean  -8.71  median  -8.53  worst -14.90  best  -1.63  better 0/14
+   mean+full+wiener           gain dB mean  -9.24  median  -9.23  worst -15.67  best  -1.41  better 0/14
+   gtd                        gain dB mean  -1.39  median  -0.78  worst  -3.81  best  +0.81  better 3/14
+   mean+gtd                   gain dB mean -12.90  median -14.01  worst -19.33  best  -1.67  better 0/14
+-- 3 bits, K: reference diag rel. error geo-mean 0.03800
+   full                       gain dB mean  +0.43  median  +0.46  worst  -1.14  best  +1.08  better 13/14
+   mean+rot                   gain dB mean  -3.60  median  -2.43  worst -10.07  best  +0.02  better 1/14
+   mean+diag                  gain dB mean  +0.89  median  +0.96  worst  -1.23  best  +2.43  better 11/14
+   mean+full                  gain dB mean  -0.87  median  -0.20  worst  -6.47  best  +2.59  better 6/14
+   diag+wiener                gain dB mean  -0.43  median  -0.38  worst  -0.95  best  +0.17  better 1/14
+   full+wiener                gain dB mean  +0.15  median  +0.06  worst  -0.86  best  +1.13  better 7/14
+   mean+diag+wiener           gain dB mean  -3.82  median  -3.50  worst  -9.03  best  +0.60  better 1/14
+   mean+full+wiener           gain dB mean  -2.37  median  -2.35  worst  -7.13  best  +1.25  better 2/14
+   gtd                        gain dB mean  +4.83  median  +4.94  worst  +2.50  best  +7.76  better 14/14
+   mean+gtd                   gain dB mean -10.28  median -10.54  worst -22.46  best  -2.83  better 0/14
+-- 3 bits, V: reference diag rel. error geo-mean 0.01672
+   full                       gain dB mean  -0.01  median  +0.03  worst  -0.40  best  +0.38  better 8/14
+   mean+rot                   gain dB mean  -2.59  median  -2.36  worst  -6.09  best  -0.26  better 0/14
+   mean+diag                  gain dB mean  -1.87  median  -1.46  worst  -5.32  best  +0.12  better 2/14
+   mean+full                  gain dB mean  -6.58  median  -6.51  worst -13.27  best  +0.13  better 1/14
+   diag+wiener                gain dB mean  -2.06  median  -1.99  worst  -4.98  best  -0.41  better 0/14
+   full+wiener                gain dB mean  -0.71  median  -0.56  worst  -2.01  best  -0.01  better 0/14
+   mean+diag+wiener           gain dB mean -13.56  median -13.97  worst -20.73  best  -3.60  better 0/14
+   mean+full+wiener           gain dB mean -13.35  median -13.72  worst -20.68  best  -3.17  better 0/14
+   gtd                        gain dB mean  -2.70  median  -1.46  worst  -6.30  best  +0.97  better 2/14
+   mean+gtd                   gain dB mean -18.72  median -19.71  worst -25.91  best  -5.48  better 0/14
+-- 4 bits, K: reference diag rel. error geo-mean 0.01015
+   full                       gain dB mean  +0.17  median  +0.43  worst  -1.30  best  +1.00  better 8/14
+   mean+rot                   gain dB mean  -4.07  median  -2.70  worst -11.20  best  -0.55  better 0/14
+   mean+diag                  gain dB mean  +1.00  median  +0.97  worst  -0.47  best  +2.50  better 12/14
+   mean+full                  gain dB mean  -1.55  median  -1.08  worst  -7.63  best  +2.62  better 4/14
+   diag+wiener                gain dB mean  -0.22  median  -0.27  worst  -0.42  best  +0.04  better 3/14
+   full+wiener                gain dB mean  -0.11  median  +0.15  worst  -1.15  best  +0.52  better 8/14
+   mean+diag+wiener           gain dB mean  -7.70  median  -7.88  worst -14.79  best  -0.77  better 0/14
+   mean+full+wiener           gain dB mean  -4.85  median  -5.71  worst  -9.24  best  +0.95  better 2/14
+   gtd                        gain dB mean  +5.69  median  +5.93  worst  +3.54  best  +7.33  better 14/14
+   mean+gtd                   gain dB mean -19.39  median -18.26  worst -28.18  best -14.47  better 0/14
+-- 4 bits, V: reference diag rel. error geo-mean 0.00457
+   full                       gain dB mean  +0.01  median  -0.04  worst  -0.26  best  +0.42  better 5/14
+   mean+rot                   gain dB mean  -2.59  median  -2.39  worst  -6.29  best  -0.31  better 0/14
+   mean+diag                  gain dB mean  -1.98  median  -1.66  worst  -5.74  best  +0.10  better 2/14
+   mean+full                  gain dB mean  -6.77  median  -6.85  worst -13.48  best  +0.12  better 1/14
+   diag+wiener                gain dB mean  -1.42  median  -1.11  worst  -3.94  best  -0.15  better 0/14
+   full+wiener                gain dB mean  -0.27  median  -0.33  worst  -0.87  best  +0.24  better 5/14
+   mean+diag+wiener           gain dB mean -19.08  median -19.55  worst -27.05  best  -7.45  better 0/14
+   mean+full+wiener           gain dB mean -18.35  median -18.96  worst -25.55  best  -6.82  better 0/14
+   gtd                        gain dB mean  -3.67  median  -2.12  worst -10.54  best  +1.12  better 3/14
+   mean+gtd                   gain dB mean -24.74  median -25.99  worst -31.84  best -10.25  better 0/14
+nice -n 15  mean.py  76.55s user 19.34s system 71% cpu 2:14.44 total

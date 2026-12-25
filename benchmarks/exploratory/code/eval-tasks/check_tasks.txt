@@ -1,0 +1,28 @@
+kv:0@4096 3968 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 11
+kv:1@4096 3968 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 4
+kv:2@4096 3968 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 7
+kv:3@4096 3968 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 2
+vt:0@4096 3968 tokens, question 37, answer 5, generated 16
+vt:1@4096 3968 tokens, question 37, answer 5, generated 16
+vt:2@4096 3968 tokens, question 37, answer 8, generated 24
+vt:3@4096 3968 tokens, question 37, answer 14, generated 40
+agg:0@4096 3968 tokens, question 19, answer 1, generated 6
+agg:1@4096 3968 tokens, question 19, answer 1, generated 6
+agg:2@4096 3968 tokens, question 19, answer 1, generated 6
+agg:3@4096 3968 tokens, question 19, answer 1, generated 6
+kv:0@16384 16256 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 60
+kv:1@16384 16256 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 31
+kv:2@16384 16256 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 18
+kv:3@16384 16256 tokens, question 27, answer 6, generated 10, keys that share a word with the first asked key: 18
+vt:0@16384 16256 tokens, question 37, answer 5, generated 16
+vt:1@16384 16256 tokens, question 37, answer 5, generated 16
+vt:2@16384 16256 tokens, question 37, answer 8, generated 24
+vt:3@16384 16256 tokens, question 37, answer 14, generated 40
+agg:0@16384 16256 tokens, question 19, answer 1, generated 6
+agg:1@16384 16256 tokens, question 19, answer 1, generated 6
+agg:2@16384 16256 tokens, question 19, answer 1, generated 6
+agg:3@16384 16256 tokens, question 19, answer 1, generated 6
+qwen3-1.7b gsm: examples 1267 tokens; question 65 tokens on average, longest 192; reference answer 92, 95% below 167, longer than 320: 0.0000
+qwen3-4b gsm: examples 1267 tokens; question 65 tokens on average, longest 192; reference answer 92, 95% below 167, longer than 320: 0.0000
+        6.70 real         5.84 user         0.35 sys
+           450494464  maximum resident set size

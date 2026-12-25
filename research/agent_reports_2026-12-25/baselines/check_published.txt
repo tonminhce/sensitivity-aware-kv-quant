@@ -1,0 +1,83 @@
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 128000. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 128001. This may result in unexpected behavior.
+[transformers] This model config has set a `rope_parameters['original_max_position_embeddings']` field, to be used together with `max_position_embeddings` to determine a scaling factor. Please set the `factor` field of `rope_parameters`with this ratio instead -- we recommend the use of this field over `original_max_position_embeddings`, as it is compatible with most model architectures.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 32000. This may result in unexpected behavior.
+turbo 1 bits: relative squared error 0.36098, published 0.3634
+turbo 2 bits: relative squared error 0.11598, published 0.1175
+turbo 3 bits: relative squared error 0.03393, published 0.03455
+turbo 4 bits: relative squared error 0.00933, published 0.009501
+<x, Q(x)> / <x, x> at 2 bits: turbo 0.884, turboprod 1.002
+kivi_paper against a streaming cache: largest difference 1.8e-06
+kivi (original): future tokens change earlier outputs by 0.0e+00
+kivi (patched): future tokens change earlier outputs by 0.0e+00
+kivi_paper (patched): future tokens change earlier outputs by 0.0e+00
+stored bits per value at 512 / 4096 / 32768 tokens for 2, 3, 4 bits (mean over the caches of 1..n tokens):
+  max          2.250  2.250  2.250 |  3.250  3.250  3.250 |  4.250  4.250  4.250
+  kivi         4.101  2.591  2.402 |  4.975  3.575  3.400 |  5.848  4.559  4.398
+  kivi_paper   7.495  3.608  3.077 |  8.149  4.561  4.071 |  8.803  5.514  5.065
+  turbo        2.125  2.125  2.125 |  3.125  3.125  3.125 |  4.125  4.125  4.125
+  turboprod    2.250  2.250  2.250 |  3.250  3.250  3.250 |  4.250  4.250  4.250
+  turbosplit   2.500  2.500  2.500 |  3.500  3.500  3.500 |  4.500  4.500  4.500
+  quarot       2.188  2.188  2.188 |  3.188  3.188  3.188 |  4.188  4.188  4.188
+  rotatekv     2.727  2.255  2.196 |  3.688  3.250  3.195 |  4.649  4.245  4.195
+qwen3
+  paper        2 bits 6.7e-01  3 bits 1.3e-01  4 bits 2.9e-02  8 bits 7.9e-05
+  diag         2 bits 1.3e-01  3 bits 6.3e-02  4 bits 1.9e-02  8 bits 7.0e-05
+  kivi_paper   2 bits 1.9e-02  3 bits 3.2e-03  4 bits 8.0e-04  8 bits 2.3e-06
+  turbo        2 bits 2.0e-01  3 bits 6.1e-02  4 bits 1.4e-02  8 bits 7.2e-05
+  turboprod    2 bits 5.2e-01  3 bits 2.4e-01  4 bits 8.3e-02  8 bits 3.2e-04
+  turbosplit   2 bits 1.5e-01  3 bits 4.0e-02  4 bits 8.8e-03  8 bits 4.3e-05
+  quarot       2 bits 3.2e-01  3 bits 5.7e-02  4 bits 1.5e-02  8 bits 5.5e-04
+  rotatekv     2 bits 2.5e-01  3 bits 7.4e-02  4 bits 1.4e-02  8 bits 5.8e-05
+  operators without an MPS kernel: none (62 seen)
+smollm3
+  paper        2 bits 7.1e-01  3 bits 1.3e-01  4 bits 3.5e-02  8 bits 9.3e-05
+  diag         2 bits 2.6e-01  3 bits 6.6e-02  4 bits 1.8e-02  8 bits 1.0e-04
+  kivi_paper   2 bits 9.6e-03  3 bits 2.2e-03  4 bits 4.2e-04  8 bits 1.7e-06
+  turbo        2 bits 2.1e-01  3 bits 6.9e-02  4 bits 2.0e-02  8 bits 8.3e-05
+  turboprod    2 bits 8.8e-01  3 bits 3.4e-01  4 bits 1.1e-01  8 bits 4.2e-04
+  turbosplit   2 bits 1.6e-01  3 bits 4.6e-02  4 bits 1.5e-02  8 bits 4.4e-05
+  quarot       2 bits 3.5e-01  3 bits 6.8e-02  4 bits 1.9e-02  8 bits 5.3e-04
+  rotatekv     2 bits 2.6e-01  3 bits 6.4e-02  4 bits 1.2e-02  8 bits 6.2e-05
+  operators without an MPS kernel: none (62 seen)
+phi3
+  paper        2 bits 8.8e-01  3 bits 1.2e-01  4 bits 2.8e-02  8 bits 1.1e-04
+  diag         2 bits 2.2e-01  3 bits 5.9e-02  4 bits 1.6e-02  8 bits 5.8e-05
+  kivi_paper   2 bits 1.4e-02  3 bits 3.4e-03  4 bits 5.4e-04  8 bits 1.8e-06
+  turbo        2 bits 1.9e-01  3 bits 5.1e-02  4 bits 1.3e-02  8 bits 7.4e-05
+  turboprod    2 bits 6.1e-01  3 bits 3.2e-01  4 bits 7.3e-02  8 bits 3.6e-04
+  turbosplit   2 bits 1.6e-01  3 bits 3.4e-02  4 bits 1.1e-02  8 bits 6.2e-05
+  quarot       2 bits 3.4e-01  3 bits 8.2e-02  4 bits 1.6e-02  8 bits 5.1e-04
+  rotatekv     2 bits 2.1e-01  3 bits 6.4e-02  4 bits 1.5e-02  8 bits 4.9e-05
+  operators without an MPS kernel: none (65 seen)
+sweep, kivi_paper: [ 0.2178 -0.2721] against finite differences [ 0.2116 -0.2741]
+sweep, turbo: [0.2617 0.3711] against finite differences [0.2386 0.3607]
+sweep, rotatekv: [ 0.4318 -0.6119] against finite differences [ 0.4699 -0.632 ]
+article 0: 12 arms, 7s
+article 1: 12 arms, 6s
+article 0: 12 arms, 6s
+article 1: 12 arms, 6s
+scores identical: True | sensitivities identical: ['paper', 'rot', 'diag0.25', 'diag0.5', 'diag'] | kivi: rms projection 0.2831 before, 0.2345 after
+tune: 2 articles, 9s
+validation: 2 articles, 13s
+article 0: 204 arms, 60s
+--published: 204 arms scored; stored bits of kivi_paper_2,2 at 320 tokens 9.532
+all checks passed
+      235.08 real        50.93 user        21.43 sys
+           363560960  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             1131105  page reclaims
+                  37  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                6474  voluntary context switches
+              733769  involuntary context switches
+        206453025147  instructions retired
+        226113854248  cycles elapsed
+           413385736  peak memory footprint

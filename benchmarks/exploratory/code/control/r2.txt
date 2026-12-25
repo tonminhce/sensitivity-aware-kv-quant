@@ -1,0 +1,8 @@
+L14 2 {'tcqw': 1.0, 'r_tdiag': 5.325, 'r_wush': 3.579, 'r_white': 10.017, 'r_bits': 0.616, 'q_bits': 0.42, 'tcq': 2.501, 'p_wush': 1.878, 'p_white': 5.449, 'q_wush': 0.803, 'white_k': 0.509}
+L14 3 {'tcqw': 1.0, 'r_tdiag': 4.895, 'r_wush': 3.154, 'r_white': 11.405, 'r_bits': 0.772, 'q_bits': 0.449, 'tcq': 2.225, 'p_wush': 1.553, 'p_white': 5.344, 'q_wush': 0.781, 'white_k': 0.505}
+L18 2 {'tcqw': 1.0, 'r_tdiag': 6.769, 'r_wush': 4.163, 'r_white': 15.093, 'r_bits': 0.53, 'q_bits': 0.361, 'tcq': 3.112, 'p_wush': 2.308, 'p_white': 8.155, 'q_wush': 0.782, 'white_k': 0.454}
+L18 3 {'tcqw': 1.0, 'r_tdiag': 5.691, 'r_wush': 3.44, 'r_white': 17.014, 'r_bits': 0.655, 'q_bits': 0.381, 'tcq': 2.531, 'p_wush': 1.727, 'p_white': 8.165, 'q_wush': 0.762, 'white_k': 0.452}
+L22 2 {'tcqw': 1.0, 'r_tdiag': 5.332, 'r_wush': 3.45, 'r_white': 10.722, 'r_bits': 0.602, 'q_bits': 0.401, 'tcq': 2.752, 'p_wush': 1.869, 'p_white': 5.806, 'q_wush': 0.762, 'white_k': 0.471}
+L22 3 {'tcqw': 1.0, 'r_tdiag': 5.091, 'r_wush': 3.073, 'r_white': 12.599, 'r_bits': 0.733, 'q_bits': 0.413, 'tcq': 2.42, 'p_wush': 1.527, 'p_white': 5.93, 'q_wush': 0.749, 'white_k': 0.471}
+L27 2 {'tcqw': 1.0, 'r_tdiag': 3.887, 'r_wush': 2.607, 'r_white': 5.569, 'r_bits': 0.712, 'q_bits': 0.484, 'tcq': 2.068, 'p_wush': 1.359, 'p_white': 3.11, 'q_wush': 0.795, 'white_k': 0.543}
+L27 3 {'tcqw': 1.0, 'r_tdiag': 4.277, 'r_wush': 2.606, 'r_white': 6.479, 'r_bits': 0.883, 'q_bits': 0.508, 'tcq': 2.01, 'p_wush': 1.257, 'p_white': 3.171, 'q_wush': 0.781, 'white_k': 0.537}

@@ -1,0 +1,295 @@
+--- a/crates/mnemosyne-cli/src/bin/mnemosyne_batch_eval.rs
++++ b/crates/mnemosyne-cli/src/bin/mnemosyne_batch_eval.rs
+@@ -509,6 +509,8 @@
+         if let Some(obj) = rec.as_object_mut() {
+             if let Some(path) = &job.kv_conditioner {
+                 obj.insert("kv_conditioner".to_string(), serde_json::json!(path));
++                let bytes = conditioner.as_ref().map(|(_, c)| c.reserved_bytes());
++                obj.insert("kv_conditioner_bytes".to_string(), serde_json::json!(bytes));
+             }
+             obj.insert(
+                 "model_load_ms".to_string(),
+--- a/crates/mnemosyne-nn/src/kv/conditioner.rs
++++ b/crates/mnemosyne-nn/src/kv/conditioner.rs
+@@ -81,23 +81,50 @@
+         if data.iter().any(|x| !x.is_finite()) {
+             return Err(invalid("matrices must be finite".to_string()));
+         }
+-        if hadamard && (!head_dim.is_power_of_two() || data.contains(&0.0)) {
++        if hadamard && (!head_dim.is_power_of_two() || data.iter().any(|d| !d.recip().is_finite()))
++        {
+             return Err(invalid(
+                 "the Hadamard form needs a power-of-two head_dim and nonzero diagonals".to_string(),
+             ));
+         }
+         let reservation =
+             ledger.try_reserve(MemoryCategory::Weights, data.len() * size_of::<f32>())?;
+-        Ok(Self {
++        let maps = Self {
+             hadamard,
+             num_layers,
+             n_kv_heads,
+             head_dim,
+             data,
+             _reservation: reservation,
+-        })
++        };
++        maps.check_inverses()?;
++        Ok(maps)
+     }
+ 
++    /// Dense data holds each map and its inverse separately: a probe must survive both.
++    fn check_inverses(&self) -> Result<()> {
++        let probe: Vec<f32> = (0..self.head_dim)
++            .map(|i| f32::from(u8::try_from(i * 37 % 101).unwrap_or(0)) / 50.0 - 1.0)
++            .collect();
++        let mut stored = probe.clone();
++        let (mut key, mut value) = (probe.clone(), probe.clone());
++        for layer in 0..self.num_layers {
++            for head in 0..self.n_kv_heads {
++                self.apply(layer, ConditionerMap::KeyStore, head, &probe, &mut key);
++                self.unmap_key(layer, head, &mut key);
++                self.apply(layer, ConditionerMap::ValueStore, head, &probe, &mut stored);
++                self.apply(layer, ConditionerMap::OutputRead, head, &stored, &mut value);
++                let close = |x: &[f32]| x.iter().zip(&probe).all(|(a, b)| (a - b).abs() < 1e-2);
++                if !close(&key) || !close(&value) {
++                    return Err(invalid(format!(
++                        "maps of layer {layer}, KV head {head} are not inverse to each other"
++                    )));
++                }
++            }
++        }
++        Ok(())
++    }
++
+     /// Reads a file: `MKVCOND1` (dense) or `MKVCONDH` (Hadamard), then layers, KV heads and head
+     /// dimension as `u32`, then the values as `f32`, all little-endian.
+     pub fn load(path: &Path, ledger: &Arc<MemoryLedger>) -> Result<Self> {
+@@ -124,6 +151,11 @@
+     /// `(num_layers, n_kv_heads, head_dim)`.
+     pub const fn dims(&self) -> (usize, usize, usize) {
+         (self.num_layers, self.n_kv_heads, self.head_dim)
++    }
++
++    /// Bytes of the maps in the ledger.
++    pub fn reserved_bytes(&self) -> usize {
++        self.data.len() * size_of::<f32>()
+     }
+ 
+     fn matrix(&self, layer: usize, map: ConditionerMap, kv_head: usize) -> &[f32] {
+--- a/crates/mnemosyne-nn/src/kv/managed.rs
++++ b/crates/mnemosyne-nn/src/kv/managed.rs
+@@ -440,12 +440,14 @@
+         let num_layers = self.num_layers;
+         let layer_target =
+             |layer_idx| schedule.precision_for_layer(target_precision, layer_idx, num_layers);
+-        if self.cfg.kivi_residual_len == 0
++        let conditioned = matches!(&self.backend, CacheBackend::Quantized { layers, .. }
++            if layers.iter().any(QuantizedLayerKvCache::is_conditioned));
++        if (self.cfg.kivi_residual_len == 0 || conditioned)
+             && (0..num_layers).any(|l| layer_target(l) == KvPrecision::Kivi2Bit)
+         {
+             return Err(MnemosyneError::InvalidParameter {
+                 name: "kivi_residual_len",
+-                reason: "kivi_residual_len must be > 0".to_string(),
++                reason: "kivi_residual_len must be > 0 and no conditioner may be set".to_string(),
+             });
+         }
+         let new_cfg = KvCacheConfig {
+@@ -540,6 +542,11 @@
+                 let layer = layers
+                     .get_mut(layer_idx)
+                     .ok_or_else(|| missing_layer("quantized", layer_idx))?;
++                if self.record_query_stats && layer.is_conditioned() {
++                    return Err(invalid_mode(
++                        "query statistics compare raw Queries with mapped Key scales".to_string(),
++                    ));
++                }
+                 let past_len = layer.append(k_rot, v)?;
+                 if self.record_query_stats {
+                     self.query_stats[layer_idx].record(
+--- a/crates/mnemosyne-nn/src/kv/quantized/mod.rs
++++ b/crates/mnemosyne-nn/src/kv/quantized/mod.rs
+@@ -99,6 +99,11 @@
+         Ok(())
+     }
+ 
++    /// Whether tokens are stored through a [`KvConditioner`].
++    pub const fn is_conditioned(&self) -> bool {
++        self.conditioner.is_some()
++    }
++
+     /// Configured precision.
+     pub const fn precision(&self) -> KvPrecision {
+         self.precision
+@@ -182,12 +187,6 @@
+             return Ok(past_len);
+         }
+ 
+-        let projected =
+-            self.storage
+-                .projected_bytes(past_len + new_len, self.n_kv_heads, self.head_dim)?;
+-        let extra = projected.saturating_sub(self.byte_breakdown().total());
+-        self.reservation.try_grow(extra)?;
+-
+         let kc = k_new.contiguous()?;
+         let vc = v_new.contiguous()?;
+         let mut k_data = kc.as_contiguous_f32_slice()?;
+@@ -202,6 +201,17 @@
+         if let Some((k, v)) = &mapped {
+             (k_data, v_data) = (k, v);
+         }
++        if k_data.iter().chain(v_data).any(|x| !x.is_finite()) {
++            return Err(MnemosyneError::InvalidParameter {
++                name: "quantized_kv_append",
++                reason: "Keys and Values must be finite".to_string(),
++            });
++        }
++        let projected =
++            self.storage
++                .projected_bytes(past_len + new_len, self.n_kv_heads, self.head_dim)?;
++        let extra = projected.saturating_sub(self.byte_breakdown().total());
++        self.reservation.try_grow(extra)?;
+         let hd = self.head_dim;
+ 
+         for t in 0..new_len {
+--- a/crates/mnemosyne-nn/src/kv/quantized/payload.rs
++++ b/crates/mnemosyne-nn/src/kv/quantized/payload.rs
+@@ -4,7 +4,8 @@
+ use mnemosyne_cpu::{
+     KernelTier, axpy_f32_bf16_with_tier, axpy_f32_f16_with_tier, axpy_f32_i4_packed_with_tier,
+     axpy_f32_i8_with_tier, axpy_f32_with_tier, dot_f32_bf16_with_tier, dot_f32_f16_with_tier,
+-    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_with_tier,
++    dot_f32_i4_packed_with_tier, dot_f32_i8_with_tier, dot_f32_tile, dot_f32_with_tier,
++    tile_kernels_available,
+ };
+ 
+ use super::MidBits;
+@@ -216,7 +217,14 @@
+             Self::Mid { bits, q, scale } => {
+                 let mut row = vec![0.0_f32; hd];
+                 decode_mid(vector(q, idx, mid_bytes(*bits, hd)), bits.bits(), &mut row);
+-                dot_f32_with_tier(query, &row, tier) * scale[idx]
++                // The tile kernel, so that prompts and single rows give the same bits.
++                let mut score = [0.0_f32];
++                if tile_kernels_available(tier, hd) {
++                    dot_f32_tile(query, &row, &mut score);
++                } else {
++                    score[0] = dot_f32_with_tier(query, &row, tier);
++                }
++                score[0] * scale[idx]
+             }
+         }
+     }
+--- a/crates/mnemosyne-nn/src/kv/quantized/precision.rs
++++ b/crates/mnemosyne-nn/src/kv/quantized/precision.rs
+@@ -41,7 +41,7 @@
+ 
+ /// Storage precision for [`QuantizedLayerKvCache`] and unified [`super::ManagedKvCache`].
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+-#[serde(rename_all = "lowercase")]
++#[serde(try_from = "String", into = "&'static str")]
+ pub enum KvPrecision {
+     /// Full 32-bit IEEE float KV storage (`4.0 B/elem`).
+     #[default]
+@@ -55,12 +55,10 @@
+     /// Mixed-precision per-token per-head KV: symmetric 8-bit integer Keys
+     /// (`1.0 B/elem` + `f32` scale/head-token) and symmetric packed 4-bit integer Values
+     /// (`0.5 B/elem` + `f32` scale/head-token).
+-    #[serde(rename = "int8k4v")]
+     Int8KInt4V,
+     /// Value-protected mirror of [`Self::Int8KInt4V`]: symmetric packed 4-bit integer Keys
+     /// (`0.5 B/elem` + `f32` scale/head-token) and symmetric 8-bit integer Values
+     /// (`1.0 B/elem` + `f32` scale/head-token). Identical managed bytes/token to `Int8KInt4V`.
+-    #[serde(rename = "int4k8v")]
+     Int4KInt8V,
+     /// Per-token per-head symmetric packed 4-bit integer (`0.5 B/elem` + `f32` scale/head-token).
+     Int4,
+@@ -74,8 +72,20 @@
+     },
+     /// `KIVI`-style asymmetric 2-bit KV cache: per-channel Keys (`G`-token groups),
+     /// per-token Values, and an FP32 residual tail of length `< kivi_residual_len`.
+-    #[serde(rename = "kivi2")]
+     Kivi2Bit,
++}
++
++impl TryFrom<String> for KvPrecision {
++    type Error = MnemosyneError;
++    fn try_from(tag: String) -> Result<Self> {
++        Self::parse(&tag)
++    }
++}
++
++impl From<KvPrecision> for &'static str {
++    fn from(precision: KvPrecision) -> Self {
++        precision.as_str()
++    }
+ }
+ 
+ impl KvPrecision {
+--- a/crates/mnemosyne-nn/src/kv/quantized/tests.rs
++++ b/crates/mnemosyne-nn/src/kv/quantized/tests.rs
+@@ -558,3 +558,50 @@
+     let mut packed = [0_u8; 3];
+     assert!(codec::encode_mid(&[0.0; 8], 3, &mut packed).is_finite());
+ }
++
++#[test]
++fn conditioner_files_are_validated() {
++    let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
++    let path = std::env::temp_dir().join(format!("mnemosyne_maps_{}.mkvc", std::process::id()));
++    let load = |magic: &[u8], header: [u32; 3], values: &[f32]| {
++        let mut bytes = magic.to_vec();
++        bytes.extend(header.iter().flat_map(|d| d.to_le_bytes()));
++        bytes.extend(values.iter().flat_map(|x| x.to_le_bytes()));
++        std::fs::write(&path, bytes).expect("write");
++        KvConditioner::load(&path, &ledger)
++    };
++    let fast = load(b"MKVCONDH", [1, 1, 4], &[2.0; 8]).expect("compact");
++    assert_eq!((fast.dims(), fast.reserved_bytes()), ((1, 1, 4), 32));
++    // M, M^-T, W, W^-1 of one-dimensional heads.
++    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 0.5, 4.0, 0.25]).is_ok());
++    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 2.0, 4.0, 0.25]).is_err());
++    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 0.5, 4.0, 0.0]).is_err());
++    assert!(load(b"MKVCONDH", [1, 1, 4], &[1.0e-40; 8]).is_err());
++    assert!(load(b"MKVCONDH", [1, 1, 4], &[2.0; 7]).is_err());
++    assert!(load(b"MKVCONDX", [1, 1, 4], &[2.0; 8]).is_err());
++    assert!(load(b"MKVCOND1", [u32::MAX; 3], &[2.0; 8]).is_err());
++    std::fs::remove_file(&path).expect("remove");
++}
++
++#[test]
++fn non_finite_input_is_rejected() {
++    let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
++    for tag in ["f16", "int4", "int8", "mid4k4v"] {
++        for bad in [f32::NAN, f32::INFINITY] {
++            let precision = KvPrecision::parse(tag).expect("tag");
++            let mut cache =
++                QuantizedLayerKvCache::new(precision, 1, 32, 32, &ledger).expect("cache");
++            let good = make_tensor([1, 1, 1, 32], 0.1, &ledger);
++            let mut data = vec![0.5_f32; 32];
++            data[3] = bad;
++            let category = MemoryCategory::Activations;
++            let bad = Tensor::from_vec(data, [1, 1, 1, 32], category, &ledger).expect("tensor");
++            assert!(cache.append(&bad, &good).is_err() && cache.append(&good, &bad).is_err());
++            assert_eq!(
++                (cache.seq_len(), cache.total_reserved_bytes()),
++                (0, 0),
++                "{tag}"
++            );
++        }
++    }
++}
+--- a/crates/mnemosyne-nn/src/kv/range.rs
++++ b/crates/mnemosyne-nn/src/kv/range.rs
+@@ -363,6 +363,10 @@
+         other => ranges.iter().map(|r| (r.layer, other.value(r))).collect(),
+     };
+ 
++    if ranges.len() > 1 && ranges.iter().all(|r| r.k_scale_mean == 0.0) {
++        return Err("the calibration precision stores no max-abs scales".to_string());
++    }
++
+     let mut ordered = scores;
+     // Descending by the selected score. Ties are broken by layer index so
+     // the selection is deterministic.

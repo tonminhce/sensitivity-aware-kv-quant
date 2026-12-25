@@ -1,0 +1,46 @@
+share of the error (independent sum a^2|We|^2) that sits on token 0:  diag2  wfsq2 | with token 0 exact: err diag2, wfsq2 moments, C-samples no-sink, normalized, attention-weighted, vq2 same
+ 0 token0 share diag 0.00 wfsq 0.00
+ 1 token0 share diag 0.00 wfsq 0.00
+ 2 token0 share diag 0.01 wfsq 0.02
+ 3 token0 share diag 0.06 wfsq 0.21
+ 4 token0 share diag 0.04 wfsq 0.13
+ 5 token0 share diag 0.04 wfsq 0.12
+ 6 token0 share diag 0.04 wfsq 0.13
+ 7 token0 share diag 0.05 wfsq 0.16
+ 8 token0 share diag 0.07 wfsq 0.26
+ 9 token0 share diag 0.05 wfsq 0.14
+10 token0 share diag 0.05 wfsq 0.16
+11 token0 share diag 0.02 wfsq 0.13
+12 token0 share diag 0.05 wfsq 0.26
+13 token0 share diag 0.03 wfsq 0.16
+14 token0 share diag 0.04 wfsq 0.15
+15 token0 share diag 0.05 wfsq 0.26
+16 token0 share diag 0.05 wfsq 0.29
+17 token0 share diag 0.06 wfsq 0.32
+18 token0 share diag 0.08 wfsq 0.35
+19 token0 share diag 0.05 wfsq 0.27
+20 token0 share diag 0.06 wfsq 0.34
+21 token0 share diag 0.05 wfsq 0.23
+22 token0 share diag 0.05 wfsq 0.18
+23 token0 share diag 0.06 wfsq 0.22
+24 token0 share diag 0.05 wfsq 0.23
+25 token0 share diag 0.08 wfsq 0.28
+26 token0 share diag 0.03 wfsq 0.15
+27 token0 share diag 0.04 wfsq 0.16
+vq att                        1.062   41.655   4.334 better   0/28   equal bytes: geo 0.835 pred 0.749
+vq mom                        1.062   26.976   2.643 better   0/28   equal bytes: geo 0.509 pred 0.485
+vq samp                       1.062   35.154   3.581 better   0/28   equal bytes: geo 0.690 pred 0.633
+diag                          1.250   42.117   4.013 better   0/28   equal bytes: geo 1.003 pred 0.983
+vq att                        2.062   14.660   1.512 better   1/28   equal bytes: geo 1.165 pred 1.055
+vq mom                        2.062    7.595   0.702 better  28/28   equal bytes: geo 0.541 pred 0.547
+vq norm                       2.062   10.544   1.008 better  12/28   equal bytes: geo 0.777 pred 0.759
+vq samp                       2.062   10.552   1.025 better  12/28   equal bytes: geo 0.790 pred 0.759
+wfsq att                      2.062   18.751   1.951 better   0/28   equal bytes: geo 1.504 pred 1.350
+wfsq mom                      2.062    9.883   0.932 better  20/28   equal bytes: geo 0.718 pred 0.711
+wfsq mom (sink coded)         2.062   11.950   1.262 better   6/28   equal bytes: geo 0.972 pred 0.860
+wfsq norm                     2.062   13.665   1.332 better   2/28   equal bytes: geo 1.026 pred 0.983
+wfsq samp                     2.062   13.749   1.359 better   1/28   equal bytes: geo 1.047 pred 0.990
+diag                          2.250   10.707   1.000 better   0/28   equal bytes: geo 1.000 pred 1.000
+diag (sink coded)             2.250   10.897   1.032 better   0/28   equal bytes: geo 1.032 pred 1.018
+diag att                      2.250   10.738   1.004 better   5/28   equal bytes: geo 1.004 pred 1.003
+diag                          3.250    2.949   0.270 better  28/28   equal bytes: geo 1.081 pred 1.102

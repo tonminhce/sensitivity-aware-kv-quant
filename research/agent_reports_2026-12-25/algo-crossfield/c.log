@@ -1,0 +1,60 @@
+-- 3 bits, K: reference diag rel. error geo-mean 0.02130
+   diag+rq                    gain dB mean  +1.97  median  +1.87  worst  +0.84  best  +3.78  better 20/20
+   tied diag                  gain dB mean  -3.85  median  -3.27  worst  -8.96  best  -0.43  better 0/20
+   tied diag+rq               gain dB mean  -3.39  median  -3.01  worst  -8.90  best  +1.51  better 4/20
+   diag @4096                 gain dB mean  -4.27  median  -4.04  worst -10.76  best  -0.69  better 0/20
+   diag+rq @4096              gain dB mean  -3.80  median  -3.34  worst -11.14  best  +1.19  better 4/20
+   tied diag @4096            gain dB mean  -4.03  median  -3.39  worst  -8.67  best  -0.65  better 0/20
+   tied diag+rq @4096         gain dB mean  -3.63  median  -3.10  worst  -8.59  best  +0.75  better 2/20
+   dpcm .7                    gain dB mean  +3.68  median  +3.73  worst  +2.43  best  +4.83  better 20/20
+   dpcm .7+rq                 gain dB mean  +4.96  median  +5.15  worst  +3.07  best  +6.72  better 20/20
+   dpcm .9                    gain dB mean  +3.72  median  +3.77  worst  +2.47  best  +5.18  better 20/20
+   eigen+bit alloc            gain dB mean  +6.19  median  +6.04  worst  +2.90  best +11.32  better 20/20
+   full                       gain dB mean  +0.74  median  +0.80  worst  +0.14  best  +1.17  better 20/20
+   gtd                        gain dB mean  +4.99  median  +5.07  worst  +2.16  best +10.13  better 20/20
+   gtd+rq                     gain dB mean  +5.83  median  +5.63  worst  +3.42  best +11.00  better 20/20
+   gtd rebase128              gain dB mean  +5.29  median  +5.47  worst  +2.70  best +10.56  better 20/20
+-- 3 bits, K: reference diag, token 0 coded rel. error geo-mean 0.03106
+   diag+rq, token 0 coded     gain dB mean  +0.55  median  +0.45  worst  -0.09  best  +1.63  better 17/20
+   gtd, token 0 coded         gain dB mean  +4.45  median  +3.97  worst  +0.35  best  +9.46  better 20/20
+   gtd+rq, token 0 coded      gain dB mean  +4.86  median  +4.37  worst  +1.16  best  +9.99  better 20/20
+-- 2 bits, K: reference diag rel. error geo-mean 0.11034
+   diag+rq                    gain dB mean  +3.19  median  +2.89  worst  +1.21  best  +4.98  better 20/20
+   tied diag                  gain dB mean  -2.90  median  -2.18  worst  -9.48  best  -0.01  better 0/20
+   tied diag+rq               gain dB mean  -2.40  median  -1.56  worst  -9.64  best  +2.85  better 6/20
+   diag @4096                 gain dB mean  -3.49  median  -2.58  worst -12.03  best  -0.34  better 0/20
+   diag+rq @4096              gain dB mean  -2.88  median  -1.46  worst -12.90  best  +3.49  better 4/20
+   tied diag @4096            gain dB mean  -2.96  median  -2.20  worst  -9.21  best  +0.10  better 2/20
+   tied diag+rq @4096         gain dB mean  -2.44  median  -2.01  worst  -9.21  best  +2.30  better 6/20
+   dpcm .7                    gain dB mean  +4.00  median  +3.99  worst  +2.69  best  +5.22  better 20/20
+   dpcm .7+rq                 gain dB mean  +6.12  median  +6.11  worst  +3.43  best  +8.19  better 20/20
+   dpcm .9                    gain dB mean  +4.86  median  +5.10  worst  +2.64  best  +6.64  better 20/20
+   eigen+bit alloc            gain dB mean  +6.86  median  +6.70  worst  +3.25  best +12.27  better 20/20
+   full                       gain dB mean  +0.22  median  +0.22  worst  -0.19  best  +0.84  better 19/20
+   gtd                        gain dB mean  +4.38  median  +4.31  worst  +1.04  best  +9.52  better 20/20
+   gtd+rq                     gain dB mean  +5.56  median  +5.44  worst  +2.93  best +10.71  better 20/20
+   gtd rebase128              gain dB mean  +4.68  median  +4.51  worst  +1.64  best +10.12  better 20/20
+-- 2 bits, K: reference diag, token 0 coded rel. error geo-mean 0.12232
+   diag+rq, token 0 coded     gain dB mean  -0.39  median  -0.47  worst  -1.64  best  +1.27  better 4/20
+   gtd, token 0 coded         gain dB mean  +3.60  median  +3.27  worst  +0.88  best  +8.12  better 20/20
+   gtd+rq, token 0 coded      gain dB mean  +4.14  median  +3.77  worst  +1.47  best  +8.33  better 20/20
+-- 4 bits, K: reference diag rel. error geo-mean 0.00500
+   diag+rq                    gain dB mean  +1.38  median  +1.32  worst  +0.67  best  +2.59  better 20/20
+   tied diag                  gain dB mean  -4.41  median  -4.13  worst  -8.02  best  -1.18  better 0/20
+   tied diag+rq               gain dB mean  -3.92  median  -3.85  worst  -7.86  best  +0.34  better 2/20
+   diag @4096                 gain dB mean  -4.70  median  -4.10  worst -10.56  best  -1.36  better 0/20
+   diag+rq @4096              gain dB mean  -4.24  median  -3.70  worst -10.65  best  -0.05  better 0/20
+   tied diag @4096            gain dB mean  -4.42  median  -4.05  worst  -7.71  best  -1.22  better 0/20
+   tied diag+rq @4096         gain dB mean  -3.99  median  -3.62  worst  -7.52  best  -0.20  better 0/20
+   dpcm .7                    gain dB mean  +3.36  median  +3.37  worst  +2.57  best  +4.50  better 20/20
+   dpcm .7+rq                 gain dB mean  +4.47  median  +4.70  worst  +3.31  best  +5.90  better 20/20
+   dpcm .9                    gain dB mean  +3.20  median  +3.13  worst  +2.42  best  +4.46  better 20/20
+   eigen+bit alloc            gain dB mean  +5.67  median  +5.74  worst  +2.50  best  +9.22  better 20/20
+   full                       gain dB mean  +0.93  median  +0.93  worst  +0.14  best  +1.65  better 20/20
+   gtd                        gain dB mean  +5.91  median  +5.92  worst  +3.13  best  +9.93  better 20/20
+   gtd+rq                     gain dB mean  +6.40  median  +6.33  worst  +3.80  best +10.40  better 20/20
+   gtd rebase128              gain dB mean  +6.12  median  +6.30  worst  +3.80  best  +9.07  better 20/20
+-- 4 bits, K: reference diag, token 0 coded rel. error geo-mean 0.00802
+   diag+rq, token 0 coded     gain dB mean  +0.94  median  +0.85  worst  +0.42  best  +1.61  better 20/20
+   gtd, token 0 coded         gain dB mean  +4.75  median  +4.62  worst  +1.86  best  +8.39  better 20/20
+   gtd+rq, token 0 coded      gain dB mean  +4.96  median  +4.84  worst  +2.27  best  +8.42  better 20/20

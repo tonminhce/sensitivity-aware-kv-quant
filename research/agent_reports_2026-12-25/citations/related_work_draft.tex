@@ -1,0 +1,77 @@
+% Related-work draft. Every sentence is followed by a % note naming the part of the source that supports it.
+% "abstract" means only the abstract supports it. No sentence is about our own results.
+% New keys are in new_references.bib; the others are already in research/references.bib.
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Can a better quantizer make a low-bit cache safe?}
+KIVI quantizes Keys per channel and Values per token, because a few Key channels hold very large values and Values show no such pattern~\citep{liu2024kivi}.
+% KIVI: abstract; Sec. 3; Fig. 2; Table 1
+KVQuant also quantizes Keys per channel, and adds quantization before the rotary embedding, non-uniform levels and separate handling of outliers~\citep{hooper2024kvquant}.
+% KVQuant: abstract, items (i)-(iv)
+A second group of methods transforms the cache before quantizing it.
+% framing; supported by the sentences that follow
+QuaRot rotates Keys, Queries and Values with Hadamard matrices; on Llama-2 a 3-bit cache then costs at most 0.21 in perplexity, and Keys remain more sensitive than Values~\citep{ashkboos2024quarot}.
+% QuaRot: KV-cache paragraphs of the method section; App. A.3 and Table 6 (group size 128)
+SpinQuant learns its rotations and folds them into the weights~\citep{liu2025spinquant}.
+% SpinQuant: Sec. 1 and 3
+TurboQuant applies a random rotation, then scalar quantizers matched to the resulting distribution~\citep{zandieh2026turboquant}.
+% TurboQuant: abstract
+RotateKV reorders channels before rotating them~\citep{su2025rotatekv}, and SQuat keeps the Key error close to orthogonal to a subspace spanned by queries~\citep{wang2025squat}.
+% RotateKV: abstract, item (i). SQuat: abstract and Sec. 1
+QServe divides outlier Key channels by a scale and applies the inverse to the Queries~\citep{lin2025qserve}.
+% QServe: Sec. 4.2 (SmoothAttention), Eq. 7-8
+More recent maps use both cache and query statistics.
+% framing; supported by the next three sentences
+OSCAR derives fixed rotations for each layer from attention-aware covariance targets~\citep{zhou2026oscar}.
+% OSCAR: abstract only
+WUSH-KV drops the orthogonality constraint; on Qwen3-8B it reports the lowest WikiText-2 perplexity of the transforms it tests, 10.51 at 2 bits against 9.72 at full precision~\citep{chen2026wushkv}.
+% WUSH-KV: Sec. 2 (contrast with OSCAR), Sec. 4.2, Table 1
+NOVA-KV starts from the error in the attention products and also arrives at a Key map that is not orthogonal~\citep{fernandezmenduina2026nova}.
+% NOVA-KV: abstract
+Rotation is not always helpful.
+% supported by the next sentence
+In the WUSH-KV study, the 2-bit perplexity is 38.08 with no transform, 14.22 with a random rotation and 258.29 with a plain Hadamard transform~\citep{chen2026wushkv}, and FlagRot shows that rotation makes most of the flattest Key pieces of Llama-3.1-8B harder to quantize~\citep{shao2026flagrot}.
+% WUSH-KV: Table 1 (Qwen3-8B), rows I, R, H. FlagRot: Sec. 1 and Fig. 1
+
+\paragraph{Where should the bits go?}
+Hariri et al.\ prove that, when Keys have the larger energy, giving the larger width to Keys beats the swapped choice~\citep{hariri2026quantizewhatcounts}.
+% Quantize What Counts: Theorem 2 (condition: E||K||_F^2 > E||V||_F^2, uniform scalar quantizer)
+Several methods choose widths per layer before deployment.
+% framing; supported by the next five sentences
+KVTuner searches Key/Value precision pairs per layer~\citep{li2025kvtuner}.
+% KVTuner: Sec. 5
+PM-KVQ scores each block with a first-order Taylor term and solves an integer program~\citep{liu2026pmkvq}.
+% PM-KVQ: Sec. 3.2, Eq. 4-5
+KVmix ranks layers by gradient norms of the Key and Value projection weights~\citep{li2026kvmix}.
+% KVmix: profiler section
+MultiAlloc uses loss gradients to score layers and splits the budget between layer widths and high-precision tokens~\citep{zhou2026multialloc}.
+% MultiAlloc: Sec. 4, layer score in Sec. 4.2, Eq. 7-8
+AutoQuant KV quantizes one layer at a time, measures KL divergence and solves an integer program; in its Qwen3-8B study, both reported maps keep every Value in the low-precision format and raise only Keys, in 17 or 26 of 36 layers~\citep{nvidia2026autoquantkv}.
+% AutoQuant KV page: "How KV AutoQuant works" and "Mixed-precision results"
+Other work uses a different unit.
+% framing; supported by the next three sentences
+CoMixKV sets widths online across agents and layers~\citep{huang2026comixkv}.
+% CoMixKV: abstract, Sec. 1
+RateQuant allocates per head and shows that, under an exponential error model, the gain over uniform bits is the ratio of the arithmetic to the geometric mean of the sensitivities~\citep{zuo2026ratequant}.
+% RateQuant: Theorem 3
+SemKV allocates per token and finds a quality cliff: when both widths lie above it, eight importance scores give the same outcome, and mixtures that cross it do not recover full quality~\citep{lee2026semkv}.
+% SemKV: contribution list in Sec. 1, Sec. 4.2-4.3 (Llama-3.1-8B; on Mistral-7B random selection was not safe)
+
+\paragraph{What happens when both are used?}
+RateQuant tests the same allocator on three quantizers.
+% RateQuant: Table 3
+On Qwen3-8B at 2.5 bits, perplexity falls from 49.32 to 14.86 on KIVI, from 34.88 to 28.33 on QuaRot and from 11.79 to 10.57 on TurboQuant; at 4 bits every change is below 0.4~\citep{zuo2026ratequant}.
+% RateQuant: Table 3, Uniform against Cal+Sep; 4 bits: 9.65->9.58, 9.71->9.62, 9.94->9.59
+Block-GTQ allocates Key bits over rotary frequency blocks on top of TurboQuant; at 3 bits, needle retrieval moves only from 97.73 to 98.40 on Llama-3.1-8B but from 0.00 to 72.25 on Qwen2.5-7B~\citep{liang2026blockgtq}.
+% Block-GTQ: Table 4a, NIAH, K3V3 rows (full precision: 99.55 and 72.22)
+DEFECT combines learned codebooks for rotary pairs with a bit budget; a budget per layer raises GPQA accuracy from 34.34 to 55.55, and one budget for the whole model gives 58.08~\citep{su2026defect}.
+% DEFECT: Table 3 (Fixed, Layer, Model), Qwen3-8B
+KV-COBRA picks rank and width per head after a decomposition and a Hadamard rotation, and reports that the allocator ``barely matters'' at two bits per dimension and above~\citep{ha2026kvcobra}.
+% KV-COBRA: Sec. 3.4; quote from Sec. 6, "Main comparison" (Key-only results)
+NOVA-KV gives a reason why the two may compete: transforms that flatten variances remove the spread that bit allocation uses~\citep{fernandezmenduina2026nova}.
+% NOVA-KV: Sec. 1
+TurboAngle adds precision in chosen layers after a Hadamard transform, and on phi-1.5 its lossless choice is not a contiguous block~\citep{patel2026turboangle}.
+% TurboAngle: Sec. 3.2 and 4.4; Table 4 and the text below it (layers 0-7 and 16-23)
+These studies allocate over different units, at different rates and on different tasks, so together they do not settle when layer-wise allocation is still needed after a good transform.
+% synthesis of the sentences above; no source claims it

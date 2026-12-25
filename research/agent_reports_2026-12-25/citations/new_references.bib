@@ -1,0 +1,148 @@
+% New entries for research/references.bib. All checked 2026-12 against the arXiv API and, where a venue is named,
+% the venue's own page. KVQuant, KVTuner, Quantize What Counts, KIVI, KVmix and AutoQuant KV are already in the file.
+% make_bibliography.py prints booktitle/journal/howpublished only, so arXiv-only works carry the id in howpublished.
+
+@inproceedings{ashkboos2024quarot,
+  author    = {Ashkboos, Saleh and Mohtashami, Amirkeivan and Croci, Maximilian L. and Li, Bo and Cameron, Pashmina and Jaggi, Martin and Alistarh, Dan and Hoefler, Torsten and Hensman, James},
+  title     = {{QuaRot}: Outlier-Free 4-Bit Inference in Rotated {LLM}s},
+  booktitle = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  year      = {2024},
+  note      = {arXiv:2404.00456},
+  url       = {https://papers.nips.cc/paper_files/paper/2024/hash/b5b939436789f76f08b9d0da5e81af7c-Abstract-Conference.html}
+}
+
+@inproceedings{liu2025spinquant,
+  author    = {Liu, Zechun and Zhao, Changsheng and Fedorov, Igor and Soran, Bilge and Choudhary, Dhruv and Krishnamoorthi, Raghuraman and Chandra, Vikas and Tian, Yuandong and Blankevoort, Tijmen},
+  title     = {{SpinQuant}: {LLM} Quantization with Learned Rotations},
+  booktitle = {The Thirteenth International Conference on Learning Representations (ICLR 2025)},
+  year      = {2025},
+  note      = {arXiv:2405.16406},
+  url       = {https://proceedings.iclr.cc/paper_files/paper/2025/hash/e5b1c0d4866f72393c522c8a00eed4eb-Abstract-Conference.html}
+}
+
+@inproceedings{zandieh2026turboquant,
+  author    = {Zandieh, Amir and Daliri, Majid and Hadian, Majid and Mirrokni, Vahab},
+  title     = {{TurboQuant}: Online Vector Quantization with Near-optimal Distortion Rate},
+  booktitle = {International Conference on Learning Representations (ICLR 2026)},
+  year      = {2026},
+  note      = {arXiv:2504.19874},
+  url       = {https://proceedings.iclr.cc/paper_files/paper/2026/hash/5c802ef38ab6e366c2ea06eee554c088-Abstract-Conference.html}
+}
+
+@inproceedings{lin2025qserve,
+  author    = {Lin, Yujun and Tang, Haotian and Yang, Shang and Zhang, Zhekai and Xiao, Guangxuan and Gan, Chuang and Han, Song},
+  title     = {{QServe}: {W4A8KV4} Quantization and System Co-design for Efficient {LLM} Serving},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys 2025)},
+  year      = {2025},
+  note      = {arXiv:2405.04532. Page numbers not verified.},
+  url       = {https://arxiv.org/abs/2405.04532}
+}
+
+@inproceedings{su2025rotatekv,
+  author    = {Su, Zunhai and Wei, Hanyu and Chen, Zhe and Shen, Wang and Li, Linge and Yu, Huangqi and Yuan, Kehong},
+  title     = {{RotateKV}: Accurate and Robust 2-Bit {KV} Cache Quantization for {LLM}s via Outlier-Aware Adaptive Rotations},
+  booktitle = {Proceedings of the Thirty-Fourth International Joint Conference on Artificial Intelligence (IJCAI 2025)},
+  year      = {2025},
+  pages     = {6200--6208},
+  doi       = {10.24963/ijcai.2025/690},
+  note      = {arXiv:2501.16383},
+  url       = {https://doi.org/10.24963/ijcai.2025/690}
+}
+
+@inproceedings{wang2025squat,
+  author    = {Wang, Hao and Han, Ligong and Xu, Kai and Srivastava, Akash},
+  title     = {{SQuat}: Subspace-orthogonal {KV} Cache Quantization},
+  booktitle = {Conference on Language Modeling (COLM 2025)},
+  year      = {2025},
+  note      = {arXiv:2503.24358},
+  url       = {https://openreview.net/forum?id=gKdhzBiHay}
+}
+
+@misc{chen2026wushkv,
+  author       = {Chen, Jiale and Egiazarian, Vage and Kurti\'c, Eldar and Hoefler, Torsten and Alistarh, Dan},
+  title        = {{WUSH-KV}: {KV} Cache Quantization with Data-Adaptive Transforms},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2609.38121},
+  url          = {https://arxiv.org/abs/2609.38121}
+}
+
+@misc{ha2026kvcobra,
+  author       = {Ha, Sihyeon and Lee, Jaeho and Jeon, Yo-Seb},
+  title        = {{KV-COBRA}: {KV} Cache Compression via Co-Optimized Bit-Rank Allocation},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2609.24298},
+  note         = {Listed as a NeurIPS 2026 poster (neurips.cc/virtual/2026/poster/154016). Proceedings record not seen, so the venue is not printed yet.},
+  url          = {https://arxiv.org/abs/2609.24298}
+}
+
+@misc{huang2026comixkv,
+  author       = {Huang, Weizhong and Zhang, Jinchao and Zheng, Xiawu},
+  title        = {Coordinated Mixed-Precision {KV} Cache Quantization for Efficient {LLM}-based Multi-agent Systems},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2611.10096},
+  note         = {The method is called CoMixKV.},
+  url          = {https://arxiv.org/abs/2611.10096}
+}
+
+@inproceedings{liu2026pmkvq,
+  author    = {Liu, Tengxuan and Li, Shiyao and Yang, Jiayi and Zhao, Tianchen and Zhou, Feng and Song, Xiaohui and Dai, Guohao and Yan, Shengen and Yang, Huazhong and Wang, Yu},
+  title     = {{PM-KVQ}: Progressive Mixed-precision {KV} Cache Quantization for Long-{CoT} {LLM}s},
+  booktitle = {International Conference on Learning Representations (ICLR 2026)},
+  year      = {2026},
+  note      = {arXiv:2505.18610},
+  url       = {https://proceedings.iclr.cc/paper_files/paper/2026/hash/afb8caec018d3c8f6ef8b81fa52386fe-Abstract-Conference.html}
+}
+
+@misc{lee2026semkv,
+  author       = {Lee, Daeha and Kim, Do-Hyung and Kim, Jae-Hong},
+  title        = {{SemKV}: Semantic Mixed-Precision {KV} Cache Quantization Guided by the Quality Cliff for Long-Context {LLM} Inference},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2608.28911},
+  url          = {https://arxiv.org/abs/2608.28911}
+}
+
+@misc{liang2026blockgtq,
+  author       = {Liang, Fengfeng and Zhang, Yuechen and Jia, Jiaya},
+  title        = {{Block-GTQ}: {RoPE}-Block Rate Allocation for {KV}-Cache Quantization},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2606.24033},
+  url          = {https://arxiv.org/abs/2606.24033}
+}
+
+@misc{su2026defect,
+  author       = {Su, Hongyu and Quan, Kun and Zhang, Shuai and Li, Zuchao and Ai, Haojun and Qi, Baoyuan},
+  title        = {{DEFECT}: Query-Calibrated Mixed-Precision {KV} Cache Compression for Long-Context {LLM} Serving},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2612.22714},
+  note         = {The authors state acceptance at AAAI 2027 (arXiv comment and paper footnote). No proceedings record yet.},
+  url          = {https://arxiv.org/abs/2612.22714}
+}
+
+% The brief gave only the name "NOVA". This is the paper found by search whose method is called NOVA-KV.
+@misc{fernandezmenduina2026nova,
+  author       = {Fern{\'a}ndez-Mendui{\~n}a, Samuel and Ziashahabi, Amir and Pavez, Eduardo and Ortega, Antonio and Avestimehr, Salman},
+  title        = {Spend Bits Where Queries Look: {KV} Cache Vector Quantization with Attention-Preserving Transforms},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2608.04074},
+  url          = {https://arxiv.org/abs/2608.04074}
+}
+
+% ---- Not in the brief, used or useful for the related work ----
+
+@misc{zhou2026oscar,
+  author       = {Zhou, Zhongzhu and Zhuang, Donglin and Li, Jisen and Chen, Ziyan and Song, Shuaiwen Leon and Athiwaratkun, Ben and Wu, Xiaoxia},
+  title        = {{OSCAR}: Offline Spectral Covariance-Aware Rotation for 2-bit {KV} Cache Quantization},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2605.17757},
+  note         = {Only the abstract was read. Not the same work as OScaR (arXiv:2605.19660).},
+  url          = {https://arxiv.org/abs/2605.17757}
+}
+
+@inproceedings{chen2026wush,
+  author    = {Chen, Jiale and Egiazarian, Vage and Castro, Roberto L. and Hoefler, Torsten and Alistarh, Dan},
+  title     = {{WUSH}: Near-Optimal Adaptive Transforms for {LLM} Quantization},
+  booktitle = {International Conference on Machine Learning (ICML 2026)},
+  year      = {2026},
+  note      = {arXiv:2512.00956. Seen in the ICML 2026 poster list, page numbers not found.},
+  url       = {https://openreview.net/forum?id=ZsECxUkbKB}
+}

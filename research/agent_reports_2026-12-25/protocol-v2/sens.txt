@@ -1,0 +1,27 @@
+B with other margins, 60 / 40 articles: pass per model Q1.7 / Smol (layer gain 0.10) / Phi / Q4B as Q1.7, then as Phi | 3 of 4
+B4 margin 0 n 60 1.00/1.00/1.00/1.00 | 1.00   1.00/1.00/1.00/1.00 | 1.00
+B4 margin 0 n 40 1.00/1.00/1.00/1.00 | 1.00   1.00/1.00/1.00/1.00 | 1.00
+B4 margin 0.05 n 60 1.00/1.00/1.00/1.00 | 1.00   1.00/1.00/1.00/1.00 | 1.00
+B4 margin 0.05 n 40 1.00/0.99/1.00/1.00 | 1.00   1.00/0.99/1.00/1.00 | 1.00
+B4 margin 0.1 n 60 1.00/0.98/1.00/1.00 | 1.00   1.00/0.98/1.00/1.00 | 1.00
+B4 margin 0.1 n 40 1.00/0.87/1.00/1.00 | 1.00   1.00/0.87/1.00/1.00 | 1.00
+B4 margin 0.15 n 60 1.00/0.62/1.00/1.00 | 1.00   1.00/0.62/1.00/1.00 | 1.00
+B4 margin 0.15 n 40 1.00/0.39/1.00/1.00 | 1.00   1.00/0.39/1.00/1.00 | 1.00
+B3 margin 0 n 60 1.00/0.22/1.00/1.00 | 1.00   1.00/0.22/1.00/1.00 | 1.00
+B3 margin 0 n 40 1.00/0.12/1.00/1.00 | 1.00   1.00/0.12/1.00/1.00 | 1.00
+B3 margin 0.05 n 60 1.00/0.00/1.00/1.00 | 1.00   1.00/0.00/1.00/1.00 | 1.00
+B3 margin 0.05 n 40 1.00/0.00/1.00/1.00 | 1.00   1.00/0.00/1.00/1.00 | 1.00
+B3 margin 0.1 n 60 1.00/0.00/0.93/1.00 | 0.93   1.00/0.00/0.93/0.93 | 0.87
+B3 margin 0.1 n 40 0.99/0.00/0.76/0.99 | 0.75   0.99/0.00/0.76/0.77 | 0.58
+B3 margin 0.15 n 60 0.98/0.00/0.02/0.98 | 0.02   0.98/0.00/0.02/0.02 | 0.00
+B3 margin 0.15 n 40 0.87/0.00/0.01/0.87 | 0.01   0.87/0.00/0.01/0.01 | 0.00
+A3 with other caps (many > cap, few < cap), 60 articles, Q1.7 / Phi / Phi / Q1.7
+0.15 [0.55 0.68 0.69 0.56] 0.51 pessimistic [0.06 0.07 0.07 0.05] 0.0
+0.2 [1. 1. 1. 1.] 1.0 pessimistic [0.34 0.43 0.43 0.35] 0.17
+0.25 [1. 1. 1. 1.] 1.0 pessimistic [0.76 0.83 0.83 0.77] 0.81
+0.3 [1. 1. 1. 1.] 1.0 pessimistic [0.93 0.97 0.97 0.94] 0.99
+Layer gain with diag, second-order KL on 24 validation articles, tuning articles resampled 200 times (10 of 10 with replacement; 3 of 10 without)
+qwen3-1.7b 3 bits: all ten 0.159; 10 articles: mean 0.059 sd 0.050 range -0.057..0.200; 3 articles: mean 0.005 sd 0.053 range -0.104..0.163
+qwen3-1.7b 4 bits: all ten 0.209; 10 articles: mean 0.211 sd 0.043 range 0.082..0.324; 3 articles: mean 0.187 sd 0.050 range 0.063..0.326
+phi4-mini 3 bits: all ten 0.022; 10 articles: mean 0.013 sd 0.038 range -0.074..0.132; 3 articles: mean -0.000 sd 0.054 range -0.153..0.094
+phi4-mini 4 bits: all ten 0.098; 10 articles: mean 0.008 sd 0.061 range -0.178..0.151; 3 articles: mean -0.028 sd 0.076 range -0.198..0.166

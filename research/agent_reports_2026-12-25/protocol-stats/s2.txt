@@ -1,0 +1,83 @@
+t59 {0.05: 1.6710931062698364, 0.025: 2.0009954273700714, 0.0125: 2.300046905875206, 0.01: 2.391228899359703, 0.005: 2.6617588102817535}
+
+SUPERIORITY power, truth = development mean, sign-flip + Holm over 4 models, n=60 (4000 sims)
+C1 paper 3               qwen3-1.7b: -410.28 pw 1.00 smollm3-3b:  -37.69 pw 1.00 phi4-mini: -120.10 pw 1.00 qwen3-4b: -519.94 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 1.00 1.00 1.00
+C1_4bit                  qwen3-1.7b: -739.46 pw 1.00 smollm3-3b:   -0.23 pw 0.11 phi4-mini:   +1.11 pw 0.00 qwen3-4b: -625.86 pw 1.00 | >=3: 0.11 all4: 0.00 || half effect: 1.00 0.07 0.00 1.00
+mid 3.5                  qwen3-1.7b:-1067.05 pw 1.00 smollm3-3b:  -57.98 pw 1.00 phi4-mini:  -11.76 pw 1.00 qwen3-4b:  -81.66 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 1.00 1.00 1.00
+mid 4                    qwen3-1.7b:-1264.37 pw 1.00 smollm3-3b:   -1.76 pw 1.00 phi4-mini:   +0.12 pw 0.03 qwen3-4b: -103.68 pw 1.00 | >=3: 1.00 all4: 0.03 || half effect: 1.00 0.54 0.03 1.00
+mid 3                    qwen3-1.7b: -834.66 pw 1.00 smollm3-3b: -162.82 pw 1.00 phi4-mini:  -27.90 pw 1.00 qwen3-4b:  -78.14 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 1.00 1.00 1.00
+C2_removed               qwen3-1.7b:  -38.09 pw 1.00 smollm3-3b:   -3.10 pw 1.00 phi4-mini:  -12.46 pw 1.00 qwen3-4b:  -52.37 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 1.00 1.00 1.00
+C2_removed mid           qwen3-1.7b:  -80.52 pw 1.00 smollm3-3b:  -15.62 pw 1.00 phi4-mini:   -3.24 pw 1.00 qwen3-4b:   -8.19 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 1.00 1.00 1.00
+C3_before (old engine)   qwen3-1.7b:  -16.86 pw 1.00 smollm3-3b:   -1.45 pw 1.00 phi4-mini:   -2.53 pw 1.00 qwen3-4b:   -1.77 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 0.91 0.99 0.74
+C4                       qwen3-1.7b:   -4.46 pw 1.00 smollm3-3b:   -2.33 pw 1.00 phi4-mini:   -6.29 pw 1.00 qwen3-4b:   -5.37 pw 1.00 | >=3: 1.00 all4: 1.00 || half effect: 1.00 0.97 1.00 1.00
+C5                       qwen3-1.7b:   -4.39 pw 1.00 smollm3-3b:   -0.96 pw 1.00 phi4-mini:   -0.67 pw 0.97 qwen3-4b:   -0.83 pw 0.97 | >=3: 1.00 all4: 0.94 || half effect: 0.99 0.58 0.46 0.46
+
+EQUIVALENCE |mean|<1 centinat: power at n=60 by true mean, two-sided TOST and one-sided (gain < margin); level 5% and 2.5%, 1%
+C2_4           qwen3-1.7b  sd  1.74 ci-halfwidth(60) 0.38 | +0.00: 1.00/0.99 one-s 1.00/1.00 | +0.30: 0.93/0.87 one-s 1.00/1.00 | +0.50: 0.72/0.61 one-s 1.00/1.00 | -0.30: 0.94/0.88 one-s 0.94/0.88 | -0.50: 0.73/0.61 one-s 0.73/0.61 | -0.12: 0.99/0.98 one-s 0.99/0.98
+C2_4           smollm3-3b  sd  0.68 ci-halfwidth(60) 0.15 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 1.00/1.00 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 1.00/1.00 one-s 1.00/1.00 | -0.36: 1.00/1.00 one-s 1.00/1.00
+C2_4           phi4-mini   sd  1.34 ci-halfwidth(60) 0.29 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 0.99/0.98 one-s 1.00/1.00 | +0.50: 0.89/0.82 one-s 1.00/1.00 | -0.30: 0.99/0.99 one-s 0.99/0.99 | -0.50: 0.90/0.83 one-s 0.90/0.83 | -0.02: 1.00/1.00 one-s 1.00/1.00
+C2_4           qwen3-4b    sd  0.90 ci-halfwidth(60) 0.19 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 1.00/0.99 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 1.00/0.99 one-s 1.00/0.99 | +0.17: 1.00/1.00 one-s 1.00/1.00
+C2_3.5         qwen3-1.7b  sd  3.77 ci-halfwidth(60) 0.81 | +0.00: 0.33/0.11 one-s 0.67/0.54 | +0.30: 0.30/0.10 one-s 0.87/0.78 | +0.50: 0.22/0.09 one-s 0.94/0.89 | -0.30: 0.26/0.07 one-s 0.41/0.28 | -0.50: 0.18/0.04 one-s 0.26/0.17 | -0.39: 0.22/0.06 one-s 0.34/0.23
+C2_3.5         smollm3-3b  sd  1.71 ci-halfwidth(60) 0.37 | +0.00: 1.00/0.99 one-s 1.00/1.00 | +0.30: 0.92/0.87 one-s 1.00/1.00 | +0.50: 0.73/0.62 one-s 1.00/1.00 | -0.30: 0.96/0.92 one-s 0.96/0.92 | -0.50: 0.75/0.63 one-s 0.75/0.63 | -0.25: 0.98/0.96 one-s 0.98/0.96
+C2_3.5         phi4-mini   sd  1.11 ci-halfwidth(60) 0.24 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 0.97/0.93 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 0.98/0.95 one-s 0.98/0.95 | +0.54: 0.94/0.89 one-s 1.00/1.00
+C2_3.5         qwen3-4b    sd  1.48 ci-halfwidth(60) 0.32 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 0.97/0.95 one-s 1.00/1.00 | +0.50: 0.83/0.74 one-s 1.00/1.00 | -0.30: 0.99/0.97 one-s 0.99/0.97 | -0.50: 0.85/0.76 one-s 0.85/0.76 | +0.31: 0.97/0.94 one-s 1.00/1.00
+diag 3         qwen3-1.7b  sd  3.97 ci-halfwidth(60) 0.86 | +0.00: 0.25/0.06 one-s 0.63/0.50 | +0.30: 0.22/0.05 one-s 0.83/0.73 | +0.50: 0.17/0.04 one-s 0.91/0.84 | -0.30: 0.20/0.04 one-s 0.39/0.27 | -0.50: 0.15/0.03 one-s 0.25/0.16 | -2.94: 0.00/0.00 one-s 0.00/0.00
+diag 3         smollm3-3b  sd  1.68 ci-halfwidth(60) 0.36 | +0.00: 1.00/0.99 one-s 1.00/0.99 | +0.30: 0.95/0.91 one-s 1.00/1.00 | +0.50: 0.76/0.65 one-s 1.00/1.00 | -0.30: 0.94/0.89 one-s 0.94/0.89 | -0.50: 0.75/0.64 one-s 0.75/0.64 | -0.67: 0.47/0.35 one-s 0.47/0.35
+diag 3         phi4-mini   sd  2.23 ci-halfwidth(60) 0.48 | +0.00: 0.94/0.88 one-s 0.97/0.93 | +0.30: 0.80/0.69 one-s 1.00/0.99 | +0.50: 0.54/0.40 one-s 1.00/1.00 | -0.30: 0.79/0.68 one-s 0.79/0.68 | -0.50: 0.54/0.42 one-s 0.54/0.42 | +0.45: 0.61/0.48 one-s 1.00/1.00
+diag 3         qwen3-4b    sd  2.87 ci-halfwidth(60) 0.62 | +0.00: 0.73/0.57 one-s 0.90/0.82 | +0.30: 0.59/0.47 one-s 0.99/0.98 | +0.50: 0.41/0.31 one-s 1.00/1.00 | -0.30: 0.56/0.36 one-s 0.61/0.46 | -0.50: 0.34/0.19 one-s 0.36/0.23 | +0.38: 0.52/0.41 one-s 1.00/0.99
+C3_after (ex5) qwen3-1.7b  sd  1.82 ci-halfwidth(60) 0.39 | +0.00: 0.99/0.98 one-s 1.00/0.99 | +0.30: 0.90/0.83 one-s 1.00/1.00 | +0.50: 0.69/0.57 one-s 1.00/1.00 | -0.30: 0.93/0.87 one-s 0.93/0.87 | -0.50: 0.70/0.57 one-s 0.70/0.57 | +0.24: 0.93/0.88 one-s 1.00/1.00
+C3_after (ex5) smollm3-3b  sd  0.57 ci-halfwidth(60) 0.12 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 1.00/1.00 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 1.00/1.00 one-s 1.00/1.00 | -0.40: 1.00/1.00 one-s 1.00/1.00
+C3_after (ex5) phi4-mini   sd  0.49 ci-halfwidth(60) 0.10 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 1.00/1.00 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 1.00/1.00 one-s 1.00/1.00 | +0.04: 1.00/1.00 one-s 1.00/1.00
+C3_after (ex5) qwen3-4b    sd  0.90 ci-halfwidth(60) 0.19 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 1.00/1.00 one-s 1.00/1.00 | +0.50: 1.00/0.99 one-s 1.00/1.00 | -0.30: 1.00/1.00 one-s 1.00/1.00 | -0.50: 1.00/0.99 one-s 1.00/0.99 | +0.06: 1.00/1.00 one-s 1.00/1.00
+C5             qwen3-1.7b  sd  4.02 ci-halfwidth(60) 0.87 | +0.00: 0.24/0.04 one-s 0.61/0.50 | +0.30: 0.17/0.02 one-s 0.79/0.70 | +0.50: 0.11/0.01 one-s 0.87/0.80 | -0.30: 0.24/0.06 one-s 0.40/0.30 | -0.50: 0.20/0.06 one-s 0.28/0.19 | -4.39: 0.00/0.00 one-s 0.00/0.00
+C5             smollm3-3b  sd  1.75 ci-halfwidth(60) 0.38 | +0.00: 0.99/0.98 one-s 0.99/0.98 | +0.30: 0.97/0.93 one-s 1.00/1.00 | +0.50: 0.76/0.63 one-s 1.00/1.00 | -0.30: 0.90/0.83 one-s 0.90/0.83 | -0.50: 0.71/0.60 one-s 0.71/0.60 | -0.96: 0.11/0.07 one-s 0.11/0.07
+C5             phi4-mini   sd  1.44 ci-halfwidth(60) 0.31 | +0.00: 1.00/1.00 one-s 1.00/1.00 | +0.30: 0.98/0.96 one-s 1.00/1.00 | +0.50: 0.85/0.76 one-s 1.00/1.00 | -0.30: 0.99/0.98 one-s 0.99/0.98 | -0.50: 0.87/0.78 one-s 0.87/0.78 | -0.67: 0.55/0.42 one-s 0.55/0.42
+C5             qwen3-4b    sd  1.78 ci-halfwidth(60) 0.38 | +0.00: 0.99/0.99 one-s 1.00/0.99 | +0.30: 0.92/0.85 one-s 1.00/1.00 | +0.50: 0.70/0.59 one-s 1.00/1.00 | -0.30: 0.93/0.87 one-s 0.93/0.87 | -0.50: 0.71/0.58 one-s 0.71/0.58 | -0.83: 0.18/0.10 one-s 0.18/0.10
+
+C2_after: joint power per model of 4 TOSTs (dp4,dp3.5,hp4,hp3.5; heads assumed SD and mean of the layer arms, independent)
+truth 0                level 0.05: per model [0.11 0.99 1.   1.  ] >=3 models 0.99 all 4 0.11
+truth 0                level 0.025: per model [0.01 0.98 1.   1.  ] >=3 models 0.97 all 4 0.01
+truth = dev mean       level 0.05: per model [0.05 0.96 0.88 0.94] >=3 models 0.80 all 4 0.04
+truth = dev mean       level 0.025: per model [0.   0.9  0.8  0.88] >=3 models 0.63 all 4 0.00
+truth = half dev mean  level 0.05: per model [0.09 0.99 1.   0.99] >=3 models 0.99 all 4 0.08
+truth = half dev mean  level 0.025: per model [0.01 0.98 1.   0.98] >=3 models 0.96 all 4 0.01
+
+SIZE under H0 mean = 0 with the development shape (recentred): sign-flip and t, lower tail, nominal .05/.0125
+C1 paper 3              qwen3-1.7b  skew -3.20  sign-flip 0.0164/0.0014   t 0.0169/0.0011
+C1 paper 3              smollm3-3b  skew +0.25  sign-flip 0.0553/0.0143   t 0.0549/0.0146
+C1 paper 3              phi4-mini   skew -1.15  sign-flip 0.0340/0.0056   t 0.0340/0.0056
+C1 paper 3              qwen3-4b    skew -0.50  sign-flip 0.0440/0.0103   t 0.0432/0.0103
+C4                      qwen3-1.7b  skew -0.78  sign-flip 0.0397/0.0081   t 0.0391/0.0083
+C4                      smollm3-3b  skew -1.68  sign-flip 0.0294/0.0043   t 0.0294/0.0033
+C4                      phi4-mini   skew -0.15  sign-flip 0.0467/0.0106   t 0.0464/0.0108
+C4                      qwen3-4b    skew -0.84  sign-flip 0.0379/0.0071   t 0.0381/0.0067
+C5                      qwen3-1.7b  skew -0.88  sign-flip 0.0387/0.0078   t 0.0384/0.0077
+C5                      smollm3-3b  skew -1.56  sign-flip 0.0307/0.0049   t 0.0303/0.0046
+C5                      phi4-mini   skew +0.32  sign-flip 0.0535/0.0146   t 0.0534/0.0150
+C5                      qwen3-4b    skew +0.24  sign-flip 0.0547/0.0149   t 0.0542/0.0153
+C2_removed              qwen3-1.7b  skew -2.41  sign-flip 0.0233/0.0026   t 0.0237/0.0022
+C2_removed              smollm3-3b  skew +0.26  sign-flip 0.0571/0.0159   t 0.0570/0.0160
+C2_removed              phi4-mini   skew -0.80  sign-flip 0.0386/0.0080   t 0.0382/0.0075
+C2_removed              qwen3-4b    skew -0.82  sign-flip 0.0390/0.0075   t 0.0391/0.0073
+C3_before (old engine)  qwen3-1.7b  skew +0.07  sign-flip 0.0517/0.0123   t 0.0513/0.0126
+C3_before (old engine)  smollm3-3b  skew +0.74  sign-flip 0.0639/0.0199   t 0.0636/0.0194
+C3_before (old engine)  phi4-mini   skew -0.25  sign-flip 0.0462/0.0112   t 0.0459/0.0111
+C3_before (old engine)  qwen3-4b    skew +0.43  sign-flip 0.0558/0.0156   t 0.0562/0.0157
+
+SIZE of the margin tests at mean = -1 (reject gain >= margin) and +1, nominal .05/.025
+C2_4           qwen3-1.7b  lower side 0.0462/0.0217 upper side 0.0542/0.0280
+C2_4           smollm3-3b  lower side 0.0460/0.0221 upper side 0.0519/0.0268
+C2_4           phi4-mini   lower side 0.0493/0.0241 upper side 0.0513/0.0261
+C2_4           qwen3-4b    lower side 0.0540/0.0280 upper side 0.0479/0.0231
+C2_3.5         qwen3-1.7b  lower side 0.0431/0.0212 upper side 0.0578/0.0305
+C2_3.5         smollm3-3b  lower side 0.0403/0.0182 upper side 0.0594/0.0328
+C2_3.5         phi4-mini   lower side 0.0451/0.0219 upper side 0.0560/0.0301
+C2_3.5         qwen3-4b    lower side 0.0446/0.0209 upper side 0.0575/0.0303
+C5             qwen3-1.7b  lower side 0.0636/0.0354 upper side 0.0381/0.0165
+C5             smollm3-3b  lower side 0.0776/0.0469 upper side 0.0303/0.0116
+C5             phi4-mini   lower side 0.0442/0.0210 upper side 0.0544/0.0285
+C5             qwen3-4b    lower side 0.0466/0.0237 upper side 0.0516/0.0270
+C3_after (ex5) qwen3-1.7b  lower side 0.0430/0.0188 upper side 0.0608/0.0335
+C3_after (ex5) smollm3-3b  lower side 0.0629/0.0355 upper side 0.0411/0.0183
+C3_after (ex5) phi4-mini   lower side 0.0553/0.0290 upper side 0.0466/0.0228
+C3_after (ex5) qwen3-4b    lower side 0.0542/0.0284 upper side 0.0491/0.0246

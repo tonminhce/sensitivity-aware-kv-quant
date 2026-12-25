@@ -1,0 +1,10 @@
+  codebook: 127 values, mean 0.0000, std 2.0008, largest 6.75 (paper 127, 0, 2.0008, 6.75)
+  rings of 10 bits: always the best ring for its seam; error 6.58 x the best of all 1,024 rings (the seam is 8 of the 10 bits here)
+  Gaussian, 2 bits: 1.879 effective bits
+  Gaussian, 3 bits: 2.749 effective bits
+  Gaussian, 4 bits: 3.796 effective bits (paper 3.79)
+  packed: 2.40625 bits per value (paper 2.40625); decoded from the bytes alone, largest difference to the arm 0.0e+00
+  whole cache at 4K, 16K, 32K, 64K: [3.68, 2.72, 2.57, 2.49] (paper, table 23: 3.68, 2.72, 2.57, 2.49)
+  no rounding: 1.2e-02
+passed ['cptc'], 4s, peak 397 MB
+peak 394 MB

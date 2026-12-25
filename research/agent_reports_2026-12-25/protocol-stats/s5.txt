@@ -1,0 +1,18 @@
+diag 4: pooled -0.08 [-0.34,+0.18] sd 0.62; mean corr between models +0.01
+    margin 0.5: truth +0.00: power 95% interval inside 1.00    margin 0.5: truth -0.04: power 95% interval inside 1.00    margin 0.5: truth -0.08: power 95% interval inside 1.00    margin 0.5: truth -0.30: power 95% interval inside 0.72
+    margin 0.33: truth +0.00: power 95% interval inside 0.97    margin 0.33: truth -0.04: power 95% interval inside 0.96    margin 0.33: truth -0.08: power 95% interval inside 0.89    margin 0.33: truth -0.30: power 95% interval inside 0.04
+diag 3.5: pooled +0.05 [-0.39,+0.50] sd 1.06; mean corr between models -0.07
+    margin 0.5: truth +0.00: power 95% interval inside 0.92    margin 0.5: truth +0.03: power 95% interval inside 0.91    margin 0.5: truth +0.05: power 95% interval inside 0.89    margin 0.5: truth -0.30: power 95% interval inside 0.30
+    margin 0.33: truth +0.00: power 95% interval inside 0.36    margin 0.33: truth +0.03: power 95% interval inside 0.36    margin 0.33: truth +0.05: power 95% interval inside 0.35    margin 0.33: truth -0.30: power 95% interval inside 0.03
+diag 3: pooled -0.70 [-1.28,-0.11] sd 1.38; mean corr between models -0.02
+    margin 0.5: truth +0.00: power 95% interval inside 0.63    margin 0.5: truth -0.35: power 95% interval inside 0.10    margin 0.5: truth -0.70: power 95% interval inside 0.00    margin 0.5: truth -0.30: power 95% interval inside 0.17
+    margin 0.33: truth +0.00: power 95% interval inside 0.03    margin 0.33: truth -0.35: power 95% interval inside 0.00    margin 0.33: truth -0.70: power 95% interval inside 0.00    margin 0.33: truth -0.30: power 95% interval inside 0.00
+diag 2.5: pooled -0.78 [-1.32,-0.25] sd 1.26; mean corr between models -0.15
+    margin 0.5: truth +0.00: power 95% interval inside 0.75    margin 0.5: truth -0.39: power 95% interval inside 0.08    margin 0.5: truth -0.78: power 95% interval inside 0.00    margin 0.5: truth -0.30: power 95% interval inside 0.21
+    margin 0.33: truth +0.00: power 95% interval inside 0.07    margin 0.33: truth -0.39: power 95% interval inside 0.00    margin 0.33: truth -0.78: power 95% interval inside 0.00    margin 0.33: truth -0.30: power 95% interval inside 0.01
+published gains of RateQuant Table 3, 100 ln(uniform/Cal+Sep), Qwen3-8B, Llama3.1-8B, Qwen3-4B
+  QuaRot 4      [0.93, 0.93, 1.02]
+  QuaRot 3.5    [1.28, 1.4, 1.4]
+  QuaRot 3      [11.76, 11.54, 11.61]
+  KIVI 4        [0.73, 0.84, 1.03]
+  TurboQuant 4  [3.58, 3.13, 2.73]

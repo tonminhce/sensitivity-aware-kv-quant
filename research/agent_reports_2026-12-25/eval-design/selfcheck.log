@@ -1,0 +1,38 @@
+[transformers] This model config has set a `rope_parameters['original_max_position_embeddings']` field, to be used together with `max_position_embeddings` to determine a scaling factor. Please set the `factor` field of `rope_parameters`with this ratio instead -- we recommend the use of this field over `original_max_position_embeddings`, as it is compatible with most model architectures.
+[transformers] Ignoring clean_up_tokenization_spaces=True for BPE tokenizer TokenizersBackend. The clean_up_tokenization post-processing step is designed for WordPiece tokenizers and is destructive for BPE (it strips spaces before punctuation). Set clean_up_tokenization_spaces=False to suppress this warning, or set clean_up_tokenization_spaces_for_bpe_even_though_it_will_corrupt_output=True to force cleanup anyway.
+qwen3-1.7b  kv:0 (1, 1.0)  3968 tokens, 304 lines, question + answer 37
+qwen3-1.7b  kv:1 (2, 1.0)  3968 tokens, 303 lines, question + answer 37
+qwen3-1.7b  kv:2 (3, 1.0)  3968 tokens, 303 lines, question + answer 37
+qwen3-1.7b  kv:3 (4, 1.0)  3968 tokens, 303 lines, question + answer 37
+qwen3-1.7b  vt:0 (1, 0.25)  3968 tokens, 229 lines, question + answer 53
+qwen3-1.7b  vt:1 (1, 1.0)  3968 tokens, 416 lines, question + answer 53
+qwen3-1.7b  vt:2 (2, 1.0)  3968 tokens, 436 lines, question + answer 61
+qwen3-1.7b  vt:3 (4, 1.0)  3968 tokens, 455 lines, question + answer 77
+qwen3-1.7b  agg:0 (6, 6, 1.0)  3968 tokens, 748 lines, question + answer 25
+qwen3-1.7b  agg:1 (4, 8, 1.0)  3968 tokens, 737 lines, question + answer 25
+qwen3-1.7b  agg:2 (3, 9, 1.0)  3968 tokens, 723 lines, question + answer 25
+qwen3-1.7b  agg:3 (2, 10, 1.0)  3968 tokens, 712 lines, question + answer 25
+phi4-mini   kv:0 (1, 1.0)  3968 tokens, 395 lines, question + answer 37
+phi4-mini   kv:1 (2, 1.0)  3968 tokens, 393 lines, question + answer 37
+phi4-mini   kv:2 (3, 1.0)  3968 tokens, 393 lines, question + answer 37
+phi4-mini   kv:3 (4, 1.0)  3968 tokens, 395 lines, question + answer 37
+phi4-mini   vt:0 (1, 0.25)  3968 tokens, 248 lines, question + answer 47
+phi4-mini   vt:1 (1, 1.0)  3968 tokens, 497 lines, question + answer 47
+phi4-mini   vt:2 (2, 1.0)  3968 tokens, 493 lines, question + answer 55
+phi4-mini   vt:3 (4, 1.0)  3968 tokens, 499 lines, question + answer 71
+phi4-mini   agg:0 (6, 6, 1.0)  3968 tokens, 760 lines, question + answer 25
+phi4-mini   agg:1 (4, 8, 1.0)  3968 tokens, 761 lines, question + answer 25
+phi4-mini   agg:2 (3, 9, 1.0)  3968 tokens, 760 lines, question + answer 25
+phi4-mini   agg:3 (2, 10, 1.0)  3968 tokens, 759 lines, question + answer 25
+tasks ok: 4 tokenizers, longest question + answer 77 of 128 tokens
+cache (16, 16)       max : cached against uncached 1.5e-06, quantized against exact 0.0e+00 (largest logit difference / spread of logits)
+cache (4, 4)         max : cached against uncached 9.4e-07, quantized against exact 3.2e-01 (largest logit difference / spread of logits)
+cache (4, 3)         mid : cached against uncached 1.1e-06, quantized against exact 1.1e+00 (largest logit difference / spread of logits)
+cache (3, 2)         mid : cached against uncached 1.0e-06, quantized against exact 1.3e+00 (largest logit difference / spread of logits)
+cache ([3, 4], 3)    mid : cached against uncached 1.1e-06, quantized against exact 8.9e-01 (largest logit difference / spread of logits)
+cache (2, 2)         kivi: reads no future token, quantized against exact 1.2e+00 (largest logit difference / spread of logits)
+long rotary factors: chunked prefill off by 0.01 without the fix, 0.0e+00 with it
+run ok on a random model: 420 rows, 7 arms, resumed once
+analysis ok; simulated false-alarm rate at 5%: 0.046
+self-check passed
+exit 0

@@ -1,0 +1,6 @@
+0 1s {'tmean:2': [0.0203, 0.0523]} explained [0.0, 0.0]
+9 7s {'tmean:2': [0.0129, 0.0502]} explained [0.0, 0.0]
+18 13s {'tmean:2': [0.0106, 0.0503]} explained [0.0, 0.0]
+27 19s {'tmean:2': [0.0224, 0.067]} explained [0.0, 0.0]
+mean over layers, error / energy around the mean, Keys weighted by Queries, Values by the output map: {'tmean:2': [np.float64(0.0123), np.float64(0.0481)]} explained by the predictor, layers 1-27: [0. 0.] layers 1-27 only: {'tmean:2': [np.float64(0.012), np.float64(0.048)]}
+peak 497 MB

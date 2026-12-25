@@ -1,0 +1,12 @@
+-- 3 bits, K: reference diag rel. error geo-mean 0.02938
+   rot                        gain dB mean  -6.59  median  -4.02  worst -11.71  best  -1.90  better 0/18
+   diag+rq                    gain dB mean  +1.60  median  +1.73  worst  +0.13  best  +3.75  better 18/18
+   dpcm .7+rq                 gain dB mean  +4.89  median  +4.93  worst  +3.31  best  +6.89  better 18/18
+   diag @1024                 gain dB mean  -1.97  median  -1.05  worst  -5.66  best  +0.31  better 2/18
+   gtd+rq @1024               gain dB mean  -4.47  median  -3.02  worst -10.20  best  -0.92  better 0/18
+   diag @4096                 gain dB mean  -5.51  median  -3.15  worst -13.79  best  -0.16  better 0/18
+   gtd+rq @4096               gain dB mean  -9.91  median  -8.88  worst -19.20  best  -1.34  better 0/18
+   diag @16384                gain dB mean  -8.19  median  -4.43  worst -19.58  best  -1.32  better 0/18
+   gtd+rq @16384              gain dB mean -12.49  median -10.82  worst -21.91  best  -3.49  better 0/18
+   rot @4096                  gain dB mean  -6.78  median  -4.46  worst -11.82  best  -2.26  better 0/18
+   dpcm .7+rq @4096           gain dB mean  +0.04  median  +1.92  worst  -6.85  best  +6.03  better 10/18

@@ -1,0 +1,5 @@
+s256k2v2 packed bits per coded token 130048 counted 130050.0 over-count 2e-05 bits/value now 2.295 | B table, numbers 7340032 = x cached values at 2048 tokens: 0.062 | bits READ per value and step 2.75
+s256k2v0 packed bits per coded token 65536 counted 65538.0 over-count 3e-05 bits/value now 1.172 | B table, numbers 7340032 = x cached values at 2048 tokens: 0.062 | bits READ per value and step 1.62
+s1024k1v1 packed bits per coded token 75776 counted 75784.0 over-count 0.00011 bits/value now 1.35 | B table, numbers 29360128 = x cached values at 2048 tokens: 0.25 | bits READ per value and step 3.25
+s4096k2v0 packed bits per coded token 80896 counted 80928.0 over-count 0.0004 bits/value now 1.44 | B table, numbers 117440512 = x cached values at 2048 tokens: 1.0 | bits READ per value and step 9.12
+s4096k3v2 packed bits per coded token 174080 counted 174112.0 over-count 0.00018 bits/value now 3.062 | B table, numbers 117440512 = x cached values at 2048 tokens: 1.0 | bits READ per value and step 10.75

@@ -1,0 +1,9 @@
+mean damage per token by age in blocks of 64 (age 0 = same block), relative to age 0: [1.    0.103 0.042 0.027 0.028 0.03  0.025 0.027]
+share of the first token per block: [0.543 0.499 0.497 0.491 0.491 0.48  0.477 0.48 ]
+Spearman with the damage in later blocks (block 6-7, tokens of blocks 0-5 without the first):
+  key_norm             -0.09
+  value_norm           +0.18
+  position             +0.11
+  past_attention       +0.41
+  past_attention_sq    +0.29
+  past_damage          +0.37

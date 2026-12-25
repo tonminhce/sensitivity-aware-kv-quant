@@ -1,0 +1,41 @@
+0 2s
+1 4s
+2 6s
+3 8s
+4 10s
+5 11s
+6 13s
+7 15s
+8 17s
+9 19s
+10 21s
+11 23s
+12 25s
+13 27s
+14 29s
+15 31s
+16 33s
+17 35s
+18 37s
+19 38s
+20 40s
+21 42s
+22 44s
+23 45s
+24 47s
+25 49s
+26 50s
+27 52s
+query positions            64-127  128-255  256-511
+extra 0: old tokens [ 32. 128. 320.]
+extra 765: old tokens [ 798.  894. 1086.]
+extra    0 new (age < 64)             [0.02692 0.02645 0.02445]  median over layers [0.02807 0.02749 0.02486]
+extra    0 old (age >= 64)            [0.00187 0.0027  0.00334]  median over layers [0.00182 0.00228 0.00342]
+extra    0 all                        [0.02904 0.02956 0.02831]  median over layers [0.02972 0.03084 0.02872]
+extra    0 attention on old tokens    [0.06479 0.1263  0.17878]  median over layers [0.05681 0.12615 0.17998]
+extra  765 new (age < 64)             [0.0241  0.02369 0.02314]  median over layers [0.02576 0.02409 0.02271]
+extra  765 old (age >= 64)            [0.00275 0.00353 0.00372]  median over layers [0.0023  0.00296 0.00353]
+extra  765 all                        [0.02722 0.02779 0.02733]  median over layers [0.02699 0.02817 0.02738]
+extra  765 attention on old tokens    [0.2211  0.25677 0.25539]  median over layers [0.21175 0.25642 0.26691]
+growth exponent, within the article 128-255 -> 256-511: 0.23
+growth exponent, unrelated text added, queries 256-511: 0.09 per layer quartiles [-0.    0.04  0.12]

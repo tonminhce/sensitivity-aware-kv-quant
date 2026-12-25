@@ -1,0 +1,22 @@
+rule frozen at 2026-12-25 09:52:15 +0700 | opened at 2026-12-25 09:52:56
+files unchanged since freeze: True
+qwen3-1.7b 1 articles
+qwen3-1.7b paper  2.5 | uniform 3,2 loss  10.469 | gain   6.636 +-nan | predicted   0.837 [-3.607, 5.481] measure   
+qwen3-1.7b paper  3.0 | uniform 4,2 loss   7.542 | gain   4.906 +-nan | predicted   1.762 [-1.790, 5.598] measure   
+qwen3-1.7b paper  3.5 | uniform 4,3 loss   6.277 | gain   4.866 +-nan | predicted   2.154 [-0.294, 5.580] measure   
+qwen3-1.7b paper  4.0 | uniform 5,3 loss   4.503 | gain   4.176 +-nan | predicted   2.403 [0.667, 5.545] allocate  
+qwen3-1.7b rot    2.5 | uniform 3,2 loss   3.215 | gain   2.779 +-nan | predicted   2.352 [0.384, 5.814] allocate  
+qwen3-1.7b rot    3.0 | uniform 4,2 loss   0.324 | gain   0.213 +-nan | predicted   1.239 [0.318, 3.381] allocate  
+qwen3-1.7b rot    3.5 | uniform 5,2 loss   0.155 | gain   0.048 +-nan | predicted   0.430 [0.105, 1.309] allocate  
+qwen3-1.7b rot    4.0 | uniform 5,3 loss   0.088 | gain   0.041 +-nan | predicted   0.270 [0.067, 0.928] allocate  
+qwen3-1.7b diag   2.5 | uniform 3,2 loss   0.123 | gain  -0.025 +-nan | predicted   0.199 [-0.097, 0.728] measure   WRONG
+qwen3-1.7b diag   3.0 | uniform 3,3 loss   0.068 | gain   0.044 +-nan | predicted   0.140 [0.010, 0.450] measure   
+qwen3-1.7b diag   3.5 | uniform 4,3 loss   0.021 | gain   0.026 +-nan | predicted   0.047 [-0.001, 0.161] measure   
+qwen3-1.7b diag   4.0 | uniform 5,3 loss   0.008 | gain  -0.001 +-nan | predicted   0.025 [0.004, 0.082] measure   WRONG
+smollm3-3b not available: FileNotFoundError
+qwen3-4b not available: FileNotFoundError
+phi4-mini not available: FileNotFoundError
+paper 4 cells: Spearman -1.00, wrong decisions 0 (missed 0, false 0), inside 80% interval +-0.005: 3
+rot 4 cells: Spearman 1.00, wrong decisions 0 (missed 0, false 0), inside 80% interval +-0.005: 1
+diag 4 cells: Spearman -0.20, wrong decisions 2 (missed 0, false 2), inside 80% interval +-0.005: 4
+all 12 cells: Spearman 0.78, wrong decisions 2 (missed 0, false 2), inside 80% interval +-0.005: 8

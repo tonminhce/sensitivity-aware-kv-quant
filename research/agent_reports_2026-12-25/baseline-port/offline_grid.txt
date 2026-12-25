@@ -1,0 +1,54 @@
+offline_real.json, 28 layers. Output error x 1000, geometric mean, 2 / 3 / 4 bits
+  tdiag              192.87     42.52     10.50
+  shape              120.35     27.66      7.17
+  tcq                 91.10     18.72      4.58
+  tcqw                57.14     12.52      3.09
+  wush_pos           155.08     35.73      9.90
+  wush_pos_mid       176.16     37.38      9.01
+  wush_pos_shape     129.89     27.28      6.92
+  wush_pos_tcqw       55.75     12.27      3.05
+  wush               163.18     38.50     10.77
+  wush_mid           183.39     40.06      9.95
+  wush_shape         137.28     29.91      7.58
+  wush_tcqw           60.60     13.40      3.36
+  ratio of two arms: geometric mean, layers where the first is better
+  shape / tdiag                    0.624 (28)   0.651 (28)   0.683 (28)
+  wush_pos_shape / wush_pos_mid    0.737 (28)   0.730 (28)   0.768 (28)
+  wush_shape / wush_mid            0.749 (28)   0.747 (28)   0.762 (28)
+  tcq / tdiag                      0.472 (28)   0.440 (28)   0.437 (28)
+  tcqw / tcq                       0.627 (28)   0.669 (28)   0.675 (28)
+  tcqw / tdiag                     0.296 (28)   0.295 (28)   0.295 (28)
+  wush_pos_tcqw / wush_pos_mid     0.316 (28)   0.328 (28)   0.339 (28)
+  wush_tcqw / wush_mid             0.330 (28)   0.334 (28)   0.338 (28)
+  wush_pos_mid / wush_pos          1.136 ( 3)   1.046 ( 7)   0.910 (28)
+  wush_pos_mid / tdiag             0.913 (25)   0.879 (26)   0.858 (28)
+  wush_pos_shape / shape           1.079 ( 1)   0.986 (17)   0.965 (20)
+  wush_pos_tcqw / tcqw             0.976 (20)   0.979 (20)   0.986 (16)
+  wush_tcqw / tcqw                 1.061 ( 4)   1.070 ( 1)   1.087 ( 1)
+offline_swap.json, 28 layers. Output error x 1000, geometric mean, 2 / 3 / 4 bits
+  tdiag              189.13     41.07     10.03
+  shape              122.92     27.53      7.04
+  tcq                 88.91     17.70      4.31
+  tcqw                56.55     12.30      3.00
+  wush_pos           156.58     35.99      9.82
+  wush_pos_mid       176.89     37.18      8.98
+  wush_pos_shape     132.94     27.92      7.00
+  wush_pos_tcqw       56.56     12.30      3.01
+  wush               162.69     38.52     10.58
+  wush_mid           181.94     39.15      9.80
+  wush_shape         139.24     29.46      7.56
+  wush_tcqw           60.85     13.33      3.31
+  ratio of two arms: geometric mean, layers where the first is better
+  shape / tdiag                    0.650 (28)   0.670 (28)   0.702 (28)
+  wush_pos_shape / wush_pos_mid    0.752 (28)   0.751 (28)   0.779 (28)
+  wush_shape / wush_mid            0.765 (28)   0.752 (28)   0.772 (28)
+  tcq / tdiag                      0.470 (28)   0.431 (28)   0.430 (28)
+  tcqw / tcq                       0.636 (28)   0.695 (28)   0.696 (28)
+  tcqw / tdiag                     0.299 (28)   0.300 (28)   0.299 (28)
+  wush_pos_tcqw / wush_pos_mid     0.320 (28)   0.331 (28)   0.336 (28)
+  wush_tcqw / wush_mid             0.334 (28)   0.341 (28)   0.337 (28)
+  wush_pos_mid / wush_pos          1.130 ( 2)   1.033 ( 9)   0.914 (27)
+  wush_pos_mid / tdiag             0.935 (24)   0.905 (27)   0.895 (26)
+  wush_pos_shape / shape           1.081 ( 2)   1.014 (11)   0.993 (15)
+  wush_pos_tcqw / tcqw             1.000 (14)   1.000 (14)   1.005 (15)
+  wush_tcqw / tcqw                 1.076 ( 1)   1.084 ( 1)   1.102 ( 0)

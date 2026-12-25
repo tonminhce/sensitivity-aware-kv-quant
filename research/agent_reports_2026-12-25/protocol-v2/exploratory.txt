@@ -1,0 +1,180 @@
+EXPLORATORY DATA, 12 development articles. The verdicts below only test the code. Tests left out, arms never measured: ['diag+u_5,3', 'diag+u_6,2', 'diag_6,2', 'paper_6,2']
+
+A3: INCOMPLETE; passed: qwen3-1.7b, phi4-mini
+    Not run or not usable, counted as not passed: smollm3-3b, qwen3-4b.
+   qwen3-1.7b  many: paper 3,3 -> layers                      +0.982 [+0.854, +1.109] sd 0.157 of means +0.994 pass
+   qwen3-1.7b  many: paper 4,2 -> layers                      +0.630 [+0.576, +0.683] sd 0.066 of means +0.630 pass
+   qwen3-1.7b  few: diag 3,3 -> layers (kl)                   +0.116 [+0.033, +0.199] sd 0.102 of means +0.115 pass
+   qwen3-1.7b  less than half of paper 3,3 (kl)               -0.375 [-0.497, -0.253] sd 0.150 of means -0.382 pass
+   qwen3-1.7b  less than half of paper 4,2 (kl)               -0.199 [-0.295, -0.104] sd 0.117 of means -0.200 pass
+   qwen3-1.7b  few: diag 3,3 -> layers (dp)                   +0.083 [-0.021, +0.187] sd 0.128 of means +0.084 pass
+   qwen3-1.7b  less than half of paper 3,3 (dp)               -0.408 [-0.539, -0.277] sd 0.161 of means -0.412 pass
+   qwen3-1.7b  less than half of paper 4,2 (dp)               -0.232 [-0.344, -0.120] sd 0.137 of means -0.230 pass
+   smollm3-3b  not measured: 8 of 8 tests
+   phi4-mini   many: paper 3,3 -> layers                      +0.726 [+0.693, +0.760] sd 0.041 of means +0.724 pass
+   phi4-mini   many: paper 4,2 -> layers                      +1.062 [+1.001, +1.124] sd 0.075 of means +1.068 pass
+   phi4-mini   few: diag 3,3 -> layers (kl)                   +0.109 [+0.023, +0.196] sd 0.106 of means +0.091 pass
+   phi4-mini   less than half of paper 3,3 (kl)               -0.254 [-0.338, -0.170] sd 0.103 of means -0.271 pass
+   phi4-mini   less than half of paper 4,2 (kl)               -0.422 [-0.515, -0.328] sd 0.115 of means -0.443 pass
+   phi4-mini   few: diag 3,3 -> layers (dp)                   +0.098 [+0.052, +0.144] sd 0.056 of means +0.095 pass
+   phi4-mini   less than half of paper 3,3 (dp)               -0.265 [-0.311, -0.219] sd 0.056 of means -0.267 pass
+   phi4-mini   less than half of paper 4,2 (dp)               -0.433 [-0.485, -0.380] sd 0.065 of means -0.439 pass
+   qwen3-4b    not measured: 8 of 8 tests
+
+A4: NOT TESTED (alone it would be: incomplete); passed: qwen3-1.7b
+   Not tested: the step before it was not supported. Intervals only, no claim.
+   qwen3-1.7b  many: paper 4,4 -> layers                      +2.109 [+2.004, +2.214] sd 0.129 of means +2.105 pass
+   qwen3-1.7b  many: paper 5,3 -> layers                      +1.858 [+1.762, +1.953] sd 0.117 of means +1.851 pass
+   qwen3-1.7b  few: diag 4,4 -> layers (kl)                   +0.063 [-0.010, +0.136] sd 0.090 of means +0.071 pass
+   qwen3-1.7b  less than half of paper 4,4 (kl)               -0.992 [-1.089, -0.895] sd 0.119 of means -0.982 pass
+   qwen3-1.7b  less than half of paper 5,3 (kl)               -0.866 [-0.963, -0.769] sd 0.119 of means -0.855 pass
+   qwen3-1.7b  few: diag 4,4 -> layers (dp)                   +0.148 [+0.073, +0.223] sd 0.092 of means +0.154 pass
+   qwen3-1.7b  less than half of paper 4,4 (dp)               -0.907 [-1.023, -0.791] sd 0.142 of means -0.898 pass
+   qwen3-1.7b  less than half of paper 5,3 (dp)               -0.781 [-0.889, -0.674] sd 0.132 of means -0.771 pass
+   smollm3-3b  not measured: 8 of 8 tests
+   phi4-mini   many: paper 4,4 -> layers                      +0.018 [-0.059, +0.095] sd 0.094 of means +0.014 AGAINST
+   phi4-mini   many: paper 5,3 -> layers                      -0.130 [-0.194, -0.067] sd 0.078 of means -0.129 AGAINST
+   phi4-mini   few: diag 4,4 -> layers (kl)                   -0.053 [-0.118, +0.012] sd 0.080 of means -0.053 pass
+   phi4-mini   less than half of paper 4,4 (kl)               -0.062 [-0.126, +0.002] sd 0.079 of means -0.060 -
+   phi4-mini   less than half of paper 5,3 (kl)               +0.012 [-0.047, +0.072] sd 0.073 of means +0.011 -
+   phi4-mini   few: diag 4,4 -> layers (dp)                   +0.100 [+0.006, +0.194] sd 0.115 of means +0.094 pass
+   phi4-mini   less than half of paper 4,4 (dp)               +0.091 [+0.020, +0.161] sd 0.087 of means +0.086 -
+   phi4-mini   less than half of paper 5,3 (dp)               +0.165 [+0.074, +0.255] sd 0.111 of means +0.158 AGAINST
+   qwen3-4b    not measured: 8 of 8 tests
+
+B4: INCOMPLETE; passed: qwen3-1.7b, phi4-mini
+    Not run or not usable, counted as not passed: smollm3-3b, qwen3-4b.
+   qwen3-1.7b  token beats uniform 4,4                        +0.642 [+0.504, +0.781] sd 0.170 of means +0.640 pass
+   qwen3-1.7b  token beats uniform 4,4+u                      +0.586 [+0.456, +0.716] sd 0.160 of means +0.577 pass
+   qwen3-1.7b  token beats uniform 5,3                        +0.904 [+0.723, +1.086] sd 0.223 of means +0.910 pass
+   qwen3-1.7b  token beats layers (kl) diag                   +0.579 [+0.412, +0.747] sd 0.206 of means +0.569 pass
+   qwen3-1.7b  token beats layers (kl) diag+u                 +0.523 [+0.355, +0.692] sd 0.207 of means +0.509 pass
+   qwen3-1.7b  token beats layers (kl) diag+n+u               +0.564 [+0.395, +0.733] sd 0.207 of means +0.566 pass
+   qwen3-1.7b  token beats layers (dp) diag                   +0.494 [+0.358, +0.631] sd 0.168 of means +0.486 pass
+   qwen3-1.7b  token beats layers (dp) diag+u                 +0.438 [+0.282, +0.595] sd 0.192 of means +0.433 pass
+   qwen3-1.7b  token beats layers (dp) diag+n+u               +0.479 [+0.337, +0.621] sd 0.174 of means +0.484 pass
+   smollm3-3b  token beats uniform 4,4                        +0.334 [+0.189, +0.479] sd 0.178 of means +0.315 pass
+   smollm3-3b  token beats uniform 4,4+u                      +0.346 [+0.196, +0.496] sd 0.184 of means +0.332 pass
+   smollm3-3b  not measured: 7 of 9 tests
+   phi4-mini   token beats uniform 4,4                        +0.467 [+0.388, +0.545] sd 0.096 of means +0.460 pass
+   phi4-mini   token beats uniform 4,4+u                      +0.460 [+0.406, +0.514] sd 0.066 of means +0.457 pass
+   phi4-mini   token beats uniform 5,3                        +0.691 [+0.612, +0.771] sd 0.098 of means +0.686 pass
+   phi4-mini   token beats layers (kl) diag                   +0.520 [+0.479, +0.561] sd 0.051 of means +0.513 pass
+   phi4-mini   token beats layers (kl) diag+u                 +0.513 [+0.447, +0.579] sd 0.081 of means +0.516 pass
+   phi4-mini   token beats layers (kl) diag+n+u               +0.508 [+0.462, +0.554] sd 0.057 of means +0.508 pass
+   phi4-mini   token beats layers (dp) diag                   +0.367 [+0.277, +0.457] sd 0.110 of means +0.367 pass
+   phi4-mini   token beats layers (dp) diag+u                 +0.360 [+0.247, +0.474] sd 0.140 of means +0.372 pass
+   phi4-mini   token beats layers (dp) diag+n+u               +0.355 [+0.254, +0.457] sd 0.125 of means +0.363 pass
+   qwen3-4b    not measured: 9 of 9 tests
+
+B3: NOT TESTED (alone it would be: incomplete); passed: no model
+   Not tested: the step before it was not supported. Intervals only, no claim.
+   qwen3-1.7b  token beats uniform 3,3                        +0.446 [+0.256, +0.636] sd 0.233 of means +0.430 pass
+   qwen3-1.7b  token beats uniform 3,3+u                      +0.396 [+0.209, +0.582] sd 0.229 of means +0.381 pass
+   qwen3-1.7b  token beats uniform 4,2                        +0.779 [+0.653, +0.904] sd 0.154 of means +0.770 pass
+   qwen3-1.7b  token beats uniform 4,2+u                      +0.733 [+0.613, +0.853] sd 0.147 of means +0.719 pass
+   qwen3-1.7b  token beats layers (kl) diag                   +0.330 [+0.155, +0.505] sd 0.215 of means +0.315 pass
+   qwen3-1.7b  token beats layers (kl) diag+u                 +0.280 [+0.098, +0.462] sd 0.223 of means +0.269 -
+   qwen3-1.7b  token beats layers (kl) diag+n+u               +0.315 [+0.178, +0.451] sd 0.168 of means +0.304 pass
+   qwen3-1.7b  token beats layers (dp) diag                   +0.363 [+0.218, +0.508] sd 0.178 of means +0.346 pass
+   qwen3-1.7b  token beats layers (dp) diag+u                 +0.313 [+0.158, +0.468] sd 0.191 of means +0.301 pass
+   qwen3-1.7b  token beats layers (dp) diag+n+u               +0.348 [+0.233, +0.462] sd 0.141 of means +0.339 pass
+   smollm3-3b  token beats uniform 3,3                        +0.167 [+0.062, +0.272] sd 0.129 of means +0.188 -
+   smollm3-3b  token beats uniform 3,3+u                      +0.141 [+0.022, +0.260] sd 0.146 of means +0.157 -
+   smollm3-3b  token beats uniform 4,2                        +0.565 [+0.437, +0.692] sd 0.157 of means +0.593 pass
+   smollm3-3b  token beats uniform 4,2+u                      +0.548 [+0.413, +0.684] sd 0.166 of means +0.582 pass
+   smollm3-3b  not measured: 6 of 10 tests
+   phi4-mini   token beats uniform 3,3                        +0.289 [+0.220, +0.357] sd 0.084 of means +0.279 pass
+   phi4-mini   token beats uniform 3,3+u                      +0.268 [+0.189, +0.347] sd 0.097 of means +0.262 pass
+   phi4-mini   token beats uniform 4,2                        +0.666 [+0.595, +0.738] sd 0.088 of means +0.658 pass
+   phi4-mini   token beats uniform 4,2+u                      +0.658 [+0.576, +0.740] sd 0.101 of means +0.653 pass
+   phi4-mini   token beats layers (kl) diag                   +0.179 [+0.111, +0.247] sd 0.083 of means +0.188 pass
+   phi4-mini   token beats layers (kl) diag+u                 +0.159 [+0.065, +0.252] sd 0.115 of means +0.174 -
+   phi4-mini   token beats layers (kl) diag+n+u               +0.167 [+0.106, +0.229] sd 0.075 of means +0.181 pass
+   phi4-mini   token beats layers (dp) diag                   +0.190 [+0.139, +0.242] sd 0.063 of means +0.185 pass
+   phi4-mini   token beats layers (dp) diag+u                 +0.170 [+0.101, +0.239] sd 0.085 of means +0.168 pass
+   phi4-mini   token beats layers (dp) diag+n+u               +0.179 [+0.130, +0.227] sd 0.060 of means +0.179 pass
+   qwen3-4b    not measured: 10 of 10 tests
+
+BH4: NOT TESTED (alone it would be: incomplete); passed: qwen3-1.7b, phi4-mini
+   Not tested: the step before it was not supported. Intervals only, no claim.
+   qwen3-1.7b  token beats heads 4 (own codes)                +0.392 [+0.254, +0.531] sd 0.170 of means +0.388 pass
+   qwen3-1.7b  token beats heads 4 (+u)                       +0.336 [+0.152, +0.520] sd 0.226 of means +0.346 pass
+   smollm3-3b  not measured: 2 of 2 tests
+   phi4-mini   token beats heads 4 (own codes)                +0.254 [+0.186, +0.322] sd 0.084 of means +0.255 pass
+   phi4-mini   token beats heads 4 (+u)                       +0.248 [+0.145, +0.350] sd 0.126 of means +0.261 pass
+   qwen3-4b    not measured: 2 of 2 tests
+
+C: SUPPORTED; passed: qwen3-1.7b, smollm3-3b, phi4-mini, qwen3-4b
+   The combined quantizer saves at least 0.2 bit-equivalents over diag with the same bytes, at positions 0-511 and 3584-4095, at 3 and at 4 bits, on qwen3-1.7b, smollm3-3b, phi4-mini, qwen3-4b.
+   qwen3-1.7b  stack beats diag 3 bits, near                  +0.420 [+0.283, +0.557] sd 0.169 of means +0.404 pass
+   qwen3-1.7b  stack beats diag_skip1 3 bits, near            +0.338 [+0.203, +0.474] sd 0.167 of means +0.324 pass
+   qwen3-1.7b  stack beats diag 3 bits, far                   +1.112 [+1.019, +1.204] sd 0.114 of means +1.101 pass
+   qwen3-1.7b  stack beats diag_skip1 3 bits, far             +1.059 [+0.974, +1.145] sd 0.105 of means +1.054 pass
+   qwen3-1.7b  stack beats diag 4 bits, near                  +0.429 [+0.349, +0.508] sd 0.098 of means +0.421 pass
+   qwen3-1.7b  stack beats diag_skip1 4 bits, near            +0.295 [+0.228, +0.363] sd 0.083 of means +0.287 pass
+   qwen3-1.7b  stack beats diag 4 bits, far                   +1.083 [+1.001, +1.164] sd 0.100 of means +1.090 pass
+   qwen3-1.7b  stack beats diag_skip1 4 bits, far             +1.077 [+0.991, +1.162] sd 0.105 of means +1.082 pass
+   smollm3-3b  stack beats diag 3 bits, near                  +0.342 [+0.309, +0.376] sd 0.041 of means +0.338 pass
+   smollm3-3b  stack beats diag_skip1 3 bits, near            +0.306 [+0.246, +0.367] sd 0.075 of means +0.307 pass
+   smollm3-3b  stack beats diag 3 bits, far                   +0.735 [+0.655, +0.814] sd 0.097 of means +0.720 pass
+   smollm3-3b  stack beats diag_skip1 3 bits, far             +0.702 [+0.645, +0.760] sd 0.071 of means +0.693 pass
+   smollm3-3b  stack beats diag 4 bits, near                  +0.395 [+0.319, +0.470] sd 0.093 of means +0.374 pass
+   smollm3-3b  stack beats diag_skip1 4 bits, near            +0.351 [+0.293, +0.409] sd 0.071 of means +0.349 pass
+   smollm3-3b  stack beats diag 4 bits, far                   +0.759 [+0.708, +0.811] sd 0.063 of means +0.754 pass
+   smollm3-3b  stack beats diag_skip1 4 bits, far             +0.711 [+0.642, +0.779] sd 0.084 of means +0.704 pass
+   phi4-mini   stack beats diag 3 bits, near                  +0.329 [+0.265, +0.393] sd 0.078 of means +0.319 pass
+   phi4-mini   stack beats diag_skip1 3 bits, near            +0.312 [+0.242, +0.382] sd 0.086 of means +0.299 pass
+   phi4-mini   stack beats diag 3 bits, far                   +1.094 [+1.030, +1.158] sd 0.079 of means +1.097 pass
+   phi4-mini   stack beats diag_skip1 3 bits, far             +1.054 [+0.988, +1.121] sd 0.081 of means +1.059 pass
+   phi4-mini   stack beats diag 4 bits, near                  +0.368 [+0.273, +0.463] sd 0.117 of means +0.364 pass
+   phi4-mini   stack beats diag_skip1 4 bits, near            +0.328 [+0.265, +0.390] sd 0.077 of means +0.323 pass
+   phi4-mini   stack beats diag 4 bits, far                   +0.953 [+0.859, +1.048] sd 0.116 of means +0.941 pass
+   phi4-mini   stack beats diag_skip1 4 bits, far             +0.899 [+0.802, +0.997] sd 0.119 of means +0.886 pass
+   qwen3-4b    stack beats diag 3 bits, near                  +0.538 [+0.440, +0.636] sd 0.121 of means +0.531 pass
+   qwen3-4b    stack beats diag_skip1 3 bits, near            +0.339 [+0.240, +0.438] sd 0.122 of means +0.332 pass
+   qwen3-4b    stack beats diag 3 bits, far                   +0.767 [+0.653, +0.880] sd 0.139 of means +0.750 pass
+   qwen3-4b    stack beats diag_skip1 3 bits, far             +0.625 [+0.506, +0.743] sd 0.146 of means +0.607 pass
+   qwen3-4b    stack beats diag 4 bits, near                  +0.514 [+0.455, +0.573] sd 0.072 of means +0.519 pass
+   qwen3-4b    stack beats diag_skip1 4 bits, near            +0.297 [+0.236, +0.358] sd 0.074 of means +0.300 pass
+   qwen3-4b    stack beats diag 4 bits, far                   +0.842 [+0.702, +0.981] sd 0.171 of means +0.878 pass
+   qwen3-4b    stack beats diag_skip1 4 bits, far             +0.694 [+0.512, +0.876] sd 0.224 of means +0.741 pass
+
+Secondary, 95% t intervals, no verdict
+   3 bits, paper: layers and K/V against K=V: qwen3-1.7b +0.98 [+0.88, +1.08]; phi4-mini +0.73 [+0.70, +0.75]
+   3 bits, paper: split 4,2 against K=V: qwen3-1.7b +0.35 [+0.27, +0.44]; phi4-mini -0.34 [-0.39, -0.28]
+   3 bits, mid: layers and K/V against K=V: qwen3-1.7b +0.85 [+0.80, +0.90]; phi4-mini +0.91 [+0.86, +0.96]
+   3 bits, mid: split 4,2 against K=V: qwen3-1.7b +0.04 [+0.02, +0.06]; phi4-mini +0.61 [+0.54, +0.68]
+   3 bits, rot: layers and K/V against K=V: qwen3-1.7b +2.00 [+1.92, +2.07]; phi4-mini +0.08 [+0.03, +0.12]
+   3 bits, rot: split 4,2 against K=V: qwen3-1.7b +1.51 [+1.44, +1.59]; phi4-mini -0.19 [-0.26, -0.11]
+   3 bits, diag: layers and K/V against K=V: qwen3-1.7b +0.12 [+0.05, +0.18]; phi4-mini +0.11 [+0.04, +0.18]
+   3 bits, diag: split 4,2 against K=V: qwen3-1.7b -0.33 [-0.42, -0.25]; smollm3-3b -0.40 [-0.45, -0.35]; phi4-mini -0.38 [-0.42, -0.34]
+   3 bits, half against mid 3,3: diag gain - 0.5 x mid gain: qwen3-1.7b -0.31 [-0.38, -0.24]; phi4-mini -0.34 [-0.41, -0.28]
+   3 bits, half against mid 4,2: diag gain - 0.5 x mid gain: qwen3-1.7b -0.29 [-0.35, -0.23]; phi4-mini -0.04 [-0.11, +0.03]
+   3 bits, half against rot 3,3: diag gain - 0.5 x rot gain: qwen3-1.7b -0.88 [-0.96, -0.80]; phi4-mini +0.07 [-0.00, +0.14]
+   3 bits, half against rot 4,2: diag gain - 0.5 x rot gain: qwen3-1.7b -0.13 [-0.20, -0.05]; phi4-mini -0.02 [-0.09, +0.04]
+   3 bits, diag: per KV head: qwen3-1.7b +0.23 [+0.16, +0.30]; phi4-mini +0.16 [+0.12, +0.21]
+   3 bits: token against heads: qwen3-1.7b +0.22 [+0.08, +0.36]; phi4-mini +0.13 [+0.08, +0.17]
+   4 bits, paper: layers and K/V against K=V: qwen3-1.7b +2.11 [+2.03, +2.19]; phi4-mini +0.02 [-0.04, +0.08]
+   4 bits, paper: split 5,3 against K=V: qwen3-1.7b +0.25 [+0.22, +0.29]; phi4-mini +0.15 [+0.10, +0.20]
+   4 bits, mid: layers and K/V against K=V: qwen3-1.7b +1.86 [+1.78, +1.95]; phi4-mini +0.03 [-0.01, +0.07]
+   4 bits, mid: split 5,3 against K=V: qwen3-1.7b +0.76 [+0.69, +0.83]; phi4-mini -0.10 [-0.14, -0.06]
+   4 bits, rot: layers and K/V against K=V: qwen3-1.7b +0.93 [+0.87, +1.00]; phi4-mini +0.01 [-0.05, +0.06]
+   4 bits, rot: split 5,3 against K=V: qwen3-1.7b +0.80 [+0.71, +0.90]; phi4-mini -0.09 [-0.16, -0.03]
+   4 bits, diag: layers and K/V against K=V: qwen3-1.7b +0.06 [+0.01, +0.12]; phi4-mini -0.05 [-0.10, -0.00]
+   4 bits, diag: split 5,3 against K=V: qwen3-1.7b -0.26 [-0.36, -0.17]; phi4-mini -0.22 [-0.31, -0.14]
+   4 bits, half against mid 4,4: diag gain - 0.5 x mid gain: qwen3-1.7b -0.87 [-0.96, -0.77]; phi4-mini -0.07 [-0.11, -0.02]
+   4 bits, half against mid 5,3: diag gain - 0.5 x mid gain: qwen3-1.7b -0.49 [-0.56, -0.42]; phi4-mini -0.12 [-0.16, -0.07]
+   4 bits, half against rot 4,4: diag gain - 0.5 x rot gain: qwen3-1.7b -0.40 [-0.46, -0.35]; phi4-mini -0.06 [-0.11, -0.00]
+   4 bits, half against rot 5,3: diag gain - 0.5 x rot gain: qwen3-1.7b -0.00 [-0.06, +0.05]; phi4-mini -0.10 [-0.17, -0.04]
+   4 bits, diag: per KV head: qwen3-1.7b +0.25 [+0.16, +0.34]; phi4-mini +0.21 [+0.15, +0.28]
+   4 bits: token against heads: qwen3-1.7b +0.39 [+0.28, +0.50]; phi4-mini +0.25 [+0.20, +0.31]
+   3 bits, diag: layers shuffled, draw 0: qwen3-1.7b -0.23 [-0.30, -0.16]; phi4-mini -0.27 [-0.31, -0.23]
+   3 bits, diag: layers shuffled, draw 1: qwen3-1.7b -0.25 [-0.33, -0.16]; phi4-mini +0.00 [-0.04, +0.04]
+   3 bits, diag: layers shuffled, draw 2: qwen3-1.7b -0.06 [-0.13, +0.01]; phi4-mini -0.05 [-0.09, -0.01]
+   2 bits: stack against diag, position 0: qwen3-1.7b +0.35 [+0.31, +0.38]; smollm3-3b +0.31 [+0.25, +0.36]; phi4-mini +0.30 [+0.27, +0.34]; qwen3-4b +0.32 [+0.28, +0.36]
+   2 bits: stack against diag, position 3584: qwen3-1.7b +1.25 [+1.19, +1.31]; smollm3-3b +0.86 [+0.79, +0.94]; phi4-mini +1.49 [+1.44, +1.55]; qwen3-4b +0.64 [+0.59, +0.69]
+   2 bits: stack against diag_skip1, position 0: qwen3-1.7b +0.43 [+0.39, +0.46]; smollm3-3b +0.25 [+0.22, +0.29]; phi4-mini +0.34 [+0.30, +0.38]; qwen3-4b +0.44 [+0.39, +0.49]
+   2 bits: stack against diag_skip1, position 3584: qwen3-1.7b +1.26 [+1.20, +1.32]; smollm3-3b +0.74 [+0.66, +0.82]; phi4-mini +1.34 [+1.29, +1.39]; qwen3-4b +0.69 [+0.65, +0.74]
+
+Ladder reading, bits: {"qwen3-1.7b": {"paper_L3_kl": null, "paper_L4_kl": null, "mid_L3_kl": null, "mid_L4_kl": null, "diag_L3_kl": null, "diag_L4_kl": null, "diag+u_T3": null, "diag+u_T4": null}, "smollm3-3b": {"diag+u_T3": null, "diag+u_T4": null}, "phi4-mini": {"paper_L3_kl": null, "paper_L4_kl": null, "mid_L3_kl": null, "mid_L4_kl": null, "diag_L3_kl": null, "diag_L4_kl": null, "diag+u_T3": null, "diag+u_T4": null}, "qwen3-4b": {}}

@@ -1,0 +1,321 @@
+--- a/explore_v8.py
++++ b/explore_v8.py
+@@ -18,6 +18,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++import functools
+ import json
+ import math
+ import struct
+@@ -189,6 +190,7 @@
+                 assert par.device.type != "meta", f"{name}.{pname}"
+     assert not packed, list(packed)
+     model.model.rotary_emb = type(model.model.rotary_emb)(cfg).to(device)
++    watch(model)
+     return model.eval().requires_grad_(False), cfg
+ 
+ 
+@@ -198,8 +200,12 @@
+     mk: dict = {}  # layer -> (M, M^-1), each [KV heads, d, d]
+     mv: dict = {}
+     stats: dict | None = None
+-    code = "max"  # see quant and kivi
++    code = "max"  # see quant, kivi and CODECS
+     clip = False
++    rope = None  # the rotary module of the model
++    sinks = None  # rotatekv: tokens kept unquantized in the current layer
++    order: dict = {}  # rotatekv: layer -> channel order over all KV heads
++    group, window = 32, 128  # kivistream: G and R of the paper (section 4.1)
+ 
+ 
+ CLIPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4)
+@@ -214,6 +220,8 @@
+     """
+     if bits == 16:
+         return x
++    if S.code == "quarot":  # arXiv 2404.00456, section 5: asymmetric, group 128, clipping ratio 0.95; use with `rot,rot`
++        return asym(x, bits, 0.95)
+     n = 2 ** (bits - 1)
+     top = x.abs().amax(-1, keepdim=True)
+     top = torch.where(top == 0, torch.ones_like(top), top)
+@@ -248,8 +256,175 @@
+         s = torch.where(s == 0, torch.ones_like(s), s)
+         out.append(torch.round((part - lo) / s) * s + lo)
+     return torch.cat(out, 2)
++
++
++# --------------------------------------------------------------------------- published quantizers
++def fp16(x):
++    return x.half().float()
++
++
++def asym(x, bits, clip=None):
++    """Min-max codes over the last dimension, FP16 scale. Without `clip` the offset is an FP16 minimum (KIVI);
++    with it the range is multiplied by `clip` and the zero-point is an integer (QuaRot, RotateKV)."""
++    lo, hi, top = x.amin(-1, keepdim=True), x.amax(-1, keepdim=True), 2**bits - 1
++    s = fp16((hi - lo) * (clip or 1.0) / top)
++    s = torch.where(s == 0, torch.ones_like(s), s)
++    if clip is None:
++        lo = fp16(lo)
++        return torch.clamp(torch.round((x - lo) / s), 0, top) * s + lo
++    zero = torch.round(-lo * clip / s)
++    return (torch.clamp(torch.round(x / s) + zero, 0, top) - zero) * s
++
++
++def kivi_groups(x, bits, side):
++    """KIVI (arXiv 2402.02750, quant/new_pack.py): Keys per channel over G tokens, Values per token over G channels.
++    `attention` reads the newest tokens unquantized, as the streaming cache does."""
++    if side:
++        return asym(x.unflatten(-1, (-1, S.group)), bits).flatten(-2)
++    return torch.cat([asym(p.transpose(2, 3), bits).transpose(2, 3) for p in x.split(S.group, 2)], 2)
++
++
++@functools.lru_cache(maxsize=None)
++def lloyd_max(d, bits):
++    """Centroids with the smallest squared error for one coordinate of a random unit vector in R^d (TurboQuant, eq. 4)."""
++    x = np.linspace(-1, 1, 400001)
++    w = (1 - x * x) ** ((d - 3) / 2)
++    m0, m1 = (np.concatenate([[0.0], np.cumsum(y)]) for y in (w, w * x))
++    start = np.cumsum(np.cbrt(w))
++    c = np.interp((np.arange(2**bits) + 0.5) / 2**bits, start / start[-1], x)
++    for _ in range(3000):
++        at = np.concatenate([[0], np.searchsorted(x, (c[1:] + c[:-1]) / 2), [len(x)]])
++        new = np.diff(m1[at]) / np.maximum(np.diff(m0[at]), 1e-300)
++        done, c = np.abs(new - c).max() < 1e-9, new
++        if done:
++            break
++    return (c - c[::-1]) / 2
++
++
++@functools.lru_cache(maxsize=None)
++def turbo_tables(d, bits, device):
++    """Rotation, centroids, cell edges and QJL matrix; made in FP64 on the CPU, FP32 on the device."""
++    rng = torch.Generator().manual_seed(0)
++    rot = torch.linalg.qr(torch.randn(d, d, dtype=torch.float64, generator=rng))[0]
++    c = torch.from_numpy(lloyd_max(d, bits).copy())
++    return tuple(t.float().to(device) for t in (rot, c, (c[1:] + c[:-1]) / 2, torch.randn(d, d, dtype=torch.float64, generator=rng)))
++
++
++def turbo(x, bits, prod=False):
++    """TurboQuant (arXiv 2504.19874) with one FP16 norm per vector. Algorithm 1 (MSE), or with `prod` algorithm 2:
++    b - 1 bits, then the signs of a random projection of the residual and a second FP16 norm."""
++    d = x.shape[-1]
++    rot, c, edges, sketch = turbo_tables(d, bits - prod, x.device)
++    norm = torch.linalg.vector_norm(x, dim=-1, keepdim=True)
++    norm = torch.where(norm == 0, torch.ones_like(norm), norm)
++    out = c[torch.bucketize(x @ rot.T / norm, edges)] @ rot * fp16(norm)
++    if prod:
++        r = x - out
++        sign = (r @ sketch.T >= 0).float() * 2 - 1
++        out = out + fp16(torch.linalg.vector_norm(r, dim=-1, keepdim=True)) * math.sqrt(math.pi / 2) / d * (sign @ sketch)
++    return out
++
++
++HOT = 32  # TurboQuant, section 4.3: 32 of 128 channels get one more bit
++
++
++def turbo_split(x, bits, pair):
++    """The KV setting of TurboQuant's Table 1: two instances, `bits` + 1 on the HOT channels and `bits` on the others.
++    The paper does not say how it picks the channels; here: largest second moment on the calibration articles (kind `hot`)."""
++    order, back = (p[None, :, None].long().expand(x.shape) for p in pair)
++    x = x.gather(-1, order)
++    return torch.cat([turbo(x[..., :HOT], bits + 1), turbo(x[..., HOT:], bits)], -1).gather(-1, back)
++
++
++CODECS = {
++    "kivistream": kivi_groups,
++    "turboprod": lambda x, bits, side: turbo(x, bits, True),
++    "turbo": lambda x, bits, side: turbo(x, bits),
++}
++CODES = ("kivistream", "turbosplit", "turboprod", "turbo", "quarot", "rotatekv", "mid", "kivi")  # longer names first
++
++
++def rope(k, module, inverse=False):
++    """Applies or removes the rotary embedding of positions 0, 1, ... (also partial or scaled ones)."""
++    if not getattr(module, "use_rope", True):
++        return k
++    cos, sin = (t[:, None] for t in S.rope(k, torch.arange(k.shape[2], device=k.device)[None]))
++    n = cos.shape[-1]
++    a, rest = k[..., :n], k[..., n:]
++    turned = torch.cat([-a[..., n // 2 :], a[..., : n // 2]], -1) * sin
++    return torch.cat([(a * cos - turned) / (cos**2 + sin**2) if inverse else a * cos + turned, rest], -1)
++
++
++@functools.lru_cache(maxsize=None)
++def walsh(d, device):
++    h = hadamard(d)
++    return (h * h[0].sign()).float().to(device)  # symmetric, so it is its own inverse
+ 
+ 
++def head_groups(k):
++    """Rotates 4 KV heads together: [1, heads, T, d] -> [1, T, heads * d] (RotateKV, section 4.2)."""
++    _, h, n, d = k.shape
++    assert h % 4 == 0
++    return (k.transpose(1, 2).reshape(1, n, -1, 4 * d) @ walsh(4 * d, k.device)).flatten(-2)
++
++
++SINKS = 20  # RotateKV code: entries of the layer input with the largest magnitude; their tokens stay unquantized
++
++
++def rotatekv(module, k, v, kb, vb):
++    """RotateKV (arXiv 2501.16383 and its code): Keys before the rotary embedding, 4 heads rotated together, channels
++    sorted by their calibration mean, min-max codes per token and 128 channels. The range is cut to 0.8 at 2 bits."""
++    assert isinstance(kb, int) and isinstance(vb, int)
++    _, h, n, d = k.shape
++    kept = torch.zeros(n, dtype=torch.bool, device=k.device)
++    kept[S.sinks] = True
++    clip = lambda b: 0.8 if b == 2 else 1.0  # noqa: E731
++    if kb < 16:
++        order = S.order[module.layer_idx]
++        flat = head_groups(rope(k, module, inverse=True))[..., order]
++        flat = asym(flat.unflatten(-1, (h, d)), kb, clip(kb)).flatten(-2)[..., order.argsort()]
++        back = head_groups(flat.unflatten(-1, (h, d)).transpose(1, 2)).unflatten(-1, (h, d)).transpose(1, 2)
++        k = torch.where(kept[:, None], k, rope(back, module))
++    if vb < 16:
++        w = walsh(d, v.device)
++        v = torch.where(kept[:, None], v, asym(v @ w, vb, clip(vb)) @ w)
++    return k, v
++
++
++def watch(model):
++    """What RotateKV needs besides Keys and Values: the rotary module and the tokens with massive activations."""
++    S.rope = model.model.rotary_emb
++
++    def note(_, args):
++        if S.code == "rotatekv":
++            x = args[0][0]
++            S.sinks = x.abs().flatten().topk(min(SINKS, x.shape[0])).indices // x.shape[-1]
++
++    for layer in model.model.layers:
++        layer.register_forward_pre_hook(note)
++
++
++def stored_bits(n, d):
++    """Mean bits per cached value after `n` tokens, with scales, zero-points and tokens kept in FP16.
++    For kivistream: mean over the caches of 1, ..., n tokens, which are the ones that the loss sees."""
++    t = np.arange(n)
++    share = {  # quantized share of the tokens, for Keys and Values
++        "kivistream": [np.sum(q) / np.sum(t + 1) for q in (t // S.window * S.window, np.maximum(t - S.window, 0))],
++        "rotatekv": [1 - min(SINKS, n) / n] * 2,
++    }.get(S.code, [1.0, 1.0])
++    extra = {
++        "kivi": (32 / 64, 32 / d),
++        "kivistream": (32 / S.group, 32 / S.group),
++        "turbo": (16 / d, 16 / d),
++        "turboprod": (32 / d, 32 / d),
++        "turbosplit": (HOT / d + 32 / d,) * 2,  # HOT channels with one more bit, two norms
++        "quarot": (24 / d, 24 / d),  # FP16 scale, INT8 zero-point
++        "rotatekv": (24 / d, 24 / d),
++    }.get(S.code, (32 / d, 32 / d))  # one FP32 scale, as in the Rust engine
++    cells = [16.0 if b == 16 else q * (b + e) + (1 - q) * 16 for pair in S.bits for b_side, q, e in zip(pair, share, extra) for b in np.atleast_1d(b_side)]
++    return float(np.mean(cells))
++
++
+ def coded(x, bits, pair, side):
+     if isinstance(bits, (list, tuple)):
+         return torch.cat([coded(x[:, h : h + 1], b, pair and tuple(m[h : h + 1] for m in pair), side) for h, b in enumerate(bits)], 1)
+@@ -258,6 +433,11 @@
+     if S.code == "kivi":
+         assert pair is None
+         return kivi(x, bits, side)
++    if S.code in CODECS:
++        assert pair is None
++        return CODECS[S.code](x, bits, side)
++    if S.code == "turbosplit":
++        return turbo_split(x, bits, pair)
+     if pair is None:
+         return quant(x, bits)
+     m, inv = pair
+@@ -269,20 +449,33 @@
+     rep = query.shape[1] // key.shape[1]
+     if S.stats is not None:
+         q = query.reshape(key.shape[1], -1, key.shape[-1])
+-        row = S.stats.setdefault(layer, {"q": 0.0, "k": 0.0, "v": 0.0, "scale": 0.0, "n": 0})
++        row = S.stats.setdefault(layer, {"q": 0.0, "k": 0.0, "v": 0.0, "mean": 0.0, "scale": 0.0, "n": 0})
+         k, v = key[0], value[0]
+         for name, x in (("q", q), ("k", k), ("v", v)):
+             row[name] = row[name] + (x.transpose(-1, -2) @ x / x.shape[1]).cpu().double()
++        row["mean"] = row["mean"] + rope(key, module, inverse=True).mean(2, keepdim=True).cpu()
+         row["scale"] += float(k.abs().amax(-1).mean())
+         row["n"] += 1
+     if S.bits is not None:
+         kb, vb = S.bits[layer]
+-        key, value = coded(key, kb, S.mk.get(layer), 0), coded(value, vb, S.mv.get(layer), 1)
++        if S.code == "rotatekv":
++            key, value = rotatekv(module, key, value, kb, vb)
++        else:
++            exact = key, value
++            key, value = coded(key, kb, S.mk.get(layer), 0), coded(value, vb, S.mv.get(layer), 1)
+     key, value = key.repeat_interleave(rep, 1), value.repeat_interleave(rep, 1)
+     scores = query @ key.transpose(2, 3) * scaling
++    stream = S.bits is not None and S.code == "kivistream"
++    if stream:  # the token at t reads Keys from t // R * R on, and the Values of the last R tokens and itself, unquantized
++        t = torch.arange(key.shape[2], device=key.device)
++        exact = [x.repeat_interleave(rep, 1) for x in exact]
++        scores = torch.where(t < (t // S.window * S.window)[:, None], scores, query @ exact[0].transpose(2, 3) * scaling)
+     if attention_mask is not None:
+         scores = scores + attention_mask
+     probs = torch.softmax(scores, dim=-1)
++    if stream:
++        old = t < (t - S.window)[:, None]
++        return ((probs * old) @ value + (probs * ~old) @ exact[1]).transpose(1, 2).contiguous(), probs
+     return (probs @ value).transpose(1, 2).contiguous(), probs
+ 
+ 
+@@ -313,12 +506,21 @@
+   diag   P = diag(sqrt(Sq / Sk)), Hadamard                (Query and Key statistics)
+   diagn  as diag without the Hadamard step
+   full   P = Sk^-1 # Sq, Hadamard; this is WUSH-KV (arXiv 2609.38121), T^T T = L (L^T Sk L)^-1/2 L^T
+-  qfull  P = Sq in the eigenbasis of Sq^1/2 Sk Sq^1/2     (score metric, one scale)"""
++  qfull  P = Sq in the eigenbasis of Sq^1/2 Sk Sq^1/2     (score metric, one scale)
++  hot    no map; channels sorted by second moment, only for the code `turbosplit`
++
++published quantizers, as codes:
++  turbo       TurboQuant, algorithm 1        none,none     turboprod  algorithm 2          none,none
++  turbosplit  TurboQuant, its KV setting     hot,hot       kivistream KIVI, G 32, R 128    none,none
++  quarot      QuaRot, KV part                rot,rot       rotatekv   RotateKV             none,none"""
+ 
+ 
+ def transform(kind, cov, weight, eps):
+     """(M, M^-1) for stored vectors with second moment `cov` and error weight `weight`; see KINDS."""
+     d = cov.shape[-1]
++    if kind == "hot":
++        order = cov.diagonal(dim1=-2, dim2=-1).argsort(-1, descending=True)
++        return order, order.argsort(-1)
+     cov, weight = shrink(cov, eps), shrink(weight, eps)
+     vc, vw = cov.diagonal(dim1=-2, dim2=-1), weight.diagonal(dim1=-2, dim2=-1)
+     u = hadamard(d)
+@@ -344,6 +546,8 @@
+ def fit(model, cfg, stats, kinds, eps, device):
+     S.mk, S.mv = {}, {}
+     for layer, row in stats.items():
++        if S.code == "rotatekv":
++            S.order[layer] = head_groups(row["mean"]).flatten().argsort().to(device)
+         o = model.model.layers[layer].self_attn.o_proj.packed.rows(slice(None)).cpu().double()
+         d = row["k"].shape[-1]
+         o = o.reshape(o.shape[0], row["k"].shape[0], -1, d)  # [out, KV head, group, d]
+@@ -504,7 +708,9 @@
+         t0 = time.time()
+         spec, kinds, *code = arm.split(":")
+         kinds = kinds.split(",")
+-        S.code = next((c for c in ("mid", "kivi") if c in "".join(code)), "max")
++        S.code = next((c for c in CODES if c in "".join(code)), "max")
++        size = {t[0]: int(t[1:]) for t in code if t[1:].isdigit()}  # kivistream:g128:r32
++        S.group, S.window = size.get("g", 32), size.get("r", 128)
+         S.clip = "clip" in "".join(code)
+         fit(model, cfg, stats, kinds, args.eps, args.device)
+         if spec[:2] in ("dp", "hp"):  # dp3: measured sensitivities on tune articles, mean of 3 bits; hp3: per KV head
+@@ -528,9 +734,11 @@
+             store.update({i: (m * c, m_inv / c) for i, (m, m_inv) in store.items()})
+         if args.export:
+             export(args.export / f"{args.model}_{'_'.join(kinds)}.mkvc", cfg, cfg.num_hidden_layers, args.model == "smollm3-3b")
++        d = getattr(cfg, "head_dim", None) or cfg.hidden_size // cfg.num_attention_heads
++        stored = result.setdefault("stored_bits", {})[arm] = [stored_bits(n, d) for n in (len(ids["validation"][0]), 32768)]
+         rows = nll(model, ids["validation"][: args.articles], args.device)
+         result["arms"][arm] = rows
+-        print(f"{arm:40} {mean_bits:5.2f} bits  ppl {math.exp(np.mean(rows)):12.3f}   ({time.time() - t0:.0f}s)", flush=True)
++        print(f"{arm:40} {mean_bits:5.2f} bits ({stored[0]:5.2f} stored, {stored[1]:5.2f} at 32K)  ppl {math.exp(np.mean(rows)):12.3f}   ({time.time() - t0:.0f}s)", flush=True)
+         if args.out:
+             args.out.write_text(json.dumps(result), encoding="utf-8")
+ 

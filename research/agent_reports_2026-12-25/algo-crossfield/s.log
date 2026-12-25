@@ -1,0 +1,36 @@
+-- 3 bits, K: reference diag rel. error geo-mean 0.02459
+   Keys rq                    gain dB mean  +1.86  median  +1.80  worst  +0.13  best  +3.78  better 56/56
+   Keys and Values rq         gain dB mean  +1.86  median  +1.80  worst  +0.13  best  +3.78  better 56/56
+   Keys gtd                   gain dB mean  +4.79  median  +4.78  worst  +1.98  best +10.13  better 56/56
+   Keys gtd+rq                gain dB mean  +5.50  median  +5.57  worst  +3.32  best +11.00  better 56/56
+   both gtd                   gain dB mean  +4.79  median  +4.78  worst  +1.98  best +10.13  better 56/56
+-- 3 bits, KV: reference diag rel. error geo-mean 0.04257
+   Keys rq                    gain dB mean  +1.28  median  +1.42  worst  +0.18  best  +2.82  better 56/56
+   Keys and Values rq         gain dB mean  +1.12  median  +1.25  worst  -0.09  best  +2.66  better 55/56
+   Keys gtd                   gain dB mean  +2.28  median  +2.32  worst  +0.81  best  +4.17  better 56/56
+   Keys gtd+rq                gain dB mean  +2.55  median  +2.63  worst  +0.85  best  +4.42  better 56/56
+   both gtd                   gain dB mean  +2.31  median  +2.43  worst  +0.02  best  +4.10  better 56/56
+-- 2 bits, K: reference diag rel. error geo-mean 0.12598
+   Keys rq                    gain dB mean  +3.09  median  +3.11  worst  -0.01  best  +6.04  better 55/56
+   Keys and Values rq         gain dB mean  +3.09  median  +3.11  worst  -0.01  best  +6.04  better 55/56
+   Keys gtd                   gain dB mean  +4.15  median  +4.06  worst  +1.04  best  +9.52  better 56/56
+   Keys gtd+rq                gain dB mean  +5.15  median  +5.04  worst  +2.03  best +10.71  better 56/56
+   both gtd                   gain dB mean  +4.15  median  +4.06  worst  +1.04  best  +9.52  better 56/56
+-- 2 bits, KV: reference diag rel. error geo-mean 0.19473
+   Keys rq                    gain dB mean  +2.38  median  +2.66  worst  +0.29  best  +4.13  better 56/56
+   Keys and Values rq         gain dB mean  +1.82  median  +2.00  worst  -0.44  best  +3.57  better 52/56
+   Keys gtd                   gain dB mean  +2.35  median  +2.41  worst  +0.50  best  +4.60  better 56/56
+   Keys gtd+rq                gain dB mean  +2.81  median  +2.87  worst  +0.85  best  +4.92  better 56/56
+   both gtd                   gain dB mean  +2.18  median  +2.24  worst  -0.50  best  +4.54  better 55/56
+-- 4 bits, K: reference diag rel. error geo-mean 0.00591
+   Keys rq                    gain dB mean  +1.43  median  +1.40  worst  +0.29  best  +2.89  better 56/56
+   Keys and Values rq         gain dB mean  +1.43  median  +1.40  worst  +0.29  best  +2.89  better 56/56
+   Keys gtd                   gain dB mean  +5.82  median  +5.84  worst  +3.13  best  +9.93  better 56/56
+   Keys gtd+rq                gain dB mean  +6.23  median  +6.20  worst  +3.80  best +10.40  better 56/56
+   both gtd                   gain dB mean  +5.82  median  +5.84  worst  +3.13  best  +9.93  better 56/56
+-- 4 bits, KV: reference diag rel. error geo-mean 0.01053
+   Keys rq                    gain dB mean  +0.83  median  +0.87  worst  +0.20  best  +1.91  better 56/56
+   Keys and Values rq         gain dB mean  +0.81  median  +0.86  worst  +0.14  best  +1.88  better 56/56
+   Keys gtd                   gain dB mean  +2.44  median  +2.58  worst  +0.97  best  +3.55  better 56/56
+   Keys gtd+rq                gain dB mean  +2.56  median  +2.69  worst  +0.98  best  +3.60  better 56/56
+   both gtd                   gain dB mean  +2.76  median  +2.95  worst  +0.66  best  +4.14  better 56/56

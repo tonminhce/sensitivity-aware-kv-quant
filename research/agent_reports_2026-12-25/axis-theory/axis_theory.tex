@@ -1,0 +1,85 @@
+% Which axis is left to allocate? Statements, short proofs, measured checks. Not compiled on this machine.
+% Status words: Proposition = proved under the stated assumptions; Observation = measured, exploratory.
+\section{What is left to allocate}
+\label{sec:axes}
+
+\paragraph{Setting.} A stored vector is indexed by side $s\in\{K,V\}$, layer $\ell$, KV head $h$ and token $j$. The cache holds $Q_b(Mx)=Mx+e$ with one map $M$ per head and side; $P=M^\top M$.
+To second order, the KL divergence per token caused by quantization is $\tfrac12\mathbb E[(\sum s^\top M^{-1}e)^2]$, where the score vectors $s$ belong to the unquantized network. We assume
+(A1) errors of different vectors are uncorrelated, so that losses add;
+(A2) the error of a vector is spread evenly over the mapped channels, with energy $\propto\kappa^2\|Mx\|^2 4^{-b}$ ($\kappa^2$: crest factor);
+(A3) the gradient at the output of a layer is isotropic and has the same strength for all query positions.
+Then $D=\sum_u S_u4^{-b_u}$ over storage units $u$ of equal size.
+
+\begin{proposition}[Gain as relative entropy]\label{prop:chain}
+Let $\pi_u=1/n$ be the share of the storage and $\varphi_u=S_u/\sum_vS_v$ the share of the damage of unit $u$. With real-valued bits of mean $b$, the best allocation saves
+\begin{equation}
+\Delta=\tfrac12\log_2\frac{\mathrm{AM}(S)}{\mathrm{GM}(S)}=\tfrac12 D_{\mathrm{KL}}(\pi\,\|\,\varphi)\quad\text{bits},
+\end{equation}
+and for nested axes the chain rule splits it exactly:
+$\Delta=\Delta_{\text{side}}+\Delta_{\text{layer}\mid\text{side}}+\Delta_{\text{head}\mid\text{layer}}+\Delta_{\text{token}\mid\text{head}}$, each term being the mean over the outer groups of the same expression inside a group.
+\end{proposition}
+\begin{proof}
+$b_u=b+\frac12\log_2(S_u/\mathrm{GM}(S))$ makes all $S_u4^{-b_u}$ equal to $\mathrm{GM}(S)4^{-b}$. $D_{\mathrm{KL}}(\pi\|\varphi)=-\log_2 n-\frac1n\sum_u\log_2\varphi_u=\log_2(\mathrm{AM}/\mathrm{GM})$. The split is the chain rule of relative entropy with uniform $\pi$.
+\end{proof}
+\noindent If $\log_2 S$ is normal with a variance component $\sigma_a^2$ for each axis $a$, then $\Delta=\frac{\ln2}{4}\sum_a\sigma_a^2$: an analysis of variance of the log-sensitivity is an analysis of the gain. The gain is quadratic in the log-spread. A gain of $0.1$ bit needs a standard deviation of a factor $1.7$, a gain of $0.2$ bit a factor $2.1$, a gain of $1$ bit a factor $5.3$.
+
+\paragraph{Factors.} Under (A1)--(A3) the damage of a Key is
+\begin{equation}\label{eq:key}
+S_{\ell hj}(M)\;\propto\;\underbrace{g_{\ell h}}_{\text{network weight}}\;\underbrace{\kappa_j^2\,\|Mk_j\|^2}_{\text{stored length}}\;\sum_{i\ge j}\underbrace{p_{ij}^2\,\|W_O(v_j-o_i)\|^2}_{a_{ij}:\ \text{attention, Value distance}}\;\|M^{-\top}q_i\|^2 ,
+\end{equation}
+and that of a Value is $g_{\ell h}\,\kappa_j^2\|Mv_j\|^2\operatorname{tr}(M^{-\top}W_O^\top W_OM^{-1})\sum_ip_{ij}^2$.
+
+\begin{proposition}[What a map per head can remove]\label{prop:maps}
+(a) $S(M)$ does not change if $M$ is multiplied by a constant, nor if $k\mapsto ck$, $q\mapsto q/c$.
+(b) $g_{\ell h}$ and all $a_{ij}$ are functions of the unquantized network and do not depend on $M$.
+(c) For $M=cU$ with $U$ orthogonal, the ratio of the damages of two tokens of a head differs from its value without a map only through the crest factors.
+(d) For any $M$, and up to crest factors, the log-ratio of two tokens of a head moves by at most $2\log\operatorname{cond}(P)$.
+\end{proposition}
+\begin{proof}
+(a) $\|cMk\|^2\|(cM)^{-\top}q\|^2=\|Mk\|^2\|M^{-\top}q\|^2$ and $\kappa$ is scale-free. (b) By definition. (c) $\|cUk_j\|^2\|c^{-1}Uq_i\|^2=\|k_j\|^2\|q_i\|^2$. (d) $\|Mk_j\|^2/\|k_j\|^2$ lies in $[\lambda_{\min}(P),\lambda_{\max}(P)]$ and $\|M^{-\top}q_i\|^2/\|q_i\|^2$ in the interval of the inverses; each contributes at most $\log\operatorname{cond}(P)$ to the difference.
+\end{proof}
+\noindent So a scale per tensor cannot explain a difference between layers, and equalizing Key scales cannot remove one. A map removes the crest factor and the mismatch between $K$ and $Q$ channels, which differ strongly between sides and layers. It leaves $g_{\ell h}$, the amount a head writes, and the attention that a token receives. Bound (d) is loose; that maps change token shares little in practice is Observation~\ref{obs:axes}, not a theorem. One token with an unusual channel profile, such as the first, can be affected.
+
+\begin{observation}\label{obs:axes}
+Qwen3-1.7B, 4 bits, expected damage on real tensors with $g_{\ell h}$ from measured KL projections, bits:
+\begin{center}\begin{tabular}{lccccc}
+quantizer & side & layer & head & token (K), first excluded & token (V), first excluded\\\hline
+absmax, no map & 1.01 & 0.58 & 0.21 & 0.96 & 1.26\\
+clipped, no map & 1.66 & 0.86 & 0.24 & 1.00 & 1.26\\
+rotation & 0.63 & 0.54 & 0.19 & 0.95 & 1.20\\
+diagonal + rotation & 0.05 & 0.22 & 0.14 & 0.97 & 1.20
+\end{tabular}\end{center}
+\end{observation}
+
+\begin{proposition}[Key against Value with whole bits]\label{prop:kv}
+Under $D=S_K4^{-b_K}+S_V4^{-b_V}$, the split $(b+1,b-1)$ beats $(b,b)$ if and only if $S_K>4S_V$.
+\end{proposition}
+\begin{proof}$S_K/4+4S_V<S_K+S_V\iff 3S_V<\frac34S_K$.\end{proof}
+
+\begin{proposition}[Channels]\label{prop:channel}
+Let $s_c=\mathbb E[x_c^2]\,w_c$ with error weights $w_c$. Relative to $4^{-b}\cdot\mathrm{GM}(s)$, reached by optimal bits per channel, a scale per channel with equal bits costs $\frac12\log_2(\mathrm{AM}/\mathrm{GM})$ and the best diagonal map followed by a rotation, with one scale per vector, costs $\frac12\log_2(\mathrm{M}_{1/2}/\mathrm{GM})$, $\mathrm M_{1/2}=(\frac1d\sum_c\sqrt{s_c})^2$. For log-normal $s_c$ the second is half of the first.
+\end{proposition}
+\begin{proof}By Cauchy--Schwarz the best diagonal map gives $\operatorname{tr}(P\Sigma)\operatorname{tr}(P^{-1}F)=(\sum_c\sqrt{s_c})^2$. For log-normal $s$ with $\operatorname{var}\ln s=\sigma^2$, $\ln(\mathrm M_p/\mathrm{GM})=p\sigma^2/2$.\end{proof}
+
+\paragraph{Tokens and context length.} Let $\varphi$ be the damage share of the older tokens, that is, all except the first token and a window of $r$ recent ones, in a cache of $t$ tokens.
+
+\begin{proposition}[Ceiling]\label{prop:ceiling}
+If $\varphi$ does not depend on $t$, the gain from giving different widths to the two groups increases with $t$ once $1-r/t\ge\varphi$, and tends to $\frac12\log_2(1/\varphi)$. With at most $b_{\max}$ bits it tends to $-\frac12\log_2\!\big(\varphi+(1-\varphi)4^{-(b_{\max}-b)}\big)$.
+\end{proposition}
+\begin{proof}The gain is $\frac12D_{\mathrm{KL}}(\mathrm{Bern}(1-r/t)\,\|\,\mathrm{Bern}(\varphi))$, convex in its first argument with minimum at $\varphi$. As $t\to\infty$ the window costs no mean bits, so it can hold $b_{\max}$ while the older tokens keep $b$.\end{proof}
+
+\begin{proposition}[Dilution and its floor]\label{prop:dilution}
+Let the older tokens receive attention mass $m$ with effective number $N=m^2/\sum_jp_j^2$. If the error of a Value is $-c\,v_j+w_j$ with $w_j$ uncorrelated, $\mathbb E\|w_j\|^2=c(1-c)\|v_j\|^2$, their damage is $\propto c(1-c)\,m^2\overline{\|v\|^2}/N+c^2\|\sum_jp_jv_j\|^2$.
+\end{proposition}
+\begin{proof}Expand the square; the cross terms of $w$ vanish.\end{proof}
+\noindent If attention is spread evenly, $N\propto t$, the damage of the older tokens falls as $1/t$ and the ceiling rises by half a bit per doubling of the context, until $N\approx1/c$ (about 28 at 3 bits, 100 at 4 bits), where the coherent part takes over. If a bounded number of old tokens receives the attention, there is no dilution and the gain saturates.
+
+\paragraph{Causality and cutting.} Let $w_n(j)$ be the damage weight of token $j$ for the queries of block $n$. Without further constraints $b_n(j)=b+\frac12\log_2(w_n(j)/\mathrm{GM}_n)$. Stored bits can only be removed, and this optimum is feasible if and only if $w_n(j)/\mathrm{GM}_n$ never increases with $n$. For a profile that depends on age only, $\mathrm{GM}_n$ falls as old tokens accumulate, so the condition fails for tokens on the flat tail of the profile: they would have to regain bits.
+
+\begin{observation}
+Token gain on Qwen3-1.7B at 3 / 4 bits, one width per token for all layers, sides and heads, 512 tokens:
+real-valued optimum 1.13 / 1.13; whole bits 1.08 / 1.08; bits only removed, future known 0.95 / 0.96; future unknown 0.78 / 0.72; position only 0.65 / 0.68; the rule used here 0.62 / 0.67; measured KL gain of that rule 0.40 [0.25, 0.54] / 0.59 [0.49, 0.69].
+At 2 bits the prediction fails: 0.67 against 0.19 [0.13, 0.25].
+\end{observation}
+
+\paragraph{What is standard.} The $\mathrm{AM}/\mathrm{GM}$ gain and reverse water-filling are classical and stated for KV heads by RateQuant (Theorems 2 and 3); its Corollary 4 is the log-normal formula. The chain rule of relative entropy is textbook material. Bits per Key channel block from Query and Key energy: Block-GTQ. The optimal dense map: WUSH-KV.

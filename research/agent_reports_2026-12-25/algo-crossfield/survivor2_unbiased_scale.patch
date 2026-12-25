@@ -1,0 +1,46 @@
+--- a/explore_v8.py
++++ b/explore_v8.py
+@@ -200,6 +200,7 @@
+     stats: dict | None = None
+     code = "max"  # see quant and kivi
+     clip = False
++    unbiased = False
+ 
+ 
+ CLIPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4)
+@@ -250,6 +251,14 @@
+     return torch.cat(out, 2)
+ 
+ 
++def rescaled(y, yq):
++    """Decode scale with <yq, y> = <y, y> (RaBitQ, arXiv 2405.12497): stored in place of the encoder scale, no extra bytes."""
++    if not S.unbiased:
++        return yq
++    dot = (y * yq).sum(-1, keepdim=True)
++    return yq * (y * y).sum(-1, keepdim=True) / torch.where(dot == 0, torch.ones_like(dot), dot)
++
++
+ def coded(x, bits, pair, side):
+     if isinstance(bits, (list, tuple)):
+         return torch.cat([coded(x[:, h : h + 1], b, pair and tuple(m[h : h + 1] for m in pair), side) for h, b in enumerate(bits)], 1)
+@@ -259,9 +268,10 @@
+         assert pair is None
+         return kivi(x, bits, side)
+     if pair is None:
+-        return quant(x, bits)
++        return rescaled(x, quant(x, bits))
+     m, inv = pair
+-    return quant(x @ m.transpose(-1, -2), bits) @ inv.transpose(-1, -2)
++    y = x @ m.transpose(-1, -2)
++    return rescaled(y, quant(y, bits)) @ inv.transpose(-1, -2)
+ 
+ 
+ def attention(module, query, key, value, attention_mask, scaling, dropout=0.0, **_):
+@@ -506,6 +516,7 @@
+         kinds = kinds.split(",")
+         S.code = next((c for c in ("mid", "kivi") if c in "".join(code)), "max")
+         S.clip = "clip" in "".join(code)
++        S.unbiased = "unb" in "".join(code)
+         fit(model, cfg, stats, kinds, args.eps, args.device)
+         if spec[:2] in ("dp", "hp"):  # dp3: measured sensitivities on tune articles, mean of 3 bits; hp3: per KV head
+             measured, case = result.setdefault("measured", {}), ":".join([",".join(kinds), *(t for t in code if not t.startswith("x"))])

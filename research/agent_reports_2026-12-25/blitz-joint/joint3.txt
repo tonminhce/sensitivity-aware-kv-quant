@@ -1,0 +1,8 @@
+ladder [5.  3.  2.3 2. ] cost [0.235 0.203 0.313 0.25 ]
+first token only                     0.219  folds [0.218 0.22 ]
+first + head                         0.489  folds [0.492 0.486]
+first + age                          1.117  folds [1.112 1.123]
+first + head offset + 1 ladder(s)    1.242  folds [1.232 1.251]
+first + head offset + 2 ladder(s)    1.491  folds [1.481 1.501]
+first + head offset + 4 ladder(s)    1.533  folds [1.515 1.551]
+first + joint                        1.538  folds [1.538 1.538]

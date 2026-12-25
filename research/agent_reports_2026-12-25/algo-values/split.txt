@@ -1,0 +1,25 @@
+Key-only {3: 3.6882789966680343, 4: 0.9321106644720014}
+mean stored 2.0625  K3 V1 diag     sum 45.81
+mean stored 2.0625  K3 V1 evq      sum 31.00
+mean stored 2.1875  K3 V1.25 evq   sum 23.58
+mean stored 2.3125  K3 V1.5 evq    sum 18.04
+mean stored 2.4375  K3 V1.75 evq   sum 14.07
+mean stored 2.5625  K3 V2 diag     sum 14.39
+mean stored 2.5625  K3 V2 evq      sum 11.21
+mean stored 2.5625  K4 V1 diag     sum 43.05
+mean stored 2.5625  K4 V1 evq      sum 28.24
+mean stored 2.6875  K4 V1.25 evq   sum 20.83
+mean stored 2.8125  K3 V2.5 evq    sum 7.65
+mean stored 2.8125  K4 V1.5 evq    sum 15.29
+mean stored 2.9375  K4 V1.75 evq   sum 11.31
+mean stored 3.0625  K3 V3 diag     sum 6.64
+mean stored 3.0625  K3 V3 evq      sum 5.82
+mean stored 3.0625  K4 V2 diag     sum 11.64
+mean stored 3.0625  K4 V2 evq      sum 8.46
+mean stored 3.3125  K4 V2.5 evq    sum 4.89
+mean stored 3.5625  K4 V3 diag     sum 3.88
+mean stored 3.5625  K4 V3 evq      sum 3.07
+evq rate with the error of diag 1 : 1.0
+evq rate with the error of diag 2 : 1.73
+evq rate with the error of diag 3 : 2.74
+evq2/diag2 geo 0.6907646776375604 95% layer bootstrap [0.666784   0.71731894] per article [0.76008723 0.62776458]

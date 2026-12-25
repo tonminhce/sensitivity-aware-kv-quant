@@ -1,0 +1,10 @@
+V 6s, energy left by 512 shared numbers 0.3194
+  kvtc:0.75 0.607 bits, error / energy 0.3194 {'one': 512} 6s
+    DEFLATE gain, token order and component order: [2.132, 2.266]
+  kvtcx:0.75 1.000 bits, error / energy 0.0262 {'fp8': 144, 'int4': 4944, 'int2': 2752} 19s
+    DEFLATE gain, token order and component order: [1.109, 1.164]
+  kvtc:2.0 0.607 bits, error / energy 0.3194 {'one': 512} 19s
+    DEFLATE gain, token order and component order: [2.132, 2.266]
+  kvtcx:2.0 2.250 bits, error / energy 0.0039 {'one': 16, 'fp8': 1296, 'int4': 10768, 'int2': 2624} 32s
+    DEFLATE gain, token order and component order: [1.071, 1.146]
+peak 511 MB

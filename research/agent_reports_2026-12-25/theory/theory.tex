@@ -1,0 +1,99 @@
+% Theory section. Labels: Proposition = proved; Approximation = proved under a stated modelling assumption; Heuristic = argued, tested, not proved.
+\section{Why conditioning removes the gain of bit allocation}
+\label{sec:theory}
+
+\paragraph{Setting.}
+A tensor $t=(\ell,s)$ collects the Keys or Values ($s\in\{K,V\}$) of layer $\ell$. A group $j$ (one token of one head) holds
+$x_j\in\mathbb R^d$. The cache stores $Q_b(Mx_j)=Mx_j+e_j$ and is read through $M^{-1}$: Keys as
+$(M^{-\top}q)^\top Q_b(Mk)$, so that a score changes by $(M^{-\top}q)^\top e$, and Values as $M^{-1}Q_b(Mv)$. Write $P=M^\top M$,
+$\Sigma=\mathbb E[xx^\top]$, and $D_t(b,M)$ for the mean KL divergence between the output distributions without and with tensor $t$ quantized.
+Let $s_j=\nabla_{x_j}\log p(y)$ with $y\sim p$, and $F_j=\mathbb E_y[s_js_j^\top]$, both taken in the \emph{unquantized} network.
+
+\begin{proposition}[Separation]\label{prop:sep}
+If $\log p$ is three times continuously differentiable in the tensor, then for any fixed error
+\begin{equation}\label{eq:exact}
+D_t=\tfrac12\,\mathbb E_y\Big[\Big(\sum_j s_j^\top M^{-1}e_j\Big)^2\Big]+O(\|e\|^3).
+\end{equation}
+If in addition the $e_j$ have zero mean and are uncorrelated between groups, with covariance $C_j(b,M)$, the expected loss is
+$\tfrac12\sum_j\operatorname{tr}\!\big(F_jM^{-1}C_jM^{-\top}\big)+O(\mathbb E\|e\|^3)$. The network enters only through $F_j$, which depends neither on $M$ nor on $b$;
+the quantizer enters only through $C_j$. If several tensors are quantized together, the sum in \eqref{eq:exact} runs over all of them, and their losses add up to the extent that the projections $s^\top M^{-1}e$ of different tensors are uncorrelated.
+\end{proposition}
+
+\begin{approximation}[Sensitivity]\label{app:sens}
+Assume one scale per group and an error that is spread evenly over the coordinates, $C_j=c_b\,\|Mx_j\|^2I/d$, and $F_j$ uncorrelated with $x_jx_j^\top$ and with the crest factor.
+With step $2\max_i|y_i|/2^b$, $y=Mx$, high resolution gives $c_b=\kappa^2/(3\cdot4^b)$, where $\kappa^2=\mathbb E\max_iy_i^2\,/\,(\mathbb E\|y\|^2/d)\in[1,d]$. Then
+\begin{equation}\label{eq:sens}
+D_t(b,M)=S_t(M)\,4^{-b},\qquad S_t(M)=\frac{n}{6d}\;\kappa^2(M)\,\operatorname{tr}(P\Sigma)\,\operatorname{tr}(P^{-1}F),
+\end{equation}
+summed over the heads of $t$ ($n$ groups, $F=\mathbb E F_j$). We estimate $F$ up to a factor per layer by $\mathbb E[qq^\top]$ for Keys and $W_O^\top W_O$ for Values (heuristic).
+\end{approximation}
+
+\begin{proposition}[What a map can change]\label{prop:map}
+Let $a,f$ be the diagonals of $\Sigma,F$, normalized to sum one, $\mathrm{BC}=\sum_i\sqrt{a_if_i}$ their Bhattacharyya coefficient, and
+$\mathrm{Fid}=\|\Sigma^{1/2}F^{1/2}\|_*^2/(\operatorname{tr}\Sigma\operatorname{tr}F)$. Then $\operatorname{tr}(P\Sigma)\operatorname{tr}(P^{-1}F)$ equals
+$\operatorname{tr}\Sigma\operatorname{tr}F$ times
+\[
+\underbrace{1}_{\text{no map, any rotation}}\;\ge\;\underbrace{\mathrm{BC}^2}_{\text{best diagonal }P}\;\ge\;\underbrace{\mathrm{Fid}}_{\text{best }P}.
+\]
+The value $S^\star=\frac{n}{6d}\|\Sigma^{1/2}F^{1/2}\|_*^2$ is unchanged by every change of coordinates $x\mapsto Ax$, $A\in GL(d)$, and $S(M)\ge S^\star$ for every $M$.
+\end{proposition}
+\noindent Hence $S_t(M)=S_t^\star\,\rho_t(M)$ with $\rho_t\ge1$. The factor $\rho_t$ describes the coordinates in which the tensor is stored: the crest factor, which a rotation lowers from at most $d$
+to about $2\ln(2d)$ or less, and the mismatch between the channels that carry the energy of $x$ and those that matter, which only a scaling removes. The factor $S_t^\star$ is a property of the function
+that the network computes. A map is a change of coordinates, so it acts on $\rho_t$ and not on $S^\star_t$. The best diagonal map is the one used here; the best $P$ is the matrix geometric mean
+$\Sigma^{-1}\#F$ used by WUSH-KV~\cite{wushkv}.
+
+\paragraph{Gain of allocation.}
+Let $U(b)=\sum_tS_t4^{-b}$ be the loss at uniform $b$ and $\Delta=\tfrac12\log_2(\mathrm{AM}(S)/\mathrm{GM}(S))$. The classical coding-gain argument, stated for KV caches by RateQuant~\cite[Thms.~2 and 3]{ratequant}, gives the optimal bits
+$b_t=b+\tfrac12\log_2(S_t/\mathrm{GM}(S))$ and, in nats,
+\begin{equation}\label{eq:gain}
+G(b)=U(b)\,\big(1-2^{-2\Delta}\big)\le U(b).
+\end{equation}
+The bound $G\le U$ needs no model: a KL divergence cannot be negative, so for additive losses no allocation, at any granularity, can gain more than uniform quantization loses.
+
+\begin{proposition}[Split of the spread]\label{prop:split}
+With $\pi_t=S^\star_t/\sum_uS_u^\star$,
+\[
+\Delta(M)=\Delta^\star+\tfrac12\log_2\frac{\sum_t\pi_t\rho_t(M)}{\mathrm{GM}(\rho(M))},
+\]
+and the second term is non-negative whenever $\rho$ and $S^\star$ are not negatively correlated.
+\end{proposition}
+\noindent Conditioning therefore lowers $G$ twice: through the level $U$, by the factor $\sum_t\pi_t\rho_t$, and through the spread. The gain exceeds a tolerance $\tau$ only below
+\begin{equation}\label{eq:cross}
+b^\times(\tau)=\tfrac12\log_2\frac{\sum_tS_t\,(1-2^{-2\Delta})}{\tau}.
+\end{equation}
+
+\begin{proposition}[Dead zone of integer bits]\label{prop:dead}
+Under $D_t=S_t4^{-b_t}$, the uniform allocation at an integer $b$ is optimal among integer allocations with the same sum if and only if $\max_tS_t\le4\min_tS_t$. If only $\{2,3,4,8\}$ bits are available
+and $b=4$, it is optimal whenever $\max_tS_t\le12\min_tS_t$.
+\end{proposition}
+
+\paragraph{Low bit widths.}
+\begin{approximation}[Shrinkage]\label{app:low}
+If the scale minimizes the squared error, then $\langle y,Q(y)\rangle=\|Q(y)\|^2$ and $Q(y)=(1-c_b)\,y+w$ with $w$ uncorrelated with $y$ and $\mathbb E\|w\|^2=c_b(1-c_b)\mathbb E\|y\|^2$. The error then has a coherent part $-c_by$. If $w$ is uncorrelated between groups and with the coherent part,
+\[
+D_t(b)=c_b(1-c_b)\,A_t+c_b^2\,B_t,\qquad B_t=\tfrac12\mathbb E_y\Big[\Big(\sum_js_j^\top x_j\Big)^2\Big],
+\]
+where $A_t=S_t4^{-b}/c_b$ does not depend on $b$.
+\end{approximation}
+\noindent For Gaussian groups with $d=128$, $c_{b-1}/c_b$ is $3.28$ between 2 and 3 bits and $3.50$ between 3 and 4 bits instead of $4$; the $c_b^2$ term makes $D_t$ steeper again.
+\begin{heuristic}[End of the quadratic regime]\label{heu:sigma}
+Equation~\eqref{eq:exact} is usable while the attention-weighted standard deviation $\sigma_s$ of the score error is below one, because $\sigma_s$ is the size of the perturbation inside the softmax.
+Since $\sigma_s^2\propto\kappa^2\operatorname{tr}(P\Sigma)\operatorname{tr}(P^{-1}\Sigma_q)4^{-b}$, lowering $\rho_t$ by a factor of four extends the regime by one bit. The limit is a property of the stored coordinates, not of a fixed bit width.
+\end{heuristic}
+
+\subsection*{Proofs}
+\emph{Proposition~\ref{prop:sep}.} For $\delta=(M^{-1}e_j)_j$, $\mathrm{KL}(p_X\|p_{X+\delta})=\tfrac12\delta^\top\mathbb E_y[ss^\top]\delta+O(\|\delta\|^3)$, because the KL divergence and its gradient vanish at $\delta=0$ and its Hessian there is the Fisher matrix. This is \eqref{eq:exact}.
+Taking the expectation over $e$, the terms with $j\ne j'$ vanish and $\mathbb E[e_j^\top M^{-\top}F_jM^{-1}e_j]=\operatorname{tr}(F_jM^{-1}C_jM^{-\top})$.\hfill$\square$
+
+\emph{Approximation~\ref{app:sens}.} A uniform error on a step $h=2\max|y_i|/2^b$ has variance $h^2/12=\max y_i^2/(3\cdot4^b)$. Insert $C_j$, use $\mathbb E\|Mx\|^2=\operatorname{tr}(P\Sigma)$ and $M^{-1}M^{-\top}=P^{-1}$.\hfill$\square$
+
+\emph{Proposition~\ref{prop:map}.} For a rotation $P=I$. For diagonal $P$, Cauchy--Schwarz gives $\sum_ip_i\Sigma_{ii}\sum_iF_{ii}/p_i\ge(\sum_i\sqrt{\Sigma_{ii}F_{ii}})^2$, with equality at $p_i\propto\sqrt{F_{ii}/\Sigma_{ii}}$.
+For any $M$ put $X=M\Sigma^{1/2}$ and $Y=M^{-\top}F^{1/2}$; then $X^\top Y=\Sigma^{1/2}F^{1/2}$ and $\|X\|_F\|Y\|_F\ge\|X^\top Y\|_*$, with equality at $P=\Sigma^{-1}\#F$. The diagonal maps are a subset, so $\mathrm{Fid}\le\mathrm{BC}^2$.
+Under $x\mapsto Ax$ we have $\Sigma\mapsto A\Sigma A^\top$ and $F\mapsto A^{-\top}FA^{-1}$; replacing $M$ by $MA^{-1}$ leaves both traces unchanged, so the infimum over $M$ is the same. $S(M)\ge S^\star$ follows with $\kappa\ge1$.\hfill$\square$
+
+\emph{Proposition~\ref{prop:split}.} $\mathrm{AM}(S^\star\rho)=\mathrm{AM}(S^\star)\sum_t\pi_t\rho_t$ and $\mathrm{GM}(S^\star\rho)=\mathrm{GM}(S^\star)\mathrm{GM}(\rho)$. If the covariance of $\rho$ and $S^\star$ is non-negative, $\sum_t\pi_t\rho_t\ge\mathrm{AM}(\rho)\ge\mathrm{GM}(\rho)$.\hfill$\square$
+
+\emph{Proposition~\ref{prop:dead}.} $4^{-b}$ is convex, so an allocation is optimal if and only if no exchange of one bit between two tensors helps. Moving a bit from $u$ to $t$ gains $\tfrac34S_t4^{-b}$ and costs $3S_u4^{-b}$, which helps if and only if $S_t>4S_u$.
+On the grid $\{2,3,4,8\}$, raising $k$ tensors to 8 bits gains less than $4^{-4}\sum S_t\le4^{-4}k\max S$ and needs $4k$ bits, each of which costs at least $3\cdot4^{-4}\min S$.\hfill$\square$
+
+\emph{Approximation~\ref{app:low}.} Minimizing $\|y-\alpha z\|^2$ over $\alpha$ gives $\langle y,\alpha z\rangle=\|\alpha z\|^2$. Hence $c_b=1-\mathbb E\|Q\|^2/\mathbb E\|y\|^2$, the regression coefficient of $Q$ on $y$ is $1-c_b$, and the residual energy is $(1-c_b)-(1-c_b)^2$. Insert $M^{-1}e_j=-c_bx_j+M^{-1}w_j$ in \eqref{eq:exact}; the assumption is that $w_j$ is uncorrelated between groups and with $x$.\hfill$\square$

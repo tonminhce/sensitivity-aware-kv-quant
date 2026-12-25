@@ -1,0 +1,200 @@
+--- a/explore_v8.py
++++ b/explore_v8.py
+@@ -189,6 +189,7 @@
+                 assert par.device.type != "meta", f"{name}.{pname}"
+     assert not packed, list(packed)
+     model.model.rotary_emb = type(model.model.rotary_emb)(cfg).to(device)
++    positions(model, cfg)
+     return model.eval().requires_grad_(False), cfg
+ 
+ 
+@@ -200,6 +201,9 @@
+     stats: dict | None = None
+     code = "max"  # see quant and kivi
+     clip = False
++    offset = 0  # added to every position; exact attention does not change
++    block = 0  # Keys are stored with positions relative to the start of their block of this many tokens
++    rotary = None  # (rotary module, layers without rotary embedding)
+ 
+ 
+ CLIPS = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4)
+@@ -248,8 +252,77 @@
+         s = torch.where(s == 0, torch.ones_like(s), s)
+         out.append(torch.round((part - lo) / s) * s + lo)
+     return torch.cat(out, 2)
++
++
++NOISE = {2: 0.12, 3: 0.04, 4: 0.012, 5: 0.0035, 6: 0.00104, 8: 0.00009}  # mid + clip error of a Gaussian vector
++
++
++def gmd(h):
++    """h = Q R P^T with R upper triangular and a constant diagonal (Jiang, Hager and Li 2005). Returns R, P."""
++    r, pt = np.linalg.svd(h)[1:]
++    d, p = len(r), pt.T.copy()
++    g, r = np.exp(np.log(r).mean()), np.diag(r)
++    for k in range(d - 1):
++        rest = np.diag(r)[k + 1 :]
++        j = k + 1 + int(np.argmin(rest) if r[k, k] >= g else np.argmax(rest))
++        r[:, [k + 1, j]], p[:, [k + 1, j]] = r[:, [j, k + 1]], p[:, [j, k + 1]]
++        r[[k + 1, j]] = r[[j, k + 1]]
++        a, b = r[k, k], r[k + 1, k + 1]
++        c = 1.0 if abs(a - b) < 1e-13 * g else math.sqrt(min(max((g * g - b * b) / (a * a - b * b), 0.0), 1.0))
++        t = math.sqrt(1 - c * c)
++        right, left = np.array([[c, -t], [t, c]]), np.array([[c * a, -t * b], [t * b, c * a]]) / g
++        r[:, k : k + 2], p[:, k : k + 2] = r[:, k : k + 2] @ right, p[:, k : k + 2] @ right
++        r[k : k + 2] = left.T @ r[k : k + 2]
++        r[k + 1, k] = 0.0
++    return r, p
++
++
++def predictive(cov, weight):
++    """Channel prediction with the same bit width for every channel: (E, A, B), each [KV heads, bit widths, d, d].
+ 
++    y = E x, residual u_i = y_i - sum_{j<i} A_ij yhat_j, stored code Q(u), yhat = Q(u) + prediction, xhat = B Q(u).
++    The decoder is linear, so a Key is scored as (B^T q) . Q(u), the cost of `full`. The geometric mean
++    decomposition gives all residuals the same variance, the geometric mean of the eigenvalues, which is
++    what transform coding reaches with a separate bit width per channel (Weng, Chen and Vaidyanathan 2010).
++    The noise of the stored prefix is part of the design, and B contains the Wiener filter (Zamir et al. 2008).
++    """
++    cov, weight, out = cov.numpy(), weight.numpy(), []
++    for c, w in zip(cov, weight):
++        lam, u = np.linalg.eigh(w)
++        lam = np.maximum(lam, lam[-1] * 1e-12)
++        root, inv = (u * lam**0.5) @ u.T, (u * lam**-0.5) @ u.T
++        lam, u = np.linalg.eigh(root @ c @ root)
++        lam = np.maximum(lam, lam[-1] * 1e-12)
++        for noise in NOISE.values():
++            n = 0.0
++            for _ in range(50):
++                n = noise * math.exp(np.log(lam + n).mean())
++            r, p = gmd(np.diag((lam + n) ** 0.5) @ u.T)
++            low = r.T / np.diag(r)
++            wiener = p.T @ (u * (lam / (lam + n))) @ u.T @ p
++            out.append((p.T @ root, np.tril(np.eye(len(lam)) - np.linalg.inv(low), -1), inv @ p @ wiener @ low))
++    h, d = cov.shape[0], cov.shape[-1]
++    return tuple(torch.from_numpy(np.stack(x)).reshape(h, len(NOISE), d, d) for x in zip(*out))
+ 
++
++def predictive_codes(y, a, bits):
++    """Q(u) for y [batch, KV heads, T, d]; one step per vector, the best of CLIPS (all run in parallel)."""
++    n, d = 2 ** (bits - 1), y.shape[-1]
++    top = (y - y @ a.transpose(-1, -2)).abs().amax(-1)
++    top = torch.where(top == 0, torch.ones_like(top), top)
++    s = top[..., None] * torch.tensor(CLIPS, device=y.device) / n  # [batch, heads, T, clips]
++    yhat, codes, err = torch.zeros(*s.shape, d, device=y.device), [], 0.0
++    for i in range(d):
++        guess = torch.einsum("bhtcj,hj->bhtc", yhat[..., :i], a[:, i, :i]) if i else torch.zeros_like(s)
++        u = y[..., i, None] - guess
++        q = (torch.clamp(torch.floor(u / s), -n, n - 1) + 0.5) * s
++        err = err + (u - q).pow(2)
++        yhat[..., i] = guess + q
++        codes.append(q)
++    pick = err.argmin(-1)[..., None, None].expand(*s.shape[:-1], 1, d)
++    return torch.stack(codes, -1).gather(-2, pick)[..., 0, :]
++
++
+ def coded(x, bits, pair, side):
+     if isinstance(bits, (list, tuple)):
+         return torch.cat([coded(x[:, h : h + 1], b, pair and tuple(m[h : h + 1] for m in pair), side) for h, b in enumerate(bits)], 1)
+@@ -260,10 +333,38 @@
+         return kivi(x, bits, side)
+     if pair is None:
+         return quant(x, bits)
++    if len(pair) == 3:
++        e, a, back = (m[:, list(NOISE).index(bits)] for m in pair)
++        return predictive_codes(x @ e.transpose(-1, -2), a, bits) @ back.transpose(-1, -2)
+     m, inv = pair
+     return quant(x @ m.transpose(-1, -2), bits) @ inv.transpose(-1, -2)
++
++
++def turn(x, layer, sign):
++    """Rotates Keys [batch, heads, T, d] by sign * (start of their block), as the rotary embedding does."""
++    emb, plain = S.rotary
++    if layer in plain:
++        return x
++    f = emb.inv_freq.float().to(x.device)
++    pos = torch.arange(x.shape[2], device=x.device) + S.offset
++    angle = sign * (pos // S.block * S.block).float()[:, None] * f
++    cos, sin, n = angle.cos(), angle.sin(), len(f)
++    a, b = x[..., :n], x[..., n : 2 * n]
++    return torch.cat([a * cos - b * sin, b * cos + a * sin, x[..., 2 * n :]], -1)
+ 
+ 
++def positions(model, cfg):
++    """Adds S.offset to the positions that the rotary embedding sees."""
++    def shift(_, args, kw):
++        if "position_ids" in kw:
++            return args, {**kw, "position_ids": kw["position_ids"] + S.offset}
++        return (args[0], args[1] + S.offset, *args[2:]), kw
++
++    model.model.rotary_emb.register_forward_pre_hook(shift, with_kwargs=True)
++    used = getattr(cfg, "no_rope_layers", None) or [1] * cfg.num_hidden_layers  # 1 = rotary embedding used (SmolLM3)
++    S.rotary = model.model.rotary_emb, {i for i, u in enumerate(used) if not u}
++
++
+ def attention(module, query, key, value, attention_mask, scaling, dropout=0.0, **_):
+     layer = module.layer_idx
+     rep = query.shape[1] // key.shape[1]
+@@ -277,7 +378,9 @@
+         row["n"] += 1
+     if S.bits is not None:
+         kb, vb = S.bits[layer]
++        key = turn(key, layer, -1) if S.block else key
+         key, value = coded(key, kb, S.mk.get(layer), 0), coded(value, vb, S.mv.get(layer), 1)
++        key = turn(key, layer, 1) if S.block else key
+     key, value = key.repeat_interleave(rep, 1), value.repeat_interleave(rep, 1)
+     scores = query @ key.transpose(2, 3) * scaling
+     if attention_mask is not None:
+@@ -311,14 +414,18 @@
+   rot    P = I, randomized Hadamard                       (data-free)
+   kdiag  P = diag(1 / Sk), Hadamard                       (Key statistics only)
+   diag   P = diag(sqrt(Sq / Sk)), Hadamard                (Query and Key statistics)
++  diagt  as diag with one scale per rotary pair         (does not depend on the position)
+   diagn  as diag without the Hadamard step
+   full   P = Sk^-1 # Sq, Hadamard; this is WUSH-KV (arXiv 2609.38121), T^T T = L (L^T Sk L)^-1/2 L^T
++  gtd    channel prediction, equal bits, equal residual variances (codes are always mid+clip)
+   qfull  P = Sq in the eigenbasis of Sq^1/2 Sk Sq^1/2     (score metric, one scale)"""
+ 
+ 
+ def transform(kind, cov, weight, eps):
+     """(M, M^-1) for stored vectors with second moment `cov` and error weight `weight`; see KINDS."""
+     d = cov.shape[-1]
++    if kind == "gtd":
++        return predictive(shrink(cov, 0.1 * eps), shrink(weight, 0.1 * eps))
+     cov, weight = shrink(cov, eps), shrink(weight, eps)
+     vc, vw = cov.diagonal(dim1=-2, dim2=-1), weight.diagonal(dim1=-2, dim2=-1)
+     u = hadamard(d)
+@@ -326,6 +433,9 @@
+         half = torch.eye(d, dtype=torch.float64).expand_as(cov)
+     elif kind == "kdiag":
+         half = torch.diag_embed(vc.pow(-0.5))
++    elif kind == "diagt":  # one scale per rotary pair, so the map commutes with the rotary embedding (full rotary only)
++        vc, vw = (torch.cat([t[..., : d // 2] + t[..., d // 2 :]] * 2, -1) for t in (vc, vw))
++        half = torch.diag_embed((vw / vc).pow(0.25))
+     elif kind in ("diag", "diagn"):
+         half = torch.diag_embed((vw / vc).pow(0.25))
+         u = torch.eye(d, dtype=torch.float64) if kind == "diagn" else u
+@@ -488,6 +598,8 @@
+     ap.add_argument("--tables", type=Path, help="earlier result file whose measured sensitivities are reused")
+     ap.add_argument("--export", type=Path, help="folder for the maps of every arm")
+     ap.add_argument("--out", type=Path)
++    ap.add_argument("--offset", type=int, default=0, help="score at positions offset, offset + 1, ...; the maps are fitted at 0, 1, ...")
++    ap.add_argument("--block", type=int, default=0, help="store Keys with positions relative to blocks of this many tokens")
+     args = ap.parse_args()
+     dev = json.loads(DEV.read_text(encoding="utf-8"))
+     ids = {s: [a["by_model"][args.model]["token_ids"] for a in dev[s]] for s in ("calibration", "tune", "validation")}
+@@ -525,10 +637,13 @@
+         # x1.1: scale the maps by a constant. Neutral in exact arithmetic, so it samples rounding noise.
+         c = next((float(t[1:]) for t in code if t.startswith("x")), 1.0)
+         for store in (S.mk, S.mv):
+-            store.update({i: (m * c, m_inv / c) for i, (m, m_inv) in store.items()})
++            if c != 1.0:
++                store.update({i: (m * c, m_inv / c) for i, (m, m_inv) in store.items()})
+         if args.export:
+             export(args.export / f"{args.model}_{'_'.join(kinds)}.mkvc", cfg, cfg.num_hidden_layers, args.model == "smollm3-3b")
++        S.offset, S.block = args.offset, args.block
+         rows = nll(model, ids["validation"][: args.articles], args.device)
++        S.offset, S.block = 0, 0
+         result["arms"][arm] = rows
+         print(f"{arm:40} {mean_bits:5.2f} bits  ppl {math.exp(np.mean(rows)):12.3f}   ({time.time() - t0:.0f}s)", flush=True)
+         if args.out:

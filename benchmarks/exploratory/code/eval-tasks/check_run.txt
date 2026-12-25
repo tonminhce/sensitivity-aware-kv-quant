@@ -1,0 +1,3 @@
+run ok: 48 rows, 4 arms, resumed once
+       42.43 real        33.14 user         8.43 sys
+           812023808  maximum resident set size

@@ -1,0 +1,20 @@
+  m=0 b=2: train mse 0.1162 (2.69 dB above the bound at 2 bits)
+  m=0 b=3: train mse 0.0341 (3.39 dB above the bound at 3 bits)
+  m=0 b=4: train mse 0.0104 (4.25 dB above the bound at 4 bits)
+0 1 s
+  m=2 b=2: train mse 0.0909 (1.63 dB above the bound at 2 bits)
+  m=2 b=3: train mse 0.0260 (2.22 dB above the bound at 3 bits)
+  m=2 b=4: train mse 0.0073 (2.72 dB above the bound at 4 bits)
+2 14 s
+  m=3 b=2: train mse 0.0848 (1.32 dB above the bound at 2 bits)
+  m=3 b=3: train mse 0.0229 (1.67 dB above the bound at 3 bits)
+  m=3 b=4: train mse 0.0067 (2.31 dB above the bound at 4 bits)
+3 36 s
+  m=4 b=2: train mse 0.0820 (1.18 dB above the bound at 2 bits)
+  m=4 b=3: train mse 0.0212 (1.32 dB above the bound at 3 bits)
+  m=4 b=4: train mse 0.0060 (1.85 dB above the bound at 4 bits)
+4 84 s
+  m=6 b=2: train mse 0.0781 (0.97 dB above the bound at 2 bits)
+  m=6 b=3: train mse 0.0207 (1.23 dB above the bound at 3 bits)
+  m=6 b=4: train mse 0.0052 (1.23 dB above the bound at 4 bits)
+6 120 s

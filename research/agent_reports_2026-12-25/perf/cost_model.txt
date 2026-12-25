@@ -1,0 +1,52 @@
+
+Qwen3-1.7B: 28 layers, 16 Query heads, 8 KV heads, head_dim 128
+  maps per layer and token: dense 2.10 MB read, 786K MAC; diagonal + Hadamard 8.2 KB, 55K add/mul
+  split (dense MAC): Key 131 K, Value 131 K, Query 262 K, output 262 K
+  tokens | attention MAC per layer | MB per layer and token (distinct bytes): F16, K8V4, K4V4, K3V3 | dense maps / K4V4 bytes, / MAC
+    1024 |     4.2M | 4.19, 1.64, 1.11, 0.85 | 1.88, 0.188 | Hadamard/MAC 0.0066 | whole model GB: 0.12, 0.05, 0.03, 0.02
+    4096 |    16.8M | 16.78, 6.55, 4.46, 3.41 | 0.47, 0.047 | Hadamard/MAC 0.0016 | whole model GB: 0.47, 0.18, 0.12, 0.10
+   32768 |   134.2M | 134.22, 52.43, 35.65, 27.26 | 0.06, 0.006 | Hadamard/MAC 0.0002 | whole model GB: 3.76, 1.47, 1.00, 0.76
+
+SmolLM3-3B: 36 layers, 16 Query heads, 4 KV heads, head_dim 128
+  maps per layer and token: dense 1.05 MB read, 655K MAC; diagonal + Hadamard 4.1 KB, 46K add/mul
+  split (dense MAC): Key 65 K, Value 65 K, Query 262 K, output 262 K
+  tokens | attention MAC per layer | MB per layer and token (distinct bytes): F16, K8V4, K4V4, K3V3 | dense maps / K4V4 bytes, / MAC
+    1024 |     4.2M | 2.10, 0.82, 0.56, 0.43 | 1.88, 0.156 | Hadamard/MAC 0.0055 | whole model GB: 0.08, 0.03, 0.02, 0.02
+    4096 |    16.8M | 8.39, 3.28, 2.23, 1.70 | 0.47, 0.039 | Hadamard/MAC 0.0014 | whole model GB: 0.30, 0.12, 0.08, 0.06
+   32768 |   134.2M | 67.11, 26.21, 17.83, 13.63 | 0.06, 0.005 | Hadamard/MAC 0.0002 | whole model GB: 2.42, 0.94, 0.64, 0.49
+
+Qwen3-4B: 36 layers, 32 Query heads, 8 KV heads, head_dim 128
+  maps per layer and token: dense 2.10 MB read, 1311K MAC; diagonal + Hadamard 8.2 KB, 92K add/mul
+  split (dense MAC): Key 131 K, Value 131 K, Query 524 K, output 524 K
+  tokens | attention MAC per layer | MB per layer and token (distinct bytes): F16, K8V4, K4V4, K3V3 | dense maps / K4V4 bytes, / MAC
+    1024 |     8.4M | 4.19, 1.64, 1.11, 0.85 | 1.88, 0.156 | Hadamard/MAC 0.0055 | whole model GB: 0.15, 0.06, 0.04, 0.03
+    4096 |    33.6M | 16.78, 6.55, 4.46, 3.41 | 0.47, 0.039 | Hadamard/MAC 0.0014 | whole model GB: 0.60, 0.24, 0.16, 0.12
+   32768 |   268.4M | 134.22, 52.43, 35.65, 27.26 | 0.06, 0.005 | Hadamard/MAC 0.0002 | whole model GB: 4.83, 1.89, 1.28, 0.98
+
+Phi-4-mini: 32 layers, 24 Query heads, 8 KV heads, head_dim 128
+  maps per layer and token: dense 2.10 MB read, 1049K MAC; diagonal + Hadamard 8.2 KB, 74K add/mul
+  split (dense MAC): Key 131 K, Value 131 K, Query 393 K, output 393 K
+  tokens | attention MAC per layer | MB per layer and token (distinct bytes): F16, K8V4, K4V4, K3V3 | dense maps / K4V4 bytes, / MAC
+    1024 |     6.3M | 4.19, 1.64, 1.11, 0.85 | 1.88, 0.167 | Hadamard/MAC 0.0059 | whole model GB: 0.13, 0.05, 0.04, 0.03
+    4096 |    25.2M | 16.78, 6.55, 4.46, 3.41 | 0.47, 0.042 | Hadamard/MAC 0.0015 | whole model GB: 0.54, 0.21, 0.14, 0.11
+   32768 |   201.3M | 134.22, 52.43, 35.65, 27.26 | 0.06, 0.005 | Hadamard/MAC 0.0002 | whole model GB: 4.29, 1.68, 1.14, 0.87
+
+Balance for Qwen3-1.7B: ns per (Query row, token). ASSUMED: 4 cores x 4.4 GHz x IPC 4, 120 GB/s, each byte read once per KV head
+  F16 today        instructions   348: compute   4.94, memory  2.13 -> compute-bound
+  K8V4 today       instructions   485: compute   6.89, memory  0.83 -> compute-bound
+  K4V4 today       instructions   512: compute   7.27, memory  0.57 -> compute-bound
+  mid4 today       instructions  1974: compute  28.04, memory  0.57 -> compute-bound
+  F16, new softmax instructions   219: compute   3.11, memory  2.13 -> compute-bound
+  K8V4 new 15/16   instructions   169: compute   2.40, memory  0.83 -> compute-bound
+  4-bit new 15/16  instructions   177: compute   2.51, memory  0.57 -> compute-bound
+  4-bit new 8/8    instructions   129: compute   1.83, memory  0.57 -> compute-bound
+  3-bit new 15/16  instructions   217: compute   3.08, memory  0.43 -> compute-bound
+  3-bit new 8/8    instructions   139: compute   1.97, memory  0.43 -> compute-bound
+
+Share of maps and encoder, Qwen3-1.7B, instructions per layer and token (instructions.txt)
+    1024 mid4 today       attention     32.3M | dense maps   1.7% | Hadamard today   0.8% | Hadamard new   0.1% | encoder   0.3%
+    1024 4-bit new 15/16  attention      2.9M | dense maps  19.2% | Hadamard today   8.6% | Hadamard new   1.4% | encoder   3.2%
+    4096 mid4 today       attention    129.4M | dense maps   0.4% | Hadamard today   0.2% | Hadamard new   0.0% | encoder   0.1%
+    4096 4-bit new 15/16  attention     11.6M | dense maps   4.8% | Hadamard today   2.2% | Hadamard new   0.3% | encoder   0.8%
+   32768 mid4 today       attention   1034.9M | dense maps   0.1% | Hadamard today   0.0% | Hadamard new   0.0% | encoder   0.0%
+   32768 4-bit new 15/16  attention     92.8M | dense maps   0.6% | Hadamard today   0.3% | Hadamard new   0.0% | encoder   0.1%

@@ -1,0 +1,16 @@
+qwen3-1.7b none,none            4: u 7.4955 dp/u 0.05 dp+5,6bit/u 0.03 | 3.5: u 7.5819 dp/u 0.10 dp+5,6bit/u 0.07 | 3: u 9.2461 dp/u 0.14 dp+5,6bit/u 0.13 | 2.5: u 11.1789 dp/u 0.21 dp+5,6bit/u 0.20
+qwen3-1.7b none,none:mid+clip   4: u 9.0262 dp/u 0.07 dp+5,6bit/u 0.04 | 3.5: u 8.9163 dp/u 0.12 dp+5,6bit/u 0.08 | 3: u 9.0028 dp/u 0.18 dp+5,6bit/u 0.15 | 2.5: u 9.3221 dp/u 0.29 dp+5,6bit/u 0.26
+qwen3-1.7b rot,rot:mid+clip     4: u 0.1916 dp/u 0.30 dp+5,6bit/u 0.20 | 3.5: u 0.2123 dp/u 0.51 dp+5,6bit/u 0.38 | 3: u 0.3014 dp/u 0.59 dp+5,6bit/u 0.52 | 2.5: u 1.8527 dp/u 0.21 dp+5,6bit/u 0.19
+qwen3-1.7b diag,diag:mid+clip   4: u 0.0235 dp/u 0.92 dp+5,6bit/u 0.78 | 3.5: u 0.0430 dp/u 0.86 dp+5,6bit/u 0.84 | 3: u 0.0917 dp/u 0.84 dp+5,6bit/u 0.83 | 2.5: u 0.1738 dp/u 0.86 dp+5,6bit/u 0.86
+smollm3-3b none,none            4: u 0.1004 dp/u 0.82 dp+5,6bit/u 0.51 | 3.5: u 0.1384 dp/u 0.93 dp+5,6bit/u 0.83 | 3: u 0.4935 dp/u 0.57 dp+5,6bit/u 0.57 | 2.5: u 0.8868 dp/u 0.81 dp+5,6bit/u 0.81
+smollm3-3b none,none:mid+clip   4: u 0.1385 dp/u 0.83 dp+5,6bit/u 0.55 | 3.5: u 0.3470 dp/u 0.51 dp+5,6bit/u 0.47 | 3: u 0.7409 dp/u 0.43 dp+5,6bit/u 0.43 | 2.5: u 1.1796 dp/u 0.56 dp+5,6bit/u 0.56
+smollm3-3b rot,rot:mid+clip     4: u 0.0219 dp/u 0.88 dp+5,6bit/u 0.64 | 3.5: u 0.0333 dp/u 0.91 dp+5,6bit/u 0.84 | 3: u 0.0809 dp/u 0.68 dp+5,6bit/u 0.68 | 2.5: u 0.1360 dp/u 0.88 dp+5,6bit/u 0.88
+smollm3-3b diag,diag:mid+clip   4: u 0.0149 dp/u 0.93 dp+5,6bit/u 0.75 | 3.5: u 0.0269 dp/u 0.84 dp+5,6bit/u 0.82 | 3: u 0.0568 dp/u 0.75 dp+5,6bit/u 0.75 | 2.5: u 0.1050 dp/u 0.84 dp+5,6bit/u 0.84
+phi4-mini  none,none            4: u 0.2102 dp/u 0.61 dp+5,6bit/u 0.41 | 3.5: u 0.2562 dp/u 0.97 dp+5,6bit/u 0.79 | 3: u 0.7697 dp/u 0.67 dp+5,6bit/u 0.66 | 2.5: u 1.6696 dp/u 0.64 dp+5,6bit/u 0.64
+phi4-mini  none,none:mid+clip   4: u 0.2350 dp/u 0.66 dp+5,6bit/u 0.39 | 3.5: u 0.3311 dp/u 0.74 dp+5,6bit/u 0.58 | 3: u 0.5234 dp/u 0.82 dp+5,6bit/u 0.78 | 2.5: u 1.2054 dp/u 0.79 dp+5,6bit/u 0.79
+phi4-mini  rot,rot:mid+clip     4: u 0.0451 dp/u 0.52 dp+5,6bit/u 0.41 | 3.5: u 0.0724 dp/u 0.61 dp+5,6bit/u 0.53 | 3: u 0.1364 dp/u 0.62 dp+5,6bit/u 0.56 | 2.5: u 0.2218 dp/u 0.75 dp+5,6bit/u 0.73
+phi4-mini  diag,diag:mid+clip   4: u 0.0233 dp/u 0.79 dp+5,6bit/u 0.65 | 3.5: u 0.0471 dp/u 0.70 dp+5,6bit/u 0.63 | 3: u 0.1061 dp/u 0.58 dp+5,6bit/u 0.56 | 2.5: u 0.2003 dp/u 0.60 dp+5,6bit/u 0.60
+qwen3-4b   none,none            4: u 6.2669 dp/u 0.02 dp+5,6bit/u 0.01 | 3.5: u 6.2723 dp/u 0.03 dp+5,6bit/u 0.03 | 3: u 6.3039 dp/u 0.07 dp+5,6bit/u 0.06 | 2.5: u 6.8055 dp/u 0.12 dp+5,6bit/u 0.12
+qwen3-4b   none,none:mid+clip   4: u 0.5786 dp/u 0.41 dp+5,6bit/u 0.19 | 3.5: u 0.6175 dp/u 0.57 dp+5,6bit/u 0.35 | 3: u 0.7763 dp/u 0.67 dp+5,6bit/u 0.55 | 2.5: u 1.2992 dp/u 0.65 dp+5,6bit/u 0.61
+qwen3-4b   rot,rot:mid+clip     4: u 0.0334 dp/u 0.62 dp+5,6bit/u 0.44 | 3.5: u 0.0420 dp/u 0.74 dp+5,6bit/u 0.70 | 3: u 0.0754 dp/u 0.80 dp+5,6bit/u 0.77 | 2.5: u 0.1737 dp/u 0.69 dp+5,6bit/u 0.66
+qwen3-4b   diag,diag:mid+clip   4: u 0.0107 dp/u 1.00 dp+5,6bit/u 0.85 | 3.5: u 0.0181 dp/u 0.96 dp+5,6bit/u 0.96 | 3: u 0.0427 dp/u 0.85 dp+5,6bit/u 0.85 | 2.5: u 0.0742 dp/u 0.93 dp+5,6bit/u 0.93

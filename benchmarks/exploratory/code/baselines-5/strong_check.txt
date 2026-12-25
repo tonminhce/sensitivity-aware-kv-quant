@@ -1,0 +1,20 @@
+codes:
+  higgs 2 bits: relative error on Gaussian 0.10741; bytes per 1,024 numbers 258 = 2.0156 bits per value
+  higgs 3 bits: relative error on Gaussian 0.02955; bytes per 1,024 numbers 386 = 3.0156 bits per value
+  higgs 4 bits: relative error on Gaussian 0.00774; bytes per 1,024 numbers 514 = 4.0156 bits per value
+  oscar: 36 bytes per 128 numbers = 2.25 bits per value, decoded from the bytes alone
+  oscar at 128K tokens with 64 + 256 exact tokens: 2.277 bits, paper 2.28
+  AQUA-KV, 28 layers of 1,024 Key and Value numbers: predictors 162 MiB, paper 162; HIGGS 2.016, paper 2.02
+  KVTC blocks: decoded from bytes alone; the dynamic program equals exhaustive search
+window of the exact pass:
+  s1n1: largest difference to one query at a time 7.2e-07
+  s4w128: largest difference to one query at a time 4.8e-07
+layer 0 layer 1 layer 2 
+K: joint basis of 256, held-out energy left 0.1077
+  kvtc:2 K 2.167 bits, error on held-out tokens 0.1080, components {'one': 32, 'fp8': 224}
+  kvtcx:2 K 2.250 bits, error on held-out tokens 0.0051, components {'fp8': 144, 'int4': 400, 'int2': 192}
+  kvtct:2 K 2.250 bits, error on held-out tokens 0.0033, components {'fp8': 128, 'tcq4': 256, 'tcq2': 384, 'tcq1': 256}
+
+V: joint basis of 256, held-out energy left 0.1009
+  kvtc:2 V 2.167 bits, error on held-out tokens 0.1011, components {'one': 32, 'fp8': 224}
+  kvtcx:2 V 2.250 bits, error on held-out tokens 0.0040, components {'fp8': 144, 'int4': 400, 'int2': 192}

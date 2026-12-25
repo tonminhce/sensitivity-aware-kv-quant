@@ -1,0 +1,24 @@
+diag 4 bits tune0 | relative output error of the codes: median 0.1166 max 0.1449
+   added by q8w8    median 8.35e-03 max 1.13e-02 | added / codes: median 0.0688 max 0.0838 (layer 22)
+   added by q15w8   median 4.20e-03 max 5.40e-03 | added / codes: median 0.0353 max 0.0431 (layer 22)
+   added by q8w16   median 7.21e-03 max 1.02e-02 | added / codes: median 0.0605 max 0.0736 (layer 23)
+   added by q15w16  median 5.86e-05 max 8.08e-05 | added / codes: median 0.0005 max 0.0006 (layer 27)
+   total error with q8w8 / codes alone: median 1.0024 max 1.0058 | zero weights: 8 bits 0.25, 16 bits 0.02
+diag 4 bits tune1 | relative output error of the codes: median 0.1170 max 0.1472
+   added by q8w8    median 8.41e-03 max 1.10e-02 | added / codes: median 0.0698 max 0.0865 (layer 27)
+   added by q15w8   median 4.29e-03 max 5.74e-03 | added / codes: median 0.0362 max 0.0466 (layer 27)
+   added by q8w16   median 7.32e-03 max 1.00e-02 | added / codes: median 0.0614 max 0.0730 (layer 27)
+   added by q15w16  median 5.88e-05 max 8.00e-05 | added / codes: median 0.0005 max 0.0006 (layer 27)
+   total error with q8w8 / codes alone: median 1.0022 max 1.0049 | zero weights: 8 bits 0.24, 16 bits 0.02
+diag 3 bits tune0 | relative output error of the codes: median 0.2246 max 0.3084
+   added by q8w8    median 8.15e-03 max 1.11e-02 | added / codes: median 0.0357 max 0.0409 (layer 27)
+   added by q15w8   median 4.14e-03 max 5.23e-03 | added / codes: median 0.0179 max 0.0214 (layer 26)
+   added by q8w16   median 7.05e-03 max 1.00e-02 | added / codes: median 0.0304 max 0.0358 (layer 17)
+   added by q15w16  median 5.69e-05 max 8.00e-05 | added / codes: median 0.0003 max 0.0003 (layer 27)
+   total error with q8w8 / codes alone: median 1.0005 max 1.0026 | zero weights: 8 bits 0.24, 16 bits 0.02
+none 4 bits tune0 | relative output error of the codes: median 1.0722 max 2.3902
+   added by q8w8    median 2.49e-02 max 8.72e-02 | added / codes: median 0.0249 max 0.0471 (layer 0)
+   added by q15w8   median 7.06e-03 max 9.86e-03 | added / codes: median 0.0071 max 0.0130 (layer 11)
+   added by q8w16   median 2.42e-02 max 8.69e-02 | added / codes: median 0.0238 max 0.0470 (layer 0)
+   added by q15w16  median 1.91e-04 max 6.73e-04 | added / codes: median 0.0002 max 0.0004 (layer 0)
+   total error with q8w8 / codes alone: median 0.9994 max 1.0017 | zero weights: 8 bits 0.43, 16 bits 0.14

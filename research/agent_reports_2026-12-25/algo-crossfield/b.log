@@ -1,0 +1,44 @@
+-- 2 bits, K: reference diag rel. error geo-mean 0.11034
+   28 log scales (8 bit)      gain dB mean  +0.09  median  +0.05  worst  -0.19  best  +0.70  better 14/20
+   LS decode scale            gain dB mean  +0.08  median  +0.02  worst  -0.13  best  +0.73  better 14/20
+   RaBitQ decode scale        gain dB mean  +3.19  median  +2.89  worst  +1.21  best  +4.98  better 20/20
+   noise feedback b=.1        gain dB mean  +0.30  median  +0.32  worst  -0.31  best  +0.58  better 18/20
+   token DPCM b=.5            gain dB mean  +2.72  median  +2.75  worst  +2.22  best  +3.22  better 20/20
+   rotation per token         gain dB mean  -0.09  median  -0.07  worst  -0.39  best  +0.35  better 5/20
+   64 eigen dims, 2x bits     gain dB mean  +2.31  median  +2.44  worst  -0.96  best  +7.10  better 18/20
+   diag @pos 4096             gain dB mean  -3.49  median  -2.58  worst -12.03  best  -0.34  better 0/20
+   gtd @pos 4096              gain dB mean  -4.10  median  -3.74  worst -11.06  best  +0.23  better 1/20
+   gtd @pos 32768             gain dB mean -11.63  median -10.45  worst -18.18  best  -4.32  better 0/20
+-- 2 bits, V: reference diag rel. error geo-mean 0.05888
+   28 log scales (8 bit)      gain dB mean  +0.03  median  +0.02  worst  -0.04  best  +0.06  better 18/20
+   LS decode scale            gain dB mean  +0.01  median  +0.02  worst  -0.02  best  +0.03  better 19/20
+   RaBitQ decode scale        gain dB mean  +0.09  median  +0.13  worst  -0.31  best  +0.49  better 12/20
+   noise feedback b=.1        gain dB mean  +0.17  median  +0.16  worst  +0.01  best  +0.35  better 20/20
+   token DPCM b=.5            gain dB mean  +0.72  median  +0.83  worst  -0.35  best  +1.47  better 18/20
+   rotation per token         gain dB mean  +0.17  median  +0.16  worst  -0.02  best  +0.49  better 18/20
+   64 eigen dims, 2x bits     gain dB mean  -4.83  median  -4.83  worst  -6.85  best  -3.27  better 0/20
+   diag @pos 4096             gain dB mean  +0.00  median  +0.00  worst  +0.00  best  +0.00  better 0/20
+   gtd @pos 4096              gain dB mean  -0.05  median  +0.01  worst  -1.21  best  +0.84  better 10/20
+   gtd @pos 32768             gain dB mean  -0.05  median  +0.01  worst  -1.21  best  +0.84  better 10/20
+-- 4 bits, K: reference diag rel. error geo-mean 0.00500
+   28 log scales (8 bit)      gain dB mean  +0.50  median  +0.43  worst  +0.04  best  +1.02  better 20/20
+   LS decode scale            gain dB mean  +0.85  median  +0.82  worst  +0.45  best  +1.41  better 20/20
+   RaBitQ decode scale        gain dB mean  +1.38  median  +1.32  worst  +0.67  best  +2.59  better 20/20
+   noise feedback b=.1        gain dB mean  +0.00  median  +0.05  worst  -0.42  best  +0.32  better 12/20
+   token DPCM b=.5            gain dB mean  +2.75  median  +2.81  worst  +1.82  best  +3.49  better 20/20
+   rotation per token         gain dB mean  -0.17  median  -0.15  worst  -0.75  best  +0.36  better 3/20
+   64 eigen dims, 2x bits     gain dB mean  -9.60  median  -9.65  worst -13.39  best  -3.48  better 0/20
+   diag @pos 4096             gain dB mean  -4.70  median  -4.10  worst -10.56  best  -1.36  better 0/20
+   gtd @pos 4096              gain dB mean -14.18  median -15.18  worst -23.74  best  -5.94  better 0/20
+   gtd @pos 32768             gain dB mean -23.33  median -24.07  worst -31.37  best -16.84  better 0/20
+-- 4 bits, V: reference diag rel. error geo-mean 0.00436
+   28 log scales (8 bit)      gain dB mean  +0.09  median  +0.09  worst  +0.04  best  +0.15  better 20/20
+   LS decode scale            gain dB mean  +0.04  median  +0.04  worst  +0.02  best  +0.05  better 20/20
+   RaBitQ decode scale        gain dB mean  +0.05  median  +0.05  worst  +0.01  best  +0.12  better 20/20
+   noise feedback b=.1        gain dB mean  +0.15  median  +0.13  worst  +0.04  best  +0.35  better 20/20
+   token DPCM b=.5            gain dB mean  +0.44  median  +0.60  worst  -0.61  best  +1.07  better 16/20
+   rotation per token         gain dB mean  +0.09  median  +0.08  worst  -0.10  best  +0.33  better 17/20
+   64 eigen dims, 2x bits     gain dB mean -16.04  median -15.94  worst -18.44  best -14.26  better 0/20
+   diag @pos 4096             gain dB mean  +0.00  median  +0.00  worst  +0.00  best  +0.00  better 0/20
+   gtd @pos 4096              gain dB mean  +0.48  median  +0.46  worst  -0.51  best  +1.21  better 18/20
+   gtd @pos 32768             gain dB mean  +0.48  median  +0.46  worst  -0.51  best  +1.21  better 18/20

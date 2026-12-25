@@ -1,0 +1,90 @@
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 128000. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 128001. This may result in unexpected behavior.
+[transformers] This model config has set a `rope_parameters['original_max_position_embeddings']` field, to be used together with `max_position_embeddings` to determine a scaling factor. Please set the `factor` field of `rope_parameters`with this ratio instead -- we recommend the use of this field over `original_max_position_embeddings`, as it is compatible with most model architectures.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 199), got 32000. This may result in unexpected behavior.
+turbo 1 bits: relative squared error 0.36098, published 0.3634
+turbo 2 bits: relative squared error 0.11598, published 0.1175
+turbo 3 bits: relative squared error 0.03393, published 0.03455
+turbo 4 bits: relative squared error 0.00933, published 0.009501
+  same with two outlier channels, one fixed rotation, 2/3/4 bits: [0.1081, 0.0315, 0.0087] (the theorem averages over rotations)
+2-bit centroids times sqrt(d): [-1.51  -0.453  0.453  1.51 ] published 0.453, 1.51
+turbo 8 bits: 4.03e-05, high-rate limit 4.15e-05
+relative squared error on Gaussian vectors, d = 128, 2 / 3 / 4 bits:
+  max       0.5879 0.0750 0.0138
+  mid       0.1724 0.0431 0.0108
+  mid+clip  0.1169 0.0356 0.0102
+  quarot    0.2298 0.0423 0.0094
+  rotatekv  0.1720 0.0465 0.0101
+  turbo     0.1159 0.0339 0.0093
+<x, Q(x)> / <x, x> at 2 bits: turbo 0.884, turboprod 1.001
+KIVI against a streaming cache: largest difference 2.1e-06; quantization changes it by 0.35
+KIVI-2 at 32K tokens: 3.077 here (mean over all shorter caches), 3.051 for the full cache; KVQuant's Table 2 gives 3.05
+TurboQuant, 32 channels at 3 bits and 96 at 2: 2.5 with two FP16 norms; its Table 1 gives 2.5
+  max          2 bits:  2.250 /  2.250  3 bits:  3.250 /  3.250  4 bits:  4.250 /  4.250
+  kivi         2 bits:  2.375 /  2.375  3 bits:  3.375 /  3.375  4 bits:  4.375 /  4.375
+  kivistream   2 bits:  7.495 /  3.077  3 bits:  8.149 /  4.071  4 bits:  8.803 /  5.065
+  turbo        2 bits:  2.125 /  2.125  3 bits:  3.125 /  3.125  4 bits:  4.125 /  4.125
+  turboprod    2 bits:  2.250 /  2.250  3 bits:  3.250 /  3.250  4 bits:  4.250 /  4.250
+  turbosplit   2 bits:  2.500 /  2.500  3 bits:  3.500 /  3.500  4 bits:  4.500 /  4.500
+  quarot       2 bits:  2.188 /  2.188  3 bits:  3.188 /  3.188  4 bits:  4.188 /  4.188
+  rotatekv     2 bits:  2.727 /  2.196  3 bits:  3.688 /  3.195  4 bits:  4.649 /  4.195
+  same, R = 32   2 bits:  4.228 /  3.020  3 bits:  5.134 /  4.018  4 bits:  6.039 /  5.017
+  (stored bits at 512 / 32768 tokens, d = 128)
+qwen3: rotary embedding changes Keys by [0.77, 0.77] per layer, inverse exact
+  kivistream   2 bits 1.9e-02  3 bits 3.0e-03  4 bits 6.4e-04  8 bits 2.1e-06
+  turbo        2 bits 1.8e-01  3 bits 6.3e-02  4 bits 1.8e-02  8 bits 7.1e-05
+  turboprod    2 bits 6.6e-01  3 bits 2.5e-01  4 bits 7.3e-02  8 bits 4.4e-04
+  turbosplit   2 bits 1.2e-01  3 bits 4.2e-02  4 bits 1.1e-02  8 bits 4.6e-05
+  quarot       2 bits 3.8e-01  3 bits 6.7e-02  4 bits 1.6e-02  8 bits 5.1e-04
+  rotatekv     2 bits 2.4e-01  3 bits 5.6e-02  4 bits 1.5e-02  8 bits 4.3e-05
+  kivi         2 bits 3.4e-01  3 bits 6.2e-02  4 bits 1.5e-02  8 bits 5.9e-05
+  mid          2 bits 1.7e-01  3 bits 5.4e-02  4 bits 1.4e-02  8 bits 6.1e-05
+  2-bit Key error: rotatekv 0.0676, plain Hadamard with QuaRot codes 0.1392
+  operators without an MPS kernel: none (60 seen)
+smollm3: rotary embedding changes Keys by [0.5, 0.0] per layer, inverse exact
+  kivistream   2 bits 1.2e-02  3 bits 1.7e-03  4 bits 3.3e-04  8 bits 1.3e-06
+  turbo        2 bits 1.7e-01  3 bits 4.9e-02  4 bits 1.3e-02  8 bits 5.3e-05
+  turboprod    2 bits 5.4e-01  3 bits 2.4e-01  4 bits 9.0e-02  8 bits 3.8e-04
+  turbosplit   2 bits 1.6e-01  3 bits 3.6e-02  4 bits 7.6e-03  8 bits 4.9e-05
+  quarot       2 bits 2.7e-01  3 bits 5.0e-02  4 bits 1.5e-02  8 bits 5.1e-04
+  rotatekv     2 bits 2.7e-01  3 bits 5.3e-02  4 bits 1.8e-02  8 bits 6.2e-05
+  kivi         2 bits 3.3e-01  3 bits 6.6e-02  4 bits 1.3e-02  8 bits 5.1e-05
+  mid          2 bits 1.6e-01  3 bits 5.1e-02  4 bits 1.2e-02  8 bits 5.5e-05
+  operators without an MPS kernel: none (60 seen)
+phi3: rotary embedding changes Keys by [0.71, 0.7] per layer, inverse exact
+  kivistream   2 bits 1.2e-02  3 bits 2.9e-03  4 bits 4.4e-04  8 bits 1.6e-06
+  turbo        2 bits 1.8e-01  3 bits 6.3e-02  4 bits 1.5e-02  8 bits 5.9e-05
+  turboprod    2 bits 6.1e-01  3 bits 2.4e-01  4 bits 7.5e-02  8 bits 3.1e-04
+  turbosplit   2 bits 9.8e-02  3 bits 4.1e-02  4 bits 1.1e-02  8 bits 4.3e-05
+  quarot       2 bits 2.6e-01  3 bits 6.0e-02  4 bits 1.4e-02  8 bits 4.6e-04
+  rotatekv     2 bits 2.1e-01  3 bits 6.6e-02  4 bits 1.3e-02  8 bits 4.4e-05
+  kivi         2 bits 3.1e-01  3 bits 9.0e-02  4 bits 1.7e-02  8 bits 5.0e-05
+  mid          2 bits 1.6e-01  3 bits 6.0e-02  4 bits 1.5e-02  8 bits 5.5e-05
+  2-bit Key error: rotatekv 0.0637, plain Hadamard with QuaRot codes 0.1531
+  operators without an MPS kernel: none (63 seen)
+all checks passed
+loaded in 0s
+4,4:none,none                             4.00 bits  ppl      213.478   (0s)
+3,3:rot,rot:mid+clip                      3.00 bits  ppl      212.724   (1s)
+4,4:diag,diag:mid+clip                    4.00 bits  ppl      214.148   (1s)
+3,4:none,none:kivi                        3.50 bits  ppl      214.137   (0s)
+dp3:rot,rot:mid+clip                      3.00 bits  ppl      212.405   (2s)
+hp3:rot,rot:mid+clip                      3.00 bits  ppl      212.405   (2s)
+loaded in 0s
+4,4:none,none                             4.00 bits ( 4.25 stored,  4.25 at 32K)  ppl      213.478   (0s)
+3,3:rot,rot:mid+clip                      3.00 bits ( 3.25 stored,  3.25 at 32K)  ppl      212.724   (1s)
+4,4:diag,diag:mid+clip                    4.00 bits ( 4.25 stored,  4.25 at 32K)  ppl      214.148   (0s)
+3,4:none,none:kivi                        3.50 bits ( 3.88 stored,  3.88 at 32K)  ppl      214.137   (0s)
+dp3:rot,rot:mid+clip                      3.00 bits ( 3.25 stored,  3.25 at 32K)  ppl      212.405   (2s)
+hp3:rot,rot:mid+clip                      3.00 bits ( 3.25 stored,  3.25 at 32K)  ppl      212.405   (2s)
+2,2:none,none:kivistream                  2.00 bits ( 9.53 stored,  3.08 at 32K)  ppl      213.224   (0s)
+2,2:none,none:kivistream:g128             2.00 bits ( 9.16 stored,  2.33 at 32K)  ppl      212.716   (0s)
+2,2:none,none:kivistream:r32              2.00 bits ( 4.94 stored,  3.02 at 32K)  ppl      214.260   (0s)
+4,4:none,none:turbo                       4.00 bits ( 4.12 stored,  4.12 at 32K)  ppl      213.465   (0s)
+2,2:hot,hot:turbosplit                    2.00 bits ( 2.50 stored,  2.50 at 32K)  ppl      214.083   (0s)
+3,3:none,none:turboprod                   3.00 bits ( 3.25 stored,  3.25 at 32K)  ppl      214.004   (0s)
+4,4:rot,rot:quarot                        4.00 bits ( 4.19 stored,  4.19 at 32K)  ppl      213.228   (0s)
+2,2:none,none:rotatekv                    2.00 bits ( 3.05 stored,  2.20 at 32K)  ppl      212.228   (0s)
+dp3:none,none:turbo                       3.00 bits ( 3.12 stored,  3.12 at 32K)  ppl      213.283   (1s)
+dp3:none,none:rotatekv                    3.00 bits ( 3.99 stored,  3.20 at 32K)  ppl      214.157   (2s)
+old arms identical; main runs all new arms

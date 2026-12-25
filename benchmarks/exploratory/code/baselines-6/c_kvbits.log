@@ -1,0 +1,4 @@
+  layers per ring number: 9.33 (paper 9.3), 9 to 10; tables for 36 layers of 2,048 numbers in FP16 453.0 MB (paper 453.8 with scales and biases)
+  2 KiB per token on 28 layers: 0.2857 bits per value (paper 0.22 to 0.29), 56x (paper 56x for this shape)
+STOPPED above 500 MB
+peak 512 MB

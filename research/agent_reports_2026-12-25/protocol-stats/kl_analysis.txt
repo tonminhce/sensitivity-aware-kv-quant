@@ -1,0 +1,19 @@
+self-check passed
+development KL tables: mid -> diag, bits 2-6 and 8 (s8)    sd 0.2: {'heads not shown': 0.753, 'heads refuted': 0.003, 'heads supported': 0.244, 'not shown': 0.001, 'only the cap: little is left, but not shown to be the map': 0.004, 'supported': 0.996}
+development KL tables: mid -> diag, bits 2-6 and 8 (s8)    sd 0.4: {'heads not shown': 0.952, 'heads refuted': 0.009, 'heads supported': 0.04, 'not shown': 0.268, 'only the cap: little is left, but not shown to be the map': 0.124, 'supported': 0.608}
+the same, Phi-4-mini as realised in NLL at 2.5 and 3 bits  sd 0.2: {'heads not shown': 0.067, 'heads supported': 0.933, 'supported': 1.0}
+the same, Phi-4-mini as realised in NLL at 2.5 and 3 bits  sd 0.4: {'heads not shown': 0.587, 'heads supported': 0.413, 'not shown': 0.009, 'only the cap: little is left, but not shown to be the map': 0.015, 'supported': 0.977}
+clear: 1.0 -> 0.10 on all models                           sd 0.2: {'heads supported': 1.0, 'supported': 1.0}
+clear: 1.0 -> 0.10 on all models                           sd 0.4: {'heads not shown': 0.04, 'heads supported': 0.96, 'supported': 1.0}
+small before: 0.4 -> 0.15 on all                           sd 0.2: {'heads not shown': 0.04, 'heads supported': 0.96, 'only the cap: little is left, but not shown to be the map': 0.124, 'supported': 0.876}
+small before: 0.4 -> 0.15 on all                           sd 0.4: {'heads not shown': 0.835, 'heads supported': 0.165, 'not shown': 0.041, 'only the cap: little is left, but not shown to be the map': 0.86, 'supported': 0.099}
+null edge of P1: 0.4 -> 0.20 on two, clear on two          sd 0.2: {'heads not shown': 0.997, 'heads refuted': 0.003, 'not shown': 0.008, 'only the cap: little is left, but not shown to be the map': 0.938, 'supported': 0.054}
+null edge of P1: 0.4 -> 0.20 on two, clear on two          sd 0.4: {'heads not shown': 0.997, 'heads refuted': 0.003, 'not shown': 0.381, 'only the cap: little is left, but not shown to be the map': 0.566, 'supported': 0.054}
+null edge of P2: 1.0 -> 0.25 on two, clear on two          sd 0.2: {'heads not shown': 0.951, 'heads refuted': 0.002, 'heads supported': 0.047, 'not shown': 0.953, 'refuted': 0.001, 'supported': 0.047}
+null edge of P2: 1.0 -> 0.25 on two, clear on two          sd 0.4: {'heads not shown': 0.952, 'heads refuted': 0.002, 'heads supported': 0.047, 'not shown': 0.953, 'refuted': 0.001, 'supported': 0.047}
+refuting: 1.0 -> 0.40 on all                               sd 0.2: {'heads refuted': 1.0, 'refuted': 1.0}
+refuting: 1.0 -> 0.40 on all                               sd 0.4: {'heads refuted': 1.0, 'refuted': 1.0}
+allocator useless: 0 -> 0                                  sd 0.2: {'heads no claim: positive control failed': 1.0, 'no claim: positive control failed': 1.0}
+allocator useless: 0 -> 0                                  sd 0.4: {'heads no claim: positive control failed': 1.0, 'no claim: positive control failed': 1.0}
+Qwen only: 1.0 -> .1 and 0.2 -> 0.2                        sd 0.2: {'heads not shown': 0.944, 'heads refuted': 0.032, 'heads supported': 0.024, 'not shown': 0.087, 'only the cap: little is left, but not shown to be the map': 0.913}
+Qwen only: 1.0 -> .1 and 0.2 -> 0.2                        sd 0.4: {'heads not shown': 0.951, 'heads refuted': 0.03, 'heads supported': 0.02, 'not shown': 0.63, 'only the cap: little is left, but not shown to be the map': 0.37}

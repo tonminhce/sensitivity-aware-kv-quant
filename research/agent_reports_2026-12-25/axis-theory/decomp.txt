@@ -1,0 +1,29 @@
+== 1. network factor g = KL(Fisher)/damage(real error): is it the same for every quantizer? log2, per head (28x8), Key | Value
+   ('paper', 3) K: mean -0.84 sd 1.33  sd of the KL ratio itself 1.60 V: mean -0.03 sd 0.30  sd of the KL ratio itself 0.46
+   ('paper', 4) K: mean -0.53 sd 1.13  sd of the KL ratio itself 2.15 V: mean -0.07 sd 0.31  sd of the KL ratio itself 0.51
+   ('paper', 8) K: mean -0.04 sd 0.46  sd of the KL ratio itself 2.21 V: mean -0.07 sd 0.34  sd of the KL ratio itself 0.74
+   ('rot', 3) K: mean -0.43 sd 0.50  sd of the KL ratio itself 1.32 V: mean +0.09 sd 0.29  sd of the KL ratio itself 0.32
+   ('rot', 4) K: mean -0.11 sd 0.43  sd of the KL ratio itself 1.33 V: mean -0.04 sd 0.26  sd of the KL ratio itself 0.28
+   ('rot', 8) K: mean -0.00 sd 0.45  sd of the KL ratio itself 1.36 V: mean -0.09 sd 0.27  sd of the KL ratio itself 0.29
+   ('diag', 3) K: mean -0.76 sd 0.60  sd of the KL ratio itself 0.55 V: mean +0.17 sd 0.26  sd of the KL ratio itself 0.26
+   ('diag', 4) K: mean -0.23 sd 0.44  sd of the KL ratio itself 0.36 V: mean +0.05 sd 0.26  sd of the KL ratio itself 0.26
+   ('diag', 8) K: mean +0.00 sd 0.00  sd of the KL ratio itself 0.00 V: mean +0.00 sd 0.00  sd of the KL ratio itself 0.00
+   split-half sd of log2 F, diag 4 bits (noise of the full table is half of it): 0.47
+== 2. chain rule of the spread, 4 bits, damage x network factor of diag@8 (same g for all quantizers); bits
+   quantizer | side  layer  head | token|head(static, all 512) | token main effect | total   K: token|head  V: token|head
+   paper  | 1.606 0.904 0.272 | 1.022 | 0.038 | 3.805   0.986 1.059
+   mid    | 2.177 0.968 0.261 | 1.564 | 0.077 | 4.969   1.811 1.317
+   rot    | 0.651 0.524 0.199 | 0.951 | 0.096 | 2.325   1.042 0.859
+   diag   | 0.085 0.222 0.156 | 1.022 | 0.247 | 1.485   1.221 0.823
+   log2 token share, token within head: correlation and sd of the difference with diag (tokens 1..447)
+   paper K: r 0.704  sd diff 1.80  sd itself 2.34 V: r 0.961  sd diff 0.62  sd itself 2.27
+   mid K: r 0.703  sd diff 1.80  sd itself 2.34 V: r 0.964  sd diff 0.60  sd itself 2.26
+   rot K: r 0.708  sd diff 1.77  sd itself 2.31 V: r 0.996  sd diff 0.20  sd itself 2.21
+== 3. channels: spread within a vector of s_c = E[x_c^2] w_c (half log2), what each map leaves; moments.npz + W_O
+   K bits above per-channel bit allocation: rot 2.07, per-channel scale without weighting 1.32, diag 0.65
+   V bits above per-channel bit allocation: rot 0.12, per-channel scale without weighting 0.08, diag 0.03
+== 4. what the layer and head part of diag consists of: covariance shares of log2 sensitivity (sum = 1)
+   K between layers      sd 0.80 log2, lognormal spread 0.112 bits (exact: 0.103) | energy after diag: +0.19  sum p^2: -0.36  value distance: -3.79  rest (gradient, crest, correlation): +4.96
+   K heads within layer  sd 0.82 log2, lognormal spread 0.117 bits (exact: 0.108) | energy after diag: +0.12  sum p^2: +0.01  value distance: +0.63  rest (gradient, crest, correlation): +0.24
+   V between layers      sd 1.16 log2, lognormal spread 0.234 bits (exact: 0.338) | energy after diag: -3.44  sum p^2: -0.27  rest (gradient, crest, correlation): +4.71
+   V heads within layer  sd 1.00 log2, lognormal spread 0.174 bits (exact: 0.174) | energy after diag: -0.01  sum p^2: +0.01  rest (gradient, crest, correlation): +1.01

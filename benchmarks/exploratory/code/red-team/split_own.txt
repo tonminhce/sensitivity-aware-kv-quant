@@ -1,0 +1,24 @@
+rank 0 Value energy left 1.014
+rank 256 Value energy left 0.25
+s256k2v0 KL x 1000, z of the exact pass, then rounds: [3910.7, 5593.63, 5737.69, 5885.7, 5624.33, 5542.18, 5515.33, 5740.53, 5663.34]
+s256k2v0: distance to token-by-token decoding, relative to the damage: now 0.746, after 8 rounds 0.0673; damage now / decoding 0.714; KL of decoding 5668.2
+s256k2v1 KL x 1000, z of the exact pass, then rounds: [696.15, 989.1, 1043.45, 1421.42, 1545.92, 1111.66, 1246.25, 1212.09, 1128.36]
+s256k2v1: distance to token-by-token decoding, relative to the damage: now 0.751, after 8 rounds 0.3383; damage now / decoding 0.865; KL of decoding 1086.2
+s256k2v2 KL x 1000, z of the exact pass, then rounds: [119.33, 92.4, 95.96, 143.26, 110.27, 93.3, 117.8, 91.94, 131.18]
+s256k2v2: distance to token-by-token decoding, relative to the damage: now 0.804, after 8 rounds 0.3541; damage now / decoding 0.862; KL of decoding 130.3
+rank 0 Value energy left 1.14
+rank 256 Value energy left 0.259
+s256k2v0 KL x 1000, z of the exact pass, then rounds: [3722.7, 4836.4, 5947.78, 6118.9, 6301.09, 6219.55, 6039.56, 6115.83, 6324.26]
+s256k2v0: distance to token-by-token decoding, relative to the damage: now 0.643, after 8 rounds 0.0526; damage now / decoding 0.835; KL of decoding 6297.2
+s256k2v1 KL x 1000, z of the exact pass, then rounds: [427.63, 360.51, 330.76, 403.55, 371.95, 429.79, 435.11, 387.51, 538.2]
+s256k2v1: distance to token-by-token decoding, relative to the damage: now 0.648, after 8 rounds 0.3139; damage now / decoding 0.862; KL of decoding 401.7
+s256k2v2 KL x 1000, z of the exact pass, then rounds: [318.96, 131.74, 220.84, 370.68, 272.09, 175.66, 165.09, 236.02, 148.31]
+s256k2v2: distance to token-by-token decoding, relative to the damage: now 1.007, after 8 rounds 0.5392; damage now / decoding 1.050; KL of decoding 153.7
+rank 0 Value energy left 1.068
+rank 256 Value energy left 0.311
+s256k2v0 KL x 1000, z of the exact pass, then rounds: [4145.53, 6788.88, 9980.57, 10513.64, 10865.72, 10271.86, 10486.95, 10512.58, 10380.03]
+s256k2v0: distance to token-by-token decoding, relative to the damage: now 0.705, after 8 rounds 0.0587; damage now / decoding 0.701; KL of decoding 10538.0
+s256k2v1 KL x 1000, z of the exact pass, then rounds: [723.91, 861.96, 809.2, 565.83, 568.41, 585.16, 770.65, 764.88, 726.44]
+s256k2v1: distance to token-by-token decoding, relative to the damage: now 0.618, after 8 rounds 0.2927; damage now / decoding 0.916; KL of decoding 640.6
+s256k2v2 KL x 1000, z of the exact pass, then rounds: [179.22, 246.33, 108.67, 79.58, 131.88, 114.67, 165.17, 117.75, 124.95]
+s256k2v2: distance to token-by-token decoding, relative to the damage: now 1.011, after 8 rounds 0.4290; damage now / decoding 1.133; KL of decoding 121.9

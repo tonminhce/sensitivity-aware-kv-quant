@@ -1,0 +1,1309 @@
+{
+ "schema": "kv_axes_protocol_v2",
+ "status": "DRAFT, not locked",
+ "locked_at_utc": null,
+ "question": "Which allocation axis of KV bits is still worth bytes once the quantizer is conditioned?",
+ "code_sha256": {
+  "runner": null,
+  "harness": null,
+  "analysis_v2.py": null
+ },
+ "data_sha256": {
+  "sealed_test_splits_v1.json": null,
+  "dev_splits_v1.json": null,
+  "allocation_tables": null
+ },
+ "articles": {
+  "split": "test_ppl",
+  "first": 60,
+  "count": 60,
+  "tokens": 512,
+  "ids": null,
+  "status": "Used before only as retrieval documents (stage 8). No loss or KL on them was ever computed."
+ },
+ "models": {
+  "qwen3-1.7b": {
+   "layers": 28,
+   "gguf_sha256": null,
+   "token_ids_sha256": null,
+   "schedules": null,
+   "age_weights": null
+  },
+  "smollm3-3b": {
+   "layers": 36,
+   "gguf_sha256": null,
+   "token_ids_sha256": null,
+   "schedules": null,
+   "age_weights": null
+  },
+  "phi4-mini": {
+   "layers": 32,
+   "gguf_sha256": null,
+   "token_ids_sha256": null,
+   "schedules": null,
+   "age_weights": null
+  },
+  "qwen3-4b": {
+   "layers": 36,
+   "gguf_sha256": null,
+   "token_ids_sha256": null,
+   "schedules": null,
+   "age_weights": null
+  }
+ },
+ "score": "KL(p_unquantized || p_arm) per token, mean over the 511 predicted positions of an article; same engine and same precision for every arm.",
+ "unit": "bit-equivalent = ln(KL ratio) / ln 4; 0.10 = 13%, 0.25 = 29%, 0.5 = 50% of the KL removed",
+ "bytes": {
+  "rule": "Payload bits of the whole cache at every step at most mean_bits x values present (first token included); 16-bit scale per vector in every arm; an arm may stay up to 0.01 bit per value below its budget (whole bits), none above.",
+  "tolerance_bits": 0.01,
+  "every_arm_reports": [
+   "mean payload bits per step",
+   "max over steps",
+   "side information bits per value"
+  ]
+ },
+ "menu": [
+  2,
+  3,
+  4,
+  5,
+  6,
+  8
+ ],
+ "allocators": {
+  "kl": "KL of one cell alone on the same 3 tune articles, exact dynamic program; the same for paper, mid, rot, diag and for the age weights",
+  "dp": "gradient sensitivities (exact dynamic program) on all 34 development articles, tune and validation; only on the diag side, where a stronger layer allocator makes both claims harder"
+ },
+ "arms": [
+  "diag+n+u_3,3",
+  "diag+n+u_4,4",
+  "diag+n+u_L3_dp",
+  "diag+n+u_L3_kl",
+  "diag+n+u_L4_dp",
+  "diag+n+u_L4_kl",
+  "diag+u_3,3",
+  "diag+u_4,2",
+  "diag+u_4,4",
+  "diag+u_5,3",
+  "diag+u_6,2",
+  "diag+u_H4_dp",
+  "diag+u_L3_dp",
+  "diag+u_L3_kl",
+  "diag+u_L4_dp",
+  "diag+u_L4_kl",
+  "diag+u_T3",
+  "diag+u_T4",
+  "diag+u_TL3",
+  "diag+u_TL4",
+  "diag+u_Tfixed3",
+  "diag+u_Tfixed4",
+  "diag_16,16",
+  "diag_2,2",
+  "diag_2,2@0",
+  "diag_2,2@3584",
+  "diag_3,3",
+  "diag_3,3@0",
+  "diag_3,3@3584",
+  "diag_4,2",
+  "diag_4,4",
+  "diag_4,4@0",
+  "diag_4,4@3584",
+  "diag_5,3",
+  "diag_5,5",
+  "diag_6,2",
+  "diag_6,6",
+  "diag_8,8",
+  "diag_H3_dp",
+  "diag_H4_dp",
+  "diag_L3_dp",
+  "diag_L3_kl",
+  "diag_L3_shuffled0",
+  "diag_L3_shuffled1",
+  "diag_L3_shuffled2",
+  "diag_L3_shuffled3",
+  "diag_L3_shuffled4",
+  "diag_L4_dp",
+  "diag_L4_kl",
+  "diag_skip1_2,2@0",
+  "diag_skip1_2,2@3584",
+  "diag_skip1_3,3@0",
+  "diag_skip1_3,3@3584",
+  "diag_skip1_4,4@0",
+  "diag_skip1_4,4@3584",
+  "mid_2,2",
+  "mid_3,3",
+  "mid_4,2",
+  "mid_4,4",
+  "mid_5,3",
+  "mid_5,5",
+  "mid_6,2",
+  "mid_6,6",
+  "mid_8,8",
+  "mid_L3_kl",
+  "mid_L4_kl",
+  "paper_2,2",
+  "paper_3,3",
+  "paper_4,2",
+  "paper_4,4",
+  "paper_5,3",
+  "paper_5,5",
+  "paper_6,2",
+  "paper_6,6",
+  "paper_8,8",
+  "paper_L3_kl",
+  "paper_L4_kl",
+  "rot_3,3",
+  "rot_4,2",
+  "rot_4,4",
+  "rot_5,3",
+  "rot_6,2",
+  "rot_L3_kl",
+  "rot_L4_kl",
+  "stack_2,2@0",
+  "stack_2,2@3584",
+  "stack_3,3@0",
+  "stack_3,3@3584",
+  "stack_4,4@0",
+  "stack_4,4@3584"
+ ],
+ "mean_bits": {
+  "diag+n+u_3,3": 3.0,
+  "diag+n+u_4,4": 4.0,
+  "diag+n+u_L3_dp": 3.0,
+  "diag+n+u_L3_kl": 3.0,
+  "diag+n+u_L4_dp": 4.0,
+  "diag+n+u_L4_kl": 4.0,
+  "diag+u_3,3": 3.0,
+  "diag+u_4,2": 3.0,
+  "diag+u_4,4": 4.0,
+  "diag+u_5,3": 4.0,
+  "diag+u_6,2": 4.0,
+  "diag+u_H4_dp": 4.0,
+  "diag+u_L3_dp": 3.0,
+  "diag+u_L3_kl": 3.0,
+  "diag+u_L4_dp": 4.0,
+  "diag+u_L4_kl": 4.0,
+  "diag+u_T3": 3.0,
+  "diag+u_T4": 4.0,
+  "diag+u_TL3": 3.0,
+  "diag+u_TL4": 4.0,
+  "diag+u_Tfixed3": 3.0,
+  "diag+u_Tfixed4": 4.0,
+  "diag_16,16": 16.0,
+  "diag_2,2": 2.0,
+  "diag_2,2@0": 2.0,
+  "diag_2,2@3584": 2.0,
+  "diag_3,3": 3.0,
+  "diag_3,3@0": 3.0,
+  "diag_3,3@3584": 3.0,
+  "diag_4,2": 3.0,
+  "diag_4,4": 4.0,
+  "diag_4,4@0": 4.0,
+  "diag_4,4@3584": 4.0,
+  "diag_5,3": 4.0,
+  "diag_5,5": 5.0,
+  "diag_6,2": 4.0,
+  "diag_6,6": 6.0,
+  "diag_8,8": 8.0,
+  "diag_H3_dp": 3.0,
+  "diag_H4_dp": 4.0,
+  "diag_L3_dp": 3.0,
+  "diag_L3_kl": 3.0,
+  "diag_L3_shuffled0": 3.0,
+  "diag_L3_shuffled1": 3.0,
+  "diag_L3_shuffled2": 3.0,
+  "diag_L3_shuffled3": 3.0,
+  "diag_L3_shuffled4": 3.0,
+  "diag_L4_dp": 4.0,
+  "diag_L4_kl": 4.0,
+  "diag_skip1_2,2@0": 2.02734375,
+  "diag_skip1_2,2@3584": 2.02734375,
+  "diag_skip1_3,3@0": 3.025390625,
+  "diag_skip1_3,3@3584": 3.025390625,
+  "diag_skip1_4,4@0": 4.0234375,
+  "diag_skip1_4,4@3584": 4.0234375,
+  "mid_2,2": 2.0,
+  "mid_3,3": 3.0,
+  "mid_4,2": 3.0,
+  "mid_4,4": 4.0,
+  "mid_5,3": 4.0,
+  "mid_5,5": 5.0,
+  "mid_6,2": 4.0,
+  "mid_6,6": 6.0,
+  "mid_8,8": 8.0,
+  "mid_L3_kl": 3.0,
+  "mid_L4_kl": 4.0,
+  "paper_2,2": 2.0,
+  "paper_3,3": 3.0,
+  "paper_4,2": 3.0,
+  "paper_4,4": 4.0,
+  "paper_5,3": 4.0,
+  "paper_5,5": 5.0,
+  "paper_6,2": 4.0,
+  "paper_6,6": 6.0,
+  "paper_8,8": 8.0,
+  "paper_L3_kl": 3.0,
+  "paper_L4_kl": 4.0,
+  "rot_3,3": 3.0,
+  "rot_4,2": 3.0,
+  "rot_4,4": 4.0,
+  "rot_5,3": 4.0,
+  "rot_6,2": 4.0,
+  "rot_L3_kl": 3.0,
+  "rot_L4_kl": 4.0,
+  "stack_2,2@0": 2.02734375,
+  "stack_2,2@3584": 2.02734375,
+  "stack_3,3@0": 3.025390625,
+  "stack_3,3@3584": 3.025390625,
+  "stack_4,4@0": 4.0234375,
+  "stack_4,4@3584": 4.0234375
+ },
+ "statistics": {
+  "alpha_study": 0.05,
+  "families": 3,
+  "models_needed": 3,
+  "alpha_model_one_sided": 0.008333333333333333,
+  "why": "A false 'at least 3 of 4' needs one of at most two false models to pass: at most 2 alpha per family, 6 alpha = 5% for the study, under any dependence. Tests joined by 'and' and steps in fixed order need no correction.",
+  "missing": "A model or arm that did not run, or a KL that is zero, negative or not finite, counts as not passed. No arm is repeated because of its value.",
+  "secondary": "95% t intervals, no verdict"
+ },
+ "families": [
+  {
+   "id": "A",
+   "title": "Allocation over layers and K/V saves many bits with the old quantizer and few with the conditioned one",
+   "steps": [
+    "A3",
+    "A4"
+   ]
+  },
+  {
+   "id": "B",
+   "title": "With the conditioned quantizer the token axis saves more bits than the layer axis at equal bytes",
+   "steps": [
+    "B4",
+    "B3",
+    "BH4"
+   ]
+  },
+  {
+   "id": "C",
+   "title": "The combined quantizer beats diag, near and far",
+   "steps": [
+    "C"
+   ],
+   "optional": true
+  }
+ ],
+ "tests": {
+  "A3": [
+   {
+    "name": "many: paper 3,3 -> layers",
+    "role": "control",
+    "side": ">",
+    "bound": 0.25,
+    "weights": {
+     "paper_3,3": 1.0,
+     "paper_L3_kl": -1.0
+    }
+   },
+   {
+    "name": "many: paper 4,2 -> layers",
+    "role": "control",
+    "side": ">",
+    "bound": 0.25,
+    "weights": {
+     "paper_4,2": 1.0,
+     "paper_L3_kl": -1.0
+    }
+   },
+   {
+    "name": "few: diag 3,3 -> layers (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.25,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_kl": -1.0
+    }
+   },
+   {
+    "name": "less than half of paper 3,3 (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_kl": -1.0,
+     "paper_3,3": -0.5,
+     "paper_L3_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 4,2 (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_kl": -1.0,
+     "paper_4,2": -0.5,
+     "paper_L3_kl": 0.5
+    }
+   },
+   {
+    "name": "few: diag 3,3 -> layers (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.25,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_dp": -1.0
+    }
+   },
+   {
+    "name": "less than half of paper 3,3 (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_dp": -1.0,
+     "paper_3,3": -0.5,
+     "paper_L3_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 4,2 (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag_L3_dp": -1.0,
+     "paper_4,2": -0.5,
+     "paper_L3_kl": 0.5
+    }
+   }
+  ],
+  "A4": [
+   {
+    "name": "many: paper 4,4 -> layers",
+    "role": "control",
+    "side": ">",
+    "bound": 0.25,
+    "weights": {
+     "paper_4,4": 1.0,
+     "paper_L4_kl": -1.0
+    }
+   },
+   {
+    "name": "many: paper 5,3 -> layers",
+    "role": "control",
+    "side": ">",
+    "bound": 0.25,
+    "weights": {
+     "paper_5,3": 1.0,
+     "paper_L4_kl": -1.0
+    }
+   },
+   {
+    "name": "many: paper 6,2 -> layers",
+    "role": "control",
+    "side": ">",
+    "bound": 0.25,
+    "weights": {
+     "paper_6,2": 1.0,
+     "paper_L4_kl": -1.0
+    }
+   },
+   {
+    "name": "few: diag 4,4 -> layers (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.25,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_kl": -1.0
+    }
+   },
+   {
+    "name": "less than half of paper 4,4 (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_kl": -1.0,
+     "paper_4,4": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 5,3 (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_kl": -1.0,
+     "paper_5,3": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 6,2 (kl)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_kl": -1.0,
+     "paper_6,2": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   },
+   {
+    "name": "few: diag 4,4 -> layers (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.25,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_dp": -1.0
+    }
+   },
+   {
+    "name": "less than half of paper 4,4 (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_dp": -1.0,
+     "paper_4,4": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 5,3 (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_dp": -1.0,
+     "paper_5,3": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   },
+   {
+    "name": "less than half of paper 6,2 (dp)",
+    "role": "claim",
+    "side": "<",
+    "bound": 0.0,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag_L4_dp": -1.0,
+     "paper_6,2": -0.5,
+     "paper_L4_kl": 0.5
+    }
+   }
+  ],
+  "B4": [
+   {
+    "name": "token beats uniform 4,4",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_4,4": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 4,4+u",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_4,4": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 5,3",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_5,3": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 5,3+u",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_5,3": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 6,2",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_6,2": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 6,2+u",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_6,2": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_L4_kl": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_L4_kl": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag+n+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+n+u_L4_kl": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_L4_dp": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_L4_dp": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag+n+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+n+u_L4_dp": 1.0,
+     "diag+u_T4": -1.0
+    }
+   }
+  ],
+  "B3": [
+   {
+    "name": "token beats uniform 3,3",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_3,3": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 3,3+u",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_3,3": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 4,2",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_4,2": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats uniform 4,2+u",
+    "role": "control",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_4,2": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_L3_kl": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_L3_kl": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (kl) diag+n+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+n+u_L3_kl": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag_L3_dp": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+u_L3_dp": 1.0,
+     "diag+u_T3": -1.0
+    }
+   },
+   {
+    "name": "token beats layers (dp) diag+n+u",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.1,
+    "weights": {
+     "diag+n+u_L3_dp": 1.0,
+     "diag+u_T3": -1.0
+    }
+   }
+  ],
+  "BH4": [
+   {
+    "name": "token beats heads 4 (own codes)",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.0,
+    "weights": {
+     "diag_H4_dp": 1.0,
+     "diag+u_T4": -1.0
+    }
+   },
+   {
+    "name": "token beats heads 4 (+u)",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.0,
+    "weights": {
+     "diag+u_H4_dp": 1.0,
+     "diag+u_T4": -1.0
+    }
+   }
+  ],
+  "C": [
+   {
+    "name": "stack beats diag 3 bits, near",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_3,3@0": 1.0,
+     "stack_3,3@0": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag_skip1 3 bits, near",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_skip1_3,3@0": 1.0,
+     "stack_3,3@0": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag 3 bits, far",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_3,3@3584": 1.0,
+     "stack_3,3@3584": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag_skip1 3 bits, far",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_skip1_3,3@3584": 1.0,
+     "stack_3,3@3584": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag 4 bits, near",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_4,4@0": 1.0,
+     "stack_4,4@0": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag_skip1 4 bits, near",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_skip1_4,4@0": 1.0,
+     "stack_4,4@0": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag 4 bits, far",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_4,4@3584": 1.0,
+     "stack_4,4@3584": -1.0
+    }
+   },
+   {
+    "name": "stack beats diag_skip1 4 bits, far",
+    "role": "claim",
+    "side": ">",
+    "bound": 0.2,
+    "weights": {
+     "diag_skip1_4,4@3584": 1.0,
+     "stack_4,4@3584": -1.0
+    }
+   }
+  ]
+ },
+ "secondary": [
+  {
+   "name": "3 bits, paper: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "paper_3,3": 1.0,
+    "paper_L3_kl": -1.0
+   }
+  },
+  {
+   "name": "3 bits, paper: split 4,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "paper_3,3": 1.0,
+    "paper_4,2": -1.0
+   }
+  },
+  {
+   "name": "3 bits, mid: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "mid_3,3": 1.0,
+    "mid_L3_kl": -1.0
+   }
+  },
+  {
+   "name": "3 bits, mid: split 4,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "mid_3,3": 1.0,
+    "mid_4,2": -1.0
+   }
+  },
+  {
+   "name": "3 bits, rot: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "rot_3,3": 1.0,
+    "rot_L3_kl": -1.0
+   }
+  },
+  {
+   "name": "3 bits, rot: split 4,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "rot_3,3": 1.0,
+    "rot_4,2": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_kl": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: split 4,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_4,2": -1.0
+   }
+  },
+  {
+   "name": "3 bits, half against mid 3,3: diag gain - 0.5 x mid gain",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_kl": -1.0,
+    "mid_3,3": -0.5,
+    "mid_L3_kl": 0.5
+   }
+  },
+  {
+   "name": "3 bits, half against mid 4,2: diag gain - 0.5 x mid gain",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_kl": -1.0,
+    "mid_4,2": -0.5,
+    "mid_L3_kl": 0.5
+   }
+  },
+  {
+   "name": "3 bits, half against rot 3,3: diag gain - 0.5 x rot gain",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_kl": -1.0,
+    "rot_3,3": -0.5,
+    "rot_L3_kl": 0.5
+   }
+  },
+  {
+   "name": "3 bits, half against rot 4,2: diag gain - 0.5 x rot gain",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_kl": -1.0,
+    "rot_4,2": -0.5,
+    "rot_L3_kl": 0.5
+   }
+  },
+  {
+   "name": "3 bits, diag: per KV head",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_H3_dp": -1.0
+   }
+  },
+  {
+   "name": "3 bits: token against heads",
+   "role": "secondary",
+   "weights": {
+    "diag_H3_dp": 1.0,
+    "diag+u_T3": -1.0
+   }
+  },
+  {
+   "name": "3 bits: nested codes against own codes, uniform",
+   "role": "secondary",
+   "weights": {
+    "diag+u_3,3": 1.0,
+    "diag+n+u_3,3": -1.0
+   }
+  },
+  {
+   "name": "3 bits: fixed age ladder of ex11 against the ladder of this protocol",
+   "role": "secondary",
+   "weights": {
+    "diag+u_Tfixed3": 1.0,
+    "diag+u_T3": -1.0
+   }
+  },
+  {
+   "name": "3 bits: layers and tokens together against tokens",
+   "role": "secondary",
+   "weights": {
+    "diag+u_T3": 1.0,
+    "diag+u_TL3": -1.0
+   }
+  },
+  {
+   "name": "4 bits, paper: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "paper_4,4": 1.0,
+    "paper_L4_kl": -1.0
+   }
+  },
+  {
+   "name": "4 bits, paper: split 5,3 against K=V",
+   "role": "secondary",
+   "weights": {
+    "paper_4,4": 1.0,
+    "paper_5,3": -1.0
+   }
+  },
+  {
+   "name": "4 bits, paper: split 6,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "paper_4,4": 1.0,
+    "paper_6,2": -1.0
+   }
+  },
+  {
+   "name": "4 bits, mid: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "mid_4,4": 1.0,
+    "mid_L4_kl": -1.0
+   }
+  },
+  {
+   "name": "4 bits, mid: split 5,3 against K=V",
+   "role": "secondary",
+   "weights": {
+    "mid_4,4": 1.0,
+    "mid_5,3": -1.0
+   }
+  },
+  {
+   "name": "4 bits, mid: split 6,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "mid_4,4": 1.0,
+    "mid_6,2": -1.0
+   }
+  },
+  {
+   "name": "4 bits, rot: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "rot_4,4": 1.0,
+    "rot_L4_kl": -1.0
+   }
+  },
+  {
+   "name": "4 bits, rot: split 5,3 against K=V",
+   "role": "secondary",
+   "weights": {
+    "rot_4,4": 1.0,
+    "rot_5,3": -1.0
+   }
+  },
+  {
+   "name": "4 bits, rot: split 6,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "rot_4,4": 1.0,
+    "rot_6,2": -1.0
+   }
+  },
+  {
+   "name": "4 bits, diag: layers and K/V against K=V",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0
+   }
+  },
+  {
+   "name": "4 bits, diag: split 5,3 against K=V",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_5,3": -1.0
+   }
+  },
+  {
+   "name": "4 bits, diag: split 6,2 against K=V",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_6,2": -1.0
+   }
+  },
+  {
+   "name": "4 bits, half against mid 4,4: diag gain - 0.5 x mid gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "mid_4,4": -0.5,
+    "mid_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, half against mid 5,3: diag gain - 0.5 x mid gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "mid_5,3": -0.5,
+    "mid_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, half against mid 6,2: diag gain - 0.5 x mid gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "mid_6,2": -0.5,
+    "mid_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, half against rot 4,4: diag gain - 0.5 x rot gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "rot_4,4": -0.5,
+    "rot_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, half against rot 5,3: diag gain - 0.5 x rot gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "rot_5,3": -0.5,
+    "rot_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, half against rot 6,2: diag gain - 0.5 x rot gain",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_L4_kl": -1.0,
+    "rot_6,2": -0.5,
+    "rot_L4_kl": 0.5
+   }
+  },
+  {
+   "name": "4 bits, diag: per KV head",
+   "role": "secondary",
+   "weights": {
+    "diag_4,4": 1.0,
+    "diag_H4_dp": -1.0
+   }
+  },
+  {
+   "name": "4 bits: token against heads",
+   "role": "secondary",
+   "weights": {
+    "diag_H4_dp": 1.0,
+    "diag+u_T4": -1.0
+   }
+  },
+  {
+   "name": "4 bits: nested codes against own codes, uniform",
+   "role": "secondary",
+   "weights": {
+    "diag+u_4,4": 1.0,
+    "diag+n+u_4,4": -1.0
+   }
+  },
+  {
+   "name": "4 bits: fixed age ladder of ex11 against the ladder of this protocol",
+   "role": "secondary",
+   "weights": {
+    "diag+u_Tfixed4": 1.0,
+    "diag+u_T4": -1.0
+   }
+  },
+  {
+   "name": "4 bits: layers and tokens together against tokens",
+   "role": "secondary",
+   "weights": {
+    "diag+u_T4": 1.0,
+    "diag+u_TL4": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers shuffled, draw 0",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_shuffled0": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers shuffled, draw 1",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_shuffled1": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers shuffled, draw 2",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_shuffled2": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers shuffled, draw 3",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_shuffled3": -1.0
+   }
+  },
+  {
+   "name": "3 bits, diag: layers shuffled, draw 4",
+   "role": "secondary",
+   "weights": {
+    "diag_3,3": 1.0,
+    "diag_L3_shuffled4": -1.0
+   }
+  },
+  {
+   "name": "2 bits: stack against diag, position 0",
+   "role": "secondary",
+   "weights": {
+    "diag_2,2@0": 1.0,
+    "stack_2,2@0": -1.0
+   }
+  },
+  {
+   "name": "2 bits: stack against diag, position 3584",
+   "role": "secondary",
+   "weights": {
+    "diag_2,2@3584": 1.0,
+    "stack_2,2@3584": -1.0
+   }
+  },
+  {
+   "name": "2 bits: stack against diag_skip1, position 0",
+   "role": "secondary",
+   "weights": {
+    "diag_skip1_2,2@0": 1.0,
+    "stack_2,2@0": -1.0
+   }
+  },
+  {
+   "name": "2 bits: stack against diag_skip1, position 3584",
+   "role": "secondary",
+   "weights": {
+    "diag_skip1_2,2@3584": 1.0,
+    "stack_2,2@3584": -1.0
+   }
+  }
+ ],
+ "sentences": {
+  "A3": {
+   "supported": "At 3 bits, allocating bits over layers and K/V removes most of the loss of the old quantizer and less than 0.25 bit-equivalents (30% of the KL) with the conditioned one, less than half of what it saved before, on {pass} (on running text of 512 tokens).",
+   "refuted": "With the conditioned quantizer allocation over layers still saves more than 0.25 bit-equivalents, or more than half of what it saved before, on {against}. The remaining gain is the result.",
+   "control failed": "The allocator did not gain at 3 bits with the old quantizer on {control}; this experiment says nothing about conditioning there.",
+   "not shown": "Whether conditioning removes most of the gain of layer allocation is not shown; the intervals are in the table."
+  },
+  "A4": {
+   "supported": "The same holds at 4 bits on {pass}.",
+   "refuted": "At 4 bits allocation over layers still matters with the conditioned quantizer on {against}.",
+   "control failed": "At 4 bits the old quantizer gains little from allocation on {control}, so the contrast before and after exists only on the other models.",
+   "not shown": "At 4 bits the claim is not shown."
+  },
+  "B4": {
+   "supported": "At a mean of 4 bits and equal bytes at every step, widths chosen by token age save at least 0.1 bit-equivalents more than widths chosen by layer and K/V on {pass} (on running text of 512 tokens).",
+   "refuted": "The token axis does not save 0.1 bit-equivalents more than the layer axis at 4 bits on {against}. The headline 'bits belong to tokens, not to layers' is dropped.",
+   "control failed": "The token rule did not beat uniform widths at 4 bits on {control}; the axes cannot be compared there.",
+   "not shown": "At 4 bits no order of the two axes is shown."
+  },
+  "B3": {
+   "supported": "The same holds at 3 bits on {pass}.",
+   "refuted": "At 3 bits the token axis is not 0.1 bit-equivalents better on {against}; the headline names 4 bits only.",
+   "control failed": "At 3 bits the token rule did not beat uniform widths on {control}; the headline names 4 bits only.",
+   "not shown": "At 3 bits no order of the two axes is shown; the headline names 4 bits only."
+  },
+  "BH4": {
+   "supported": "At 4 bits the token axis also saves more than per-head allocation on {pass}.",
+   "refuted": "Per-head allocation is at least as good as the token axis at 4 bits on {against}; the text says 'not to layers' and never 'only to tokens'.",
+   "not shown": "Tokens against heads: not shown; the text says 'not to layers' and never 'only to tokens'."
+  },
+  "C": {
+   "supported": "The combined quantizer saves at least 0.2 bit-equivalents over diag with the same bytes, at positions 0-511 and 3584-4095, at 3 and at 4 bits, on {pass}.",
+   "refuted": "The combined quantizer does not reach 0.2 bit-equivalents everywhere on {against}; the text names the cells.",
+   "not shown": "The advantage of the combined quantizer is reported per cell with intervals, without a general sentence."
+  }
+ },
+ "gated": "Not tested: the step before it was not supported. Intervals only, no claim.",
+ "always_write": [
+  "What is still saved with diag, per model, with its interval, also when A3 is supported.",
+  "What per-head allocation saves with diag.",
+  "Texts of 512 tokens; the token rule was not tested here on retrieval or generation.",
+  "Two of the four models are Qwen3; the models are fixed, not sampled.",
+  "The intervals cover articles, not the choice of tuning articles."
+ ],
+ "never_write": [
+  "'layer-wise allocation is unnecessary', 'useless' or 'gives no gain'",
+  "'not significant, therefore equal'",
+  "'saves x bits' without the ladder reading next to it",
+  "'bits belong to tokens' without 'on running text of 512 tokens'",
+  "'the map is the reason' unless every secondary contrast 'half against mid' has its upper 95% limit below 0 on 3 models",
+  "'at every budget' or a mean over budgets in place of the budget that was tested",
+  "'first' for age ladders, position-averaged moments, Query-aware codes or 'weak quantizers gain more from allocation'"
+ ],
+ "outcome_missing_rule": "Results are published whatever the verdict."
+}

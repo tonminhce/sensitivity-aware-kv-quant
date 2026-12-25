@@ -1,0 +1,12 @@
+missing model, counts as not passed: qwen3-1.7b
+missing model, counts as not passed: smollm3-3b
+missing model, counts as not passed: qwen3-4b
+missing model, counts as not passed: qwen3-1.7b
+missing model, counts as not passed: smollm3-3b
+A3: largest false 'supported' over 8 edges 0.0187, allowed 0.0167
+A4: largest false 'supported' over 11 edges 0.0187, allowed 0.0167
+B4: largest false 'supported' over 12 edges 0.0188, allowed 0.0167
+B3: largest false 'supported' over 10 edges 0.0188, allowed 0.0167
+BH4: largest false 'supported' over 2 edges 0.0157, allowed 0.0167
+C: largest false 'supported' over 8 edges 0.0188, allowed 0.0167
+self-check passed

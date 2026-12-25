@@ -1,0 +1,22 @@
+rank 0 Value energy left 1.01
+rank 256 Value energy left 0.512
+fitted 27s
+1. z of tokens 0..299 after replacing the Values of tokens 300..511: max change 0.0 | hook equals this formula 0.0 | tokens 300.. do change 10.487083435058594
+levels per state and symbol are int8 multiples: {1: True, 2: True, 3: True, 4: True}
+2. s256k2v2 layer 0: bytes-only reader against split_arm, largest relative difference 1.5e-06; packed bits per token (all layers) 130048 counted 130056.0; scale byte range used 107..154 103..158
+2. s256k2v2 layer 13: bytes-only reader against split_arm, largest relative difference 1.9e-06; packed bits per token (all layers) 130048 counted 130056.0; scale byte range used 118..139 116..148
+2. s256k2v2 layer 27: bytes-only reader against split_arm, largest relative difference 2.8e-06; packed bits per token (all layers) 130048 counted 130056.0; scale byte range used 114..142 109..160
+2. s256k1v1 layer 0: bytes-only reader against split_arm, largest relative difference 2.7e-06; packed bits per token (all layers) 72704 counted 72712.0; scale byte range used 106..154 103..158
+2. s256k1v1 layer 13: bytes-only reader against split_arm, largest relative difference 1.9e-06; packed bits per token (all layers) 72704 counted 72712.0; scale byte range used 118..138 115..149
+2. s256k1v1 layer 27: bytes-only reader against split_arm, largest relative difference 3.8e-06; packed bits per token (all layers) 72704 counted 72712.0; scale byte range used 112..143 108..162
+2. s256k2v1 layer 0: bytes-only reader against split_arm, largest relative difference 1.8e-06; packed bits per token (all layers) 101376 counted 101384.0; scale byte range used 107..154 103..158
+2. s256k2v1 layer 13: bytes-only reader against split_arm, largest relative difference 1.9e-06; packed bits per token (all layers) 101376 counted 101384.0; scale byte range used 118..139 115..149
+2. s256k2v1 layer 27: bytes-only reader against split_arm, largest relative difference 2.9e-06; packed bits per token (all layers) 101376 counted 101384.0; scale byte range used 114..142 108..162
+2. s256k2v0 layer 0: bytes-only reader against split_arm, largest relative difference 2.1e-06; packed bits per token (all layers) 65536 counted 65544.0; scale byte range used 107..154
+2. s256k2v0 layer 13: bytes-only reader against split_arm, largest relative difference 1.9e-06; packed bits per token (all layers) 65536 counted 65544.0; scale byte range used 118..139
+2. s256k2v0 layer 27: bytes-only reader against split_arm, largest relative difference 3.0e-06; packed bits per token (all layers) 65536 counted 65544.0; scale byte range used 114..142
+2. s256k3v2 layer 0: bytes-only reader against split_arm, largest relative difference 2.7e-06; packed bits per token (all layers) 158720 counted 158728.0; scale byte range used 107..154 103..158
+2. s256k3v2 layer 13: bytes-only reader against split_arm, largest relative difference 2.0e-06; packed bits per token (all layers) 158720 counted 158728.0; scale byte range used 119..140 116..148
+2. s256k3v2 layer 27: bytes-only reader against split_arm, largest relative difference 2.8e-06; packed bits per token (all layers) 158720 counted 158728.0; scale byte range used 115..142 109..160
+3. s256k2v0: Values of tokens 1.. replaced by noise in the pass with codes: output change at token 400 1.088; after removing the newest token's own term 2.9e-06
+3. s256k2v2: Values of tokens 1.. replaced by noise in the pass with codes: output change at token 400 1.781; after removing the newest token's own term 1.4e+00

@@ -1,0 +1,216 @@
+against loops written a second time in numpy:
+  wush 2                       vectors that differ 0.0000, largest difference elsewhere 2.3e-06
+  turbo 2                      vectors that differ 0.0000, largest difference elsewhere 2.2e-06
+  flagrot 2 centre True        vectors that differ 0.0000, largest difference elsewhere 4.6e-06
+  flagrot 2 centre False       vectors that differ 0.0000, largest difference elsewhere 4.0e-06
+  flagrot 2 Values             vectors that differ 0.0000, largest difference elsewhere 0.0e+00
+  flagrot32 2 centre True      vectors that differ 0.0000, largest difference elsewhere 4.8e-06
+  flagrot32 2 centre False     vectors that differ 0.0000, largest difference elsewhere 2.8e-06
+  flagrot32 2 Values           vectors that differ 0.0000, largest difference elsewhere 0.0e+00
+  rotatekv 2 Keys              vectors that differ 0.0000, largest difference elsewhere 1.1e-05
+  rotatekv 2 Values            vectors that differ 0.0000, largest difference elsewhere 8.2e-06
+  wush 3                       vectors that differ 0.0000, largest difference elsewhere 3.1e-06
+  turbo 3                      vectors that differ 0.0000, largest difference elsewhere 4.3e-06
+  flagrot 3 centre True        vectors that differ 0.0000, largest difference elsewhere 7.8e-06
+  flagrot 3 centre False       vectors that differ 0.0000, largest difference elsewhere 5.6e-06
+  flagrot 3 Values             vectors that differ 0.0000, largest difference elsewhere 0.0e+00
+  flagrot32 3 centre True      vectors that differ 0.0000, largest difference elsewhere 3.1e-06
+  flagrot32 3 centre False     vectors that differ 0.0000, largest difference elsewhere 3.7e-06
+  flagrot32 3 Values           vectors that differ 0.0000, largest difference elsewhere 1.2e-03
+  rotatekv 3 Keys              vectors that differ 0.0000, largest difference elsewhere 3.1e-05
+  rotatekv 3 Values            vectors that differ 0.0000, largest difference elsewhere 9.8e-06
+  wush 4                       vectors that differ 0.0000, largest difference elsewhere 3.0e-06
+  turbo 4                      vectors that differ 0.0000, largest difference elsewhere 2.8e-06
+  flagrot 4 centre True        vectors that differ 0.0000, largest difference elsewhere 4.8e-06
+  flagrot 4 centre False       vectors that differ 0.0000, largest difference elsewhere 4.7e-06
+  flagrot 4 Values             vectors that differ 0.0000, largest difference elsewhere 0.0e+00
+  flagrot32 4 centre True      vectors that differ 0.0000, largest difference elsewhere 2.7e-06
+  flagrot32 4 centre False     vectors that differ 0.0000, largest difference elsewhere 3.0e-06
+  flagrot32 4 Values           vectors that differ 0.0000, largest difference elsewhere 0.0e+00
+  rotatekv 4 Keys              vectors that differ 0.0000, largest difference elsewhere 3.5e-05
+  rotatekv 4 Values            vectors that differ 0.0000, largest difference elsewhere 4.2e-06
+  turbo 2 bits, relative error 0.10588, expected 0.10713
+  turbo 3 bits, relative error 0.03092, expected 0.03142
+  turbo 4 bits, relative error 0.00847, expected 0.00863
+attention outputs against a cache written token by token:
+  kivi32 2: largest difference 1.2e-04
+  kivi64 3: largest difference 7.4e-05
+  kivi128 2: largest difference 1.3e-05
+  squat 2: largest difference 1.0e-05
+  squat 4: largest difference 1.1e-05
+stored bits per value, last 512 queries / all, at 2048 and 4096 tokens:
+  tcqw     s1w0    2.258/2.263 3.257/3.262 4.257/4.261 | 2.254/2.257 3.253/3.256 4.253/4.256
+  flagrot  s1w0    2.258/2.263 3.257/3.262 4.257/4.261 | 2.254/2.257 3.253/3.256 4.253/4.256
+  tcqw     s4w128  3.023/3.572 3.967/4.476 4.910/5.379 | 2.611/2.919 3.584/3.870 4.558/4.821
+  flagrot  s4w128  3.023/3.572 3.967/4.476 4.910/5.379 | 2.611/2.919 3.584/3.870 4.558/4.821
+  kivi128  s4w128  3.023/3.572 3.967/4.476 4.910/5.379 | 2.611/2.919 3.584/3.870 4.558/4.821
+  kivi64   s4w128  3.259/3.798 4.203/4.702 5.146/5.605 | 2.854/3.156 3.828/4.108 4.802/5.059
+  kivi32   s4w128  3.731/4.250 4.674/5.154 5.618/6.057 | 3.341/3.632 4.315/4.584 5.289/5.535
+fitted in 2s
+1024 tokens, text 0: 7 arms, 1s
+fitted in 11s
+1024 tokens, text 0: 113 arms, 106s
+fitted in 2s
+1024 tokens, text 0: 7 arms, 1s
+[transformers] Model config: bos_token_id must be `None` or an integer within the vocabulary (between 0 and 299), got 128000. This may result in unexpected behavior.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 299), got 128001. This may result in unexpected behavior.
+
+again, 1024 tokens, 1 texts. KL x 1000 per token; ratio to tcqw of the same regime and bits, 95% t interval
+turbo@s1w0_2           bits last 2.268 all 2.277  KL last   203.443 all   396.962
+wush_avg@s1w0_2        bits last 2.268 all 2.277  KL last   227.338 all   301.146
+wush@s1w0_2            bits last 2.268 all 2.277  KL last   244.409 all   321.915
+wush_pos@s1w0_2        bits last 2.268 all 2.277  KL last   245.902 all   338.480
+rotatekv20@s1w0_2      bits last 2.399 all 2.418  KL last   374.084 all   514.428
+flagrot@s1w0_2         bits last 2.268 all 2.277  KL last   407.381 all   688.569
+rotatekv@s1w0_2        bits last 2.268 all 2.277  KL last   423.916 all   590.998
+
+tiny, 1024 tokens, 1 texts. KL x 1000 per token; ratio to tcqw of the same regime and bits, 95% t interval
+wush_pos_tcqw@s1w0_2   bits last 2.268 all 2.277  KL last   109.799 all   147.981  ratio    0.67 [nan, nan]
+wush_tcqw@s1w0_2       bits last 2.268 all 2.277  KL last   118.538 all   168.180  ratio    0.72 [nan, nan]
+tcq@s1w0_2             bits last 2.268 all 2.277  KL last   153.039 all   270.143  ratio    0.93 [nan, nan]
+tcqw@s1w0_2            bits last 2.268 all 2.277  KL last   164.754 all   287.071  ratio    1.00 [nan, nan]
+turbo@s1w0_2           bits last 2.268 all 2.277  KL last   203.443 all   396.962  ratio    1.23 [nan, nan]
+wush_shape@s1w0_2      bits last 2.268 all 2.277  KL last   203.626 all   309.817  ratio    1.24 [nan, nan]
+wush_mid@s1w0_2        bits last 2.268 all 2.277  KL last   212.331 all   331.081  ratio    1.29 [nan, nan]
+wush_pos_shape@s1w0_2  bits last 2.268 all 2.277  KL last   215.407 all   308.385  ratio    1.31 [nan, nan]
+wush_pos_mid@s1w0_2    bits last 2.268 all 2.277  KL last   218.667 all   322.802  ratio    1.33 [nan, nan]
+wush_avg@s1w0_2        bits last 2.268 all 2.277  KL last   227.338 all   301.146  ratio    1.38 [nan, nan]
+wush@s1w0_2            bits last 2.268 all 2.277  KL last   244.409 all   321.915  ratio    1.48 [nan, nan]
+wush_pos@s1w0_2        bits last 2.268 all 2.277  KL last   245.902 all   338.480  ratio    1.49 [nan, nan]
+rotatekv20@s1w0_2      bits last 2.399 all 2.418  KL last   374.084 all   514.428  ratio    2.27 [nan, nan]
+flagrot@s1w0_2         bits last 2.268 all 2.277  KL last   407.381 all   688.569  ratio    2.47 [nan, nan]
+tdiag@s1w0_2           bits last 2.268 all 2.277  KL last   419.432 all   492.797  ratio    2.55 [nan, nan]
+rotatekv@s1w0_2        bits last 2.268 all 2.277  KL last   423.916 all   590.998  ratio    2.57 [nan, nan]
+shape@s1w0_2           bits last 2.268 all 2.277  KL last   434.671 all   525.573  ratio    2.64 [nan, nan]
+diag@s1w0_2            bits last 2.268 all 2.277  KL last   437.100 all   524.732  ratio    2.65 [nan, nan]
+wush_tcqw@s1w0_3       bits last 3.267 all 3.275  KL last    21.171 all    40.354  ratio    0.61 [nan, nan]
+wush_pos_tcqw@s1w0_3   bits last 3.267 all 3.275  KL last    21.891 all    42.349  ratio    0.64 [nan, nan]
+tcqw@s1w0_3            bits last 3.267 all 3.275  KL last    34.437 all    48.499  ratio    1.00 [nan, nan]
+tcq@s1w0_3             bits last 3.267 all 3.275  KL last    36.940 all    53.940  ratio    1.07 [nan, nan]
+tdiag@s1w0_3           bits last 3.267 all 3.275  KL last    67.270 all   105.596  ratio    1.95 [nan, nan]
+diag@s1w0_3            bits last 3.267 all 3.275  KL last    69.396 all   111.537  ratio    2.02 [nan, nan]
+shape@s1w0_3           bits last 3.267 all 3.275  KL last    72.145 all   107.717  ratio    2.09 [nan, nan]
+wush@s1w0_3            bits last 3.267 all 3.275  KL last    72.611 all    85.321  ratio    2.11 [nan, nan]
+wush_pos@s1w0_3        bits last 3.267 all 3.275  KL last    76.695 all    91.722  ratio    2.23 [nan, nan]
+wush_avg@s1w0_3        bits last 3.267 all 3.275  KL last    79.645 all    92.285  ratio    2.31 [nan, nan]
+wush_pos_shape@s1w0_3  bits last 3.267 all 3.275  KL last    82.865 all    93.164  ratio    2.41 [nan, nan]
+wush_pos_mid@s1w0_3    bits last 3.267 all 3.275  KL last    85.025 all   100.168  ratio    2.47 [nan, nan]
+wush_shape@s1w0_3      bits last 3.267 all 3.275  KL last    93.357 all   104.845  ratio    2.71 [nan, nan]
+rotatekv20@s1w0_3      bits last 3.397 all 3.418  KL last    95.132 all   150.089  ratio    2.76 [nan, nan]
+wush_mid@s1w0_3        bits last 3.267 all 3.275  KL last    99.068 all   110.915  ratio    2.88 [nan, nan]
+rotatekv@s1w0_3        bits last 3.267 all 3.275  KL last   109.251 all   175.333  ratio    3.17 [nan, nan]
+turbo@s1w0_3           bits last 3.267 all 3.275  KL last   118.632 all   155.516  ratio    3.44 [nan, nan]
+flagrot@s1w0_3         bits last 3.267 all 3.275  KL last   118.917 all   194.374  ratio    3.45 [nan, nan]
+wush_tcqw@s1w0_4       bits last 4.265 all 4.273  KL last     4.874 all     6.757  ratio    0.50 [nan, nan]
+wush_pos_tcqw@s1w0_4   bits last 4.265 all 4.273  KL last     4.981 all     6.713  ratio    0.51 [nan, nan]
+tcq@s1w0_4             bits last 4.265 all 4.273  KL last     7.759 all    15.789  ratio    0.80 [nan, nan]
+tcqw@s1w0_4            bits last 4.265 all 4.273  KL last     9.703 all    17.194  ratio    1.00 [nan, nan]
+wush_pos_shape@s1w0_4  bits last 4.265 all 4.273  KL last    11.163 all    19.254  ratio    1.15 [nan, nan]
+wush_avg@s1w0_4        bits last 4.265 all 4.273  KL last    12.263 all    24.103  ratio    1.26 [nan, nan]
+wush_shape@s1w0_4      bits last 4.265 all 4.273  KL last    12.431 all    19.882  ratio    1.28 [nan, nan]
+wush_mid@s1w0_4        bits last 4.265 all 4.273  KL last    12.662 all    20.451  ratio    1.30 [nan, nan]
+wush@s1w0_4            bits last 4.265 all 4.273  KL last    12.818 all    25.094  ratio    1.32 [nan, nan]
+wush_pos_mid@s1w0_4    bits last 4.265 all 4.273  KL last    13.048 all    21.650  ratio    1.34 [nan, nan]
+wush_pos@s1w0_4        bits last 4.265 all 4.273  KL last    14.388 all    27.190  ratio    1.48 [nan, nan]
+flagrot@s1w0_4         bits last 4.265 all 4.273  KL last    17.641 all    26.682  ratio    1.82 [nan, nan]
+turbo@s1w0_4           bits last 4.265 all 4.273  KL last    24.087 all    42.486  ratio    2.48 [nan, nan]
+tdiag@s1w0_4           bits last 4.265 all 4.273  KL last    25.427 all    41.307  ratio    2.62 [nan, nan]
+shape@s1w0_4           bits last 4.265 all 4.273  KL last    25.569 all    38.905  ratio    2.64 [nan, nan]
+rotatekv@s1w0_4        bits last 4.265 all 4.273  KL last    26.636 all    46.139  ratio    2.75 [nan, nan]
+rotatekv20@s1w0_4      bits last 4.378 all 4.394  KL last    26.788 all    40.940  ratio    2.76 [nan, nan]
+diag@s1w0_4            bits last 4.265 all 4.273  KL last    28.003 all    43.724  ratio    2.89 [nan, nan]
+wush_tcqw@s4w128_2     bits last 4.053 all 4.831  KL last    47.263 all    40.174  ratio    0.75 [nan, nan]
+wush_pos_tcqw@s4w128_2 bits last 4.053 all 4.831  KL last    48.486 all    41.143  ratio    0.76 [nan, nan]
+tcq@s4w128_2           bits last 4.053 all 4.831  KL last    61.996 all    54.977  ratio    0.98 [nan, nan]
+tcqw@s4w128_2          bits last 4.053 all 4.831  KL last    63.406 all    55.670  ratio    1.00 [nan, nan]
+wush_shape@s4w128_2    bits last 4.053 all 4.831  KL last    97.966 all    85.152  ratio    1.55 [nan, nan]
+wush_pos_shape@s4w128_2 bits last 4.053 all 4.831  KL last    98.220 all    83.181  ratio    1.55 [nan, nan]
+turbo@s4w128_2         bits last 4.053 all 4.831  KL last   102.561 all    94.138  ratio    1.62 [nan, nan]
+wush_mid@s4w128_2      bits last 4.053 all 4.831  KL last   103.203 all    89.242  ratio    1.63 [nan, nan]
+wush_avg@s4w128_2      bits last 4.053 all 4.831  KL last   103.665 all    89.116  ratio    1.63 [nan, nan]
+wush_pos_mid@s4w128_2  bits last 4.053 all 4.831  KL last   104.169 all    89.116  ratio    1.64 [nan, nan]
+wush_pos@s4w128_2      bits last 4.053 all 4.831  KL last   105.397 all    86.224  ratio    1.66 [nan, nan]
+wush@s4w128_2          bits last 4.053 all 4.831  KL last   110.661 all    88.591  ratio    1.75 [nan, nan]
+kivi32@s4w128_2        bits last 4.704 all 5.441  KL last   128.694 all   124.344  ratio    2.03 [nan, nan]
+rotatekv@s4w128_2      bits last 4.053 all 4.831  KL last   174.673 all   147.005  ratio    2.75 [nan, nan]
+shape@s4w128_2         bits last 4.053 all 4.831  KL last   197.959 all   147.694  ratio    3.12 [nan, nan]
+flagrot@s4w128_2       bits last 4.053 all 4.831  KL last   200.970 all   178.111  ratio    3.17 [nan, nan]
+flagrot32@s4w128_2     bits last 4.270 all 5.034  KL last   208.920 all   166.517  ratio    3.29 [nan, nan]
+tdiag@s4w128_2         bits last 4.053 all 4.831  KL last   217.347 all   167.701  ratio    3.43 [nan, nan]
+diag@s4w128_2          bits last 4.053 all 4.831  KL last   228.648 all   173.057  ratio    3.61 [nan, nan]
+kivi64@s4w128_2        bits last 4.270 all 5.034  KL last   398.936 all   297.662  ratio    6.29 [nan, nan]
+squat@s4w128_2         bits last 4.053 all 4.831  KL last   603.259 all       nan  ratio    9.51 [nan, nan]
+kivi128@s4w128_2       bits last 4.053 all 4.831  KL last   611.314 all   413.251  ratio    9.64 [nan, nan]
+wush_tcqw@s4w128_3     bits last 4.922 all 5.644  KL last     8.641 all     8.752  ratio    0.46 [nan, nan]
+wush_pos_tcqw@s4w128_3 bits last 4.922 all 5.644  KL last     9.109 all     9.055  ratio    0.49 [nan, nan]
+tcq@s4w128_3           bits last 4.922 all 5.644  KL last    18.368 all    16.399  ratio    0.98 [nan, nan]
+tcqw@s4w128_3          bits last 4.922 all 5.644  KL last    18.678 all    15.984  ratio    1.00 [nan, nan]
+flagrot32@s4w128_3     bits last 5.139 all 5.847  KL last    25.424 all    23.952  ratio    1.36 [nan, nan]
+tdiag@s4w128_3         bits last 4.922 all 5.644  KL last    25.582 all    22.864  ratio    1.37 [nan, nan]
+kivi32@s4w128_3        bits last 5.573 all 6.253  KL last    26.631 all    23.697  ratio    1.43 [nan, nan]
+diag@s4w128_3          bits last 4.922 all 5.644  KL last    26.966 all    23.390  ratio    1.44 [nan, nan]
+shape@s4w128_3         bits last 4.922 all 5.644  KL last    27.865 all    23.483  ratio    1.49 [nan, nan]
+wush@s4w128_3          bits last 4.922 all 5.644  KL last    31.850 all    25.738  ratio    1.71 [nan, nan]
+wush_avg@s4w128_3      bits last 4.922 all 5.644  KL last    33.256 all    25.523  ratio    1.78 [nan, nan]
+wush_pos@s4w128_3      bits last 4.922 all 5.644  KL last    33.400 all    25.742  ratio    1.79 [nan, nan]
+wush_pos_mid@s4w128_3  bits last 4.922 all 5.644  KL last    36.101 all    27.234  ratio    1.93 [nan, nan]
+wush_pos_shape@s4w128_3 bits last 4.922 all 5.644  KL last    36.734 all    27.427  ratio    1.97 [nan, nan]
+wush_shape@s4w128_3    bits last 4.922 all 5.644  KL last    39.077 all    30.070  ratio    2.09 [nan, nan]
+wush_mid@s4w128_3      bits last 4.922 all 5.644  KL last    39.317 all    30.705  ratio    2.10 [nan, nan]
+kivi64@s4w128_3        bits last 5.139 all 5.847  KL last    42.667 all    36.716  ratio    2.28 [nan, nan]
+turbo@s4w128_3         bits last 4.922 all 5.644  KL last    45.510 all    34.702  ratio    2.44 [nan, nan]
+rotatekv@s4w128_3      bits last 4.922 all 5.644  KL last    51.531 all    42.667  ratio    2.76 [nan, nan]
+flagrot@s4w128_3       bits last 4.922 all 5.644  KL last    51.764 all    42.914  ratio    2.77 [nan, nan]
+kivi128@s4w128_3       bits last 4.922 all 5.644  KL last    74.525 all    57.817  ratio    3.99 [nan, nan]
+squat@s4w128_3         bits last 4.922 all 5.644  KL last    77.945 all       nan  ratio    4.17 [nan, nan]
+wush_tcqw@s4w128_4     bits last 5.790 all 6.456  KL last     2.455 all     2.201  ratio    0.53 [nan, nan]
+wush_pos_tcqw@s4w128_4 bits last 5.790 all 6.456  KL last     3.189 all     2.552  ratio    0.68 [nan, nan]
+kivi32@s4w128_4        bits last 6.442 all 7.065  KL last     3.506 all     3.524  ratio    0.75 [nan, nan]
+tcq@s4w128_4           bits last 5.790 all 6.456  KL last     3.878 all     3.740  ratio    0.83 [nan, nan]
+wush_pos_shape@s4w128_4 bits last 5.790 all 6.456  KL last     4.562 all     4.635  ratio    0.98 [nan, nan]
+tcqw@s4w128_4          bits last 5.790 all 6.456  KL last     4.666 all     4.115  ratio    1.00 [nan, nan]
+wush_avg@s4w128_4      bits last 5.790 all 6.456  KL last     4.822 all     4.963  ratio    1.03 [nan, nan]
+flagrot32@s4w128_4     bits last 6.008 all 6.659  KL last     4.885 all     4.185  ratio    1.05 [nan, nan]
+wush_shape@s4w128_4    bits last 5.790 all 6.456  KL last     5.056 all     5.040  ratio    1.08 [nan, nan]
+wush_mid@s4w128_4      bits last 5.790 all 6.456  KL last     5.488 all     5.233  ratio    1.18 [nan, nan]
+wush@s4w128_4          bits last 5.790 all 6.456  KL last     5.494 all     5.558  ratio    1.18 [nan, nan]
+wush_pos_mid@s4w128_4  bits last 5.790 all 6.456  KL last     5.534 all     5.306  ratio    1.19 [nan, nan]
+wush_pos@s4w128_4      bits last 5.790 all 6.456  KL last     5.758 all     5.442  ratio    1.23 [nan, nan]
+kivi64@s4w128_4        bits last 6.008 all 6.659  KL last     8.563 all     7.281  ratio    1.84 [nan, nan]
+flagrot@s4w128_4       bits last 5.790 all 6.456  KL last     9.415 all     7.204  ratio    2.02 [nan, nan]
+tdiag@s4w128_4         bits last 5.790 all 6.456  KL last     9.440 all     8.709  ratio    2.02 [nan, nan]
+shape@s4w128_4         bits last 5.790 all 6.456  KL last     9.611 all     8.514  ratio    2.06 [nan, nan]
+rotatekv@s4w128_4      bits last 5.790 all 6.456  KL last    10.214 all     8.671  ratio    2.19 [nan, nan]
+turbo@s4w128_4         bits last 5.790 all 6.456  KL last    10.291 all     8.133  ratio    2.21 [nan, nan]
+diag@s4w128_4          bits last 5.790 all 6.456  KL last    11.170 all     9.675  ratio    2.39 [nan, nan]
+squat@s4w128_4         bits last 5.790 all 6.456  KL last    11.248 all       nan  ratio    2.41 [nan, nan]
+kivi128@s4w128_4       bits last 5.790 all 6.456  KL last    12.810 all     9.351  ratio    2.75 [nan, nan]
+qwen3: 120 arms in 123s, KL 2.46e-03 to 6.11e-01
+qwen3: Query-weighted Key error on tdiag: mid 1, shape 0.887, tcqw 0.446
+qwen3: Query-weighted Key error on wush_pos: mid 1, shape 0.894, tcqw 0.450
+qwen3: Query-weighted Key error on wush: mid 1, shape 0.913, tcqw 0.457
+qwen3: changing tokens 900.. changes earlier states by at most 0.0e+00 (relative)
+qwen3: positive control, squat inside its prompt: 4.3e-02
+qwen3: explore_stack.FULL / un-rotated Query moment: channels 0..95 1.000, 96..127 1.000, largest difference 1.5e-07
+fitted in 4s
+1024 tokens, text 0: 40 arms, 33s
+[transformers] This model config has set a `rope_parameters['original_max_position_embeddings']` field, to be used together with `max_position_embeddings` to determine a scaling factor. Please set the `factor` field of `rope_parameters`with this ratio instead -- we recommend the use of this field over `original_max_position_embeddings`, as it is compatible with most model architectures.
+[transformers] Model config: eos_token_id must be `None` or an integer within the vocabulary (between 0 and 299), got 32000. This may result in unexpected behavior.
+smollm3: 40 arms in 37s, KL 5.25e-03 to 1.37e-01
+smollm3: Query-weighted Key error on tdiag: mid 1, shape 0.729, tcqw 0.388
+smollm3: Query-weighted Key error on wush_pos: mid 1, shape 0.723, tcqw 0.378
+smollm3: Query-weighted Key error on wush: mid 1, shape 0.752, tcqw 0.391
+smollm3: changing tokens 900.. changes earlier states by at most 0.0e+00 (relative)
+smollm3: positive control, squat inside its prompt: 4.9e-04
+smollm3: explore_stack.FULL / un-rotated Query moment: channels 0..95 1.000, 96..127 1.000, largest difference 2.4e-07
+fitted in 5s
+1024 tokens, text 0: 40 arms, 33s
+phi3: 40 arms in 38s, KL 1.30e-02 to 1.01e+00
+phi3: Query-weighted Key error on tdiag: mid 1, shape 0.918, tcqw 0.462
+phi3: Query-weighted Key error on wush_pos: mid 1, shape 0.929, tcqw 0.471
+phi3: Query-weighted Key error on wush: mid 1, shape 0.928, tcqw 0.455
+phi3: changing tokens 900.. changes earlier states by at most 0.0e+00 (relative)
+phi3: positive control, squat inside its prompt: 1.6e-02
+phi3: explore_stack.FULL / un-rotated Query moment: channels 0..95 1.000, 96..127 1.000, largest difference 7.9e-07
+all checks passed
+perl -e 'alarm 590; exec @ARGV' nice -n 15 $PY published_arms.py --check  291.10s user 102.77s system 94% cpu 6:55.94 total

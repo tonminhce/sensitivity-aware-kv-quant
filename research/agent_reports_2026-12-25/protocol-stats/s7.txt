@@ -1,0 +1,22 @@
+coverage of nominal 95% intervals, 20000 data sets, n=60
+ article sd 0.3 ratio sd 0.1 normal  : mean log ratio, t 0.950 | ratio of means, delta 0.949 | half-width 0.019 / 0.020 bit
+ article sd 0.3 ratio sd 0.2 normal  : mean log ratio, t 0.950 | ratio of means, delta 0.946 | half-width 0.039 / 0.040 bit
+ article sd 0.3 ratio sd 0.4 normal  : mean log ratio, t 0.949 | ratio of means, delta 0.944 | half-width 0.077 / 0.081 bit
+ article sd 0.3 ratio sd 0.4 t3 tails: mean log ratio, t 0.956 | ratio of means, delta 0.000 | half-width 0.074 / 0.105 bit
+ article sd 0.6 ratio sd 0.1 normal  : mean log ratio, t 0.950 | ratio of means, delta 0.943 | half-width 0.019 / 0.022 bit
+ article sd 0.6 ratio sd 0.2 normal  : mean log ratio, t 0.951 | ratio of means, delta 0.942 | half-width 0.039 / 0.045 bit
+ article sd 0.6 ratio sd 0.4 normal  : mean log ratio, t 0.952 | ratio of means, delta 0.944 | half-width 0.078 / 0.089 bit
+ article sd 0.6 ratio sd 0.4 t3 tails: mean log ratio, t 0.954 | ratio of means, delta 0.000 | half-width 0.074 / 0.110 bit
+
+smallest true distance from a threshold that a one-sided 2.5% test finds with power .80 / .95 (t, n=60), in bits, by SD of the per-article contrast (ln units)
+  sd 0.1: 0.027 / 0.034 bit
+  sd 0.2: 0.053 / 0.068 bit
+  sd 0.3: 0.080 / 0.102 bit
+  sd 0.4: 0.106 / 0.137 bit
+  sd 0.6: 0.159 / 0.204 bit
+  sd 0.8: 0.212 / 0.273 bit
+
+Fieller interval for the kept fraction G_after/G_before, true .15/1.2, .30/.60 and .20/.25 (ln units), sd .3 after, .6 before, corr .3: coverage and width
+  0.15/1.2: coverage 0.952; bounded in 1.000; median interval [0.06,0.19]; 'less than half kept' shown in 1.00
+  0.3/0.6: coverage 0.949; bounded in 1.000; median interval [0.37,0.68]; 'less than half kept' shown in 0.03
+  0.2/0.25: coverage 0.951; bounded in 0.889; median interval [0.44,1.76]; 'less than half kept' shown in 0.00

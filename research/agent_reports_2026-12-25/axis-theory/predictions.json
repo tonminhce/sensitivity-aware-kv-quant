@@ -1,0 +1,203 @@
+{
+ "status": "written before any ex9 or ex11 result of these models was seen",
+ "written": "2026-12-25 14:56:08 +0700",
+ "unit": "bits = 1/2 log2(KL uniform / KL method)",
+ "falsified_if": "theory statements (kv_diag_3, kv_diag_4, additive_error_*, tk4_growth > 0, tokens_minus_heads_4 > 0) fail on either model; the other rows are calibrated guesses from two models, a miss there hits the extrapolation, not the decomposition",
+ "predictions": {
+  "kv_diag_3": {
+   "basis": "theory: the split (4,2) beats (3,3) only if S_K/S_V > 4; ex6 gives 2.8 and 3.1",
+   "smollm3-3b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.02
+   },
+   "qwen3-4b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.02
+   }
+  },
+  "kv_diag_4": {
+   "basis": "same, (5,3) against (4,4)",
+   "smollm3-3b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.02
+   },
+   "qwen3-4b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.02
+   }
+  },
+  "kv_rot_4": {
+   "basis": "same threshold; ex6 ratio S_K/S_V with rot 4.3 (on the edge) and 11",
+   "smollm3-3b": {
+    "value": 0.05,
+    "low": 0,
+    "high": 0.2
+   },
+   "qwen3-4b": {
+    "value": 0.45,
+    "low": 0.25,
+    "high": 0.75
+   }
+  },
+  "dp_diag": {
+   "basis": "layers and K/V, mean of 2.5/3/3.5/4 bits; ex6 spread 0.26 and 0.17, shrunk as on the two known models",
+   "smollm3-3b": {
+    "value": 0.12,
+    "low": 0.04,
+    "high": 0.2
+   },
+   "qwen3-4b": {
+    "value": 0.08,
+    "low": 0,
+    "high": 0.16
+   }
+  },
+  "head_over_dp_diag": {
+   "basis": "heads on top of layers; spread of the two known models times (1-1/H)/(1-1/8), H = 4 and 8 KV heads, times 0.8 realised",
+   "smollm3-3b": {
+    "value": 0.09,
+    "low": 0.04,
+    "high": 0.14
+   },
+   "qwen3-4b": {
+    "value": 0.115,
+    "low": 0.06,
+    "high": 0.17
+   }
+  },
+  "spread_head_diag_4": {
+   "basis": "Fisher table, half log2 AM/GM of heads within layer and side",
+   "smollm3-3b": {
+    "value": 0.12,
+    "low": 0.08,
+    "high": 0.17
+   },
+   "qwen3-4b": {
+    "value": 0.145,
+    "low": 0.1,
+    "high": 0.2
+   }
+  },
+  "spread_side_diag_4": {
+   "basis": "Fisher table, Key against Value sums",
+   "smollm3-3b": {
+    "value": 0.08,
+    "low": 0.02,
+    "high": 0.13
+   },
+   "qwen3-4b": {
+    "value": 0.08,
+    "low": 0.02,
+    "high": 0.14
+   }
+  },
+  "additive_error_dp_diag": {
+   "basis": "|gain predicted from tune-article Fisher tables, no fitted parameter, minus measured KL gain|, mean of four budgets",
+   "smollm3-3b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.07
+   },
+   "qwen3-4b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.07
+   }
+  },
+  "additive_error_head_diag": {
+   "basis": "same for the per-head schedule",
+   "smollm3-3b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.07
+   },
+   "qwen3-4b": {
+    "value": 0,
+    "low": 0,
+    "high": 0.07
+   }
+  },
+  "tk4_first": {
+   "basis": "token 0 at 8 bits, against 4,4+u; line through the two known models on the ex13 effect of an exact first token",
+   "smollm3-3b": {
+    "value": 0.12,
+    "low": 0.02,
+    "high": 0.22
+   },
+   "qwen3-4b": {
+    "value": 0.41,
+    "low": 0.27,
+    "high": 0.55
+   }
+  },
+  "tk3_first": {
+   "basis": "same at 3 bits",
+   "smollm3-3b": {
+    "value": 0.02,
+    "low": -0.07,
+    "high": 0.12
+   },
+   "qwen3-4b": {
+    "value": 0.33,
+    "low": 0.15,
+    "high": 0.52
+   }
+  },
+  "tk4_pos": {
+   "basis": "tk4_first + 0.33 (window part on the two known models 0.31 and 0.35)",
+   "smollm3-3b": {
+    "value": 0.45,
+    "low": 0.32,
+    "high": 0.6
+   },
+   "qwen3-4b": {
+    "value": 0.73,
+    "low": 0.55,
+    "high": 0.92
+   }
+  },
+  "tk3_pos": {
+   "basis": "tk3_first + 0.2 (0.18 and 0.27)",
+   "smollm3-3b": {
+    "value": 0.26,
+    "low": 0.12,
+    "high": 0.4
+   },
+   "qwen3-4b": {
+    "value": 0.52,
+    "low": 0.33,
+    "high": 0.72
+   }
+  },
+  "tk4_growth": {
+   "basis": "gain of tk4-pos in blocks 4-7 minus blocks 0-1: the window costs a share 64/t that shrinks while the damage share of old tokens stays constant",
+   "smollm3-3b": {
+    "value": 0.45,
+    "low": 0.2,
+    "high": 0.7
+   },
+   "qwen3-4b": {
+    "value": 0.45,
+    "low": 0.2,
+    "high": 0.7
+   }
+  },
+  "tokens_minus_heads_4": {
+   "basis": "tk4-pos gain minus the whole per-head schedule at 4 bits: the token axis stays the largest",
+   "smollm3-3b": {
+    "value": 0.25,
+    "low": 0.1,
+    "high": 0.45
+   },
+   "qwen3-4b": {
+    "value": 0.5,
+    "low": 0.25,
+    "high": 0.75
+   }
+  }
+ }
+}

@@ -1,0 +1,202 @@
+locked benchmarks/j7_revision/stage7_conditioning_protocol.json sha256 75c38c2ec451ca5db9de71de1c79f506a0a8529e5249251eeef5e830fbe38fa9
+arms {'qwen3-1.7b': 43, 'smollm3-3b': 43, 'phi4-mini': 43, 'qwen3-4b': 43} runs per article {'qwen3-1.7b': 76, 'smollm3-3b': 76, 'phi4-mini': 76, 'qwen3-4b': 76}
+crashed after 6 stored results
+after resume 76 sessions 2
+C1             qwen3-1.7b    -412.18 [  -434.39,  -389.97]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1             smollm3-3b     -38.23 [   -40.02,   -36.44]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1             phi4-mini     -122.10 [  -128.31,  -115.88]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1             qwen3-4b      -506.91 [  -519.77,  -494.05]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_4bit        qwen3-1.7b    -748.86 [  -786.40,  -711.32]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_4bit        smollm3-3b      -0.60 [    -1.16,    -0.05]  p< 0.0352  non-inf 0.0000  equiv 0.0795  inconclusive
+C1_4bit        phi4-mini       +2.04 [    +0.89,    +3.19]  p< 0.9996  non-inf 0.9620  equiv 0.9620  no gain
+C1_4bit        qwen3-4b      -618.02 [  -629.33,  -606.71]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_matched     qwen3-1.7b   -1060.91 [ -1087.04, -1034.78]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_matched     smollm3-3b     -56.25 [   -59.62,   -52.88]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_matched     phi4-mini      -11.50 [   -13.48,    -9.52]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C1_matched     qwen3-4b       -86.37 [   -92.06,   -80.67]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_4           qwen3-1.7b      -0.51 [    -0.96,    -0.07]  p< 0.0131  non-inf 0.0000  equiv 0.0160  no gain
+C2_4           smollm3-3b      -0.33 [    -0.51,    -0.15]  p< 0.0002  non-inf 0.0000  equiv 0.0000  no gain
+C2_4           phi4-mini       -0.36 [    -0.67,    -0.04]  p< 0.0150  non-inf 0.0000  equiv 0.0001  no gain
+C2_4           qwen3-4b        +0.00 [    -0.22,    +0.22]  p< 0.5065  non-inf 0.0000  equiv 0.0000  no gain
+C2_3.5         qwen3-1.7b      +0.09 [    -0.86,    +1.03]  p< 0.5758  non-inf 0.0292  equiv 0.0292  no gain
+C2_3.5         smollm3-3b      -0.37 [    -0.79,    +0.04]  p< 0.0389  non-inf 0.0000  equiv 0.0019  no gain
+C2_3.5         phi4-mini       +0.78 [    +0.41,    +1.14]  p< 1.0000  non-inf 0.1107  equiv 0.1107  no gain
+C2_3.5         qwen3-4b        +0.01 [    -0.36,    +0.38]  p< 0.5187  non-inf 0.0000  equiv 0.0000  no gain
+C2_4_heads     qwen3-1.7b      -0.51 [    -0.95,    -0.07]  p< 0.0117  non-inf 0.0000  equiv 0.0143  no gain
+C2_4_heads     smollm3-3b      -0.29 [    -0.48,    -0.09]  p< 0.0023  non-inf 0.0000  equiv 0.0000  no gain
+C2_4_heads     phi4-mini       -0.35 [    -0.67,    -0.03]  p< 0.0161  non-inf 0.0000  equiv 0.0001  no gain
+C2_4_heads     qwen3-4b        +0.05 [    -0.18,    +0.27]  p< 0.6616  non-inf 0.0000  equiv 0.0000  no gain
+C2_3.5_heads   qwen3-1.7b      +0.09 [    -0.86,    +1.05]  p< 0.5814  non-inf 0.0311  equiv 0.0311  no gain
+C2_3.5_heads   smollm3-3b      -0.39 [    -0.82,    +0.04]  p< 0.0386  non-inf 0.0000  equiv 0.0029  no gain
+C2_3.5_heads   phi4-mini       +0.77 [    +0.42,    +1.13]  p< 1.0000  non-inf 0.1011  equiv 0.1011  no gain
+C2_3.5_heads   qwen3-4b        -0.02 [    -0.37,    +0.32]  p< 0.4417  non-inf 0.0000  equiv 0.0000  no gain
+C3_before      qwen3-1.7b      -0.33 [    -0.47,    -0.18]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_before      smollm3-3b      -0.32 [    -0.46,    -0.19]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_before      phi4-mini       -0.33 [    -0.47,    -0.19]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_before      qwen3-4b        -0.47 [    -0.60,    -0.34]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_after       qwen3-1.7b      -0.30 [    -0.37,    -0.22]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_after       smollm3-3b      -0.30 [    -0.36,    -0.24]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_after       phi4-mini       -0.30 [    -0.37,    -0.22]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C3_after       qwen3-4b        -0.30 [    -0.37,    -0.23]  p< 0.0000  non-inf 0.0000  equiv 0.0000  no gain
+C4             qwen3-1.7b      -5.55 [    -6.85,    -4.25]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C4             smollm3-3b      -2.05 [    -2.63,    -1.47]  p< 0.0000  non-inf 0.0000  equiv 0.9997  gain
+C4             phi4-mini       -5.99 [    -6.92,    -5.05]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C4             qwen3-4b        -5.51 [    -6.26,    -4.75]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C5             qwen3-1.7b      -5.73 [    -6.91,    -4.55]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C5             smollm3-3b      -0.71 [    -1.12,    -0.30]  p< 0.0004  non-inf 0.0000  equiv 0.0820  inconclusive
+C5             phi4-mini       -0.70 [    -1.04,    -0.35]  p< 0.0003  non-inf 0.0000  equiv 0.0419  inconclusive
+C5             qwen3-4b        -1.13 [    -1.56,    -0.70]  p< 0.0000  non-inf 0.0000  equiv 0.7317  inconclusive
+S_3bit_mid     qwen3-1.7b    -832.16 [  -850.42,  -813.90]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_mid     smollm3-3b    -166.77 [  -172.72,  -160.82]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_mid     phi4-mini      -29.80 [   -32.33,   -27.27]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_mid     qwen3-4b       -80.09 [   -85.85,   -74.33]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_rot     qwen3-1.7b     -12.10 [   -13.91,   -10.28]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_rot     smollm3-3b      +0.17 [    -0.49,    +0.82]  p< 0.6933  non-inf 0.0068  equiv 0.0068  no gain
+S_3bit_rot     phi4-mini       -1.11 [    -1.57,    -0.64]  p< 0.0000  non-inf 0.0000  equiv 0.6794  inconclusive
+S_3bit_rot     qwen3-4b        -1.06 [    -1.73,    -0.38]  p< 0.0013  non-inf 0.0000  equiv 0.5649  inconclusive
+S_3bit_diag    qwen3-1.7b      -3.27 [    -4.29,    -2.25]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_diag    smollm3-3b      -0.62 [    -1.03,    -0.20]  p< 0.0018  non-inf 0.0000  equiv 0.0358  inconclusive
+S_3bit_diag    phi4-mini       +0.40 [    -0.18,    +0.98]  p< 0.9127  non-inf 0.0213  equiv 0.0213  no gain
+S_3bit_diag    qwen3-4b        +0.17 [    -0.53,    +0.88]  p< 0.6867  non-inf 0.0110  equiv 0.0110  no gain
+S_3bit_kivi    qwen3-1.7b    -832.11 [  -850.39,  -813.83]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_kivi    smollm3-3b    -166.84 [  -172.86,  -160.81]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_kivi    phi4-mini      -29.66 [   -32.21,   -27.11]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_kivi    qwen3-4b       -79.99 [   -85.75,   -74.24]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_mid     qwen3-1.7b   -1237.48 [ -1272.67, -1202.30]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_mid     smollm3-3b      -1.17 [    -1.96,    -0.39]  p< 0.0015  non-inf 0.0000  equiv 0.6710  inconclusive
+S_4bit_mid     phi4-mini       +0.88 [    -0.10,    +1.85]  p< 0.9618  non-inf 0.4010  equiv 0.4010  no gain
+S_4bit_mid     qwen3-4b      -107.02 [  -112.70,  -101.35]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_rot     qwen3-1.7b     -16.22 [   -18.32,   -14.12]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_rot     smollm3-3b      -0.41 [    -0.93,    +0.11]  p< 0.0603  non-inf 0.0000  equiv 0.0133  no gain
+S_4bit_rot     phi4-mini       +0.49 [    +0.06,    +0.92]  p< 0.9872  non-inf 0.0099  equiv 0.0099  no gain
+S_4bit_rot     qwen3-4b        -0.82 [    -1.53,    -0.12]  p< 0.0116  non-inf 0.0000  equiv 0.3084  inconclusive
+S_4bit_kivi    qwen3-1.7b   -1237.70 [ -1272.84, -1202.57]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_kivi    smollm3-3b      -1.10 [    -1.88,    -0.32]  p< 0.0027  non-inf 0.0000  equiv 0.5979  inconclusive
+S_4bit_kivi    phi4-mini       +0.78 [    -0.20,    +1.75]  p< 0.9417  non-inf 0.3230  equiv 0.3230  no gain
+S_4bit_kivi    qwen3-4b      -107.12 [  -112.81,  -101.43]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_heads   qwen3-1.7b      -3.27 [    -4.29,    -2.26]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_heads   smollm3-3b      -0.60 [    -1.01,    -0.19]  p< 0.0023  non-inf 0.0000  equiv 0.0277  inconclusive
+S_3bit_heads   phi4-mini       +0.35 [    -0.24,    +0.93]  p< 0.8809  non-inf 0.0148  equiv 0.0148  no gain
+S_3bit_heads   qwen3-4b        +0.17 [    -0.53,    +0.88]  p< 0.6832  non-inf 0.0115  equiv 0.0115  no gain
+S_2.5bit_heads qwen3-1.7b      +1.27 [    +0.24,    +2.31]  p< 0.9921  non-inf 0.7018  equiv 0.7018  no gain
+S_2.5bit_heads smollm3-3b      -0.18 [    -0.73,    +0.37]  p< 0.2557  non-inf 0.0000  equiv 0.0020  no gain
+S_2.5bit_heads phi4-mini       -1.97 [    -2.84,    -1.10]  p< 0.0000  non-inf 0.0000  equiv 0.9852  gain
+S_2.5bit_heads qwen3-4b        -1.24 [    -1.92,    -0.55]  p< 0.0004  non-inf 0.0000  equiv 0.7529  inconclusive
+S_3bit_rot_heads qwen3-1.7b     -12.07 [   -13.90,   -10.24]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_3bit_rot_heads smollm3-3b      +0.13 [    -0.54,    +0.81]  p< 0.6556  non-inf 0.0062  equiv 0.0062  no gain
+S_3bit_rot_heads phi4-mini       -1.05 [    -1.55,    -0.54]  p< 0.0001  non-inf 0.0000  equiv 0.5749  inconclusive
+S_3bit_rot_heads qwen3-4b        -1.07 [    -1.76,    -0.39]  p< 0.0011  non-inf 0.0000  equiv 0.5854  inconclusive
+S_4bit_rot_heads qwen3-1.7b     -16.21 [   -18.34,   -14.08]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_4bit_rot_heads smollm3-3b      -0.54 [    -1.05,    -0.03]  p< 0.0195  non-inf 0.0000  equiv 0.0381  inconclusive
+S_4bit_rot_heads phi4-mini       +0.47 [    +0.05,    +0.90]  p< 0.9852  non-inf 0.0078  equiv 0.0078  no gain
+S_4bit_rot_heads qwen3-4b        -0.80 [    -1.52,    -0.09]  p< 0.0142  non-inf 0.0000  equiv 0.2933  inconclusive
+S_2.5bit_diag  qwen3-1.7b      +1.20 [    +0.18,    +2.22]  p< 0.9894  non-inf 0.6520  equiv 0.6520  no gain
+S_2.5bit_diag  smollm3-3b      -0.27 [    -0.80,    +0.25]  p< 0.1503  non-inf 0.0000  equiv 0.0039  no gain
+S_2.5bit_diag  phi4-mini       -2.03 [    -2.87,    -1.18]  p< 0.0000  non-inf 0.0000  equiv 0.9911  gain
+S_2.5bit_diag  qwen3-4b        -1.39 [    -2.09,    -0.69]  p< 0.0001  non-inf 0.0000  equiv 0.8673  inconclusive
+S_k3v2_k2v3    qwen3-1.7b     -16.81 [   -18.76,   -14.86]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_k3v2_k2v3    smollm3-3b      -7.17 [    -8.26,    -6.08]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_k3v2_k2v3    phi4-mini       -7.37 [    -8.58,    -6.16]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_k3v2_k2v3    qwen3-4b        -6.93 [    -7.89,    -5.98]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_k4v3_k3v4    qwen3-1.7b      -3.58 [    -4.57,    -2.59]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_k4v3_k3v4    smollm3-3b      -0.26 [    -0.84,    +0.33]  p< 0.1944  non-inf 0.0000  equiv 0.0070  no gain
+S_k4v3_k3v4    phi4-mini       -1.71 [    -2.19,    -1.22]  p< 0.0000  non-inf 0.0000  equiv 0.9975  gain
+S_k4v3_k3v4    qwen3-4b        -5.20 [    -5.87,    -4.52]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_diag_rot_u4  qwen3-1.7b     -15.91 [   -17.93,   -13.89]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_diag_rot_u4  smollm3-3b      -0.37 [    -0.79,    +0.04]  p< 0.0398  non-inf 0.0000  equiv 0.0020  no gain
+S_diag_rot_u4  phi4-mini       -0.16 [    -0.63,    +0.31]  p< 0.2477  non-inf 0.0000  equiv 0.0003  no gain
+S_diag_rot_u4  qwen3-4b        -2.61 [    -3.19,    -2.03]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_diag_rot_u3  qwen3-1.7b     -19.37 [   -21.31,   -17.43]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_diag_rot_u3  smollm3-3b      -1.08 [    -1.77,    -0.39]  p< 0.0012  non-inf 0.0000  equiv 0.5951  inconclusive
+S_diag_rot_u3  phi4-mini       -3.88 [    -4.46,    -3.30]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_diag_rot_u3  qwen3-4b        -4.25 [    -5.18,    -3.33]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_rot_paper_key qwen3-1.7b     +10.36 [    +8.15,   +12.56]  p< 1.0000  non-inf 1.0000  equiv 1.0000  no gain
+S_rot_paper_key smollm3-3b      -1.67 [    -2.53,    -0.82]  p< 0.0001  non-inf 0.0000  equiv 0.9399  inconclusive
+S_rot_paper_key phi4-mini       -5.83 [    -6.54,    -5.12]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_rot_paper_key qwen3-4b        -2.89 [    -3.67,    -2.12]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+S_rot_k8v4     qwen3-1.7b     +10.18 [    +8.13,   +12.22]  p< 1.0000  non-inf 1.0000  equiv 1.0000  no gain
+S_rot_k8v4     smollm3-3b      -0.34 [    -0.96,    +0.28]  p< 0.1400  non-inf 0.0000  equiv 0.0180  no gain
+S_rot_k8v4     phi4-mini       -0.54 [    -0.99,    -0.09]  p< 0.0102  non-inf 0.0000  equiv 0.0221  no gain
+S_rot_k8v4     qwen3-4b        +1.48 [    +0.94,    +2.02]  p< 1.0000  non-inf 0.9596  equiv 0.9596  no gain
+S_wush_u4      qwen3-1.7b      -0.02 [    -0.15,    +0.11]  p< 0.3687  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u4      smollm3-3b      +0.11 [    -0.01,    +0.23]  p< 0.9686  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u4      phi4-mini       -0.06 [    -0.19,    +0.07]  p< 0.1880  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u4      qwen3-4b        +0.05 [    -0.05,    +0.15]  p< 0.8513  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u3      qwen3-1.7b      +0.10 [    +0.01,    +0.20]  p< 0.9810  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u3      smollm3-3b      -0.12 [    -0.22,    -0.01]  p< 0.0172  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u3      phi4-mini       +0.04 [    -0.07,    +0.16]  p< 0.7649  non-inf 0.0000  equiv 0.0000  no gain
+S_wush_u3      qwen3-4b        +4.10 [    +3.11,    +5.10]  p< 1.0000  non-inf 1.0000  equiv 1.0000  no gain
+C2_removed     qwen3-1.7b     -37.94 [   -39.91,   -35.98]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed     smollm3-3b      -3.20 [    -3.59,    -2.82]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed     phi4-mini      -12.61 [   -13.34,   -11.88]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed     qwen3-4b       -50.87 [   -52.57,   -49.16]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed_mid qwen3-1.7b     -79.94 [   -82.09,   -77.80]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed_mid smollm3-3b     -16.06 [   -16.78,   -15.33]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed_mid phi4-mini       -3.38 [    -4.06,    -2.69]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+C2_removed_mid qwen3-4b        -8.18 [    -9.18,    -7.18]  p< 0.0000  non-inf 0.0000  equiv 1.0000  gain
+pooled C2_4             -0.30 [  -0.44,  -0.16]  margin 0.5: no gain
+pooled C2_3.5           +0.12 [  -0.16,  +0.40]  margin 0.5: no gain
+pooled C2_4_heads       -0.28 [  -0.42,  -0.14]  margin 0.5: no gain
+pooled C2_3.5_heads     +0.11 [  -0.16,  +0.38]  margin 0.5: no gain
+pooled S_3bit_diag      -0.83 [  -1.15,  -0.51]  margin 0.5: gain
+pooled S_2.5bit_diag    -0.62 [  -0.92,  -0.32]  margin 0.5: inconclusive
+pooled S_3bit_heads     -0.84 [  -1.17,  -0.51]  margin 0.5: gain
+pooled S_2.5bit_heads   -0.53 [  -0.85,  -0.21]  margin 0.5: inconclusive
+{
+ "layers": {
+  "passed": [
+   "qwen3-1.7b",
+   "smollm3-3b",
+   "phi4-mini",
+   "qwen3-4b"
+  ],
+  "after": {
+   "qwen3-1.7b": {
+    "C2_4": "no gain",
+    "C2_3.5": "no gain"
+   },
+   "smollm3-3b": {
+    "C2_4": "no gain",
+    "C2_3.5": "no gain"
+   },
+   "phi4-mini": {
+    "C2_4": "no gain",
+    "C2_3.5": "no gain"
+   },
+   "qwen3-4b": {
+    "C2_4": "no gain",
+    "C2_3.5": "no gain"
+   }
+  },
+  "result": "supported"
+ },
+ "heads": {
+  "passed": [
+   "qwen3-1.7b",
+   "smollm3-3b",
+   "phi4-mini",
+   "qwen3-4b"
+  ],
+  "after": {
+   "qwen3-1.7b": {
+    "C2_4_heads": "no gain",
+    "C2_3.5_heads": "no gain"
+   },
+   "smollm3-3b": {
+    "C2_4_heads": "no gain",
+    "C2_3.5_heads": "no gain"
+   },
+   "phi4-mini": {
+    "C2_4_heads": "no gain",
+    "C2_3.5_heads": "no gain"
+   },
+   "qwen3-4b": {
+    "C2_4_heads": "no gain",
+    "C2_3.5_heads": "no gain"
+   }
+  },
+  "result": "supported"
+ }
+}
+analyze 110s
+NaN refused: a loss is not finite

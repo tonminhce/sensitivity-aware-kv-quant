@@ -1,0 +1,174 @@
+--- a/research/explore_allocation.py	2026-12-25 09:54:37
++++ b/research/explore_allocation.py	2026-12-25 09:55:31
+@@ -38,19 +38,71 @@
+ }  # fmt: skip
+ LARGE_ERRORS = ("paper", "mid")  # outside the second-order regime: allocated with the KL tables measured in ex6 only
+ GROUP = 64  # tokens per Key group of KIVI
++SHAPED = {  # uniform arms only, not in the `fisher` tables: `shape` picks the Key codes for a small query-weighted error,
++    # `center` subtracts the calibrated mean Key (as FlagRot, arXiv 2611.03992). Neither adds bytes that grow with tokens.
++    "diag_shape": ("diag", "mid+clip+shape"), "diag_center": ("diag", "mid+clip+center"),
++    "diag_center_shape": ("diag", "mid+clip+center+shape"), "rot_shape": ("rot", "mid+clip+shape"),
++}  # fmt: skip
++FLIPS = 32  # upper limit; at 2 to 4 bits a Key needs 9 to 12 on average
+ 
+ 
+ class A:
+     skip = 0  # first tokens kept unquantized
+     leaf = None  # gradient pass: [Key, Value, their zero offsets]
+     tap = False
++    shape = center = False  # see SHAPED
++    mean, count = {}, {}  # layer -> sum of the Keys of each KV head, and their number
++    second = {}  # layer -> second moment of the Queries
++    weight = {}  # map kind -> layer -> second moment of the mapped Queries, mean diagonal 1
+ 
+ 
++# --------------------------------------------------------------------------- shaped rounding
++def shaped(x, bits, weight, flips):
++    """mid+clip codes of x, then `flips` greedy moves of one code by one step that lower e' W e, e = output - x.
++
++    Scale, bit width and decoder stay as they are; only the writer of the cache works more: d^2 + flips * d
++    multiplications per Key. x is [1, H, T, d], weight [H, d, d].
++    """
++    n = 2 ** (bits - 1)
++    top = x.abs().amax(-1, keepdim=True)
++    top = torch.where(top == 0, torch.ones_like(top), top)
++    y = err = step = None
++    for c in ex.CLIPS:
++        s = top * c / n
++        z = (torch.clamp(torch.floor(x / s), -n, n - 1) + 0.5) * s
++        e = (z - x).pow(2).sum(-1, keepdim=True)
++        y, step, err = (z, s, e) if y is None else (torch.where(e < err, z, y), torch.where(e < err, s, step), torch.minimum(e, err))
++    grad, own = (y - x) @ weight, weight.diagonal(dim1=-2, dim2=-1)[:, None]
++    head = torch.arange(x.shape[1], device=x.device)[None, :, None]
++    for _ in range(flips):
++        move = -torch.sign(grad) * step
++        gain = 2 * move * grad + step * step * own  # change of e' W e
++        gain = torch.where((y + move).abs() > (n - 0.25) * step, torch.full_like(gain, math.inf), gain)
++        best, at = gain.min(-1, keepdim=True)
++        move = torch.where(best < 0, move.gather(-1, at), torch.zeros_like(best))
++        y = y.scatter_add(-1, at, move)
++        grad = grad + move * weight[head, at[..., 0]]
++    return y
++
++
++def keys(x, bits, i, kind):
++    if bits == 16 or not (A.shape or A.center):
++        return ex.coded(x, bits, ex.S.mk.get(i), 0)
++    assert isinstance(bits, int), "uniform bits per tensor only"
++    m, inv = ex.S.mk[i]
++    mean = (A.mean[i] / A.count[i])[None, :, None].float().to(x) if A.center else 0.0
++    u = (x - mean) @ m.transpose(-1, -2)
++    y = shaped(u, bits, A.weight[kind][i], FLIPS) if A.shape else ex.quant(u, bits)
++    return y @ inv.transpose(-1, -2) + mean
++
++
+ # --------------------------------------------------------------------------- attention
+ def attention(module, query, key, value, attention_mask, scaling, dropout=0.0, **_):
+     """As in explore_kv_transforms, plus: offsets for gradients, unquantized first tokens, causal KIVI groups."""
+     i, S = module.layer_idx, ex.S
+     if S.stats is not None:
++        A.mean[i] = A.mean.get(i, 0.0) + key[0, :, 1:].sum(1).cpu().double()  # without the first token, an outlier
++        A.count[i] = A.count.get(i, 0) + key.shape[2] - 1
+         return BASE(module, query, key, value, attention_mask, scaling)
+     rep = query.shape[1] // key.shape[1]
+     exact = None
+@@ -60,7 +112,7 @@
+         key, value = key + off[0], value + off[1]
+     elif S.bits is not None:
+         kb, vb = S.bits[i]
+-        k, v = ex.coded(key, kb, S.mk.get(i), 0), ex.coded(value, vb, S.mv.get(i), 1)
++        k, v = keys(key, kb, i, A.kind), ex.coded(value, vb, S.mv.get(i), 1)
+         if A.skip:
+             k, v = (torch.cat([x[:, :, : A.skip], y[:, :, A.skip :]], 2) for x, y in ((key, k), (value, v)))
+         if S.code == "kivi":  # the scale of a group exists only once its 64 tokens do; until then they stay as they are
+@@ -101,14 +153,21 @@
+     ex.nll(model, ids["calibration"] + ids["tune"], device)
+     stats, ex.S.stats = ex.S.stats, None
+     maps = {}
++    A.second = {i: row["q"] / row["n"] for i, row in stats.items()}
+     for kind in {k for k, _ in QUANTIZERS.values()}:
+         ex.fit(model, cfg, stats, [kind, kind], 1e-2, device)
+         maps[kind] = ex.S.mk, ex.S.mv
++        for i, (_, inv) in ex.S.mk.items():
++            inv = inv.cpu().double()
++            w = ex.shrink(inv.transpose(-1, -2) @ A.second[i] @ inv, 1e-2)
++            w = w / w.diagonal(dim1=-2, dim2=-1).mean(-1)[:, None, None]
++            A.weight.setdefault(kind, {})[i] = w.float().to(device)
+     return maps
+ 
+ 
+ def use(maps, name):
+-    kind, code = QUANTIZERS[name]
++    kind, code = {**QUANTIZERS, **SHAPED}[name]
++    A.kind, A.shape, A.center = kind, "shape" in code, "center" in code
+     ex.S.mk, ex.S.mv = maps[kind]
+     ex.S.code, ex.S.clip = next((c for c in ("mid", "kivi") if c in code), "max"), "clip" in code
+ 
+@@ -245,13 +304,24 @@
+     return arms
+ 
+ 
++def shaped_arms(n):
++    "Uniform schedules of the SHAPED quantizers with their controls; needs no `fisher` tables."
++    arms = {}
++    for q in ("diag", "rot", *SHAPED):
++        for k, v in ((2, 2), (3, 2), (3, 3), (4, 3), (4, 4), (5, 4)):
++            arms[f"{q}_{k},{v}"] = (q, [(k, v)] * n, 0)
++            if q in ("diag", "diag_shape", "diag_center_shape"):
++                arms[f"{q}_{k},{v}_skip1"] = (q, [(k, v)] * n, 1)
++    return arms
++
++
+ # --------------------------------------------------------------------------- scoring
+ @torch.no_grad()
+ def score(model, docs, arms, maps, device, path):
+     bits_of = json.loads(json.dumps({k: v[1] for k, v in arms.items()}))
+     done = json.loads(path.read_text()) if path.exists() else {"bits": bits_of, "rows": []}
+     assert done["bits"] == bits_of, f"{path} holds other schedules"
+-    order = sorted(arms, key=lambda k: list(QUANTIZERS).index(arms[k][0]))
++    order = sorted(arms, key=lambda k: list({**QUANTIZERS, **SHAPED}).index(arms[k][0]))
+     for n, ids in enumerate(docs):
+         if n < len(done["rows"]):
+             continue
+@@ -287,12 +357,31 @@
+         got = allocate(c, (2, 3, 4), 3)
+         want = min((sum(c[i, b - 2] for i, b in enumerate(p)), p) for p in product((2, 3, 4), repeat=4) if sum(p) == 12)
+         assert abs(sum(c[i, b - 2] for i, b in enumerate(got)) - want[0]) < 1e-12 and sum(got) == 12
++    gen = torch.Generator().manual_seed(0)
++    x = torch.randn(1, 2, 40, 16, generator=gen)
++    root = torch.randn(2, 16, 16, generator=gen) * torch.linspace(0.1, 2, 16)
++    w = ex.shrink((root @ root.transpose(-1, -2)).double(), 1e-2).float()
++    cost = lambda y, w: (((y - x) @ w) * (y - x)).sum(-1)  # noqa: E731
++    ex.S.code, ex.S.clip = "mid", True
++    for b in (2, 3, 4):
++        plain, y = ex.quant(x, b), shaped(x, b, w, 200)
++        assert torch.equal(shaped(x, b, w, 0), plain)  # same scale and codes as the plain quantizer
++        assert torch.allclose(shaped(x, b, torch.eye(16).expand(2, 16, 16), 50), plain)  # nearest codes are best for W = I
++        assert (cost(y, w) <= cost(plain, w) * (1 + 1e-5)).all() and cost(y, w).mean() < 0.8 * cost(plain, w).mean()
++        assert max(len(v.unique()) for v in (y / y.abs().amin(-1, keepdim=True)).round().flatten(0, 2)) <= 2**b
++        step = 2 * y.abs().amin(-1, keepdim=True)  # smallest level is half a step; holds when a vector uses it
++        for j in range(16):  # no single move improves the result any further
++            for sign in (-1, 1):
++                z = y.clone()
++                z[..., j] += sign * step[..., 0]
++                inside = z[..., j].abs() < (2 ** (b - 1) - 0.25) * step[..., 0]
++                assert (cost(z, w) >= cost(y, w) * (1 - 1e-4))[inside].all()
+     print("self-check passed")
+ 
+ 
+ def main():
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+-    ap.add_argument("step", choices=("fisher", "arms", "check"))
++    ap.add_argument("step", choices=("fisher", "arms", "shaped", "check"))
+     ap.add_argument("--model", choices=ex.MODELS, default="qwen3-1.7b")
+     ap.add_argument("--out", type=Path)
+     ap.add_argument("--articles", type=int, default=12)
+@@ -310,6 +399,8 @@
+     maps = all_maps(model, cfg, ids, device)
+     if args.step == "fisher":
+         fisher(model, cfg, ids, maps, device, out, args.samples)
++    elif args.step == "shaped":
++        score(model, ids["validation"][: args.articles], shaped_arms(cfg.num_hidden_layers), maps, device, out / "shaped.json")
+     else:
+         arms = build_arms(args.model, out, args.quantizers, args.articles)
+         score(model, ids["validation"][: args.articles], arms, maps, device, out / "arms.json")

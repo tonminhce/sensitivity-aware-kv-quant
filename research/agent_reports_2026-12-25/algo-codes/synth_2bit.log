@@ -1,0 +1,53 @@
+G 2.25 bits  max          gap 11.24 dB (13s)
+G 2.25 bits  max+clip     gap  6.35 dB (13s)
+G 2.25 bits  mid+clip     gap  4.23 dB (13s)
+G 2.25 bits  mid8         gap  3.64 dB (13s)
+G 2.25 bits  dither       gap  4.03 dB (13s)
+G 2.25 bits  lloyd-max    gap  3.56 dB (13s)
+G 2.25 bits  product      gap  2.85 dB (13s)
+   lattice e8 2 bits, squared radius 10 mse 0.0998
+   lattice e8 3 bits, squared radius 44 mse 0.0280
+G 2.25 bits  E8           gap  2.74 dB (13s)
+   lattice leech 2 bits, squared radius 26 mse 0.0812
+   lattice leech 3 bits, squared radius 106 mse 0.0229
+G 2.25 bits  Leech        gap  1.94 dB (99s)
+G 2.25 bits  trellis8     gap  1.99 dB (99s)
+G 2.25 bits  trellis16    gap  1.79 dB (99s)
+G 2.25 bits  trellis64    gap  1.55 dB (100s)
+G 2.25 bits  entropy(0.000 fail) gap  2.47 dB (100s)
+S 2.25 bits  max          gap 11.19 dB   weighted  8.49 dB (100s)
+S 2.25 bits  max+clip     gap  6.27 dB   weighted  3.85 dB (100s)
+S 2.25 bits  mid+clip     gap  4.13 dB   weighted  1.48 dB (100s)
+S 2.25 bits  mid8         gap  3.54 dB   weighted  0.82 dB (100s)
+S 2.25 bits  dither       gap  3.93 dB   weighted  1.24 dB (100s)
+S 2.25 bits  lloyd-max    gap  3.47 dB   weighted  0.78 dB (100s)
+S 2.25 bits  product      gap  2.81 dB   weighted  0.12 dB (100s)
+S 2.25 bits  E8           gap  2.69 dB   weighted -0.05 dB (100s)
+S 2.25 bits  Leech        gap  1.91 dB   weighted -0.83 dB (152s)
+S 2.25 bits  trellis8     gap  1.94 dB   weighted -0.82 dB (152s)
+S 2.25 bits  trellis16    gap  1.77 dB   weighted -0.98 dB (153s)
+S 2.25 bits  trellis64    gap  1.53 dB   weighted -1.24 dB (153s)
+S 2.25 bits  entropy(0.000 fail) gap  2.49 dB   weighted -0.22 dB (153s)
+S 2.25 bits  feedback0.1  gap  4.29 dB   weighted -0.38 dB (153s)
+S 2.25 bits  feedback0.3  gap  4.03 dB   weighted -0.33 dB (153s)
+S 2.25 bits  feedback1.0  gap  3.73 dB   weighted -0.12 dB (153s)
+S 2.25 bits  lloyd+pred   gap  2.63 dB   weighted -0.06 dB (153s)
+S 2.25 bits  trellis16+pred gap  0.89 dB   weighted -1.88 dB (154s)
+G 3.25 bits  max          gap  8.33 dB (154s)
+G 3.25 bits  max+clip     gap  6.11 dB (154s)
+G 3.25 bits  mid+clip     gap  5.08 dB (154s)
+G 3.25 bits  mid8         gap  4.50 dB (154s)
+G 3.25 bits  dither       gap  4.63 dB (154s)
+G 3.25 bits  lloyd-max    gap  4.22 dB (154s)
+G 3.25 bits  product      gap  3.47 dB (154s)
+   lattice e8 4 bits, squared radius 178 mse 0.0089
+G 3.25 bits  E8           gap  3.17 dB (154s)
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/395372284326/scratchpad/swarm/algo-codes/synth.py", line 121, in <module>
+    show('lloyd-max',b,tcq(z,b,T1[0],0),src,z); show('product',b,product(z,b,CB),src,z); show('E8',b,lattice(z,b,'e8'),src,z); show('Leech',b,lattice(z,b,'leech'),src,z)
+                                                                                                                                              ~~~~~~~^^^^^^^^^^^^^
+  File "/private/tmp/claude-501/s/395372284326/scratchpad/swarm/algo-codes/synth.py", line 83, in lattice
+    r2=radius2(name,d*bb); LAT[name,bb]=(r2,)+tune(near,d,r2); print('   lattice',name,bb,'bits, squared radius',r2,'mse %.4f'%LAT[name,bb][1],flush=True)
+  File "/private/tmp/claude-501/s/395372284326/scratchpad/swarm/algo-codes/synth.py", line 64, in radius2
+    raise ValueError
+ValueError

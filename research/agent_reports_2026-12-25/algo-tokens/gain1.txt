@@ -1,0 +1,41 @@
+AM/GM spread in bits, static (whole life of the token):
+  layers x side       0.18495070541007586
+  heads in layer/side 0.13773436641091602
+  tokens in layer/side (heads summed): K 0.93 V 0.33; range over layers K 0.10-1.69 V 0.06-0.76
+  tokens in layer/side/head: K 1.68 V 1.24
+  per query block, past tokens only (block 1,3,7): K 3.47 4.08 4.68  V 2.50 3.20 3.81
+
+usable gain in bits per value (bits 1..8, 3-bit tag per 128-value vector = 0.023 counted when used)
+-- mean 2 bits
+  layer x side (known table, no tag)                   damage x0.819  gain +0.17 bits
+  layer x side x head                                  damage x0.653  gain +0.36 bits
+  first token at 8 bits, rest uniform                  damage x0.527  gain +0.54 bits
+  oracle: token (one tag per token and layer)          damage x0.099  gain +1.90 bits
+  oracle: token, K and V separate budgets              damage x0.096  gain +1.92 bits
+  oracle: token x side                                 damage x0.093  gain +1.95 bits
+  oracle: token x side x head                          damage x0.033  gain +2.74 bits
+  oracle: token, first token excluded from the sum     damage x0.186  gain +1.40 bits
+  oracle: all layers x token x side x head             damage x0.030  gain +2.80 bits
+  causal: token, mean past damage                      damage x0.347  gain +0.89 bits
+-- mean 3 bits
+  layer x side (known table, no tag)                   damage x0.828  gain +0.15 bits
+  layer x side x head                                  damage x0.638  gain +0.36 bits
+  first token at 8 bits, rest uniform                  damage x0.526  gain +0.51 bits
+  oracle: token (one tag per token and layer)          damage x0.069  gain +2.07 bits
+  oracle: token, K and V separate budgets              damage x0.067  gain +2.09 bits
+  oracle: token x side                                 damage x0.064  gain +2.13 bits
+  oracle: token x side x head                          damage x0.018  gain +3.03 bits
+  oracle: token, first token excluded from the sum     damage x0.129  gain +1.60 bits
+  oracle: all layers x token x side x head             damage x0.016  gain +3.12 bits
+  causal: token, mean past damage                      damage x0.353  gain +0.83 bits
+-- mean 4 bits
+  layer x side (known table, no tag)                   damage x0.839  gain +0.13 bits
+  layer x side x head                                  damage x0.639  gain +0.34 bits
+  first token at 8 bits, rest uniform                  damage x0.525  gain +0.48 bits
+  oracle: token (one tag per token and layer)          damage x0.063  gain +2.04 bits
+  oracle: token, K and V separate budgets              damage x0.061  gain +2.06 bits
+  oracle: token x side                                 damage x0.058  gain +2.09 bits
+  oracle: token x side x head                          damage x0.016  gain +3.01 bits
+  oracle: token, first token excluded from the sum     damage x0.117  gain +1.59 bits
+  oracle: all layers x token x side x head             damage x0.015  gain +3.09 bits
+  causal: token, mean past damage                      damage x0.370  gain +0.75 bits

@@ -1,0 +1,225 @@
+h tools, such as the later discovery that a significant part of the submission's content has been plagiarized (in which case we'd have to reject the paper). Similarly, our expectation is that the ideas, claims and results found in submissions are human-sourced, not produced by such tools.
+ Additionally, transparency is always good, so we also require that authors mention explicitly in their submission that they have used this tool, as a footnote on the first page.
+Q: When are authors expected to submit responses to reviews?
+ A: We strongly recommend that authors submit responses, including any revisions, no later than 2 weeks after the
+A: TMLR provides a similar experience to submitting to a conference –
+ double-blind, open access reviews, fast turnaround, and novel, unpublished content – but with a
+ rolling, year-round review process and evaluation criteria that focuses on technical correctness of claims
+ rather than more subjective, editorial measures. Consider submitting shorter manuscripts to TMLR, and
+ submitting extended works which incorporate previously published material to JMLR.
+Q: How long will it take to review my manuscript?
+A: TMLR does not make any guarantees, and manuscripts whose main body exceeds 12 pages are
+ subject to longer timescales, but in general the rolling review process aims to deliver a final decision
+ approximately 9 weeks after submission.
+Q: Are replications of previous research welcome?
+### COLM pol
+Policy on the use of Large Language Models: COLM 2026 will adopt the ICLR 2026 Policy on Large Language Model Usage, modified to not require LLM disclosure for minor assistance in the paper writing or code implementation of a paper. Our policy is: 
+Policy 1. Disclosure of LLM use in both research and reviewing.
+ In research, use of LLMs should be disclosed in the submitted paper, except for minor usage in paper writing or code implementation.
+ 🛑Must be disclosed: using an LLM to originate research ideas, using an LLM to write original content in the paper (including references), using an LLM to generate data or plots, using an LLM for evaluation
+ 🟢Okay not to disclose: using automated grammar-checking tools, feeding a paragraph to an LLM and asking it to fix typos, programming with a tool like CoPilot or Cursor. 
+ In reviewing, any use of an LLM should be disclosed, whether cosmetic or not.
+Policy 2. COLM authors and reviewers are ultimately responsible for their contributions, following the Code of Ethics policy that “researchers must not deliberately make false or misleading claims, fabricate or falsify data, or misrepresent results.”
+(These policies are also consistent with arXiv’s policy on LLM use, which was previously used at COLM 2025.)
+More detailed guidelines are forthcoming.
+Reviewing Guidelines. Reviewers and area chairs will be asked to follow the COLM reviewing guidelines (/Conferences/2026/ReviewGuidelines).
+OpenReview User Moderation Policy. New profiles created without an institutional email will go through a moderation process that can take up to two weeks. New profiles created with an institutional email will be activated automatically.
+Submission cap: No single person can be an author on more than 25 submissions to COLM.
+### ARR
+AI Writing/Coding Assistance Policy
+Generally, generative AI tools do not qualify for authorship. Their use for writing or coding, as well as its scope, must be disclosed in the Responsible NLP Checklist. Details should be included in the Acknowledgements section. For coding assistance, details may also be included in the README files.
+ARR follows the new ACL Policy on AI Writing Assistance, which recognizes the following cases are recognized as appropriate use of such tools:
+ a. Assistance purely with the language of the paper. This covers models used for paraphrasing or polishing the author’s original content, rather than for suggesting new content—similar to tools like grammar checkers, spell checkers, dictionaries, and synonym tools. The use of tools that only assist with proofreading, like grammar or spell checkers, does not need to be disclosed.
+ b. Short-form input assistance. This covers predictive keyboards or tools that offer suggestions during typing, that might be powered by generative language models. The use of such tools does not need to be disclosed.
+ c. Literature search. This covers search assistants, e.g., to identify relevant literature. The usual requirements for citation accuracy and thoroughness of literature reviews apply.
+ d. Low-novelty text. This covers the automatic generation of text about pre-existing ideas. Authors should specify where such automatically generated text was used, and convince the reviewers that the generation was checked to be accurate and is accompanied by relevant and appropriate citations. If the generation copies text from existing work, the publication ethics policy applies to that text. Authors need (for example) to acknowledge all relevant citations: both the source of the text used and the source of the idea(s).
+ e. New ideas. This covers when generative model output reads to the authors as new research ideas that would deserve co-authorship or acknowledgment from a human colleague (e.g., topics to discuss, framing of the problem), which the authors then develop themselves. As with all new ideas, the authors should conduct a literature search to determine relevant prior work and cite to ensure proper credit. The authors should disclose if models were used in this manner.
+ f. New ideas + new text. ACL does not consider a generative model to be an entity that can fulfill the requirements of co-authorship.
+In all cases, all authors are fully responsible for the correctness of their methods, results, and writing. They should check for potential plagiarism, both of text and code.
+The full text of the submissions should be addressed exclusively to the human readers, and clearly visible to them. Submissions attempting to manipulate their machine ‘readers’, e.g. via prompt injections, may be desk rejected. The same goes for the camera-ready versions of papers to be published in ACL Anthology; papers with attempts at manipulation may have to be retracted.
+33: Step 1 – Centralized Rolling Review: Authors submit papers to a unified review pool on ARR’s published cycle deadlines. Review is handled by an area chair (AC), and revision and resubmission of papers are allowed.
+103:Variations on the above citation format are acceptable as long as anonymity is preserved. Papers violating the above originality requirements may be desk rejected.
+108:ARR is subject to the ACL Policies for Review and Citation, which were updated in early 2024. Beginning February 15, 2024, there is no anonymity period or limitation on posting or discussing non-anonymous preprints while the work is under peer review. However, the current policy does incentivize
+111:Please notice that once the submission deadline has passed, no changes to the list of authors are allowed. There are additional authorship rules for resubmissions (see below).
+114:In cases where a preprint has been superseded by a refereed publication, the refereed publication should be cited in addition to or instead of the preprint version.
+122: ARR + ARR: For the sake of clarity, this policy also covers ARR itself; authors may not resubmit to ARR work that is already under review to ARR. As of 2023, ARR does not have overlapping cycles, and so this is a moot point.
+124:Resubmission Policy
+125:Authors may resubmit to ACL Rolling Review.
+### NIPS
+We expect authors to document their methodology clearly for upholding scientific rigorousness and transparency standards. The use of agents and/or LLMs in implementing the method should be described in the experimental setup section (or equivalent) if it is an important, original, or non-standard component of the approach e.g. if the paper is about using an LLM as a search heuristic. The use of spell checkers and grammar suggestions, aid for editing purposes, and basic code assistance does not need to be documented. 
+Further, authors are responsible for the entire content of the paper, including all text, figures, and references. Therefore, while authors are welcome to use any tool they wish for preparing and writing the paper, they must ensure that all content is correct and original. For example, high-level instructions could potentially result in hallucinations when generating plots, risking scientific integrity. There have been many cases of hallucinated citations in literature review, which violates the NeurIPS Code of Conduct. It is the author’s responsibility to verify the tools are used in a scientifically responsible manner. Relatedly, as you are the one taking responsibility for the work, agents and LLMs cannot be authors.
+Finally, we note that attempts at prompt injections as well as other attempts to manipulate reviewing is strictly prohibited.
+Preprints
+The existence of non-anonymous preprints (on arXiv or other online repositories, personal websites, social media) will not result in rejection. If you choose to use the NeurIPS style for the preprint version, you must use the "preprint" option rather than the "final" option. The public versions of the submission should not say "Under review at NeurIPS" or similar. Reviewers will be instructed not to actively look for such preprints, but encountering them will not constitute a conflict of interest. Authors may submit anonymized work to NeurIPS that is already available as a preprint (e.g., on arXiv) without citing it.
+Note: While having a nonanonymized preprint alone is not a violation of the double-blind reviewing policy, aggressive advertising of papers under submission may be deemed a violation. The spirit of these rules is to allow authors both the date-stamp of a public preprint and making work available to the scientific community in a timely manner while also protecting the integrity of the double blind review process. 
+Dual Submissions
+### TACL
+      }rǱCAx!`S"gfŞ>= Ǳ~sn6bOc/A(~/3{$!Z+l蟪Ϭ;w~__JU6#ch"k$5$wy6ksK|vʢi.hYviIӔ,53/ksZu'yuִٌ9w>ü#W0*594]5K$ϊצAkK*fĄ]B,k;4XmN&,&b}3դKul&U^d(u1+쩵rNTpꦹ
+4MφSVi7mֶUo&Dd+L:YIm"]H&*+Ƴ#O־i'tk`&Ƿw*9T?I8s{;Gin,O #\&rݚl
+/G`4g%EqR93ZzuV4$+߮p+mhLB=pe4Yk\&BE wb ֣yRb3YJxܽn GuD]^&)Qپt#"d۔1u>>A{Qzx3?6
+a4dx"K TA[#wEzt(sK𼨳UR܆Sg&Yk)5)\ǮrSɡ-+ә{;Qx>"W]d{dBs2JXvAˬKاr햰k}FƖC?7XD^:*GI]^_]+ƶU:: 0_/F*AAϻ#
+OtFvSue@◼y[wyɱ!;f#&1A2EW^hHMhy=mc.EmctigsQ:>i=:#?j٦d.˺!}c [gMͬ^Uy7Y4I9d/&(eX!Ւ2iMZlM.-DwiT2H-hی&[b'#"ԗ|gߞpl89ϞpN%8imI FYnM67rֱL~a E3( tӛ8P5&.%p#oU=
+WWSzr/Xl?R@~`7uY>pc1ȐRNصnG0bmfώh+x=ڟM^t@QXy$x(ңHUf#f4z: 
+H9(_S#&LS9_׸_De[&dea1$޺/䈝r1fش,. t`FCw4[fvwo/0-ECάLF! y:o@/;
+ZX4jnj=%nfbI$-a2ItK)l(5?iy$]`l">]xu6",#FS;pBU,>*+H S4}E$bKR|XDLcsaA|6&Ƽ7m|W^+'a4*A$Sq("F0Mycy"$8
+T$
+(h&%BȌuhbg2$@U}ԐØ&CՕ#!c0piU&nuc1n_$Ŕi:gJ]__lSU*6'?Fp@`mc'b:3qi6l'l
+Y:DK )Ya+S,?"`pyi_NxymC3#6!'67f,׋
+'$iKdb>ǑX~G9F!il_o{{ik;I) ,6`%^\,6!VPW{(WHj}-BI?6'CT)Jpᘝ압U}V/DY{}#raߌ8hbI4@ O,5s2̻-g:BAm>Ͷ'y!:Ɉ MEÚؾXXvuLj
+~XZ`3S1k.@?@74&~
+JYSN q%
+@!?U8\VF
+ 8pd _̀.CNֽҠ{1Q,4sorʥFIXVqsuaY#a"qe̔,Z0nL|j.76L+a6ϝk&GATwJ"4d'_\)>འI+%Rʍ$nkLj7!D{"?9u;m+mGX_?"Q;t$}hԗ|w|퐔A>^W'Nb^xWeͰ+,TeĜ
+r>K[7loNҔHKq
+{#,\&+dRWI
+_q1:ýJ
+=&p=OF,TS~0Lى_U'oz±*,
+d isrݐLȠSFAF'O1yZ]$wАe_ !v&C~W,|
+9BX{K(1?*av!kl_jJ|)K^NHsIj{UVo=%Y EsW䗠H+fVB+sB9{WqɳŲ5h>؝_ĝ}>O>&^,c!5PlCZwB(厺C˪c&rN{eȧ3e't71َ1Vj4*|qߎ
+j}B|vK2¸w#)H]{RfQ9Z+u#>.xcuM&F"JCU'e_HC0&TV(_'s-spTMsFeZKgɅm=d3q!%l+J$`A?BD'Z'_L9W |qѤ ENxڴߟ|H$co{4Ƅ0+ښjb(diFiK*hHHaۂ@d>&Rpdyy36cB{8m!+~ҭIdLҡ78ތȺaEiL:b;BYIp1zYn'T坣_^[Cء߯gޚ|Q|= =/:@ٛ#|ɦ$Ko@Iέ.8`gǠ
+عL7IcwxlؽݎM T>l K?J}~D}|8ɠb;&%d#CYCq^(YYkHPnN
+-ԝE@`YڸR!{jșγ[Cy8G%"xr
+W-ѭXgoASA!4_+1RJ%66"Ӛ$2UY5QhY%.(rr#vU㫃7bp;I\RC%v>py؊t"tG^tj*$.\Wl:*Hv沛Mz4QJ.')q`jY!NMxz
+ؓT[$kYlYwPza'2r*@(>4raygG] ngz/`Qar LbMG%Z;sDSHJP$[IUr"X bGPD+іr(1},Pld[y $Ʀ|#.ב/Ks NP6VM-݅a>eiǟؓY$O;Z-
+B4Lkk+hŲfǉ#{)Ki"p˦Y*ka>&mϖ,[nJ&=s]_{w7W%clָky/;B窴s_[k흒%YC_'%˃rr|EG7ڇ!on$\w:,/}ds~7BJOZٜpӼwpП`EX8GD,EH8HdkįjpU%́}q99oc01h@eFT;;vNK]["͗wҕc;zs.wgOIH0V(
+d[Iϡٕ7{b1q"[?Lq9Tg{nci x ]}q'n FGG\~/ُw$.).g!͙N%r2t"޸`}Br|s׵F0
+V/C9-Z2u鉢%FTB
+### AI file
+# AI Usage Disclosure — Project Mnemosyne
+
+> **Status:** Running disclosure, last updated 2026-12-23 (Session 19: arXiv top-venue exemplar study, Page-2 Teaser Figure 1, 29-page zero-jargon manuscript restructure, 146-check claim gate, and Round-3 independent subagent sign-off). This file must be updated whenever AI assistance materially contributes to code, experiments, analysis, or manuscript text.
+
+## 1. Summary
+
+Project Mnemosyne is developed with substantial AI assistance under human direction. AI agents have been used for code design and implementation, debugging, test and benchmark orchestration, literature search and metadata retrieval, documentation, and research-protocol drafting. The human user has not yet performed a line-by-line independent verification of all code, citations, or results. **No re
+
+**The model in use for the current goal-v2 session is `MiniMax-M3.1-Flash`**, as identified by the running harness; the exact provider-side model version and its parameters are not known to the authors. **The AI-authored prose in this repository has NOT been independently audited** - see §3 and §5.
+
+All numerical results recorded in DEVLOG.md, benchmark JSON files, and research/RESULTS.md must come from executed commands whose outputs are retained in the repository/workspace. The AI agents were instructed not to fabricate results, measurements, or citations. The disclosure below records what was done, the tools involved, and known incidents where AI-generated work required correction.
+
+## 2. AI Systems and Roles
+
+| Period (local) | Tool / agent | Model / identity as recorded | Roles in this project |
+| :--- | :--- | :--- | :--- |
+| 2026-12-11 to 2026-12-14 | Google Antigravity coding agent (local desktop environment) | Local conversation logs label model turns with internal names such as `gemini-4-neon-high` and `gemini-4-hydrogen-high`; described to the user as Gemini 4 family models | Autonomous implementation and maintenance of Phases 0–9 / Milestones 1–3, later Milestone 4 Wave 1–2 (Rust runtime/kernels/tests/ben
+| 2026-12-15 | DeepSeek Harness (DSH) coding agent | DeepSeek-Flash (as identified by the running harness) | Read the prior Antigravity conversation transcript for handoff; fixed clippy/test failures in the Phase 12 work; calibrated two flawed Phase 12 tests (documented in DEVLOG/research); completed Milestone 4 Wave 2 commits locally; corrected M4 survival budgets after pilot failures; launched a
+
+| 2026-12-16 | DeepSeek Harness (DSH) coding agent | MiniMax-M3.1-Flash (as identified by the running harness) | Continued the autonomous research roadmap: added the runtime-derived per-layer KV schedule (`--kv-profile auto`) and the `kv-stats` diagnostic; ran the predictor robustness study (§3.6.23) and the task-level needle payoff experiment (§3.6.26); performed a **full-text** prior-art revie
+| 2026-12-16 (goal-v2, `W4` + `W1` groundwork) | DeepSeek Harness (DSH) coding agent | MiniMax-M3.1-Flash (as identified by the running harness) | Executed the Workshop Plan v2 `W4` deliverables (reproducible paper-build pipeline, artifact-only figure generator, bibliography generator that fails on an uncited key), the `W1` de-saturating pilot (`research/RESULTS.md` §3.6.27) and the `W1` runner g
+
+| 2026-12-16 (goal-v2, W3 + W6 + the paper-claims gate) | DeepSeek Harness (DSH) coding agent | MiniMax-M3.1-Flash (as identified by the running harness) | Measured the **one-pass competitor proxies** (ARKV-style attention entropy/variance/kurtosis, RateQuant-style Q/V activation norms) against the measured per-layer fragility on the 0.5B **and** SmolLM2-360M, with an **independent PyTorch re-deri
+| 2026-12-17 (Session 14: goal-v2 audit, `W2c`/`W5`/clean `W3`+`W6`, and camera-ready 4-page draft) | Google Antigravity coding agent (local desktop environment) | Antigravity agent resuming after DSH quota exhaustion | Performed full scientific and engineering audit of the Workshop Plan v2 codebase; discovered and fixed **two critical scientific bugs** in prior AI-authored probes (the `W3` causal
+| 2026-12-22 to 2026-12-23 (Sessions 17–19: J7 forensic audit resolution, locked 3-stage confirmation, arXiv-exemplar manuscript restructure, and three-round subagent peer review) | Google Antigravity coding agent (local desktop environment) | Antigravity coordinator + defined read-only review subagents (`pdf-layout-reviewer`, `academic-manuscript-reviewer`) | Session 17 implemented native Rust 
+
+The model identifiers above are those available in local logs/system context. Exact provider-side model version identifiers and parameters are not fully known to the authors. The local Antigravity conversation transcripts and task logs live outside the submitted repository (under the user’s local profile); they were used as operational handoff material and are not part of the peer-review artifac
+
+## 3. Human Contributions and Oversight
+
+- The human user defined the project mission, engineering principles, hardware assumptions, milestone structure, and acceptance criteria; selected the model/benchmark scope; authorized autonomous work and local git checkpoints; and explicitly requested some actions (for example, an earlier commit-and-push request).
+- The human user set the requirement not to push code or publish releases without approval; the repository records which pushes occurred when requested.
+- The human user has **not** yet independently verified: source-code correctness beyond compiled/tested behavior, all citation metadata, benchmark protocol fairness, statistical analyses, or the claims in research documents. Human review is a required next step before any external submission.
+- No human co-author or independent reviewer has signed off on the research/ documents as of 2026-12-15. AI systems are not authors and cannot take responsibility for the work.
+
+## 4. AI Activities in the Research Process
+
+### Literature search and references
+- Web search and page-fetch tools were used by the DSH agent on 2026-12-15 to locate candidate papers on adaptive KV-cache compression, eviction, mixed precision, tiered/memory-aware inference, and on-device memory management.
+- Bibliographic metadata in `research/references.bib` (titles, authors, dates, arXiv IDs, some venues) were copied/structured from arXiv abstract pages, proceedings listings, and search-result metadata on that date. **Most full papers were not read beyond abstracts.** Venue fields were omitted where they could not be verified; one or more may still be wrong or outdated. Human verification against 
+test-00000-of-00001.parquet
+test.jsonl
+to_jsonl.py
+##### 2402.02750    58772  KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache Skip to main content  Report GitHub Issue  ×  Title:  Content selection saved. Describe the issue below:  Description:  Submit without G
+   1 A100 
+  14 Mistral-7B;    8 Llama2-13B;    6 Llama2-7B;    6 Llama-2-7B;    6 Llama-2-13B;    5 Llama-3-8B;    1 OPT-175B;    1 Llama3-8B;    1 Llama-2-13B and Falcon-7B; 
+LongBench(12) GSM8K(11) passkey(3) Needle-in(2) MMLU(1) 
+ Yet, with larger batch sizes and longer context lengths, the key-value (KV) cache, which stores attention keys and values to avoid re-computations, significantly increases mem
+r, there is a lack of in-depth studies that explore the element distribution of KV cache to understand the hardness and limitation of KV cache quantization
+This bottleneck becomes more pronounced with larger batch sizes and longer context lengths
+ For instance, in 540B PaLM, with a batch size of 512 and a context length of 2048, KV cache alone can take 3TB
+There is a lack of in-depth studies that explore the element distribution of KV cache to understand the hardness and limitation of KV cache quantization
+ In practice, we set R≤128 and the sequence length lprompt+lgen is often much longer than R
+Thus, we evaluate KIVI under the normal context length and long context setting, respectively
+github.com/jy-yuan/KIVI.
+##### 2401.18079   102827  KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization  Report GitHub Issue  ×  Title:  Content selection saved. Describe the issue below:  Description:  Submit without 
+   8 A100    5 A6000 
+  36 LLaMA-7B;   12 LLaMA-2-7B;    7 LLaMA-65B;    5 Mistral-7B;    5 Llama-2-70B;    3 LLaMA-13B;    2 Llama-3-8B;    2 Llama-2-7B;    2 LLaMA-7B model with 10M;    1 Llama-3-8B and Llama-3-70B;    1 Llama-3-70B;    1 Llama-3 and Mistral-7B; 
+perplexity(42) passkey(5) RULER(4) LongBench(4) 
+KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization
+2 Long Context Length Evaluation
+A Memory Bottlenecks for Long Context Length Inference
+S Limitations
+KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization
+Our method enables serving LLaMA-7B with a context length of up to 1 million on a single A100-80GB GPU and up to 10 million on an 8-GPU system
+In order to improve the capabilities of LLMs, there is significant interest in increasing the context lengths of LLMs
+github.com/SqueezeAILab/KVQuant.
+##### 2508.04257    63773  KVSink: Understanding and Enhancing the Preservation of Attention Sinks in KV Cache Quantization for LLMs Skip to main content  Report GitHub Issue  ×  Title:  Content selection saved. Describe the 
+   1 A100 
+  17 LLaMA2-7B;    4 Mistral-7B;    3 LLaMA3.2-3B;    3 LLaMA3-8B;    3 LLaMA2-13B;    2 LLaMA3.1-8B;    2 LLaMA2-70B;    1 LLaMA3.2-1B;    1 LLaMA3-8B and LLaMA3.1-8B; 
+perplexity(2) WikiText-2(2) MMLU(1) 
+However, as the batch size and context length increase, the oversized KV caches become a significant memory bottleneck (Liu et al
+ens has proven effective in mitigating performance degradation, existing practices and understanding still have several limitations:
+he role of attention sinks during LLM inference and their interplay with KV quantization, addressing the aforementioned limitations and advancing research in LLM compression and interpretability
+•Extensive experiments demonstrate that KVSink addresses the limitations of existing Preserve-First-N (PFN) strategy, providing more effective preservation with negligible overhead
+However, to preserve attention sinks, KVQuant only excludes the first token during calibration and quantization, a limitation that KVSink aims to enhance
+A survey on large language models: Applications, challenges, limitations, and practical usage
+Kvquant: Towards 10 million context length llm inference with kv cache quantization
+##### 2606.09864   180716 Alignment Collapse Under KV Cache Quantization: Diagnosis and Mitigation  arXiv:2606.09864v3 [cs.LG] 5 Nov 2026  Bruce Changlong Xu∗ Stanford University brucechanglongxu@stanford.edu  Adarsh Kumarap
+   4 RTX 3090    1 A100 
+  68 Mistral-7B;   67 Qwen-2.5-7B;   56 LLaMA-3.1-8B;   37 Gemma-2-9B;   36 DeepSeek-7B;   23 Mixtral-8x7B;   17 Qwen-2.5-72B;   13 Mistral-Small-24B;    2 Qwen2.5-7B;    2 Qwen2.5-72B;    2 Qwen-2.5-7B and Mistral-7B;    2 Mixtral-8x7B and Yi-1.5-34B; 
+AdvBench(83) perplexity(19) HarmBench(10) IFEval(8) WikiText-103(2) 
+ As context lengths scale to hundreds of thousands of tokens, the cache increasingly
+Wilson 95% confidence intervals (CIs) are used throughout (Appendix A)
+ We report PCR with a bootstrap
+confidence interval and enlarge the calibration set whenever that interval spans a prescription
+ Results are deterministic across seeds, context lengths, and
+5-72B (Appendix D); bootstrap resampling of 20-prompt
+Limitations
+github.com/Adarsh321123/kv-quantization-alignment
+## 2501.16383
+tion process is highly efficient, taking less than five minutes on a single RTX 4090 GPU for the LLaMA-2-7B model using the WikiText-2 dataset.
+In our experiments, we utilize a context length of 40K, segmented into 40 intervals.
+Evaluations are conducted on LLaMA-2-7B Liu et al. (2024a) with a 8-NVIDIA 4090D (24GB) setup, FlashAttention Shah et al. (2024) enabled.
+The batch size is progressively increased with an input length of 500 tokens until an out-of-memory (OOM) error occurs.
+Data engineering for scaling language models to 128k context.
+## 2503.24358
+he KV cache. In the case of an LLaMA-2 7B model with a batch of 4 queries and a context length of 2048, the memory requirement is 2×4×2048×32×32×128×2​ bytes≈4​ GB
+## 2505.18610
+ algorithmic performance, these long-CoT reasoning LLMs are trained to generate up to 128K tokens with multiple complex rationales from different perspectives Guo et al.
+echnique that has already been well explored in short-context scenarios (e.g., <8K tokens).
+For low-frequency channels after RoPE, which have a period of over 32K tokens, calibration using short sequences (e.g., 2K tokens) fails to accurately reflec
+prove model performance, it introduces excessively more decoding tokens (e.g., >32K tokens per request) and large GPU memory overhead.
+ can easily calculate the memory budget for each transformer block based on the maximum context length of the target long-CoT LLM.
+## 2504.19874
+All experiments are performed using a single NVIDIA A100 GPU.
+Data engineering for scaling language models to 128k context.
+## 2503.24000
+tance, to serve a LLaMA3-70B model with FP16 format, a batch size of 512, and a prompt length of 2048, it requires 130GB of storage space for mode
+#### 2607.17019
+ Comments: | 
+ 16 Pages, 4 Figures | 
+18:Abstract
+19-1 Introduction
+20-2 Related Work
+21-3 Method
+--
+57:Abstract
+58-We study whether Sketched Isotropic Gaussian Regularization (SIGReg), the anti-collapse objective of the self-supervised learning method LeJEPA, can reshape representations during standard autoregressive language-model pretraining, and when the resulting geometry helps quantization of the key/value (K/V) cache. We train 110M-parameter Llama-style models with standard multi-head attention on 10B FineWeb tokens and report three findings. (1) With a regularization weight of λ=0.01, SIGReg reduces hidden-state pairwise-cosine anisotropy by 38% across three paired seeds. Perplexity increases by less than 0.35% in every pair, with no consistent zero-shot loss. (2) This change does not propagate from hidden states to the K/V cache. Applying SIGReg directly to the keys (K) and values (V) during continued training, however, reduces mean cache anisotropy by 94% across four checkpoints. Matched continuations without the K/V term—including a cross-entropy-only (CE-only) control—leave cache anisotropy nearly unchanged, and the frozen-trunk probes we tested do not reproduce the effect. An exploratory rank-16 low-rank adaptation (LoRA) run recovers most of the metric change at lower full-precision cost, but not the quantization tolerance below. Single-tensor variants show each cache term reshaping its own tensor; K dominates the combined change because its baseline anisotropy is much larger. (3) With symmetric 3-bit quantizers that use no grouping and no transform, per-channel scaling is less damaging than per-token scaling only for the models trained with the direct K/V term, in all three seeds; for every other model, per-token scaling is less damaging. Under that same per-channel scheme, the baseline incurs 4.3–7.9× the directly regularized model’s increase in negative log-likelihood (ΔNLL). In absolute terms that model carries a +0.10-nat full-precision handicap: on the original group-free grid, its end-to-end best-configuration margin over the baseline is +0.011–+0.261 nats across seeds at 3 bits and reverses sign at 4 bits. Under the full simulated KIVI-style configuration (mixed arrangement, zero-points, grouped scales), however, all seven training conditions reach near-parity at nominal 3–4-bit widths, and an approximately storage-matched comparison over four of the seven conditions lands the same way. In this regime (110M parameters, multi-head attention only), the training intervention helps when quantizer scales are coarse; the advantage vanishes under the tested combination of token-local grouping, mixed K/V scaling, and zero-points. To our
+59-Reviewed on OpenReview: https://openreview.net/forum?id=vPYlyHPomp
+5.2 Paired confirmation at λ=0.01 (n=3 seeds)
+e language-model pretraining, and when the resulting geometry helps quantization of the key/value (K/V) cache. We train 110M-parameter Llama-style models with standard multi-head attention on 10B FineWeb tokens and report three findings. (1) Wi
+h a regularization weight of λ=0.01, SIGReg reduces hidden-state pairwise-cosine anisotropy by 38% across three paired seeds. Perplexity increases by less than 0.35% in every pair, with no consistent zero-shot loss. (2) This change does not pro
+nnel scaling is less damaging than per-token scaling only for the models trained with the direct K/V term, in all three seeds; for every other model, per-token scaling is less damaging. Under that same per-channel scheme, the baseline incurs 4.3
+the original group-free grid, its end-to-end best-configuration margin over the baseline is +0.011–+0.261 nats across seeds at 3 bits and reverses sign at 4 bits. Under the full simulated KIVI-style configuration (mixed arrangement, zero-point
+, and an approximately storage-matched comparison over four of the seven conditions lands the same way. In this regime (110M parameters, multi-head attention only), the training intervention helps when quantizer scales are coarse; the advantage
+ autoregressive pretraining, and at what cost? Yes: it consistently reduces hidden-state anisotropy across three paired seeds at a small perplexity cost, with no consistent zero-shot loss (§5.1–§5.3).
+ons. These findings have limitations (§7). First, the study is limited to relatively small models: all experiments use 110M-parameter models with standard multi-head attention, one corpus, and one tokenizer. Second, the causal relationship bet
+is is correlational (§6). In addition, quantization is simulated, not deployed, and the main comparisons rest on three seeds.
+110M Llama trunkCE +λ⋅SIGReg(h)FineWeb, 10B tokensλ sweep+ 3 seedsλ=0.01checkpointgate
+Figure 1: Pipeline. Stage 1 characterizes CE+λ⋅SIGReg (h) pretraining (dose–response + paired seeds). Stage 2 asks whether the K/V cache’s geometry can be changed: of the pre-specified probes only the trunk-adapted on
+the sample axis of the empirical characteristic function (B=8); m=1024, directions resampled every step. The trunk is a 110M Llama-style decoder (Touvron et al., 2023) (d=768, 12 layers, 12 heads, feed-forward width 2048, vocab 32000, tied hea
+110M Llama-style models pretrained on FineWeb sample-10BT (Penedo et al., 2024) for 10B tokens (610,352 steps × 8×2048)
+eval window). The dose–response sweep ran once (seed 42, May 2026 stack); the {baseline, λ=0.01} confirmation ran at seeds {42,43,44} on a rebuilt virtual environment (venv). The rebuild shifted absolute perplexity by −1.8%/−1.9% on the t
+Qwen3-8B values/token 73728 weights Q4_0 GB 4.61 int8+FP32 scale/32 GB 9.21 4K: FP16 0.60 GB, 4.25b 0.16, 3.25b 0.12; 8K: FP16 1.21 GB, 4.25b 0.32, 3.25b 0.25; 16K: FP16 2.42 GB, 4.25b 0.64, 3.25b 0.49; 32K: FP16 4.83 GB, 4.25b 1.28, 3.25b 0.98;
+Llama-3.1-8B values/token 65536 weights Q4_0 GB 4.52 int8+FP32 scale/32 GB 9.03 4K: FP16 0.54 GB, 4.25b 0.14, 3.25b 0.11; 8K: FP16 1.07 GB, 4.25b 0.29, 3.25b 0.22; 16K: FP16 2.15 GB, 4.25b 0.57, 3.25b 0.44; 32K: FP16 4.29 GB, 4.25b 1.14, 3.25b 0.87;
+Qwen2.5-7B values/token 28672 weights Q4_0 GB 4.28 int8+FP32 scale/32 GB 8.56 4K: FP16 0.23 GB, 4.25b 0.06, 3.25b 0.05; 8K: FP16 0.47 GB, 4.25b 0.12, 3.25b 0.10; 16K: FP16 0.94 GB, 4.25b 0.25, 3.25b 0.19; 32K: FP16 1.88 GB, 4.25b 0.50, 3.25b 0.38;
+Qwen3-4B values/token 73728 weights Q4_0 GB 2.26 int8+FP32 scale/32 GB 4.52 4K: FP16 0.60 GB, 4.25b 0.16, 3.25b 0.12; 8K: FP16 1.21 GB, 4.25b 0.32, 3.25b 0.25; 16K: FP16 2.42 GB, 4.25b 0.64, 3.25b 0.49; 32K: FP16 4.83 GB, 4.25b 1.28, 3.25b 0.98;

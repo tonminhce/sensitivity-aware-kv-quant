@@ -1,0 +1,31 @@
+A. additive prediction from the Fisher tables (allocated on tune, scored on validation articles 0-11) against the measured KL gain; bits, mean of the four budgets
+  qwen3-1.7b  rot  spread layerxKV 1.15, + heads 1.33 | predicted dp 0.43 head 0.59 | measured dp 0.73 head 0.84 | by budget pred/meas dp [[0.55, 1.48], [0.41, 0.57], [0.36, 0.49], [0.38, 0.4]]
+  qwen3-1.7b  diag spread layerxKV 0.29, + heads 0.42 | predicted dp 0.12 head 0.27 | measured dp 0.11 head 0.23 | by budget pred/meas dp [[0.08, 0.07], [0.15, 0.08], [0.13, 0.14], [0.15, 0.15]]
+  phi4-mini   rot  spread layerxKV 0.26, + heads 0.42 | predicted dp 0.14 head 0.24 | measured dp 0.17 head 0.25 | by budget pred/meas dp [[0.11, 0.16], [0.18, 0.2], [0.07, 0.13], [0.2, 0.19]]
+  phi4-mini   diag spread layerxKV 0.19, + heads 0.34 | predicted dp 0.10 head 0.21 | measured dp 0.10 head 0.22 | by budget pred/meas dp [[0.16, 0.13], [0.1, 0.1], [0.07, 0.08], [0.08, 0.1]]
+B. K/V threshold: (b+1,b-1) beats (b,b) iff S_K/S_V > 4 under 4^-b. ratio r from Fisher @4 (tune+validation), predicted and measured KL(b+1,b-1)/KL(b,b)
+  qwen3-1.7b  paper b=3 r=   41.89 predicted 0.34 measured 0.60
+  qwen3-1.7b  paper b=4 r=  137.62 predicted 0.28 measured 0.70
+  qwen3-1.7b  rot   b=3 r=   19.65 predicted 0.43 measured 0.12
+  qwen3-1.7b  rot   b=4 r=   20.78 predicted 0.42 measured 0.33
+  qwen3-1.7b  diag  b=3 r=    2.14 predicted 1.44 measured 1.60
+  qwen3-1.7b  diag  b=4 r=    2.23 predicted 1.41 measured 1.45
+  phi4-mini   paper b=3 r=    9.56 predicted 0.60 measured 1.61
+  phi4-mini   paper b=4 r=    6.13 predicted 0.78 measured 0.82
+  phi4-mini   mid   b=3 r=    7.33 predicted 0.70 measured 0.43
+  phi4-mini   mid   b=4 r=    6.02 predicted 0.78 measured 1.14
+  phi4-mini   rot   b=3 r=    3.21 predicted 1.14 measured 1.28
+  phi4-mini   rot   b=4 r=    3.64 predicted 1.06 measured 1.15
+  phi4-mini   diag  b=3 r=    2.29 predicted 1.39 measured 1.69
+  phi4-mini   diag  b=4 r=    2.40 predicted 1.35 measured 1.37
+C. length: slope of log2(damage of older tokens per query) on log2(number of older tokens), blocks 1..7
+  pooled 0.10, 95% bootstrap over layers [0.04, 0.16]; by document [0.15, 0.05]; Keys 0.15 Values -0.04; dilution (evenly spread attention) would be -1
+  effective number of older tokens m^2/sum p^2 (median over layers, query heads), blocks 1..7: [3.2 4.8 6.5 7.7 6.9 8.9 7.7] slope 0.49 | mass m slope 0.25
+D. three-group formula, cap 8 bits: gain at length t from block-7 damage shares, B=4:
+  shares token0/recent/old (0.2, 0.69, 0.11) t=512..16384: [1.15, 1.34, 1.45, 1.51, 1.55] ceiling 1.59
+  shares token0/recent/old (0.05, 0.75, 0.2) t=512..16384: [0.77, 0.93, 1.03, 1.09, 1.13] ceiling 1.16
+  shares token0/recent/old (0.35, 0.55, 0.1) t=512..16384: [1.23, 1.41, 1.51, 1.57, 1.62] ceiling 1.66
+E. scale invariance on real tensors
+  layer 0 squared attention error with M times 1, 8, 1/8, 7.3: ['15.3695', '15.3695', '15.3695', '15.3695'] | rescaled Keys/Queries k*c, q/c without a map: ['1269.9', '1269.9', '1269.9']
+  layer 13 squared attention error with M times 1, 8, 1/8, 7.3: ['25.5576', '25.5576', '25.5576', '25.5576'] | rescaled Keys/Queries k*c, q/c without a map: ['448.214', '448.214', '448.214']
+  layer 27 squared attention error with M times 1, 8, 1/8, 7.3: ['7.67001', '7.67001', '7.67001', '7.66998'] | rescaled Keys/Queries k*c, q/c without a map: ['1437.66', '1437.66', '1437.66']

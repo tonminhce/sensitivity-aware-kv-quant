@@ -1,0 +1,193 @@
+--- a/research/explore_allocation.py
++++ b/research/explore_allocation.py
+@@ -44,13 +44,64 @@
+     skip = 0  # first tokens kept unquantized
+     leaf = None  # gradient pass: [Key, Value, their zero offsets]
+     tap = False
++    # coarse-to-fine reads: every Key is scanned with its two leading bits; the other Key bits and the Values are
++    # read only for tokens whose coarse probability exceeds tau for a Query head of the group
++    tau = None
++    scan = 2  # 0: Keys are read in full, only the Values are selected
++    centre = False  # quantize Keys minus their mean over the calibration articles (constant per Query, so softmax ignores it)
++    total, mean = {}, {}
++    read = None  # [bytes read, bytes of the uniform cache], summed over layers, KV heads and decoded rows
+ 
+ 
++# decoded value of the codes sharing two leading bits, in steps: mean of a Gaussian vector in the inner and outer cells
++CELLS = {3: (0.888, 2.860), 4: (1.721, 5.481), 5: (3.375, 10.722), 6: (6.746, 21.428), 8: (26.983, 85.711)}
++
++
++def nested(x, bits):
++    """(all bits, two leading bits) of the codes of `ex.quant` with code mid and the clipped scale."""
++    n, top, best = 2 ** (bits - 1), x.abs().amax(-1, keepdim=True), None
++    top = torch.where(top == 0, torch.ones_like(top), top)
++    for c in ex.CLIPS:
++        s = top * c / n
++        y = (torch.clamp(torch.floor(x / s), -n, n - 1) + 0.5) * s
++        e = (y - x).pow(2).sum(-1, keepdim=True)
++        best = (y, s, e) if best is None else tuple(torch.where(e < best[2], a, b) for a, b in zip((y, s, e), best))
++    y, s, _ = best
++    lo, hi = CELLS[bits]
++    return y, torch.sign(y) * torch.where(y.abs() > s * n / 2, hi, lo) * s
++
++
++def refine(query, key, value, mask, scaling, bits, mk, mv, mean):
++    """Attention output of coarse-to-fine reads. One FP32 scale per stored vector and one FP32 running sum of Values per head."""
++    (kb, vb), rep, d = bits, query.shape[1] // key.shape[1], key.shape[-1]
++    many = lambda x: x.repeat_interleave(rep, 1)  # noqa: E731
++    fine, coarse = nested((key - mean) @ mk[0].transpose(-1, -2), kb)
++    v = ex.coded(value, vb, mv, 1)
++    q = query @ many(mk[1][None])  # M^-T q
++    full = q @ many(fine).transpose(2, 3) * scaling + mask
++    first = q @ many(coarse).transpose(2, 3) * scaling + mask if A.scan else full
++    seen = mask > torch.finfo(mask.dtype).min / 2
++    pick = (torch.softmax(first, -1) > A.tau).unflatten(1, (-1, rep)).any(2) & seen[:, :1]  # [1, KV heads, rows, tokens]
++    probs = torch.softmax(torch.where(many(pick), full, first), -1)
++    w, count = pick.to(v.dtype), seen[:, :1].to(v.dtype).sum(-1, keepdim=True)
++    unread = (value.cumsum(2) - w @ v) / (count - w.sum(-1, keepdim=True)).clamp(min=1)  # mean Value of the tokens not read
++    head = probs * many(w)
++    out = head @ many(v) + (probs - head).sum(-1, keepdim=True) * many(unread)
++    c = 2 if A.scan else kb
++    n = w.sum(-1, keepdim=True)
++    if A.read is not None:
++        A.read[0] += float((count * (c * d / 8 + 4) + n * ((kb - c + vb) * d / 8 + 4) + 4 * d).sum())
++        A.read[1] += float(count.sum()) * key.shape[1] * ((kb + vb) * d / 8 + 8)
++    return out, probs
++
++
+ # --------------------------------------------------------------------------- attention
+ def attention(module, query, key, value, attention_mask, scaling, dropout=0.0, **_):
+     """As in explore_kv_transforms, plus: offsets for gradients, unquantized first tokens, causal KIVI groups."""
+     i, S = module.layer_idx, ex.S
+     if S.stats is not None:
++        s, n = A.total.get(i, (0.0, 0))
++        A.total[i] = s + key[:, :, 1:].sum(2, keepdim=True), n + key.shape[2] - 1  # without the first token, an outlier
+         return BASE(module, query, key, value, attention_mask, scaling)
+     rep = query.shape[1] // key.shape[1]
+     exact = None
+@@ -60,7 +111,12 @@
+         key, value = key + off[0], value + off[1]
+     elif S.bits is not None:
+         kb, vb = S.bits[i]
+-        k, v = ex.coded(key, kb, S.mk.get(i), 0), ex.coded(value, vb, S.mv.get(i), 1)
++        mean = A.mean[i] if A.centre else 0.0
++        if A.tau is not None:
++            assert S.code == "mid" and S.clip and not A.skip and attention_mask is not None
++            out, probs = refine(query, key, value, attention_mask, scaling, (kb, vb), S.mk[i], S.mv[i], mean)
++            return out.transpose(1, 2).contiguous(), probs
++        k, v = ex.coded(key - mean, kb, S.mk.get(i), 0) + mean, ex.coded(value, vb, S.mv.get(i), 1)
+         if A.skip:
+             k, v = (torch.cat([x[:, :, : A.skip], y[:, :, A.skip :]], 2) for x, y in ((key, k), (value, v)))
+         if S.code == "kivi":  # the scale of a group exists only once its 64 tokens do; until then they stay as they are
+@@ -97,9 +153,10 @@
+ 
+ 
+ def all_maps(model, cfg, ids, device):
+-    ex.S.stats = {}
++    ex.S.stats, A.total = {}, {}
+     ex.nll(model, ids["calibration"] + ids["tune"], device)
+     stats, ex.S.stats = ex.S.stats, None
++    A.mean = {i: s / n for i, (s, n) in A.total.items()}
+     maps = {}
+     for kind in {k for k, _ in QUANTIZERS.values()}:
+         ex.fit(model, cfg, stats, [kind, kind], 1e-2, device)
+@@ -245,6 +302,20 @@
+     return arms
+ 
+ 
++def read_arms(n):
++    """(quantizer, bits, skip, tau, centre, scan)"""
++    arms = {"f16": ("paper", [(16, 16)] * n, 0)}
++    for b in (3, 4, 5, 6):
++        for centre in (False, True):
++            arms[f"diag_{b},{b}" + "_centred" * centre] = ("diag", [(b, b)] * n, 0, None, centre)
++    for b, exps in ((4, (5, 6, 7, 8, 9)), (6, (6, 7, 8, 9))):
++        for e in exps:
++            arms[f"diag_{b},{b}_centred_read{e}"] = ("diag", [(b, b)] * n, 0, 2.0**-e, True)
++    arms["diag_4,4_read7"] = ("diag", [(4, 4)] * n, 0, 2.0**-7, False)
++    arms["diag_4,4_centred_values7"] = ("diag", [(4, 4)] * n, 0, 2.0**-7, True, 0)  # Keys in full
++    return arms
++
++
+ # --------------------------------------------------------------------------- scoring
+ @torch.no_grad()
+ def score(model, docs, arms, maps, device, path):
+@@ -264,12 +335,14 @@
+         ref = logp()
+         prob = ref.exp()
+         for name in order:
+-            q, bits, A.skip = arms[name]
++            q, bits, A.skip, A.tau, A.centre, A.scan = (*arms[name], *(None, False, 2)[len(arms[name]) - 3 :])
+             use(maps, q)
+-            ex.S.bits = bits
++            ex.S.bits, A.read = bits, [0.0, 0.0]
+             y = logp()
++            if A.tau is not None:
++                done.setdefault("read", {}).setdefault(name, []).append(A.read[0] / A.read[1])  # share of the bytes of the uniform cache
+             row[name] = float((prob * (ref - y)).sum(-1).mean()), float(F.nll_loss(y, x[0, 1:]))
+-        ex.S.bits, A.skip = None, 0
++        ex.S.bits, A.skip, A.tau, A.centre, A.scan = None, 0, None, False, 2
+         done["rows"].append(row)
+         part = path.with_suffix(".part")
+         part.write_text(json.dumps(done), encoding="utf-8")
+@@ -287,12 +360,50 @@
+         got = allocate(c, (2, 3, 4), 3)
+         want = min((sum(c[i, b - 2] for i, b in enumerate(p)), p) for p in product((2, 3, 4), repeat=4) if sum(p) == 12)
+         assert abs(sum(c[i, b - 2] for i, b in enumerate(got)) - want[0]) < 1e-12 and sum(got) == 12
++    check_refine()
+     print("self-check passed")
+ 
+ 
++def check_refine():
++    """CPU: refine against a loop over rows; tau below every probability gives the uniform cache; the read set is at most rep / tau."""
++    gen, d, heads, rep, n = torch.Generator().manual_seed(0), 32, 2, 2, 24
++    rnd = lambda *s: torch.randn(*s, generator=gen)  # noqa: E731
++    q, k, v = rnd(1, heads * rep, n, d) * 2, rnd(1, heads, n, d) + 0.5, rnd(1, heads, n, d)
++    mask = torch.full((n, n), torch.finfo(torch.float32).min).triu(1)[None, None]
++    cov = torch.stack([(x.T @ x / n).double() for x in torch.cat([k[0], v[0]])]).unflatten(0, (2, heads))
++    mk, mv = (tuple(x.float() for x in TRANSFORM("diag", c, torch.eye(d).double().expand_as(c), 1e-2)) for c in cov)
++    ex.S.code, ex.S.clip, mean = "mid", True, k[:, :, 1:].mean(2, keepdim=True)
++    scale, keep = d**-0.5, (A.tau, A.read, A.scan)
++    kf, kc = nested((k - mean) @ mk[0].transpose(-1, -2), 4)
++    assert torch.allclose(kf, ex.quant((k - mean) @ mk[0].transpose(-1, -2), 4), atol=1e-6)
++    vf = ex.coded(v, 4, mv, 1)
++    A.tau, A.read, A.scan = -1.0, [0.0, 0.0], 2
++    out, _ = refine(q, k, v, mask, scale, (4, 4), mk, mv, mean)
++    kd = ex.coded(k - mean, 4, mk, 0) + mean
++    many = lambda x: x.repeat_interleave(rep, 1)  # noqa: E731
++    assert torch.allclose(out, torch.softmax(q @ many(kd).transpose(2, 3) * scale + mask, -1) @ many(vf), atol=1e-4)
++    for A.tau in (0.05, 0.2):
++        A.read = [0.0, 0.0]
++        out, _ = refine(q, k, v, mask, scale, (4, 4), mk, mv, mean)
++        total = 0.0
++        for h in range(heads):
++            for t in range(n):
++                u = q[0, rep * h : rep * (h + 1), t] @ mk[1][h]
++                a, b = u @ kc[0, h, : t + 1].T * scale, u @ kf[0, h, : t + 1].T * scale
++                s = (torch.softmax(a, -1) > A.tau).any(0)
++                assert int(s.sum()) <= rep / A.tau
++                p = torch.softmax(torch.where(s, b, a), -1)
++                rest = (v[0, h, : t + 1].sum(0) - vf[0, h, : t + 1][s].sum(0)) / max(1, t + 1 - int(s.sum()))
++                want = p[:, s] @ vf[0, h, : t + 1][s] + p[:, ~s].sum(-1, keepdim=True) * rest
++                assert torch.allclose(out[0, rep * h : rep * (h + 1), t], want, atol=1e-4)
++                total += (t + 1) * (d * 2 / 8 + 4) + int(s.sum()) * (d * 6 / 8 + 4) + 4 * d
++        assert abs(total / A.read[0] - 1) < 1e-5
++    A.tau, A.read, A.scan = keep
++
++
+ def main():
+     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+-    ap.add_argument("step", choices=("fisher", "arms", "check"))
++    ap.add_argument("step", choices=("fisher", "arms", "reads", "check"))
+     ap.add_argument("--model", choices=ex.MODELS, default="qwen3-1.7b")
+     ap.add_argument("--out", type=Path)
+     ap.add_argument("--articles", type=int, default=12)
+@@ -310,6 +421,8 @@
+     maps = all_maps(model, cfg, ids, device)
+     if args.step == "fisher":
+         fisher(model, cfg, ids, maps, device, out, args.samples)
++    elif args.step == "reads":
++        score(model, ids["validation"][: args.articles], read_arms(cfg.num_hidden_layers), maps, device, out / "reads.json")
+     else:
+         arms = build_arms(args.model, out, args.quantizers, args.articles)
+         score(model, ids["validation"][: args.articles], arms, maps, device, out / "arms.json")

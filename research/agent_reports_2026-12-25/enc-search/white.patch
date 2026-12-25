@@ -1,0 +1,159 @@
+--- ../baseline-port/published_arms.py	2026-12-25 15:20:18
++++ published_arms.py	2026-12-25 18:29:31
+@@ -50,6 +50,7 @@
+     "squat": ("squat", 128), }  # fmt: skip
+ OURS = {  # name: (map, Key code, Value code)
+     "diag": ("diag", "mid", "mid"), "tdiag": ("tdiag", "mid", "mid"), "shape": ("tdiag", "shape", "mid"), "tcq": ("tdiag", "tcq", "tcq"), "tcqw": ("tdiag", "tcqw", "tcq"),
++    "white_k": ("white_k", "tcqw", "tcq"), "white_v": ("white", "tcqw", "tcqw"), "dwhite": ("dwhite", "tcqw", "tcq"),
+     **{f"{m}_{k}": (m, k, v) for m in ("wush", "wush_pos") for k, v in (("mid", "mid"), ("shape", "mid"), ("tcqw", "tcq"))},
+ }  # fmt: skip
+ ARMS.update(dict.fromkeys(OURS, ("ours", 128)))
+@@ -75,7 +76,8 @@
+     kept: dict = {}  # layer -> tokens above it in the current text
+     masks: dict = {}  # (bits, group) -> layer -> error of the plain codes [without, with mean removal]
+     centre = True
+-    root: dict = {}  # (map, layer) -> see root
++    root: dict = {}  # (map, layer, side) -> see root
++    vweight: dict = {}  # map -> layer -> error weight of the Values
+ 
+ 
+ # --------------------------------------------------------------------------- codes; x is [1, heads, tokens, d]
+@@ -198,21 +200,44 @@
+     return y
+ 
+ 
+-def root(kind, i):
+-    "As ec.root, for any map: lower triangular R with R'R = W + 0.1 I, W the second moment of the Queries in the coordinates of the map."
+-    if (kind, i) not in P.root:
+-        w = A.weight[kind][i]
+-        low = torch.linalg.cholesky(ex.shrink(w.cpu().double(), 0.1).flip(-1, -2))
+-        P.root[kind, i] = low.flip(-1, -2).transpose(-1, -2).float().to(w.device)
+-    return P.root[kind, i]
++RIDGE = {("white", 0): 0.01, ("white_k", 0): 0.01, ("white", 1): 0.03, ("dwhite", 0): 0.03}  # everything else 0.1
+ 
+ 
++def white(m, h, beta, gamma=3e-3, diagonal=False):
++    """Map H L^beta U' C^-1/2 and the metric it leaves to the encoder, [heads, d, d]. C: second moment of what is stored, h: its
++    error weight, U L U' = C^1/2 h C^1/2. beta = 1/4 splits the colour evenly (right for plain rounding); near 0 the stored
++    vectors are white and the search carries the weight. diagonal: one scale per channel, no dense table."""
++    m, h, had = ex.shrink(m, gamma), ex.shrink(h, gamma), ex.hadamard(m.shape[-1])
++    if diagonal:
++        c, q = (x.diagonal(dim1=-2, dim2=-1) for x in (m, h))
++        t = had * (c.pow(-0.5) * (c * q).pow(beta))[:, None]
++    else:
++        lam, v = torch.linalg.eigh(m)
++        power = lambda p: (v * lam.pow(p)[:, None]) @ v.transpose(-1, -2)  # noqa: E731
++        s, u = torch.linalg.eigh(power(0.5) @ h @ power(0.5))
++        t = had @ (s.pow(beta)[..., None] * u.transpose(-1, -2)) @ power(-0.5)
++    t = t * (m.shape[-1] / torch.einsum("hij,hjk,hik->h", t, m, t)).sqrt()[:, None, None]
++    inv = torch.linalg.inv(t)
++    w = inv.transpose(-1, -2) @ h @ inv
++    return t, inv, w / w.diagonal(dim1=-2, dim2=-1).mean(-1)[:, None, None]
++
++
++def root(kind, i, side=0):
++    "As ec.root, for any map: lower triangular R with R'R = W + ridge I, W the error weight in the coordinates of the map."
++    if (kind, i, side) not in P.root:
++        w = (A.weight[kind] if side == 0 else P.vweight[kind])[i]
++        low = torch.linalg.cholesky(ex.shrink(w.cpu().double(), RIDGE.get((kind, side), 0.1)).flip(-1, -2))
++        P.root[kind, i, side] = low.flip(-1, -2).transpose(-1, -2).float().to(w.device)
++    return P.root[kind, i, side]
++
++
+ def ours(name, x, bits, side, i):
+     kind, code = OURS[name][0], OURS[name][1 + side]
+     m, inv = P.maps[kind][side][i]
+     u = x @ m.transpose(-1, -2)
+     if code in ("tcq", "tcqw"):
+-        y = trellis.compact(u, bits, 4, root(kind, i) if code == "tcqw" else None)
++        free = dict(gain=1.05, unbiased=True) if kind in ("white", "white_k") and side == 0 else {}
++        y = trellis.compact(u, bits, 4, root(kind, i, side) if code == "tcqw" else None, **free)
+     elif code == "shape":
+         y = al.shaped(u, bits, A.weight[kind][i], al.FLIPS)
+     else:
+@@ -361,7 +386,7 @@
+ 
+ def fit_maps(model, cfg, stats, n, device):
+     "Maps for texts of n tokens."
+-    ex.S.context, P.maps = n, {k: ({}, {}) for k in ("wush", "wush_avg", "wush_pos")}
++    ex.S.context, P.maps = n, {k: ({}, {}) for k in ("wush", "wush_avg", "wush_pos", "white", "white_k", "dwhite")}
+     for kind in ("diag", "tdiag"):
+         ex.fit(model, cfg, stats, [kind, kind], 1e-2, device)
+         P.maps[kind] = ex.S.mk, ex.S.mv
+@@ -378,6 +403,14 @@
+         for name, m, h in (("wush", k, q), ("wush_avg", shifted(k, i), shifted(q, i)), ("wush_pos", k_mean, q_mean)):
+             for side, pair in enumerate((wush(m, h), wush(v, wo))):
+                 P.maps[name][side][i] = tuple(x.float().to(device) for x in pair)
++        for kind, diagonal in (("white", False), ("white_k", False), ("dwhite", True)):  # only `white` also has a map for the Values
++            for side, (m, h, beta) in enumerate(((k_mean, q_mean, 0.0 if diagonal else 0.05), (v, wo, 0.1))):
++                if side and kind != "white":
++                    P.maps[kind][1][i] = P.maps["tdiag"][1][i]
++                    continue
++                t, inv, w = white(m, h, beta, diagonal=diagonal)
++                P.maps[kind][side][i] = t.float().to(device), inv.float().to(device)
++                (P.vweight if side else A.weight).setdefault(kind, {})[i] = w.float().to(device)
+         for kind, c in (("tdiag", q_mean), ("wush", q), ("wush_pos", q_mean)):
+             inv = P.maps[kind][0][i][1].cpu().double()
+             w = ex.shrink(inv.transpose(-1, -2) @ c @ inv, 1e-2)
+--- ../baseline-port/trellis.py	2026-12-25 14:52:48
++++ trellis.py	2026-12-25 18:29:31
+@@ -321,7 +321,7 @@
+     return torch.cat(out[::-1], 1)
+ 
+ 
+-def compact(x, bits, m, root=None):
++def compact(x, bits, m, root=None, gain=1.0, unbiased=False):
+     """`lloyd` (m = 0) and `tcq` (m = 4) in the bytes of `mid`: d * bits / 8 + 4 per vector.
+ 
+     The scale takes one byte instead of four. The 24 bits saved hold the start state and one more bit for the last 24 - m
+@@ -334,6 +334,7 @@
+         v = v.reshape(-1, d)
+         s = v.square().mean(-1, keepdim=True).sqrt()
+         s = log8(torch.where(s == 0, torch.ones_like(s), s))
++        s = log8(s * gain)
+         z = v / s
+         if root is not None:
+             at = best_path_weighted(z.view(x.shape[1], -1, d), widths, m, root)
+@@ -346,6 +347,8 @@
+         if root is not None:  # least squares in the same metric
+             wide = lambda t: (t.view(x.shape[1], -1, d) @ root.transpose(-1, -2)).view(-1, d)  # noqa: E731
+             num, den = (wide(y) * wide(v)).sum(-1, keepdim=True), wide(y).square().sum(-1, keepdim=True)
++            if unbiased:  # <output, v>_W = <v, v>_W instead of least squares
++                num, den = torch.where(num > 0, wide(v).square().sum(-1, keepdim=True), num), torch.where(num > 0, num, torch.ones_like(num))
+         else:
+             num, den = (y * v).sum(-1, keepdim=True), y.square().sum(-1, keepdim=True)
+         out.append(y * log8(torch.where(num > 0, num / den, torch.zeros_like(num))))  # a zero vector gets the scale 0
+--- ../baseline-port/offline_real.py	2026-12-25 15:46:37
++++ offline_real.py	2026-12-25 18:16:13
+@@ -10,9 +10,9 @@
+ import published_arms as pa
+ 
+ torch.set_num_threads(1)
+-DATA, OUT = Path(__file__).parents[1] / "realdata", Path(__file__).with_name("offline_swap.json" if "swap" in sys.argv else "offline_real.json")
++DATA, OUT = Path(__file__).parents[1] / "realdata", Path(__file__).with_name(("white_" if "white" in sys.argv else "") + ("offline_swap.json" if "swap" in sys.argv else "offline_real.json"))
+ NAMES = ["calibration0", "calibration1", *(("tune1", "tune0") if "swap" in sys.argv else ("tune0", "tune1"))]  # the last one is scored
+-GRID = ["tdiag", "shape", "tcq", "tcqw", "wush_pos", "wush_pos_mid", "wush_pos_shape", "wush_pos_tcqw", "wush", "wush_mid", "wush_shape", "wush_tcqw"]
++GRID = ["tcqw", "white_k", "white_v", "dwhite"] if "white" in sys.argv else ["tdiag", "shape", "tcq", "tcqw", "wush_pos", "wush_pos_mid", "wush_pos_shape", "wush_pos_tcqw", "wush", "wush_mid", "wush_shape", "wush_tcqw"]
+ FREQ = 1e6 ** (-np.arange(64) / 64)
+ pa.ex.S.rotary = lambda i, pos, device: tuple(torch.tensor(f(np.outer(pos.numpy(), FREQ))).float() for f in (np.cos, np.sin))
+ pa.BLOCK = 128  # SQuat: the first 384 tokens are the prompt
+@@ -31,9 +31,9 @@
+ 
+ def main():
+     data = json.loads(OUT.read_text()) if OUT.exists() else {}
+-    arms = [a for a in pa.select(GRID, ["s1w0"], (2, 3, 4))]
+-    again = [(n, "s1w0", 2) for n in ("tdiag", "shape", "tcqw", "wush_pos", "wush")]  # must repeat the values of the first run
+-    for i in [(9 * j) % 28 for j in range(28)]:
++    arms = [a for a in pa.select(GRID, ["s1w0"], (2, 3) if "white" in sys.argv else (2, 3, 4))]
++    again = [] if "white" in sys.argv else [(n, "s1w0", 2) for n in ("tdiag", "shape", "tcqw", "wush_pos", "wush")]  # must repeat the values of the first run
++    for i in [(9 * j) % 28 for j in range(3 if "short" in sys.argv else 28)]:
+         old = data.get(str(i), {})
+         todo = [a for a in arms if "{}@{}_{}".format(*a) not in old]
+         if not todo:
+@@ -69,4 +69,5 @@
+             print(f"  {a + ' / ' + b:30}" + "".join(f"{math.exp(v.mean()):8.3f} ({int((v < 0).sum()):2})" for v in d))
+ 
+ 
+-table() if "table" in sys.argv else main()
++if __name__ == "__main__":
++    table() if "table" in sys.argv else main()

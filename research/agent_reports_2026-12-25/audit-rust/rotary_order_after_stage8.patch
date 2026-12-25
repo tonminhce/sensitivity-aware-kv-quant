@@ -1,0 +1,148 @@
+--- a/crates/mnemosyne-cli/src/bin/mnemosyne_batch_eval.rs
++++ b/crates/mnemosyne-cli/src/bin/mnemosyne_batch_eval.rs
+@@ -12,7 +12,7 @@
+ use std::time::Instant;
+ 
+ use mnemosyne_core::{MemoryBudget, MemoryLedger, MnemosyneError, Result};
+-use mnemosyne_cpu::{ExecutionConfig, RecyclingAllocator, set_execution_config};
++use mnemosyne_cpu::{ExecutionConfig, RecyclingAllocator, RopePairing, set_execution_config};
+ use mnemosyne_models::{
+     generate::{GenerationConfig, generate_tokens_with_cache},
+     gguf::load_gguf_llama_or_qwen2,
+@@ -481,6 +481,16 @@
+                 conditioner = Some((path.clone(), Arc::new(KvConditioner::load(path, &ledger)?)));
+             }
+             if let Some((_, maps)) = &conditioner {
++                let pairing = loaded.model.layers[0].self_attn.rope_config.pairing;
++                if maps.interleaved() != (pairing == RopePairing::Interleaved) {
++                    return Err(MnemosyneError::InvalidParameter {
++                        name: "kv_conditioner",
++                        reason: format!(
++                            "{} has another rotary order than the model",
++                            path.display()
++                        ),
++                    });
++                }
+                 kv_cache.set_conditioner(maps)?;
+             }
+         }
+--- a/crates/mnemosyne-nn/src/kv/conditioner.rs
++++ b/crates/mnemosyne-nn/src/kv/conditioner.rs
+@@ -17,8 +17,8 @@
+ };
+ use rayon::prelude::*;
+ 
+-const DENSE_MAGIC: &[u8; 8] = b"MKVCOND1";
+-const HADAMARD_MAGIC: &[u8; 8] = b"MKVCONDH";
++const DENSE_MAGIC: &[u8; 8] = b"MKVCOND2";
++const HADAMARD_MAGIC: &[u8; 8] = b"MKVCNDH2";
+ 
+ /// One of the four maps of a layer.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+@@ -45,6 +45,7 @@
+     num_layers: usize,
+     n_kv_heads: usize,
+     head_dim: usize,
++    interleaved: bool,
+     data: Vec<f32>,
+     _reservation: MemoryReservation,
+ }
+@@ -94,6 +95,7 @@
+             num_layers,
+             n_kv_heads,
+             head_dim,
++            interleaved: false,
+             data,
+             _reservation: reservation,
+         };
+@@ -125,8 +127,9 @@
+         Ok(())
+     }
+ 
+-    /// Reads a file: `MKVCOND1` (dense) or `MKVCONDH` (Hadamard), then layers, KV heads and head
+-    /// dimension as `u32`, then the values as `f32`, all little-endian.
++    /// Reads a file: `MKVCOND2` (dense) or `MKVCNDH2` (Hadamard), then layers, KV heads, head
++    /// dimension and rotary order (0 split halves, 1 interleaved pairs) as `u32`, then the values as
++    /// `f32`, all little-endian.
+     pub fn load(path: &Path, ledger: &Arc<MemoryLedger>) -> Result<Self> {
+         let bytes = std::fs::read(path)
+             .map_err(|e| invalid(format!("failed to read {}: {e}", path.display())))?;
+@@ -137,20 +140,30 @@
+             } else {
+                 DENSE_MAGIC
+             })
+-            .filter(|b| b.len() >= 12 && b.len() % 4 == 0)
++            .filter(|b| b.len() >= 16 && b.len() % 4 == 0)
+             .ok_or_else(|| invalid(format!("{} is not a conditioner file", path.display())))?;
+         let word = |i: usize| [body[i], body[i + 1], body[i + 2], body[i + 3]];
+         let dim = |i: usize| u32::from_le_bytes(word(4 * i)) as usize;
+-        let data = (12..body.len())
++        let data = (16..body.len())
+             .step_by(4)
+             .map(|i| f32::from_le_bytes(word(i)))
+             .collect();
+-        Self::new(hadamard, dim(0), dim(1), dim(2), data, ledger)
++        if dim(3) > 1 {
++            return Err(invalid(format!("unknown rotary order {}", dim(3))));
++        }
++        let mut maps = Self::new(hadamard, dim(0), dim(1), dim(2), data, ledger)?;
++        maps.interleaved = dim(3) == 1;
++        Ok(maps)
+     }
+ 
+     /// `(num_layers, n_kv_heads, head_dim)`.
+     pub const fn dims(&self) -> (usize, usize, usize) {
+         (self.num_layers, self.n_kv_heads, self.head_dim)
++    }
++
++    /// Whether the Key maps expect interleaved rotary pairs `(2j, 2j + 1)`.
++    pub const fn interleaved(&self) -> bool {
++        self.interleaved
+     }
+ 
+     /// Bytes of the maps in the ledger.
+--- a/crates/mnemosyne-nn/src/kv/quantized/tests.rs
++++ b/crates/mnemosyne-nn/src/kv/quantized/tests.rs
+@@ -563,23 +563,32 @@
+ fn conditioner_files_are_validated() {
+     let ledger = Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+     let path = std::env::temp_dir().join(format!("mnemosyne_maps_{}.mkvc", std::process::id()));
+-    let load = |magic: &[u8], header: [u32; 3], values: &[f32]| {
++    let load = |magic: &[u8], header: [u32; 4], values: &[f32]| {
+         let mut bytes = magic.to_vec();
+         bytes.extend(header.iter().flat_map(|d| d.to_le_bytes()));
+         bytes.extend(values.iter().flat_map(|x| x.to_le_bytes()));
+         std::fs::write(&path, bytes).expect("write");
+         KvConditioner::load(&path, &ledger)
+     };
+-    let fast = load(b"MKVCONDH", [1, 1, 4], &[2.0; 8]).expect("compact");
+-    assert_eq!((fast.dims(), fast.reserved_bytes()), ((1, 1, 4), 32));
++    let fast = load(b"MKVCNDH2", [1, 1, 4, 1], &[2.0; 8]).expect("compact");
++    assert_eq!(
++        (fast.dims(), fast.interleaved(), fast.reserved_bytes()),
++        ((1, 1, 4), true, 32)
++    );
++    assert!(
++        !load(b"MKVCNDH2", [1, 1, 4, 0], &[2.0; 8])
++            .expect("compact")
++            .interleaved()
++    );
+     // M, M^-T, W, W^-1 of one-dimensional heads.
+-    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 0.5, 4.0, 0.25]).is_ok());
+-    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 2.0, 4.0, 0.25]).is_err());
+-    assert!(load(b"MKVCOND1", [1, 1, 1], &[2.0, 0.5, 4.0, 0.0]).is_err());
+-    assert!(load(b"MKVCONDH", [1, 1, 4], &[1.0e-40; 8]).is_err());
+-    assert!(load(b"MKVCONDH", [1, 1, 4], &[2.0; 7]).is_err());
+-    assert!(load(b"MKVCONDX", [1, 1, 4], &[2.0; 8]).is_err());
+-    assert!(load(b"MKVCOND1", [u32::MAX; 3], &[2.0; 8]).is_err());
++    assert!(load(b"MKVCOND2", [1, 1, 1, 0], &[2.0, 0.5, 4.0, 0.25]).is_ok());
++    assert!(load(b"MKVCOND2", [1, 1, 1, 0], &[2.0, 2.0, 4.0, 0.25]).is_err());
++    assert!(load(b"MKVCOND2", [1, 1, 1, 0], &[2.0, 0.5, 4.0, 0.0]).is_err());
++    assert!(load(b"MKVCNDH2", [1, 1, 4, 0], &[1.0e-40; 8]).is_err());
++    assert!(load(b"MKVCNDH2", [1, 1, 4, 2], &[2.0; 8]).is_err());
++    assert!(load(b"MKVCNDH2", [1, 1, 4, 0], &[2.0; 7]).is_err());
++    assert!(load(b"MKVCONDH", [1, 1, 4, 0], &[2.0; 8]).is_err());
++    assert!(load(b"MKVCOND2", [u32::MAX; 4], &[2.0; 8]).is_err());
+     std::fs::remove_file(&path).expect("remove");
+ }
+ 

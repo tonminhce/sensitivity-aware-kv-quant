@@ -1,0 +1,21 @@
+-- 3 bits, K: reference diag rel. error geo-mean 0.02130
+   mean+diag                  gain dB mean  +1.94  median  +2.01  worst  +0.70  best  +2.60  better 20/20
+   mean+diag+rq               gain dB mean  +3.95  median  +3.88  worst  +3.07  best  +5.43  better 20/20
+   mean+full                  gain dB mean  +1.71  median  +1.81  worst  -0.67  best  +2.81  better 19/20
+   gtd                        gain dB mean  +4.99  median  +5.07  worst  +2.16  best +10.13  better 20/20
+   gtd+rq                     gain dB mean  +5.83  median  +5.63  worst  +3.42  best +11.00  better 20/20
+   mean+gtd                   gain dB mean  -5.77  median  -3.57  worst -16.83  best  +0.50  better 3/20
+-- 2 bits, K: reference diag rel. error geo-mean 0.11034
+   mean+diag                  gain dB mean  +1.86  median  +2.20  worst  -0.05  best  +3.13  better 19/20
+   mean+diag+rq               gain dB mean  +5.20  median  +5.03  worst  +3.61  best  +6.91  better 20/20
+   mean+full                  gain dB mean  +1.46  median  +1.93  worst  -1.80  best  +3.07  better 19/20
+   gtd                        gain dB mean  +4.38  median  +4.31  worst  +1.04  best  +9.52  better 20/20
+   gtd+rq                     gain dB mean  +5.56  median  +5.44  worst  +2.93  best +10.71  better 20/20
+   mean+gtd                   gain dB mean  +2.83  median  +3.01  worst  -1.73  best  +7.94  better 17/20
+-- 4 bits, K: reference diag rel. error geo-mean 0.00500
+   mean+diag                  gain dB mean  +2.07  median  +1.99  worst  +1.46  best  +2.97  better 20/20
+   mean+diag+rq               gain dB mean  +3.40  median  +3.46  worst  +2.71  best  +3.95  better 20/20
+   mean+full                  gain dB mean  +1.80  median  +1.95  worst  +0.65  best  +2.78  better 20/20
+   gtd                        gain dB mean  +5.91  median  +5.92  worst  +3.13  best  +9.93  better 20/20
+   gtd+rq                     gain dB mean  +6.40  median  +6.33  worst  +3.80  best +10.40  better 20/20
+   mean+gtd                   gain dB mean -16.40  median -16.67  worst -21.67  best -11.53  better 0/20

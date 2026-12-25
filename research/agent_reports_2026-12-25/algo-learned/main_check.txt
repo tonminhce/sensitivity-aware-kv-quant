@@ -1,0 +1,29 @@
+fp16   NLL 7.3326  KL 0.00000
+diag   NLL 7.3327  KL 0.00038
+full   NLL 7.3308  KL 0.00036
+start  NLL 7.3325  KL 0.00038
+{'epoch': 0, 'train': 0.0004289707106251556, 'held': 0.00043491992983035743}
+{'epoch': 1, 'train': 0.0004266434093901458, 'held': 0.00043827181798405945, 'seconds': 1}
+last   NLL 7.3324  KL 0.00038
+best   NLL 7.3325  KL 0.00038
+best epoch on held-out articles: 0
+full   minus diag, 100 x NLL, 95% t: -0.19 [-0.37, -0.01]
+full   minus diag, 100 x KL , 95% t: -0.00 [-0.00, +0.00]
+start  minus diag, 100 x NLL, 95% t: -0.01 [-0.07, +0.04]
+start  minus diag, 100 x KL , 95% t: +0.00 [-0.00, +0.00]
+last   minus diag, 100 x NLL, 95% t: -0.03 [-0.13, +0.08]
+last   minus diag, 100 x KL , 95% t: +0.00 [-0.00, +0.00]
+best   minus diag, 100 x NLL, 95% t: -0.01 [-0.07, +0.04]
+best   minus diag, 100 x KL , 95% t: +0.00 [-0.00, +0.00]
+['best', 'diag', 'fp16', 'full', 'last', 'start']
+fp16   NLL 7.3326  KL 0.00000
+diag   NLL 7.3327  KL 0.00038
+full   NLL 7.3308  KL 0.00036
+start  NLL 7.3319  KL 0.00039
+{'epoch': 0, 'train': 0.0004377392425130193, 'held': 0.000397599462303333}
+best epoch on held-out articles: 0
+full   minus diag, 100 x NLL, 95% t: -0.19 [-0.37, -0.01]
+full   minus diag, 100 x KL , 95% t: -0.00 [-0.00, +0.00]
+start  minus diag, 100 x NLL, 95% t: -0.08 [-0.22, +0.06]
+start  minus diag, 100 x KL , 95% t: +0.00 [-0.00, +0.00]
+['diag', 'fp16', 'full', 'start']

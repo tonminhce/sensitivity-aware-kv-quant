@@ -1,0 +1,10 @@
+3 points, psi 0.1: 870 items, simulated power 0.813; in 96 contexts of 16 with correlation 0.05: 0.809
+5 points, psi 0.1: 312 items, simulated power 0.829; in 35 contexts of 16 with correlation 0.05: 0.843
+5 points, psi 0.2: 626 items, simulated power 0.802; in 69 contexts of 16 with correlation 0.05: 0.798
+10 points, psi 0.2: 155 items, simulated power 0.829; in 17 contexts of 16 with correlation 0.05: 0.803
+10 points, psi 0.3: 234 items, simulated power 0.813; in 26 contexts of 16 with correlation 0.05: 0.783
+gsm:0@0      A            0.817 of 300, 1.0s per item
+gsm:0@0      B            0.430 of 300, 1.0s per item
+  A - B: +38.7 points [+31.3, +45.7], p 0.0002, only one right 141 / 25, design effect 1.01; items for 3 / 5 / 10 points: 4889 / 1759 / 438
+        1.65 real         1.43 user         0.21 sys
+           337952768  maximum resident set size

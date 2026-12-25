@@ -1,0 +1,6 @@
+seal@s128r256_2 {'bits': 15.627305361690087, 'prefill': 0.0, 'own': [0.0], 's': 0.1}
+sealw@s128r256_2 {'bits': 15.627305361690087, 'prefill': 0.0, 'own': [0.0], 's': 0.1}
+seal@s1n1_2 {'bits': 2.565430479581251, 'prefill': 0.0, 'own': [0.0], 's': 0.1}
+sealw@s1n1_2 {'bits': 2.565430479581251, 'prefill': 0.0, 'own': [0.0], 's': 0.1}
+passed ['seal_exact'], 4s, peak 488 MB
+peak 482 MB

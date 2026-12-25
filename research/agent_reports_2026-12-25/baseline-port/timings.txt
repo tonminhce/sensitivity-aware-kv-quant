@@ -1,0 +1,47 @@
+== b5k4qfwh5
+ugrep: warning: /private/tmp/claude-501/-Users-tonminh-mac-Documents-GitHub-sensitivity-aware-kv-quant/81ba6c3d-40d8-45f4-85dc-53110a841934/tasks/b5k4qfwh5.output: No such file or directory
+== b70y90xqe
+exit 0
+turbo 1 bits: relative squared error 0.36098, published 0.3634
+turbo 2 bits: relative squared error 0.11598, published 0.1175
+turbo 3 bits: relative squared error 0.03393, published 0.03455
+article 0: 12 arms, 7s
+article 1: 12 arms, 6s
+article 0: 12 arms, 6s
+article 1: 12 arms, 6s
+article 0: 204 arms, 60s
+--published: 204 arms scored; stored bits of kivi_paper_2,2 at 320 tokens 9.532
+== b8pbxvrr6
+article 0: 16 arms, 27s
+article 1: 16 arms, 26s
+article 2: 16 arms, 26s
+article 3: 16 arms, 26s
+article 4: 16 arms, 25s
+article 5: 16 arms, 26s
+article 6: 16 arms, 25s
+article 7: 16 arms, 25s
+article 8: 16 arms, 25s
+article 9: 16 arms, 25s
+== bj2uxa844
+tune: 10 articles, 200s
+validation: 24 articles, 602s
+article 0: 105 arms, 195s
+[killed]
+== bmwao4312
+text     identity share 0.01 2b 0.35 (worst 0.46) 3b 0.44 (worst 0.51) 4b 0.48 (worst 0.52)
+text     identity share  0.1 2b 0.35 (worst 0.46) 3b 0.43 (worst 0.50) 4b 0.48 (worst 0.52)
+text     identity share  0.3 2b 0.35 (worst 0.46) 3b 0.44 (worst 0.51) 4b 0.49 (worst 0.52)
+text     identity share  1.0 2b 1.00 (worst 1.00) 3b 1.00 (worst 1.00) 4b 1.00 (worst 1.00)
+article 2: 28 arms, 54s
+article 3: 28 arms, 54s
+== bx2151q6c
+queue starts
+== /private/tmp/claude-501/s/395372284326/scratchpad/stack2/explore_stack.py --model qwen3-1.7b --out /private/tmp/claude-501/s/395372284326
+article 0: 28 arms, 54s
+article 1: 28 arms, 53s
+article 2: 28 arms, 54s
+article 3: 28 arms, 54s
+article 4: 28 arms, 53s
+article 5: 28 arms, 52s
+article 6: 28 arms, 51s
+article 7: 28 arms, 51s

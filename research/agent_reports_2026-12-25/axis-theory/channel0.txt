@@ -1,0 +1,10 @@
+b=3 diag               gain over diag, bits: mean over layers +0.00, median +0.00, layers better 0/28
+b=3 full               gain over diag, bits: mean over layers +0.14, median +0.13, layers better 28/28
+b=3 channel bits >= 0  gain over diag, bits: mean over layers +0.53, median +0.56, layers better 28/28
+b=3 channel bits >= 1  gain over diag, bits: mean over layers +0.50, median +0.54, layers better 28/28
+b=4 diag               gain over diag, bits: mean over layers +0.00, median +0.00, layers better 0/28
+b=4 full               gain over diag, bits: mean over layers +0.17, median +0.15, layers better 28/28
+b=4 channel bits >= 0  gain over diag, bits: mean over layers +0.49, median +0.48, layers better 28/28
+b=4 channel bits >= 1  gain over diag, bits: mean over layers +0.47, median +0.47, layers better 28/28
+47s
+theory: 1/2 log2(AM/GM) 1.32, power mean 1/2 over GM 0.65, lognormal half of the first 0.66, variance formula 0.69

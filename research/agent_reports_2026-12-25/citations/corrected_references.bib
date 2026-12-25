@@ -1,0 +1,186 @@
+% Replacement entries for research/references.bib. Keys are unchanged, so no \citep has to move.
+% Order: wrong facts first, then entries that print without a venue, then published versions of arXiv entries.
+
+% was: 5 authors, 3 of them not authors of this paper; title and venue also differ
+@inproceedings{liu2023intactkv,
+  author    = {Liu, Ruikang and Bai, Haoli and Lin, Haokun and Li, Yuening and Gao, Han and Xu, Zhengzhuo and Hou, Lu and Yao, Jun and Yuan, Chun},
+  title     = {{IntactKV}: Improving Large Language Model Quantization by Keeping Pivot Tokens Intact},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2024},
+  year      = {2024},
+  pages     = {7716--7741},
+  doi       = {10.18653/v1/2024.findings-acl.460},
+  url       = {https://aclanthology.org/2024.findings-acl.460/}
+}
+
+% was: ICML 2024
+@inproceedings{sun2024massive,
+  author    = {Sun, Mingjie and Chen, Xinlei and Kolter, J. Zico and Liu, Zhuang},
+  title     = {Massive Activations in Large Language Models},
+  booktitle = {First Conference on Language Modeling (COLM 2024)},
+  year      = {2024},
+  note      = {arXiv:2402.17762},
+  url       = {https://openreview.net/forum?id=F7aAhfitX6}
+}
+
+% was: 27th COLING
+@inproceedings{tao2025asymkv,
+  author    = {Tao, Qian and Yu, Wenyuan and Zhou, Jingren},
+  title     = {{AsymKV}: Enabling 1-Bit Quantization of {KV} Cache with Layer-Wise Asymmetric Quantization Configurations},
+  booktitle = {Proceedings of the 31st International Conference on Computational Linguistics (COLING 2025)},
+  year      = {2025},
+  pages     = {2316--2328},
+  note      = {arXiv:2410.13212. Higher bits for the FIRST l decoder layers, lower bits for the rest.},
+  url       = {https://aclanthology.org/2025.coling-main.158/}
+}
+
+% was: "9th Conference on Language Modeling". The first COLM was in 2024.
+@inproceedings{barbero2025firsttoken,
+  author    = {Barbero, Federico and Arroyo, Alvaro and Gu, Xiangming and Perivolaropoulos, Christos and Velickovic, Petar and Pascanu, Razvan and Bronstein, Michael},
+  title     = {Why do {LLM}s attend to the first token?},
+  booktitle = {Conference on Language Modeling (COLM 2025)},
+  year      = {2025},
+  note      = {arXiv:2504.02732},
+  url       = {https://openreview.net/forum?id=tu4dFUsW5z}
+}
+
+% was: @misc, note "Findings of ACL 2024" (wrong); prints with no venue and no id
+@inproceedings{liu2024minicache,
+  author    = {Liu, Akide and Liu, Jing and Pan, Zizheng and He, Yefei and Haffari, Gholamreza and Zhuang, Bohan},
+  title     = {{MiniCache}: {KV} Cache Compression in Depth Dimension for Large Language Models},
+  booktitle = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024)},
+  year      = {2024},
+  note      = {arXiv:2405.14366},
+  url       = {https://papers.nips.cc/paper_files/paper/2024/hash/fd0705710bf01b88a60a3d479ea341d9-Abstract-Conference.html}
+}
+
+% was: no howpublished, so it prints with no venue and no id
+@misc{shao2026flagrot,
+  author       = {Shao, Kunming and Huang, Xijie and Chen, Jierun and Shao, Jiaqi and Wang, Yanli and Yu, Jiangnan and Li, Qiwei and Zhang, Wei and Cheng, Kwang-Ting and Tsui, Chi Ying},
+  title        = {{FlagRot}: Selective Rotation for Low-Bit {KV} Caches},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2611.03992},
+  note         = {Chooses per 32-channel Key piece whether to rotate. NOT a layer-depth rule.},
+  url          = {https://arxiv.org/abs/2611.03992}
+}
+
+% metadata was right; the note stated the opposite of the paper's Table 4
+@misc{patel2026turboangle,
+  author       = {Patel, Dipkumar},
+  title        = {{TurboAngle}: Near-Lossless {KV} Cache Compression via Uniform Angle Quantization},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2603.27467},
+  note         = {Table 4, phi-1.5: extra precision helps MOST in layers 0-3 (perplexity increase 0.0245 to 0.0122). The lossless set there is layers 0-7 plus 16-23, so it is not contiguous.},
+  url          = {https://arxiv.org/abs/2603.27467}
+}
+
+@inproceedings{yuan2024kvbench,
+  author    = {Yuan, Jiayi and Liu, Hongyi and Zhong, Shaochen and Chuang, Yu-Neng and Li, Songchen and Wang, Guanchu and Le, Duy and Jin, Hongye and Chaudhary, Vipin and Xu, Zhaozhuo and Liu, Zirui and Hu, Xia},
+  title     = {{KV} Cache Compression, But What Must We Give in Return? A Comprehensive Benchmark of Long Context Capable Approaches},
+  booktitle = {Findings of the Association for Computational Linguistics: EMNLP 2024},
+  year      = {2024},
+  pages     = {4623--4648},
+  doi       = {10.18653/v1/2024.findings-emnlp.266},
+  url       = {https://aclanthology.org/2024.findings-emnlp.266/}
+}
+
+@inproceedings{su2025kvsink,
+  author    = {Su, Zunhai and Yuan, Kehong},
+  title     = {{KVSink}: Understanding and Enhancing the Preservation of Attention Sinks in {KV} Cache Quantization for {LLM}s},
+  booktitle = {Conference on Language Modeling (COLM 2025)},
+  year      = {2025},
+  note      = {arXiv:2508.04257},
+  url       = {https://openreview.net/forum?id=gIqb6zWZoO}
+}
+
+@inproceedings{cai2024pyramidkv,
+  author    = {Cai, Zefan and Zhang, Yichi and Gao, Bofei and Liu, Yuliang and Li, Yucheng and Liu, Tianyu and Lu, Keming and Xiong, Wayne and Dong, Yue and Hu, Junjie and Xiao, Wen},
+  title     = {{PyramidKV}: Dynamic {KV} Cache Compression based on Pyramidal Information Funneling},
+  booktitle = {Conference on Language Modeling (COLM 2025)},
+  year      = {2025},
+  note      = {arXiv:2406.02069},
+  url       = {https://openreview.net/forum?id=ayi7qezU87}
+}
+
+% arXiv author names kept; the proceedings list "Tsai-chuan Wu" for "Robert Wu"
+@inproceedings{xia2025kitty,
+  author    = {Xia, Haojun and Wu, Xiaoxia and Li, Jisen and Wu, Robert and Wang, Junxiong and Wang, Jue and Li, Chenxi and Singhal, Aman and Shah, Alay Dilipbhai and Ariyak, Alpay and Zhuang, Donglin and Zhou, Zhongzhu and Athiwaratkun, Ben and Zheng, Zhen and Song, Shuaiwen Leon},
+  title     = {{Kitty}: Accurate and Efficient 2-bit {KV} Cache Quantization with Dynamic Channel-wise Precision Boost},
+  booktitle = {Proceedings of Machine Learning and Systems 8 (MLSys 2026)},
+  year      = {2026},
+  pages     = {511--525},
+  note      = {arXiv:2511.18643},
+  url       = {https://arxiv.org/abs/2511.18643}
+}
+
+% ICML 2026 poster list only; page numbers not found
+@inproceedings{tang2026lukv,
+  author    = {Tang, Ziyao and Jiao, Pengkun and Chen, Xinhang and Liu, Wei and Li, Shiyong and Chen, Jingjing},
+  title     = {Predicting Future Utility: Global Combinatorial Optimization for Task-Agnostic {KV} Cache Eviction},
+  booktitle = {International Conference on Machine Learning (ICML 2026)},
+  year      = {2026},
+  note      = {arXiv:2602.08585},
+  url       = {https://icml.cc/virtual/2026/poster/65241}
+}
+
+@article{yang2024qfem,
+  author  = {Yang, Jaewoo and Kim, Hayun and Ji, Junyung and Kim, Younghoon},
+  title   = {Mitigating Quantization Errors Due to Activation Spikes in Gated Linear Unit-Based Large Language Models},
+  journal = {Future Internet 17(4), article 185},
+  year    = {2025},
+  doi     = {10.3390/fi17040185},
+  note    = {arXiv:2405.14428 (earlier version, three authors, slightly different title)},
+  url     = {https://doi.org/10.3390/fi17040185}
+}
+
+% author list as in the ACM record; the arXiv version also lists You Fu
+@inproceedings{liu2025kvreview,
+  author    = {Liu, Yanyu and Fu, Jingying and Liu, Sixiang and Zou, Yitian and Zhang, Shouhua and Zhou, Jiehan},
+  title     = {{KV} Cache Compression for Inference Efficiency in {LLMs}: A Review},
+  booktitle = {Proceedings of the 4th International Conference on Artificial Intelligence and Intelligent Information Processing},
+  year      = {2025},
+  pages     = {207--212},
+  doi       = {10.1145/3778534.3778567},
+  note      = {arXiv:2508.06297},
+  url       = {https://doi.org/10.1145/3778534.3778567}
+}
+
+@inproceedings{lv2026luwu,
+  author    = {Lv, Hexuan and Zhao, Yuhai and Li, Yuan},
+  title     = {{LuWu}: Adaptive Layer-wise Heterogeneous {KV} Cache Quantization},
+  booktitle = {Proceedings of the 35th ACM International Conference on Information and Knowledge Management (CIKM 2026)},
+  year      = {2026},
+  pages     = {3467--3478},
+  doi       = {10.1145/3799682.3840901},
+  url       = {https://doi.org/10.1145/3799682.3840901}
+}
+
+@inproceedings{gu2025sink,
+  author    = {Gu, Xiangming and Pang, Tianyu and Du, Chao and Liu, Qian and Zhang, Fengzhuo and Du, Cunxiao and Wang, Ye and Lin, Min},
+  title     = {When Attention Sink Emerges in Language Models: An Empirical View},
+  booktitle = {The Thirteenth International Conference on Learning Representations (ICLR 2025)},
+  year      = {2025},
+  note      = {arXiv:2410.10781},
+  url       = {https://proceedings.iclr.cc/paper_files/paper/2025/hash/f1b04face60081b689ba740d39ea8f37-Abstract-Conference.html}
+}
+
+% PMLR 267 order: Yao before Liu
+@inproceedings{li2025kvtuner,
+  author    = {Li, Xing and Xing, Zeyu and Li, Yiming and Qu, Linping and Zhen, Hui-Ling and Yao, Yiwu and Liu, Wulong and Pan, Sinno Jialin and Yuan, Mingxuan},
+  title     = {{KVTuner}: Sensitivity-Aware Layer-Wise Mixed-Precision {KV} Cache Quantization for Efficient and Nearly Lossless {LLM} Inference},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning (ICML 2025)},
+  year      = {2025},
+  pages     = {36451--36485},
+  note      = {arXiv:2502.04420. PMLR volume 267.},
+  url       = {https://arxiv.org/abs/2502.04420}
+}
+
+% PMLR 202 record has 10 authors; the current entry pairs the 14 arXiv authors with the ICML venue
+@inproceedings{sheng2023flexgen,
+  author    = {Sheng, Ying and Zheng, Lianmin and Yuan, Binhang and Li, Zhuohan and Ryabinin, Max and Chen, Beidi and Liang, Percy and Re, Christopher and Stoica, Ion and Zhang, Ce},
+  title     = {{FlexGen}: High-Throughput Generative Inference of Large Language Models with a Single {GPU}},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning (ICML 2023)},
+  year      = {2023},
+  pages     = {31094--31116},
+  note      = {arXiv:2303.06865. PMLR volume 202.},
+  url       = {https://arxiv.org/abs/2303.06865}
+}

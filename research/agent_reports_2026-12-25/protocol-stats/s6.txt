@@ -1,0 +1,6 @@
+truth 0                           layers                                   [0.64 1.   1.   1.  ] at least 3: 1.00
+truth 0                           4 contrasts in one claim (as written)    [0.41 1.   1.   1.  ] at least 3: 1.00
+dev mean                          layers                                   [0.29 0.97 1.   1.  ] at least 3: 0.98
+dev mean                          4 contrasts in one claim (as written)    [0.08 0.94 1.   1.  ] at least 3: 0.94
+dev mean - 0.3 in every contrast  layers                                   [0.1  0.63 1.   1.  ] at least 3: 0.66
+dev mean - 0.3 in every contrast  4 contrasts in one claim (as written)    [0.01 0.39 0.99 1.  ] at least 3: 0.40
