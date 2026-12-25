@@ -450,6 +450,7 @@ name = "mnemosyne-metal"
 version = "0.0.1"
 dependencies = [
  "mnemosyne-core",
+ "objc2",
  "objc2-foundation",
  "objc2-metal",
 ]

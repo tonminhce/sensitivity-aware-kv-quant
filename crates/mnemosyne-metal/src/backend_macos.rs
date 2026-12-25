@@ -26,7 +26,11 @@ use crate::{
 
 /// Probes the default Apple Silicon Metal device when running on macOS with `metal` feature.
 pub fn probe_capabilities() -> MetalCapabilities {
-    if let Some(dev) = MTLCreateSystemDefaultDevice() {
+    // SAFETY: `MTLCreateSystemDefaultDevice` returns null or a valid device pointer
+    // with +1 retain count (`NS_RETURNS_RETAINED`); `Retained::from_raw` takes over
+    // that count and maps null to `None`.
+    let device = unsafe { Retained::from_raw(MTLCreateSystemDefaultDevice()) };
+    if let Some(dev) = device {
         MetalCapabilities {
             available: true,
             device_name: dev.name().to_string(),
@@ -146,6 +150,7 @@ impl MetalBuffer {
 pub struct MetalContext {
     device: Retained<objc2::runtime::ProtocolObject<dyn MTLDevice>>,
     queue: Retained<objc2::runtime::ProtocolObject<dyn MTLCommandQueue>>,
+    #[allow(dead_code)]
     library: Retained<objc2::runtime::ProtocolObject<dyn MTLLibrary>>,
     pipelines: HashMap<
         &'static str,
@@ -157,10 +162,15 @@ pub struct MetalContext {
 impl MetalContext {
     /// Initializes Metal device, compiles `MSL_KERNELS_SOURCE`, and pre-caches pipelines.
     pub fn new() -> Result<Self> {
-        let device = MTLCreateSystemDefaultDevice().ok_or(MnemosyneError::InvalidParameter {
-            name: "metal_device",
-            reason: "MTLCreateSystemDefaultDevice returned None".to_string(),
-        })?;
+        // SAFETY: `MTLCreateSystemDefaultDevice` returns null or a valid device pointer
+        // with +1 retain count (`NS_RETURNS_RETAINED`); `Retained::from_raw` takes over
+        // that count and maps null to `None`.
+        let device = unsafe { Retained::from_raw(MTLCreateSystemDefaultDevice()) }.ok_or(
+            MnemosyneError::InvalidParameter {
+                name: "metal_device",
+                reason: "MTLCreateSystemDefaultDevice returned None".to_string(),
+            },
+        )?;
         let queue = device
             .newCommandQueue()
             .ok_or(MnemosyneError::AllocationFailed {
@@ -225,7 +235,10 @@ impl MetalContext {
                 context: "MTLCommandBuffer",
             })?;
         cb.commit();
-        cb.waitUntilCompleted();
+        // SAFETY: `cb` is exclusively owned here and has been committed.
+        unsafe {
+            cb.waitUntilCompleted();
+        }
         self.stats.record_commit();
         Ok(())
     }
@@ -245,9 +258,9 @@ pub enum MetalMatvecKernel {
     F16,
     /// Brain Float16 weight matrix.
     BF16,
-    /// GGML Q8_0 quantized blocks (34 bytes per 32 elements).
+    /// GGML `Q8_0` quantized blocks (34 bytes per 32 elements).
     Q8_0,
-    /// GGML Q4_0 quantized blocks (18 bytes per 32 elements).
+    /// GGML `Q4_0` quantized blocks (18 bytes per 32 elements).
     Q4_0,
 }
 
@@ -368,6 +381,7 @@ impl<'a> MetalCommandBatch<'a> {
     }
 
     /// Encodes `rmsnorm_f32` over `rows` rows of width `hidden`.
+    #[allow(clippy::too_many_arguments)]
     pub fn encode_rmsnorm_f32(
         &self,
         x: &MetalBuffer,
@@ -484,6 +498,7 @@ impl<'a> MetalCommandBatch<'a> {
     }
 
     /// Encodes `matmul_f32` (`[M, K] x [K, N]`).
+    #[allow(clippy::many_single_char_names)]
     pub fn encode_matmul_f32(
         &self,
         a: &MetalBuffer,
@@ -519,7 +534,7 @@ impl<'a> MetalCommandBatch<'a> {
         Ok(())
     }
 
-    /// Encodes typed `matvec_*` (F32/F16/BF16 use `in_features`; Q8_0/Q4_0 use `blocks_per_row`).
+    /// Encodes typed `matvec_*` (F32/F16/BF16 use `in_features`; `Q8_0`/`Q4_0` use `blocks_per_row`).
     pub fn encode_matvec_typed(
         &self,
         kind: MetalMatvecKernel,
@@ -655,7 +670,10 @@ impl<'a> MetalCommandBatch<'a> {
     pub fn commit_and_wait(self) {
         self.enc.endEncoding();
         self.cb.commit();
-        self.cb.waitUntilCompleted();
+        // SAFETY: `self.cb` is exclusively owned here and has been committed.
+        unsafe {
+            self.cb.waitUntilCompleted();
+        }
         self.ctx.stats.record_commit();
     }
 }

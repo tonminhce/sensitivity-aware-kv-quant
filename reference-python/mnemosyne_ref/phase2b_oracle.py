@@ -25,6 +25,8 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
+from fixture_compare import drift
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "phase2b_attention_oracle.json"
 
@@ -124,7 +126,7 @@ def ref_repeat_kv(kv: torch.Tensor, n_rep: int) -> torch.Tensor:
     return kv[:, :, None, :, :].expand(b, n_kv, n_rep, s, d).reshape(b, n_kv * n_rep, s, d)
 
 
-def generate_fixture() -> dict[str, Any]:
+def generate_fixture(stored: dict[str, Any] | None = None) -> dict[str, Any]:
     torch.manual_seed(20261211)
     torch.use_deterministic_algorithms(True)
 
@@ -142,6 +144,14 @@ def generate_fixture() -> dict[str, Any]:
             }
         )
 
+    def randn_data(case: str, key: str, shape: list[int], std: float) -> list[float]:
+        # Rounded torch.randn draws, or for --check the draws the stored fixture holds for input `key` of `case`
+        # (another CPU rounds a few of them differently), so that only the expected outputs are recomputed.
+        recorded = None if stored is None else next((c for c in stored["parity_cases"] if c["name"] == case), None)
+        if recorded is None:
+            return [round(float(x), 4) for x in (torch.randn(*shape) * std).reshape(-1).tolist()]
+        return recorded["inputs"][key]["base_data"]
+
     # 1. sub, div, scale
     a_spec, a_t = tensor_spec([float(i) * 0.5 - 2.0 for i in range(12)], [3, 4], "f32", [{"op": "transpose", "dim0": 0, "dim1": 1}])
     b_spec, b_t = tensor_spec([1.5, -2.0, 0.5], [1, 3], "f32")
@@ -157,14 +167,14 @@ def generate_fixture() -> dict[str, Any]:
 
     # 3. linear (1D decode, 3D prefill with bias, non-contiguous weight, no bias)
     w_lin_spec, w_lin_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(5, 4) * 0.5).reshape(-1).tolist()],
+        randn_data("linear_1d_bias", "weight", [5, 4], 0.5),
         [5, 4],
         "f32",
     )
     b_lin_spec, b_lin_t = tensor_spec([0.1, -0.2, 0.3, -0.4, 0.5], [5], "f32")
     x1d_spec, x1d_t = tensor_spec([1.0, -0.5, 0.25, 2.0], [4], "f32")
     x3d_spec, x3d_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(2, 4, 3) * 0.4).reshape(-1).tolist()],
+        randn_data("linear_3d_strided_no_bias", "input", [2, 4, 3], 0.4),
         [2, 4, 3],
         "f32",
         [{"op": "transpose", "dim0": 1, "dim1": 2}],  # [2, 3, 4]
@@ -175,12 +185,12 @@ def generate_fixture() -> dict[str, Any]:
 
     # 4. batched matmul (rank 3, rank 4 broadcast, transposed K/V, K=0, empty batch)
     bm_a_spec, bm_a_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(2, 3, 4, 5) * 0.3).reshape(-1).tolist()],
+        randn_data("matmul_batched_4d_broadcast_transposed", "lhs", [2, 3, 4, 5], 0.3),
         [2, 3, 4, 5],
         "f32",
     )
     bm_b_spec, bm_b_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(1, 3, 6, 5) * 0.3).reshape(-1).tolist()],
+        randn_data("matmul_batched_4d_broadcast_transposed", "rhs", [1, 3, 6, 5], 0.3),
         [1, 3, 6, 5],
         "f32",
         [{"op": "transpose", "dim0": 2, "dim1": 3}],  # [1, 3, 5, 6]
@@ -188,12 +198,12 @@ def generate_fixture() -> dict[str, Any]:
     add_case("matmul_batched_4d_broadcast_transposed", "matmul", {"lhs": bm_a_spec, "rhs": bm_b_spec}, {}, torch.matmul(bm_a_t, bm_b_t))
 
     bm_c_spec, bm_c_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(4, 2, 3) * 0.4).reshape(-1).tolist()],
+        randn_data("matmul_rank_broadcast_3d_4d", "lhs", [4, 2, 3], 0.4),
         [4, 2, 3],
         "f32",
     )
     bm_d_spec, bm_d_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(1, 4, 3, 5) * 0.4).reshape(-1).tolist()],
+        randn_data("matmul_rank_broadcast_3d_4d", "rhs", [1, 4, 3, 5], 0.4),
         [1, 4, 3, 5],
         "f32",
     )
@@ -215,9 +225,9 @@ def generate_fixture() -> dict[str, Any]:
 
     # 6. scaled_dot_product_attention
     # 6a. Standard MHA prefill is_causal=True (past_len=0)
-    q1_spec, q1_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 4, 5, 8) * 0.4).reshape(-1).tolist()], [2, 4, 5, 8], "f32")
-    k1_spec, k1_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 4, 5, 8) * 0.4).reshape(-1).tolist()], [2, 4, 5, 8], "f32")
-    v1_spec, v1_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 4, 5, 8) * 0.4).reshape(-1).tolist()], [2, 4, 5, 8], "f32")
+    q1_spec, q1_t = tensor_spec(randn_data("sdpa_mha_prefill_causal", "q", [2, 4, 5, 8], 0.4), [2, 4, 5, 8], "f32")
+    k1_spec, k1_t = tensor_spec(randn_data("sdpa_mha_prefill_causal", "k", [2, 4, 5, 8], 0.4), [2, 4, 5, 8], "f32")
+    v1_spec, v1_t = tensor_spec(randn_data("sdpa_mha_prefill_causal", "v", [2, 4, 5, 8], 0.4), [2, 4, 5, 8], "f32")
     add_case(
         "sdpa_mha_prefill_causal",
         "sdpa",
@@ -228,19 +238,19 @@ def generate_fixture() -> dict[str, Any]:
 
     # 6b. GQA 3:1 (like SmolLM2: 9Q/3KV) non-contiguous [B, Q, H, D].transpose(1, 2) prefill
     q2_spec, q2_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(1, 6, 9, 16) * 0.35).reshape(-1).tolist()],
+        randn_data("sdpa_gqa_3to1_transposed_causal", "q", [1, 6, 9, 16], 0.35),
         [1, 6, 9, 16],
         "f32",
         [{"op": "transpose", "dim0": 1, "dim1": 2}],
     )
     k2_spec, k2_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(1, 6, 3, 16) * 0.35).reshape(-1).tolist()],
+        randn_data("sdpa_gqa_3to1_transposed_causal", "k", [1, 6, 3, 16], 0.35),
         [1, 6, 3, 16],
         "f32",
         [{"op": "transpose", "dim0": 1, "dim1": 2}],
     )
     v2_spec, v2_t = tensor_spec(
-        [round(float(x), 4) for x in (torch.randn(1, 6, 3, 16) * 0.35).reshape(-1).tolist()],
+        randn_data("sdpa_gqa_3to1_transposed_causal", "v", [1, 6, 3, 16], 0.35),
         [1, 6, 3, 16],
         "f32",
         [{"op": "transpose", "dim0": 1, "dim1": 2}],
@@ -254,9 +264,9 @@ def generate_fixture() -> dict[str, Any]:
     )
 
     # 6c. GQA 7:1 (like Qwen2.5: 14Q/2KV) incremental decode Q=1, K=7, past_len=6
-    q3_spec, q3_t = tensor_spec([round(float(x), 4) for x in (torch.randn(1, 14, 1, 8) * 0.4).reshape(-1).tolist()], [1, 14, 1, 8], "f32")
-    k3_spec, k3_t = tensor_spec([round(float(x), 4) for x in (torch.randn(1, 2, 7, 8) * 0.4).reshape(-1).tolist()], [1, 2, 7, 8], "f32")
-    v3_spec, v3_t = tensor_spec([round(float(x), 4) for x in (torch.randn(1, 2, 7, 8) * 0.4).reshape(-1).tolist()], [1, 2, 7, 8], "f32")
+    q3_spec, q3_t = tensor_spec(randn_data("sdpa_gqa_7to1_decode_past6", "q", [1, 14, 1, 8], 0.4), [1, 14, 1, 8], "f32")
+    k3_spec, k3_t = tensor_spec(randn_data("sdpa_gqa_7to1_decode_past6", "k", [1, 2, 7, 8], 0.4), [1, 2, 7, 8], "f32")
+    v3_spec, v3_t = tensor_spec(randn_data("sdpa_gqa_7to1_decode_past6", "v", [1, 2, 7, 8], 0.4), [1, 2, 7, 8], "f32")
     decode_mask = make_causal_mask_torch(1, 7, 6)
     add_case(
         "sdpa_gqa_7to1_decode_past6",
@@ -267,9 +277,9 @@ def generate_fixture() -> dict[str, Any]:
     )
 
     # 6d. Chunked prefill Q=3, K=8, past_len=5 + custom additive mask + custom scale
-    q4_spec, q4_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 4, 3, 6) * 0.3).reshape(-1).tolist()], [2, 4, 3, 6], "f32")
-    k4_spec, k4_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 2, 8, 6) * 0.3).reshape(-1).tolist()], [2, 2, 8, 6], "f32")
-    v4_spec, v4_t = tensor_spec([round(float(x), 4) for x in (torch.randn(2, 2, 8, 10) * 0.3).reshape(-1).tolist()], [2, 2, 8, 10], "f32")
+    q4_spec, q4_t = tensor_spec(randn_data("sdpa_chunked_prefill_custom_mask_dv10", "q", [2, 4, 3, 6], 0.3), [2, 4, 3, 6], "f32")
+    k4_spec, k4_t = tensor_spec(randn_data("sdpa_chunked_prefill_custom_mask_dv10", "k", [2, 2, 8, 6], 0.3), [2, 2, 8, 6], "f32")
+    v4_spec, v4_t = tensor_spec(randn_data("sdpa_chunked_prefill_custom_mask_dv10", "v", [2, 2, 8, 10], 0.3), [2, 2, 8, 10], "f32")
     custom_m_spec, custom_m_t = tensor_spec(
         [0.0, 0.0, -0.5, 0.0, -10.0, 0.0, 0.2, 0.0],
         [1, 1, 1, 8],
@@ -333,6 +343,11 @@ def generate_fixture() -> dict[str, Any]:
     }
 
 
+def without_expected(fixture: dict[str, Any]) -> dict[str, Any]:
+    # All but `pytorch_version` and the PyTorch-computed `expected` tensors: compared with == so that only those may drift.
+    return {**fixture, "pytorch_version": None, "parity_cases": [{k: v for k, v in c.items() if k != "expected"} for c in fixture["parity_cases"]]}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE)
@@ -340,15 +355,18 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
-    generated = generate_fixture()
     if args.write:
+        generated = generate_fixture()
         args.fixture.parent.mkdir(parents=True, exist_ok=True)
         args.fixture.write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {len(generated['parity_cases'])} parity and {len(generated['error_cases'])} error cases to {args.fixture}")
     if args.check or not args.write:
         existing = json.loads(args.fixture.read_text(encoding="utf-8"))
-        if existing != generated:
-            raise SystemExit(f"Fixture mismatch for {args.fixture}; re-run with --write")
+        generated = generate_fixture(existing)
+        if without_expected(existing) != without_expected(generated):
+            raise SystemExit(f"Fixture mismatch for {args.fixture}: a case, name, shape, input or option differs; re-run with --write")
+        if d := drift(existing, generated):
+            raise SystemExit(f"Fixture mismatch for {args.fixture}: {d}; re-run with --write")
         print(
             f"PASS: PyTorch {torch.__version__} verified all {len(generated['parity_cases'])} parity cases and {len(generated['error_cases'])} error cases in {args.fixture.name}."
         )

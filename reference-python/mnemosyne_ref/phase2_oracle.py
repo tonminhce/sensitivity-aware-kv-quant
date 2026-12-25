@@ -22,6 +22,8 @@ from pathlib import Path
 from typing import Any
 
 import torch
+
+from fixture_compare import drift
 import torch.nn.functional as F
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -519,8 +521,8 @@ def main() -> int:
         return 0
 
     existing = json.loads(args.fixture.read_text(encoding="utf-8"))
-    assert existing["parity_cases"] == payload["parity_cases"], "Phase 2A parity cases drifted vs PyTorch!"
-    assert existing["error_cases"] == payload["error_cases"], "Phase 2A error cases drifted vs PyTorch!"
+    assert not (d := drift(existing["parity_cases"], payload["parity_cases"])), f"Phase 2A parity cases drifted vs PyTorch! {d}"
+    assert not (d := drift(existing["error_cases"], payload["error_cases"])), f"Phase 2A error cases drifted vs PyTorch! {d}"
     print(
         f"PASS: PyTorch {torch.__version__} verified all {len(payload['parity_cases'])} parity cases "
         f"and {len(payload['error_cases'])} error cases in {args.fixture.name}."

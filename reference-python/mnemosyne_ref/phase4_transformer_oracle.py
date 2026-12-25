@@ -19,6 +19,8 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
+from fixture_compare import drift
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "phase4_tiny_transformer_oracle.json"
 
@@ -54,12 +56,17 @@ def round_list(t: torch.Tensor) -> list[float]:
     return [float(x) for x in t.contiguous().reshape(-1).tolist()]
 
 
-def gen_weight(shape: tuple[int, ...], std: float = 0.08) -> torch.Tensor:
+def gen_weight(shape: tuple[int, ...], std: float = 0.08, stored: list[float] | None = None) -> torch.Tensor:
+    # `stored`: the weight a fixture already holds (--check), as another CPU rounds a few torch.randn draws differently.
+    if stored is not None:
+        return torch.tensor(stored, dtype=torch.float32).reshape(shape)
     w = torch.randn(shape, dtype=torch.float32) * std
     return torch.tensor([round(float(x), 5) for x in w.reshape(-1).tolist()], dtype=torch.float32).reshape(shape)
 
 
-def gen_norm_weight(dim: int) -> torch.Tensor:
+def gen_norm_weight(dim: int, stored: list[float] | None = None) -> torch.Tensor:
+    if stored is not None:
+        return torch.tensor(stored, dtype=torch.float32)
     w = 1.0 + torch.randn(dim, dtype=torch.float32) * 0.05
     return torch.tensor([round(float(x), 5) for x in w.tolist()], dtype=torch.float32)
 
@@ -71,6 +78,7 @@ def run_model_case(
     attention_bias: bool,
     rms_norm_eps: float,
     rope_theta: float,
+    stored: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     vocab_size = 128
     hidden_size = 64
@@ -80,27 +88,32 @@ def run_model_case(
     n_kv_heads = 2
     head_dim = 16
 
-    embed_w = gen_weight((vocab_size, hidden_size), 0.1)
-    norm_w = gen_norm_weight(hidden_size)
-    lm_head_w = embed_w if tie_word_embeddings else gen_weight((vocab_size, hidden_size), 0.1)
+    # For --check every weight comes from the case stored under `name`; anything it lacks is drawn anew and reported by main().
+    recorded = None if stored is None else next((m for m in stored["models"] if m["name"] == name), None)
+    stored_w = {} if recorded is None else recorded["weights"]
+    embed_w = gen_weight((vocab_size, hidden_size), 0.1, stored_w.get("embed_tokens"))
+    norm_w = gen_norm_weight(hidden_size, stored_w.get("norm"))
+    lm_head_w = embed_w if tie_word_embeddings else gen_weight((vocab_size, hidden_size), 0.1, stored_w.get("lm_head"))
 
+    stored_layers = stored_w.get("layers") or []
     layers_w = []
-    for _ in range(num_layers):
+    for idx in range(num_layers):
+        stored_lw = stored_layers[idx] if idx < len(stored_layers) else {}
         layer_dict: dict[str, Any] = {
-            "input_layernorm": gen_norm_weight(hidden_size),
-            "post_attention_layernorm": gen_norm_weight(hidden_size),
-            "q_proj_w": gen_weight((n_heads * head_dim, hidden_size)),
-            "k_proj_w": gen_weight((n_kv_heads * head_dim, hidden_size)),
-            "v_proj_w": gen_weight((n_kv_heads * head_dim, hidden_size)),
-            "o_proj_w": gen_weight((hidden_size, n_heads * head_dim)),
-            "gate_proj_w": gen_weight((intermediate_size, hidden_size)),
-            "up_proj_w": gen_weight((intermediate_size, hidden_size)),
-            "down_proj_w": gen_weight((hidden_size, intermediate_size)),
+            "input_layernorm": gen_norm_weight(hidden_size, stored_lw.get("input_layernorm")),
+            "post_attention_layernorm": gen_norm_weight(hidden_size, stored_lw.get("post_attention_layernorm")),
+            "q_proj_w": gen_weight((n_heads * head_dim, hidden_size), stored=stored_lw.get("q_proj_w")),
+            "k_proj_w": gen_weight((n_kv_heads * head_dim, hidden_size), stored=stored_lw.get("k_proj_w")),
+            "v_proj_w": gen_weight((n_kv_heads * head_dim, hidden_size), stored=stored_lw.get("v_proj_w")),
+            "o_proj_w": gen_weight((hidden_size, n_heads * head_dim), stored=stored_lw.get("o_proj_w")),
+            "gate_proj_w": gen_weight((intermediate_size, hidden_size), stored=stored_lw.get("gate_proj_w")),
+            "up_proj_w": gen_weight((intermediate_size, hidden_size), stored=stored_lw.get("up_proj_w")),
+            "down_proj_w": gen_weight((hidden_size, intermediate_size), stored=stored_lw.get("down_proj_w")),
         }
         if attention_bias:
-            layer_dict["q_proj_b"] = gen_weight((n_heads * head_dim,), 0.05)
-            layer_dict["k_proj_b"] = gen_weight((n_kv_heads * head_dim,), 0.05)
-            layer_dict["v_proj_b"] = gen_weight((n_kv_heads * head_dim,), 0.05)
+            layer_dict["q_proj_b"] = gen_weight((n_heads * head_dim,), 0.05, stored_lw.get("q_proj_b"))
+            layer_dict["k_proj_b"] = gen_weight((n_kv_heads * head_dim,), 0.05, stored_lw.get("k_proj_b"))
+            layer_dict["v_proj_b"] = gen_weight((n_kv_heads * head_dim,), 0.05, stored_lw.get("v_proj_b"))
         else:
             layer_dict["q_proj_b"] = None
             layer_dict["k_proj_b"] = None
@@ -207,7 +220,7 @@ def run_model_case(
     }
 
 
-def generate_fixture() -> dict[str, Any]:
+def generate_fixture(stored: dict[str, Any] | None = None) -> dict[str, Any]:
     torch.manual_seed(20261211)
     torch.use_deterministic_algorithms(True)
     return {
@@ -215,9 +228,18 @@ def generate_fixture() -> dict[str, Any]:
         "phase": "Phase 4",
         "pytorch_version": torch.__version__,
         "models": [
-            run_model_case("llama_tiny", "llama", True, False, 1e-5, 100_000.0),
-            run_model_case("qwen2_tiny", "qwen2", False, True, 1e-6, 1_000_000.0),
+            run_model_case("llama_tiny", "llama", True, False, 1e-5, 100_000.0, stored),
+            run_model_case("qwen2_tiny", "qwen2", False, True, 1e-6, 1_000_000.0, stored),
         ],
+    }
+
+
+def without_outputs(fixture: dict[str, Any]) -> dict[str, Any]:
+    # All but `pytorch_version` and the PyTorch-computed trace and logits: compared with == so that only those may drift.
+    return {
+        **fixture,
+        "pytorch_version": None,
+        "models": [{k: v for k, v in m.items() if k not in ("trace", "prefill_logits", "decode_steps")} for m in fixture["models"]],
     }
 
 
@@ -228,15 +250,18 @@ def main() -> None:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
-    generated = generate_fixture()
     if args.write:
+        generated = generate_fixture()
         args.fixture.parent.mkdir(parents=True, exist_ok=True)
         args.fixture.write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {len(generated['models'])} tiny Transformer cases to {args.fixture}")
     if args.check or not args.write:
         existing = json.loads(args.fixture.read_text(encoding="utf-8"))
-        if existing != generated:
-            raise SystemExit(f"Fixture mismatch for {args.fixture}; re-run with --write")
+        generated = generate_fixture(existing)
+        if without_outputs(existing) != without_outputs(generated):
+            raise SystemExit(f"Fixture mismatch for {args.fixture}: a case, name, weight, prompt or option differs; re-run with --write")
+        if d := drift(existing, generated, abs_tol=1e-5):  # whole model; docs/methodology.md 1.2 allows 5e-4
+            raise SystemExit(f"Fixture mismatch for {args.fixture}: {d}; re-run with --write")
         print(
             f"PASS: PyTorch {torch.__version__} verified all {len(generated['models'])} tiny Transformer cases in {args.fixture.name}."
         )
